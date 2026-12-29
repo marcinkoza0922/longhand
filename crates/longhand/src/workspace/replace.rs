@@ -128,6 +128,9 @@ impl Workspace {
         let (mut made, mut docs, mut all_scenes) = (0, 0, true);
         let mut failed = Vec::new();
         let mut planned = search::plan(&corpus, &query, &with);
+        if entire_project && !areas.research {
+            planned.retain(|(doc, _)| !matches!(doc, DocRef::Note(path) | DocRef::NoteFolder(path) if path.starts_with("research/")));
+        }
         // Rename note folders after notes, and deepest folders first, so
         // earlier renames never invalidate later paths.
         planned.sort_by_key(|(doc, _)| match doc {
@@ -182,7 +185,7 @@ impl Workspace {
         }
         if !self.open_is(doc) {
             let old_note = match doc {
-                DocRef::Note(path) | DocRef::NoteFolder(path) => NotePath::from_project(path),
+                DocRef::Note(path) | DocRef::NoteFolder(path) => NotePath::page_path(path),
                 DocRef::Scene(_)
                 | DocRef::Section(_)
                 | DocRef::Entity(_)
@@ -205,7 +208,7 @@ impl Workspace {
             // saved, changed in the project, and shown again.
             self.save_now(cx);
             let old_note = match doc {
-                DocRef::Note(path) => NotePath::from_project(path),
+                DocRef::Note(path) => NotePath::page_path(path),
                 DocRef::Scene(_)
                 | DocRef::Section(_)
                 | DocRef::Entity(_)
@@ -348,7 +351,7 @@ fn renamed_note_path(doc: &DocRef, old: &NotePath, edits: &[Replacement]) -> Opt
     let file_name = if is_folder { trimmed.to_owned() } else { format!("{trimmed}{ext}") };
     let project_path = match old.parent() {
         Some(parent) => format!("{}/{file_name}", parent.to_project()),
-        None => format!("notes/{file_name}"),
+        None => format!("{}/{file_name}", old.section().directory()),
     };
-    NotePath::from_project(&project_path)
+    NotePath::page_path(&project_path)
 }

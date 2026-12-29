@@ -95,6 +95,7 @@ pub(super) enum Detail {
 /// What the History view asks the workspace to do.
 #[derive(Debug, Clone, PartialEq)]
 pub enum HistoryEvent {
+    CopyRevision(String),
     /// Open a file a commit changed (relative to the project root).
     OpenFile(String),
     /// In Whole project: open the first file the commit changed that the app

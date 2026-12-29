@@ -906,6 +906,8 @@ pub(super) struct LinesLayoutCache {
 }
 
 struct LinesLayoutKey {
+    // longhand: wrapping and spacer positions can change without changing row counts.
+    display_version: usize,
     document_revision: u64,
     decorations_revision: u64,
     wrap_width: Option<Pixels>,
@@ -945,6 +947,7 @@ impl LinesLayoutKey {
         inline_metrics: Option<&Rc<[(Range<usize>, Pixels)]>>,
     ) -> bool {
         self.document_revision == state.document_revision
+            && self.display_version == state.display_map.version()
             && self.decorations_revision == state.extras.decorations_revision()
             && self.wrap_width == last_layout.wrap_width
             && self.wrapping_indent == last_layout.wrapping_indent
@@ -4979,7 +4982,11 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
         // longhand: reuse shaped visible lines across frames when only cursor,
         // selection, blink, or unrelated chrome changed.
         let inline_metrics = state.token_layout_cache.as_ref().map(|c| &c.metrics);
-        let can_cache_lines = !state.is_code_editor()
+        // longhand: wrapped prose uses the code editor without syntax highlighting.
+        // Its styles depend only on the decoration and layout revisions below.
+        let wrapped_prose = state.soft_wrap && matches!(&state.mode,
+            LayoutMode::CodeEditor { highlighter, .. } if highlighter.borrow().is_none());
+        let can_cache_lines = (!state.is_code_editor() || wrapped_prose)
             && !is_empty
             && !state.masked
             && state.ime_marked_range.is_none()
@@ -5124,6 +5131,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
                 let mut cache = state.lines_layout_cache.borrow_mut();
                 *cache = LinesLayoutCache {
                     key: Some(LinesLayoutKey {
+                        display_version: state.display_map.version(),
                         document_revision: state.document_revision,
                         decorations_revision: state.extras.decorations_revision(),
                         wrap_width: last_layout.wrap_width,

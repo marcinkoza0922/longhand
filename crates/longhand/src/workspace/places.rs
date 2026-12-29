@@ -157,7 +157,8 @@ impl Workspace {
             push(self.pane.places.list(!back), here);
         }
         self.pane.places.travelling = true;
-        self.open_item(next.item, focus, window, cx);
+        let activate = focus && !matches!(next.item, BinderRef::Research(_));
+        self.open_item(next.item, activate, window, cx);
         if let (Some(cursor), Some(editor)) = (next.cursor, self.prose_editor(cx)) {
             editor.update(cx, |editor, cx| {
                 editor.set_cursor(cursor, window, cx);

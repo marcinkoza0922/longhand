@@ -21,7 +21,7 @@ use crate::Result;
 mod trail;
 mod restore;
 pub use trail::{Version, move_message};
-pub(super) use trail::recorded;
+pub(super) use trail::{moves_message, recorded};
 pub use restore::{Restoration, restore_document, under_current_id};
 
 /// One commit, as a row of the history.

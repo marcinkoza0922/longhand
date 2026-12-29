@@ -64,8 +64,9 @@ impl Workspace {
             entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_label(id)).detail("Unplaced scene")));
         }
         entries.extend(self.entity_items());
-        entries.extend(self.project.notes().map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path))));
-        for (path, entry) in self.project.research() {
+        entries.extend(self.project.pages().map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path))));
+        for (path, entry) in self.project.research().iter().chain(self.project.note_files()) {
+            if NotePath::page_path(path).is_some_and(|p| self.project.note(&p).is_some()) { continue; }
             if matches!(entry, longhand_core::research::Entry::File { .. }) {
                 entries.push((BinderRef::Research(path.clone()), PickerItem::new(path.clone()).detail("Research")));
             }

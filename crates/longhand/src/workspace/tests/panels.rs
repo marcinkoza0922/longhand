@@ -74,6 +74,8 @@ fn buttons_hide_the_panels_and_rails_bring_them_back(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     keys(cx, "ctrl-alt-i");
     let (binder, inspector) = (binder_edge(cx), inspector_edge(cx));
+    assert!(bounds(cx, "binder-hide").left() > bounds(cx, "binder-novel-settings").right());
+    assert!(bounds(cx, "inspector-hide").right() <= bounds(cx, "inspector-tab-details").left());
     assert!(!is_drawn(cx, "binder-rail") && !is_drawn(cx, "inspector-rail"));
 
     click(cx, "binder-hide");
@@ -147,7 +149,7 @@ fn dragging_past_the_threshold_collapses_on_release(cx: &mut TestAppContext) {
     assert_eq!(binder_edge(cx), px(260.), "as wide as before the drag");
 
     let edge = inspector_edge(cx);
-    let right = bounds(cx, "inspector-hide").right();
+    let right = cx.update(|window, _| window.viewport_size().width);
     drag(cx, x(edge), &[x(edge + px(40.)), x(right - px(50.))]);
     assert!(is_drawn(cx, "inspector-rail"));
     release(cx, x(right - px(50.)));

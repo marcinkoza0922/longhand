@@ -259,6 +259,22 @@ impl Workspace {
         let books = manifest.manuscript.books.values().filter_map(|book| book.cover.as_deref());
         let covers = manifest.export.cover.as_deref().into_iter().chain(books);
         let mut labels = HashMap::new();
+        if let Ok(index) = longhand_core::items::records::Index::read(self.root()) {
+            for (id, record) in index.iter() {
+                if record.missing || record.storage.is_none() { continue; }
+                let path = record.path.project_path();
+                let linked = record.storage == Some(longhand_core::items::records::Storage::Linked);
+                let available = if linked { longhand_core::items::links::resolve(self.root(), id).is_ok() }
+                    else { longhand_core::items::file_path(self.root(), &path).is_ok() };
+                let label = match (linked, available) {
+                    (true, true) => "🔗 Linked",
+                    (true, false) => "🔗 ⚠ Unavailable",
+                    (false, false) => "⚠ Unavailable",
+                    (false, true) => continue,
+                };
+                labels.insert(BinderRef::Research(path).id(), label.into());
+            }
+        }
         for cover in covers {
             let file = self.root().join(cover.trim());
             let Ok(relative) = file.strip_prefix(self.root()) else { continue };
@@ -276,6 +292,21 @@ impl Workspace {
 
 /// Which sidebar tab owns `item`, or `None` for items that live outside the
 /// sidebar tree (Editorial, Findings, Progress, Manual, Settings).
+pub(super) fn drop_folder(id: &str) -> Option<String> {
+    if id == binder::NOTES.id().as_str() { return Some("notes".into()); }
+    if id == binder::RESEARCH.id().as_str() { return Some("research".into()); }
+    match BinderRef::parse(id)? {
+        BinderRef::NoteFolder(path) => Some(path.to_project()),
+        BinderRef::ResearchFolder(path) => Some(path),
+        BinderRef::Note(path) => Some(path.parent().map_or_else(|| path.section().directory().to_owned(), |folder| folder.to_project())),
+        BinderRef::Research(path) => path.rsplit_once('/').map(|(parent, _)| parent.to_owned()),
+        BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
+        | BinderRef::Entity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Calendar(_)
+        | BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_) | BinderRef::Finding(_)
+        | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => None,
+    }
+}
+
 pub(super) fn tab_for(item: &BinderRef) -> Option<BinderTab> {
     match item {
         BinderRef::Group("manuscript" | "unplaced")

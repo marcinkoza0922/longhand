@@ -84,6 +84,7 @@ fn only_flat_folders_offer_consolidation(cx: &mut TestAppContext) {
 #[gpui::test]
 fn note_combinations_restore_the_original_folders(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
+    workspace.update(cx, |ws, _| ws.project.enable_item_links().unwrap());
     click("binder-tab-notes", cx);
     for action in ["combine-Append", "combine-Create folder"] {
         expand(&workspace, "note-folder:Act two", cx);

@@ -23,6 +23,7 @@ gpui-base = "1.1"
 serde.workspace = true
 serde_json.workspace = true
 percent-encoding = "2"
+pulldown-cmark.workspace = true
 toml.workspace = true
 uuid.workspace = true
 jiff.workspace = true
@@ -34,6 +35,11 @@ notify = "9.0.0"
 # GPUI exposes plain text, while Writer also offers an HTML clipboard flavor.
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
 image.workspace = true
+blake3 = "1"
+pdfium-render = { version = "=0.9.8", default-features = false, features = ["pdfium_8179", "thread_safe"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["process","net","fs"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
@@ -47,6 +53,9 @@ default = ["pdf"]
 pdf = ["dep:longhand-pdf"]
 
 [build-dependencies]
+sha2 = "0.10"
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
 longhand-theme.workspace = true
 toml.workspace = true
 resvg = { version = "0.47", default-features = false }

@@ -96,8 +96,7 @@ impl Empty {
                 manual: "story.md#the-timeline",
             },
             Self::NothingDated => Content {
-                text: "Add an event or select a scene below and set its Time in the inspector. \
-                       If Time is hidden, choose More.",
+                text: "Add an event or select a scene below and set its Time in Details.",
                 buttons: &[NEW_EVENT],
                 manual: "story.md#the-timeline",
             },

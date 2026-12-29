@@ -64,7 +64,11 @@ impl SceneEditor {
         self.toolbar_state = None;
         cx.notify();
         self.words = word_count(&self.text);
-        self.spans = markdown::spans(&self.text);
+        if self.web.is_some() {
+            self.scan_web();
+        } else {
+            self.spans = markdown::spans(&self.text);
+        }
         self.concealed = markdown::concealed_from_spans(&self.text, &self.spans);
         self.refresh_images(cx);
         let overrides = self.link_overrides();
@@ -147,6 +151,10 @@ impl SceneEditor {
             .filter_map(|span| style_for(span.kind, theme).map(|style| TextDecoration::new(span.range.clone(), style)))
             .collect();
         decorations.extend(self.draft_decorations(cx));
+        if self.visibility.links() && let Some(web) = &self.web {
+            let style = super::links::link_style(theme);
+            decorations.extend(web.iter().map(|link| TextDecoration::new(link.range.clone(), style)));
+        }
         if self.visibility.links() && let Some(links) = &self.links {
             decorations.extend(links.decorations(theme));
         }

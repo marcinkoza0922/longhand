@@ -31,6 +31,39 @@ fn setup() -> (tempfile::TempDir, PathBuf, Vcs) {
 }
 
 #[test]
+fn reused_reference_paths_and_new_covers_enter_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = crate::Project::create(dir.path().join("Novel"), "Novel").unwrap();
+    let root = project.root();
+    let page = "notes/Source [1].txt";
+    let cover = "research/cover.jpg";
+    fs::write(root.join(page), [0, 1]).unwrap();
+    fs::write(root.join(cover), [0, 1]).unwrap();
+    project.enable_item_links().unwrap();
+    let root = project.root();
+    let index = crate::items::records::Index::read(root).unwrap();
+    let item = crate::items::ItemPath::parse(page).unwrap();
+    let id = index.find(&item).unwrap();
+    let moved = root.join("notes/Moved.txt");
+    fs::rename(root.join(page), &moved).unwrap();
+    project.locate_item(id, &moved).unwrap();
+    fs::write(root.join(page), "A new page").unwrap();
+    let manifest = root.join(crate::manifest::MANIFEST_FILE);
+    let mut doc = fs::read_to_string(&manifest).unwrap().parse::<toml_edit::DocumentMut>().unwrap();
+    doc["export"]["cover"] = toml_edit::value(cover);
+    fs::write(manifest, doc.to_string()).unwrap();
+    let mut vcs = Vcs::open_or_init(root).unwrap();
+    vcs.commit_all(None, &author(), &Versioning::default()).unwrap();
+    let files = head_files(root);
+    assert!(files.iter().any(|path| path == page));
+    assert!(files.iter().any(|path| path == cover));
+    assert!(!files.iter().any(|path| path == "notes/Moved.txt"));
+    assert!(git(root, &["check-ignore", "notes/Moved.txt"]).is_some());
+    assert!(git(root, &["check-ignore", page, cover]).is_none());
+    assert_eq!(vcs.commit_all(None, &author(), &Versioning::default()).unwrap(), CommitOutcome::default());
+}
+
+#[test]
 fn first_commit_then_nothing_to_do() {
     let (_dir, root, mut vcs) = setup();
     let limits = Versioning::default();

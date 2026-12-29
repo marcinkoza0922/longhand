@@ -28,11 +28,21 @@ pub fn move_message(summary: &str, from: &str, to: &str) -> String {
     format!("{summary}\n\n{MOVE}{pair}")
 }
 
+pub(in crate::vcs) fn moves_message(summary: &str, moves: &[(String, String)]) -> String {
+    let mut message = summary.replace(['\n', '\r'], " ");
+    message.push('\n');
+    for pair in moves {
+        message.push_str(&format!("\n{MOVE}{}", serde_json::json!(pair)));
+    }
+    message
+}
+
 pub(in crate::vcs) fn recorded(message: &str, path: &str) -> Option<String> {
-    let line = message.lines().nth(2)?.strip_prefix(MOVE)?;
-    let [from, to]: [String; 2] = serde_json::from_str(line).ok()?;
-    let rest = path.strip_prefix(&to)?;
-    (rest.is_empty() || rest.starts_with('/')).then(|| format!("{from}{rest}"))
+    message.lines().skip(2).map_while(|line| line.strip_prefix(MOVE)).find_map(|line| {
+        let [from, to]: [String; 2] = serde_json::from_str(line).ok()?;
+        let rest = path.strip_prefix(&to)?;
+        (rest.is_empty() || rest.starts_with('/')).then(|| format!("{from}{rest}"))
+    })
 }
 
 fn entry(commit: &gix::Commit<'_>, path: &str) -> Result<Option<ObjectId>> {
@@ -109,10 +119,8 @@ fn related(path: &str, other: &str) -> bool {
     if sheet(path) {
         return sheet(other);
     }
-    for prefix in ["notes/", "research/"] {
-        if path.starts_with(prefix) {
-            return other.starts_with(prefix);
-        }
+    if crate::items::ItemPath::parse(path).is_some() {
+        return crate::items::ItemPath::parse(other).is_some();
     }
     let (path, other) = (Path::new(path), Path::new(other));
     path.parent() == other.parent() && path.extension() == other.extension()

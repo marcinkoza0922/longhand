@@ -150,6 +150,7 @@ impl Workspace {
     /// Whether the inspector could have something to say about the open
     /// document. The story views' selection comes and goes, so theirs stays.
     fn has_details(&self) -> bool {
+        if self.has_related() { return true; }
         match self.pane.open.as_ref().map(|open| &open.doc) {
             Some(Doc::Manuscript(doc)) => {
                 doc.has_scenes() || matches!(self.pane.target(), Some(BinderRef::Section(_)))
@@ -162,9 +163,9 @@ impl Workspace {
                 | Doc::Knowledge(_)
                 | Doc::Issues(_),
             ) => true,
+            Some(Doc::Note(_)) => self.page_attachments().is_some(),
             Some(
-                Doc::Note(_)
-                | Doc::Calendar(_)
+                Doc::Calendar(_)
                 | Doc::Research(_) | Doc::Manual(_)
                 | Doc::History(_)
                 | Doc::Progress(_)
@@ -326,7 +327,7 @@ impl Workspace {
         if collapsing == Some(INSPECTOR_IX) {
             inspector = inspector.when(has_rails, |this| this.child(self.render_rail(Side::Right, cx)));
         } else if show_inspector {
-            inspector = inspector.child(self.inspector.clone());
+            inspector = inspector.child(self.inspector_with_related(cx));
         }
         let this = cx.entity().downgrade();
         let columns = h_resizable("workspace")

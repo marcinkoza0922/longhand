@@ -5,6 +5,7 @@ mod git;
 mod plan;
 mod roadmap;
 mod schedule;
+mod watchdog;
 
 use agent::Finding;
 use anyhow::{Context, Result, bail, ensure};
@@ -142,7 +143,7 @@ fn main() -> Result<()> {
     let pause = dir.join("pause");
     match args.as_slice() {
         [cmd] if cmd == "status" => {
-            println!("{}", fs::read_to_string(path)?);
+            println!("{}", serde_json::to_string_pretty(&State::load(&path)?)?);
             return Ok(());
         }
         [cmd] if cmd == "pause" => {
@@ -166,7 +167,7 @@ fn main() -> Result<()> {
             State::new(&root, &dir, design.trim_end_matches('/').to_owned(), first)?
         }
         [cmd] | [cmd, _] if cmd == "resume" && first.is_none() => {
-            let mut state: State = serde_json::from_slice(&fs::read(path)?)?;
+            let mut state = State::load(&path)?;
             if let Some(answer) = args.get(1) {
                 state.guidance.push(answer.clone());
             }

@@ -6,6 +6,7 @@
 //! has that type's fields ([`NoteMeta`]). Any other frontmatter is the
 //! writer's own, and part of the note's text.
 
+pub mod bookmark;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -27,14 +28,14 @@ pub const NOTE_KEYS: &[&str] = &["template", "codex_id"];
 /// Where a note or a folder of notes is: its path from `notes/`, with `/`
 /// between its parts (`Act two/Ideas.md`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct NotePath(String);
+pub struct NotePath(String, crate::items::Section);
 
 impl NotePath {
     /// `None` if `path` leads out of `notes/`, or is hidden.
     pub fn new(path: impl Into<String>) -> Option<Self> {
         let path = path.into();
         let shown = |part: &str| !part.is_empty() && !part.starts_with('.') && !part.contains('\0');
-        path.split('/').all(shown).then_some(Self(path))
+        path.split('/').all(shown).then_some(Self(path, crate::items::Section::Notes))
     }
 
     /// From a path from the project's root (`notes/Ideas.md`).
@@ -42,14 +43,23 @@ impl NotePath {
         Self::new(path.strip_prefix(NOTES_DIR)?.strip_prefix('/')?)
     }
 
+    pub fn page_path(path: &str) -> Option<Self> {
+        let item = crate::items::ItemPath::parse(path)?;
+        Some(Self(item.relative().to_owned(), item.section))
+    }
+
+    pub fn section(&self) -> crate::items::Section {
+        self.1
+    }
+
     /// The path from the project's root, with `/` separators.
     pub fn to_project(&self) -> String {
-        format!("{NOTES_DIR}/{}", self.0)
+        format!("{}/{}", self.1.directory(), self.0)
     }
 
     /// `name` in `folder`, or in `notes/` itself.
     pub(crate) fn join(folder: Option<&Self>, name: &str) -> Self {
-        Self(folder.map_or_else(|| name.to_owned(), |folder| format!("{}/{name}", folder.0)))
+        Self(folder.map_or_else(|| name.to_owned(), |folder| format!("{}/{name}", folder.0)), folder.map_or(crate::items::Section::Notes, Self::section))
     }
 
     pub fn as_str(&self) -> &str {
@@ -63,7 +73,7 @@ impl NotePath {
 
     /// The folder it is in; `None` at the top of Notes.
     pub fn parent(&self) -> Option<Self> {
-        self.0.rsplit_once('/').map(|(folder, _)| Self(folder.to_owned()))
+        self.0.rsplit_once('/').map(|(folder, _)| Self(folder.to_owned(), self.1))
     }
 
     /// What a note is called: its file's name without `.md` or `.txt`.
@@ -93,7 +103,7 @@ impl NotePath {
 
     /// Whether it is somewhere in `folder`.
     pub fn is_in(&self, folder: &Self) -> bool {
-        self.0.strip_prefix(&folder.0).is_some_and(|rest| rest.starts_with('/'))
+        self.1 == folder.1 && self.0.strip_prefix(&folder.0).is_some_and(|rest| rest.starts_with('/'))
     }
 
     /// Where this is once `from`, it or a folder it is in, has become `to`.
@@ -101,6 +111,7 @@ impl NotePath {
         if self == from {
             return Some(to.clone());
         }
+        if self.1 != from.1 { return None; }
         let rest = self.0.strip_prefix(&from.0)?.strip_prefix('/')?;
         Some(Self::join(Some(to), rest))
     }
@@ -192,6 +203,7 @@ pub struct Note {
 
 #[derive(Debug, Clone)]
 enum Body {
+    Web(String, Box<bookmark::Bookmark>, String),
     /// The whole file.
     Text(String),
     /// A note with fields, and the prose under them.
@@ -202,6 +214,7 @@ impl Note {
     /// The note in `text`. Frontmatter that can't be read is text like any
     /// other, for the writer to mend.
     pub fn parse(path: &NotePath, text: &str) -> Self {
+        if !path.is_plain_text() && let Some(note) = Self::parse_web(text) { return note; }
         let fields = || {
             if path.is_plain_text() || frontmatter::split(text).yaml.is_none() {
                 return None;
@@ -215,7 +228,7 @@ impl Note {
     /// Its fields, if it has a template.
     pub fn meta(&self) -> Option<&NoteMeta> {
         match &self.body {
-            Body::Text(_) => None,
+            Body::Text(_) | Body::Web(..) => None,
             Body::Fields(document) => Some(document.meta()),
         }
     }
@@ -223,7 +236,7 @@ impl Note {
     /// What the editor shows: the prose under the fields, or everything.
     pub fn prose(&self) -> &str {
         match &self.body {
-            Body::Text(text) => text,
+            Body::Text(text) | Body::Web(_, _, text) => text,
             Body::Fields(document) => document.prose(),
         }
     }
@@ -232,6 +245,7 @@ impl Note {
     pub fn to_text(&self) -> String {
         match &self.body {
             Body::Text(text) => text.clone(),
+            Body::Web(header, _, text) => format!("{header}{text}"),
             Body::Fields(document) => document.to_text(),
         }
     }
@@ -240,6 +254,8 @@ impl Note {
     /// without fields, with `prose` as the whole file.
     pub(crate) fn edited(&self, meta: Option<&NoteMeta>, prose: &str) -> Result<Self> {
         let body = match (&self.body, meta) {
+            (Body::Web(header, data, _), None) => Body::Web(header.clone(), data.clone(), prose.to_owned()),
+            (Body::Web(..), Some(_)) => return Err(Error::Invalid("Web pages cannot use templates.".into())),
             (_, None) => Body::Text(prose.to_owned()),
             (Body::Text(_), Some(meta)) => return Self::with_meta(meta.clone(), prose),
             (Body::Fields(document), Some(meta)) => {
@@ -260,6 +276,7 @@ impl Note {
     /// is kept as fields.
     pub(crate) fn with_template(&self, kind: &Slug) -> Result<Self> {
         let document = match &self.body {
+            Body::Web(..) => return Err(Error::Invalid("Web pages cannot use templates.".into())),
             Body::Fields(document) => {
                 let mut document = document.clone();
                 document.set_meta(NoteMeta { template: kind.to_string(), ..document.meta().clone() })?;

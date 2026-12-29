@@ -5,13 +5,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use super::RESEARCH_DIR;
+use crate::items::{Section, discover};
 use crate::{Error, Project, Result};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Entry {
     Folder,
-    File { bytes: u64, modified: Option<SystemTime> },
+    File {
+        bytes: u64,
+        modified: Option<SystemTime>,
+    },
 }
 
 /// Binder IDs also come from saved UI state. Never treat one as an
@@ -37,8 +40,12 @@ pub fn is_symlink(root: &Path, rel_path: &str) -> bool {
     if !valid_path(rel_path) {
         return false;
     }
-    let Some((parent, name)) = rel_path.rsplit_once('/') else { return false };
-    let Ok(dir) = crate::fsutil::checked_path(root, parent) else { return false };
+    let Some((parent, name)) = rel_path.rsplit_once('/') else {
+        return false;
+    };
+    let Ok(dir) = crate::fsutil::checked_path(root, parent) else {
+        return false;
+    };
     fs::symlink_metadata(dir.join(name)).is_ok_and(|meta| meta.file_type().is_symlink())
 }
 
@@ -76,24 +83,29 @@ impl Project {
     /// Refresh just this inventory after an import, or as part of the
     /// normal folder refresh. Never open a file to build the binder.
     pub fn refresh_research(&mut self) -> bool {
-        let mut found = BTreeMap::new();
-        let mut pending = vec![RESEARCH_DIR.to_owned()];
-        while let Some(folder) = pending.pop() {
-            let Ok(dir) = crate::fsutil::checked_path(self.root(), &folder) else { continue };
-            let Ok(entries) = fs::read_dir(dir) else { continue };
-            for entry in entries.flatten() {
-                let Ok(name) = entry.file_name().into_string() else { continue };
-                let path = format!("{folder}/{name}");
-                if !valid_path(&path) || (name.starts_with('.') && name.ends_with(".tmp")) {
-                    continue;
-                }
-                // DirEntry::metadata doesn't follow links.
-                let Ok(meta) = entry.metadata() else { continue };
-                if meta.is_dir() {
-                    pending.push(path.clone());
-                    found.insert(path, Entry::Folder);
-                } else if meta.is_file() {
-                    found.insert(path, Entry::File { bytes: meta.len(), modified: meta.modified().ok() });
+        let entries = match discover(self.root(), Section::Research) {
+            Ok(entries) => entries,
+            Err(error) => {
+                self.problems.push(crate::project::Problem {
+                    path: self.root().join("research"),
+                    message: error.to_string(),
+                });
+                return false;
+            }
+        };
+        let mut found: BTreeMap<_, _> = entries
+            .into_iter()
+            .map(|(path, entry)| (path.project_path(), entry))
+            .collect();
+        if let Ok(index) = crate::items::records::Index::read(self.root()) {
+            for (_, record) in index.iter() {
+                if record.missing || record.storage.is_none() || record.path.section != Section::Research { continue; }
+                let Some(path) = record.path.note_path() else { continue };
+                found.entry(path.to_project()).or_insert(Entry::File { bytes: 0, modified: None });
+                let mut parent = path.parent();
+                while let Some(folder) = parent {
+                    parent = folder.parent();
+                    found.entry(folder.to_project()).or_insert(Entry::Folder);
                 }
             }
         }

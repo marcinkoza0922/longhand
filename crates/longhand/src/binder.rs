@@ -322,10 +322,16 @@ fn notes_item(
             let item = row(BinderRef::NoteFolder(folder.clone()).id(), folder.file_name().to_owned(), false);
             (whole || !children.is_empty()).then(|| item.children(children))
         });
-        let notes = notes.into_iter().filter(|note| whole || hit(note.name()));
-        folders
-            .chain(notes.map(|note| TreeItem::new(BinderRef::Note(note.clone()).id(), note.name().to_owned())))
-            .collect()
+        let mut files: Vec<_> = notes.into_iter().map(|note| (note.name(), BinderRef::Note(note.clone()))).collect();
+        for path in project.note_files().keys() {
+            let Some(file) = NotePath::from_project(path) else { continue };
+            if file.parent().as_ref() == folder && let Some(name) = path.rsplit('/').next() {
+                files.push((name, BinderRef::Research(path.clone())));
+            }
+        }
+        files.sort_by(|(a, _), (b, _)| longhand_core::filename::natural_cmp(a, b));
+        folders.chain(files.into_iter().filter(|(name, _)| whole || hit(name))
+            .map(|(name, item)| TreeItem::new(item.id(), name.to_owned()))).collect()
     }
     let children = inside(project, None, whole, hit, &row);
     (whole || !children.is_empty()).then(|| row(NOTES.id(), "Notes".to_owned(), true).children(children))
@@ -340,7 +346,7 @@ fn research_item(
 ) -> Option<TreeItem> {
     use longhand_core::research::Entry;
     let files = project.research();
-    if !files.values().any(|e| matches!(e, Entry::File { .. })) {
+    if files.is_empty() {
         return None;
     }
     let whole = !filtering || hit("Research");
@@ -364,9 +370,12 @@ fn research_item(
             continue;
         }
         let file = matches!(entry, Entry::File { .. });
-        let row = if file { BinderRef::Research(path.clone()) } else { BinderRef::ResearchFolder(path.clone()) };
+        let page = NotePath::page_path(path).filter(|p| project.note(p).is_some());
+        let label = page.as_ref().map_or(name, NotePath::name);
+        let row = if let Some(page) = page.as_ref() { BinderRef::Note(page.clone()) }
+            else if file { BinderRef::Research(path.clone()) } else { BinderRef::ResearchFolder(path.clone()) };
         let open = filtering || expanded.get(&row.id()).copied().unwrap_or(false);
-        let item = TreeItem::new(row.id(), name.to_owned()).expanded(open).children(take(nested));
+        let item = TreeItem::new(row.id(), label.to_owned()).expanded(open).children(take(nested));
         children.entry(parent).or_default().push((file, item));
     }
     let rows = take(children.remove("research")?);

@@ -253,10 +253,11 @@ impl HistoryView {
             }
             div().text_xs().text_color(c.muted).child(text)
         });
+        let revision = commit.id.clone();
         let header = v_flex()
             .gap_1()
             .child(div().text_sm().font_semibold().child(commit.summary.clone()))
-            .child(h_flex().flex_wrap().gap_2().children(restore).children(undo))
+            .child(h_flex().flex_wrap().gap_2().children(restore).children(undo).child(Button::new("revision-copy").xsmall().label("Open as a copy…").on_click(cx.listener(move |_,_,_,cx| cx.emit(HistoryEvent::CopyRevision(revision.clone()))))))
             .child(div().text_xs().text_color(c.muted).child(byline))
             .children(path);
         let compare = doc.as_ref().map(|_| self.render_compare_switch(c, cx));

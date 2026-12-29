@@ -5,7 +5,9 @@ use std::path::Path;
 
 use super::{resolve, trail, vcs};
 use crate::entity::{EntityFile, EntityMeta};
-use crate::fsutil::{checked_path, write_atomic};
+use crate::fsutil::{checked_path, write_atomic, write_checked};
+use crate::items::{ItemPath, records::Index};
+use crate::note::{Note, NotePath};
 use crate::scene::{SceneFile, SceneMeta};
 use crate::{Error, Result, Slug};
 
@@ -112,7 +114,7 @@ pub fn restore_document(root: &Path, commit: &str, path: &str) -> Result<Restora
     let Some((old, id)) = selected else { return Ok(Restoration::InspectCopy) };
     // A note promoted to the Codex (or the reverse) changed its file
     // format as well as its name. Inspect it in its original project.
-    if old.starts_with("notes/") != path.starts_with("notes/") {
+    if ItemPath::parse(&old).is_some() != ItemPath::parse(path).is_some() {
         return Ok(Restoration::InspectCopy);
     }
     let bytes = repo.find_blob(id).map_err(vcs)?;
@@ -120,19 +122,26 @@ pub fn restore_document(root: &Path, commit: &str, path: &str) -> Result<Restora
     if super::blob_at(&repo, head, path)?.as_ref() != Some(&now) {
         return Err(Error::ChangedOnDisk(target));
     }
-    if path.starts_with("research/") {
+    if path.starts_with("research/") && !ItemPath::parse(path).is_some_and(|p| p.page_candidate()) {
         write_atomic(&target, &bytes.data)?;
-    } else if let Some(note) = crate::note::NotePath::from_project(path) {
-        // A note can remember the entry it came from and its type.
-        let meta = |data: &[u8]| {
-            let text = std::str::from_utf8(data).ok()?;
-            Some(crate::note::Note::parse(&note, text).meta().cloned())
-        };
-        let then = meta(&bytes.data);
-        if then.is_none() || then != meta(&now) {
+    } else if let Some(note) = NotePath::page_path(path) {
+        let (Some(previous), Ok(then), Ok(current)) = (
+            NotePath::page_path(&old), std::str::from_utf8(&bytes.data), std::str::from_utf8(&now)
+        ) else { return Ok(Restoration::InspectCopy) };
+        if then.contains('\0') || current.contains('\0') || previous.is_plain_text() != note.is_plain_text() {
             return Ok(Restoration::InspectCopy);
         }
-        write_atomic(&target, &bytes.data)?;
+        let a = Note::parse(&previous, then);
+        let b = Note::parse(&note, current);
+        let compatible = match (a.bookmark(), b.bookmark()) {
+            (Some(_), Some(_)) => true,
+            (None, None) => (!crate::note::bookmark::marked(then) && !crate::note::bookmark::marked(current) || note.is_plain_text()) && a.meta() == b.meta(),
+            (Some(_), None) | (None, Some(_)) => false,
+        };
+        if !compatible || !same_page(root, &repo, wanted, &old, path)? {
+            return Ok(Restoration::InspectCopy);
+        }
+        write_checked(&target, Some(current), then)?;
     } else {
         let Some(text) = under_current_id(&bytes.data, &old, path) else { return Ok(Restoration::InspectCopy) };
         let current = std::str::from_utf8(&now).map_err(vcs)?;
@@ -142,4 +151,36 @@ pub fn restore_document(root: &Path, commit: &str, path: &str) -> Result<Restora
         write_atomic(&target, text.as_bytes())?;
     }
     Ok(Restoration::Restored)
+}
+
+/// A page can acquire its first ID when an attachment is added. Follow
+/// the history trail before that point, but never cross a different ID
+/// or restore reference bytes as an editable page.
+fn same_page(root: &Path, repo: &gix::Repository, revision: gix::ObjectId, old: &str, path: &str) -> Result<bool> {
+    let (Some(previous), Some(current)) = (ItemPath::parse(old), ItemPath::parse(path)) else { return Ok(false) };
+    let index = Index::read(root)?;
+    if index.check().is_err() {
+        return Ok(false);
+    }
+    let id = index.find(&current);
+    if id.and_then(|id| index.record(id)).is_some_and(|record| record.storage.is_some()) {
+        return Ok(false);
+    }
+    let mut found = false;
+    for (file, (_, blob)) in super::files_of(repo, revision)? {
+        if !file.starts_with("item-links/") || !file.ends_with(".toml") {
+            continue;
+        }
+        let data = repo.find_blob(blob).map_err(vcs)?;
+        let Some((old_id, record)) = std::str::from_utf8(&data.data).ok()
+            .and_then(|text| crate::items::records::parse(Path::new(&file), text.to_owned()).ok())
+        else { return Ok(false) };
+        if record.path == previous {
+            if found || Some(old_id) != id || record.storage.is_some() {
+                return Ok(false);
+            }
+            found = true;
+        }
+    }
+    Ok(true)
 }

@@ -87,11 +87,11 @@ fn last_success_and_later_failure_survive_reopening_and_stay_local(cx: &mut Test
     let archive = dir.path().join("first.longhand.zip");
     #[cfg(unix)]
     std::os::unix::fs::symlink(dir.path(), project.root().join("research/link")).unwrap();
-    ws.update(cx, |ws, cx| ws.archive_to(archive.clone(), true, cx));
+    ws.update(cx, |ws, cx| ws.archive_to(archive.clone(), true, false, cx));
     cx.run_until_parked();
     assert!(archive.exists());
     let dest = archive.join("blocked.longhand.zip");
-    ws.update(cx, |ws, cx| ws.archive_to(dest.clone(), false, cx));
+    ws.update(cx, |ws, cx| ws.archive_to(dest.clone(), false, false, cx));
     cx.run_until_parked();
     let records = Backups::load(store.backup_path()).records();
     assert!(records.local.success.unwrap().detail.contains(SCENE));

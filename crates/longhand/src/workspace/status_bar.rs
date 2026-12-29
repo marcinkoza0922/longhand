@@ -214,6 +214,11 @@ impl Workspace {
             .child(Self::render_word_counts(counts, cx))
             .children(self.render_session_status(cx))
             .children(reminder_badge)
+            .children(self.file_import.as_ref().map(|cancel| {
+                let cancel = cancel.clone();
+                Button::new("cancel-file-import").ghost().xsmall().label("Cancel import")
+                    .on_click(move |_, _, _| cancel.store(true, std::sync::atomic::Ordering::Release))
+            }))
             .child(div().flex_1())
             .children(self.notice.clone().map(|n| {
                 h_flex()
@@ -286,6 +291,10 @@ impl Workspace {
             .children(self.render_diagnostic_count(cx))
             .children(commit.filter(|_| !undo || !matches!(self.commit_state, CommitState::Done(_)))
                 .map(|(label, color)| div().max_w(px(320.)).truncate().text_color(color).child(label)))
+            .when(matches!(self.commit_state, CommitState::Failed(_)), |bar| {
+                bar.child(Button::new("retry-history").ghost().xsmall().label("Retry commit")
+                    .on_click(cx.listener(|ws, _, _, cx| ws.commit(None,cx))))
+            })
             .children(self.render_push_status(cx))
             .children(self.render_zoom(cx))
             .children(self.agent_button(window, cx))

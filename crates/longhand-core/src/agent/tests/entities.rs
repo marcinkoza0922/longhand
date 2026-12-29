@@ -340,3 +340,17 @@ fn subtypes_inherit_parent_fields_for_agents() {
         .unwrap();
     assert_eq!(project.entity(&slug("crew")).unwrap().meta().field("members"), Some(json!(["reyes"])));
 }
+
+#[test]
+fn automatic_agent_ids_skip_missing_related_entries() {
+    let (_dir, mut p) = project();
+    let entry = p.create_entity(&slug("character"), "Mara").unwrap();
+    let page = p.create_note(None, "Map", None).unwrap();
+    let path = crate::items::ItemPath::from_note(&page).unwrap();
+    p.relate(crate::related::Kind::Entry, entry.clone(), &path, None).unwrap();
+    p.delete_entity(&entry).unwrap();
+    let new = input("character", None, Some("Mara"), json!({}));
+    p.agent_upsert_entity(&claude(), new).unwrap();
+    assert!(p.entity(&entry).is_none());
+    assert!(p.entity(&slug("mara-2")).is_some());
+}

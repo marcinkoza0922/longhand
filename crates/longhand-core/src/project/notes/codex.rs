@@ -5,10 +5,10 @@
 use super::no_note;
 use crate::entity::{EntityFile, FieldKind};
 use crate::filename::safe_name;
-use crate::fsutil::write_atomic;
 use crate::note::{Note, NoteMeta, NotePath};
 use crate::project::entities::retarget_value;
-use crate::project::{StoryTarget, no_entity, no_type, remove_file_if_exists};
+use crate::project::{StoryTarget, no_entity, no_type};
+use crate::related::{Kind as RelatedKind, Relations};
 use crate::{Error, Project, Result, Slug};
 
 /// What refers to an entity.
@@ -30,6 +30,11 @@ impl Project {
     /// take the note away. It has the id it had in the Codex before, if
     /// that is free.
     pub fn note_to_codex(&mut self, path: &NotePath, kind: &Slug) -> Result<Slug> {
+        let records = crate::items::records::Index::read(self.root())?;
+        if crate::items::ItemPath::from_note(path).and_then(|item| records.find(&item))
+            .and_then(|id| records.record(id)).is_some_and(|record| !record.attachments.is_empty()) {
+            return Err(Error::Invalid("Remove the attachments from this page before moving it to the Codex. The files will stay in the project.".into()));
+        }
         let note = self.note(path).ok_or_else(|| no_note(path))?;
         let plural = self.entity_type(kind).ok_or_else(|| no_type(kind))?.plural.clone();
         self.check_note_on_disk(path)?;
@@ -40,15 +45,15 @@ impl Project {
         };
         let meta = note.meta().ok_or_else(|| no_note(path))?.clone();
         let before = meta.codex_id.as_deref().and_then(|id| Slug::new(id).ok());
+        let related = Relations::read(self.root())?;
+        let restored = before.clone();
         let base = before.or_else(|| Slug::from_title(path.name()));
         let base = base.unwrap_or_else(|| Slug::new("entity").expect("valid"));
-        let id = Slug::unique(base, |id| self.entity_id_taken(id));
+        let id = Slug::unique(base, |id| self.entity_id_taken(id) || (Some(id) != restored.as_ref() && related.reserved(RelatedKind::Entry, id)));
         let entity = EntityFile::new(meta.into_entity(id.clone(), kind.clone(), path.name()), note.prose())?;
-        write_atomic(&self.sheet_path(&plural, &id), entity.to_text().as_bytes())?;
+        crate::items::records::recovery::convert(self.root(), &self.note_file(path), &self.sheet_path(&plural, &id), &entity.to_text())?;
         self.entities.insert(id.clone(), entity);
         self.rebuild_mentions();
-        // Last, so that a failure leaves one too many, never none.
-        remove_file_if_exists(&self.note_file(path))?;
         self.notes.notes.remove(path);
         Ok(id)
     }
@@ -67,8 +72,9 @@ impl Project {
         if Note::parse(&path, &note.to_text()).meta() != note.meta() {
             return Err(Error::Invalid(format!("the fields of {id} can't be kept in a note")));
         }
-        self.write_note(&path, note)?;
-        remove_file_if_exists(&sheet)?;
+        self.check_reservation(&path)?;
+        crate::items::records::recovery::convert(self.root(), &sheet, &self.note_file(&path), &note.to_text())?;
+        self.notes.notes.insert(path.clone(), note);
         self.entities.remove(id);
         self.rebuild_mentions();
         Ok(path)
@@ -77,7 +83,7 @@ impl Project {
     /// The notes with the fields of type `kind`.
     pub(in crate::project) fn notes_of_template(&self, kind: &Slug) -> Vec<NotePath> {
         let uses = |note: &Note| note.meta().is_some_and(|meta| meta.template == kind.as_str());
-        self.notes().filter(|(_, note)| uses(note)).map(|(path, _)| path.clone()).collect()
+        self.pages().filter(|(_, note)| uses(note)).map(|(path, _)| path.clone()).collect()
     }
 
     /// The notes with a reference to an entity in their fields. They don't
@@ -91,7 +97,7 @@ impl Project {
                     || meta.changes.iter().any(|c| c.field == f.key && crate::entity::changes::value_mentions_id(&c.value, id))
             })
         };
-        self.notes().filter(|(_, note)| names(note)).map(|(path, _)| path.clone()).collect()
+        self.pages().filter(|(_, note)| names(note)).map(|(path, _)| path.clone()).collect()
     }
 
     pub(in crate::project) fn check_notes_on_disk(&self, paths: &[NotePath]) -> Result<()> {

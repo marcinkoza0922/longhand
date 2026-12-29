@@ -1,5 +1,4 @@
 //! Opening and editing side by side.
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -11,6 +10,7 @@ use crate::binder::{BinderRef, ManuscriptView, StoryView};
 use crate::ui_state::UiStateStore;
 use crate::workspace::{SaveState, Workspace};
 mod navigation_tests;
+mod related;
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()

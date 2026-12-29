@@ -10,7 +10,9 @@ use crate::{Error, Project, Result};
 impl Project {
     pub fn flat_notes(&self, folder: &NotePath) -> Option<Vec<NotePath>> {
         let (folders, notes) = self.notes_in(Some(folder));
-        if !folders.is_empty() || notes.is_empty() {
+        if !folders.is_empty() || notes.is_empty() || self.reference_files().any(|name| {
+            NotePath::page_path(name).is_some_and(|path| path.is_in(folder))
+        }) {
             return None;
         }
         let dir = self.note_file(folder);
@@ -33,11 +35,17 @@ impl Project {
         }
         let mut texts = Vec::new();
         for path in paths {
+            if !self.attachments(path)?.is_empty() {
+                return Err(Error::Invalid("Remove attachments before combining pages.".into()));
+            }
             if self.note_file(path).is_symlink() {
                 return Err(Error::ChangedOnDisk(self.note_file(path)));
             }
             self.check_note_on_disk(path)?;
             let note = self.note(path).ok_or_else(|| no_note(path))?;
+            if note.bookmark().is_some() || crate::note::bookmark::marked(note.prose()) {
+                return Err(Error::Invalid("Web pages must stay separate to preserve their sources.".into()));
+            }
             texts.push(note.to_text());
         }
         if prepend {
@@ -45,7 +53,8 @@ impl Project {
         }
         let text = texts.join("\n\n");
         let target = if let Some(folder) = folder {
-            let path = self.create_note(folder.parent().as_ref(), folder.file_name(), None)?;
+            let research = folder.section() == crate::items::Section::Research;
+            let path = self.create_page(folder.parent().as_ref(), folder.file_name(), None, research, None)?;
             self.save_note(&path, None, &text)?;
             path
         } else {
@@ -68,13 +77,34 @@ impl Project {
     pub fn group_notes(&mut self, target: &NotePath, other: &NotePath) -> Result<NotePath> {
         self.check_note_on_disk(target)?;
         self.check_note_on_disk(other)?;
-        let folder = self.create_note_folder(target.parent().as_ref(), target.name())?;
-        let moved = self.move_note(target, Some(&folder))?;
-        if let Err(error) = self.move_note(other, Some(&folder)) {
-            self.move_to(&moved, target.clone())?;
-            self.delete_note(&folder)?;
+        if target == other {
+            return Err(Error::Invalid("Choose two different pages.".into()));
+        }
+        let parent = target.parent();
+        let folder = if target.section() == crate::items::Section::Research {
+            self.create_research_folder(parent.as_ref(), target.name())?
+        } else {
+            self.create_note_folder(parent.as_ref(), target.name())?
+        };
+        let first = NotePath::join(Some(&folder), target.file_name());
+        let second = if target.file_name().to_lowercase() == other.file_name().to_lowercase() {
+            NotePath::join(Some(&folder), &format!("{} 2{}", other.name(), other.extension()))
+        } else {
+            NotePath::join(Some(&folder), other.file_name())
+        };
+        let grouped = self.check_note_move(target, &first)
+            .and_then(|()| self.check_note_move(other, &second))
+            .and_then(|()| crate::items::records::moves::group(self.root(), (target, &first), (other, &second)));
+        if let Err(error) = grouped {
+            // Only remove the new folder if it is still empty.
+            if fs::remove_dir(self.note_file(&folder)).is_ok() {
+                self.notes.folders.remove(&folder);
+                self.refresh_research();
+            }
             return Err(error);
         }
+        self.apply_note_move(target, first)?;
+        self.apply_note_move(other, second)?;
         Ok(folder)
     }
 }

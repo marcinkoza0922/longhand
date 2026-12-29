@@ -1,5 +1,36 @@
 //! Issues selection across navigation and split panes.
 use super::{ReviewKey,TestAppContext,setup,run,slug,reveal,selected};
+#[gpui::test]
+fn issues_dividers_follow_pointer_displacement(cx: &mut TestAppContext) {
+    use super::redraw;
+    use gpui::{Modifiers, MouseButton, point, px, size};
+
+    let (_dir, _root, _workspace, cx) = setup(cx);
+    run(cx, "ctrl-alt-i");
+    run(cx, "ctrl-shift-r");
+    for (width, dividers) in [
+        (1440., &["list-divider"][..]),
+        (2200., &["list-divider", "source-divider"][..]),
+    ] {
+        cx.simulate_resize(size(px(width), px(800.)));
+        redraw(cx);
+        for &selector in dividers {
+            let start = cx.debug_bounds(selector).unwrap().center() - point(px(1.), px(0.));
+            cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+            // Cross the drag threshold before checking the divider's position.
+            cx.simulate_mouse_move(start + point(px(8.), px(0.)), MouseButton::Left, Modifiers::none());
+            redraw(cx);
+            for offset in [32., -16.] {
+                let position = start + point(px(offset), px(0.));
+                cx.simulate_mouse_move(position, MouseButton::Left, Modifiers::none());
+                redraw(cx);
+                let center = cx.debug_bounds(selector).unwrap().center();
+                assert!((center.x - position.x - px(1.)).abs() < px(1.));
+            }
+            cx.simulate_mouse_up(start, MouseButton::Left, Modifiers::none());
+        }
+    }
+}
 
 #[gpui::test]
 fn preview_tracks_unsaved_prose_without_moving_the_editor(cx: &mut TestAppContext) {

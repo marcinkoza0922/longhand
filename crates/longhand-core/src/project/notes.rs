@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use super::{Problem, check_file_unchanged, no_type};
 use crate::filename::{check_name, natural_cmp};
-use crate::fsutil::{read_to_string, write_atomic};
+use crate::fsutil::write_atomic;
 use crate::note::{NOTES_DIR, Note, NoteMeta, NotePath};
 use crate::{Error, Project, Result, Slug};
 
@@ -23,6 +23,7 @@ pub use codex::EntityUses;
 /// What is in `notes/`, as last read or written.
 #[derive(Debug, Default)]
 pub(super) struct NoteStore {
+    pub(super) files: BTreeMap<String, crate::research::Entry>,
     pub(super) notes: BTreeMap<NotePath, Note>,
     pub(super) folders: BTreeSet<NotePath>,
 }
@@ -30,6 +31,7 @@ pub(super) struct NoteStore {
 /// The notes and folders on disk.
 #[derive(Debug, Default)]
 pub(super) struct Listing {
+    pub(super) files: BTreeMap<String, crate::research::Entry>,
     pub(super) notes: BTreeSet<NotePath>,
     pub(super) folders: BTreeSet<NotePath>,
 }
@@ -37,6 +39,23 @@ pub(super) struct Listing {
 impl Project {
     /// Every note, by path.
     pub fn notes(&self) -> impl Iterator<Item = (&NotePath, &Note)> {
+        self.pages().filter(|(path, _)| path.section() == crate::items::Section::Notes)
+    }
+
+    pub fn reference_files(&self) -> impl Iterator<Item = &String> {
+        self.notes.files.keys().chain(self.research.iter().filter_map(|(path, entry)| {
+            if matches!(entry, crate::research::Entry::File { .. })
+                && !NotePath::page_path(path).is_some_and(|p| self.note(&p).is_some()) {
+                Some(path)
+            } else { None }
+        }))
+    }
+
+    pub fn note_files(&self) -> &BTreeMap<String, crate::research::Entry> {
+        &self.notes.files
+    }
+
+    pub fn pages(&self) -> impl Iterator<Item = (&NotePath, &Note)> {
         self.notes.notes.iter()
     }
 
@@ -45,8 +64,12 @@ impl Project {
     }
 
     /// Every folder in Notes, at any depth, in order ([`natural_cmp`]).
+    pub fn page_folders(&self) -> impl Iterator<Item = &NotePath> {
+        self.notes.folders.iter()
+    }
+
     pub fn note_folders(&self) -> Vec<&NotePath> {
-        let mut folders: Vec<_> = self.notes.folders.iter().collect();
+        let mut folders: Vec<_> = self.notes.folders.iter().filter(|path| path.section() == crate::items::Section::Notes).collect();
         folders.sort_by(|a, b| by_parts(a, b));
         folders
     }
@@ -58,7 +81,8 @@ impl Project {
     /// The folders, then the notes, right in `folder` (or at the top of
     /// Notes), each in order.
     pub fn notes_in(&self, folder: Option<&NotePath>) -> (Vec<&NotePath>, Vec<&NotePath>) {
-        let here = |path: &&NotePath| path.parent().as_ref() == folder;
+        let section = folder.map_or(crate::items::Section::Notes, NotePath::section);
+        let here = |path: &&NotePath| path.section() == section && path.parent().as_ref() == folder;
         let mut folders: Vec<_> = self.notes.folders.iter().filter(here).collect();
         let mut notes: Vec<_> = self.notes.notes.keys().filter(here).collect();
         folders.sort_by(|a, b| natural_cmp(a.file_name(), b.file_name()));
@@ -73,42 +97,106 @@ impl Project {
 
     /// Make an empty note called `name` in `folder`, with the fields of
     /// `template` if there is one. A name that's taken gets a number.
-    pub fn create_note(&mut self, folder: Option<&NotePath>, name: &str, template: Option<&Slug>) -> Result<NotePath> {
+    pub fn create_note(
+        &mut self,
+        folder: Option<&NotePath>,
+        name: &str,
+        template: Option<&Slug>,
+    ) -> Result<NotePath> {
+        self.create_page(folder, name, template, false, None)
+    }
+
+    pub fn create_bookmark(
+        &mut self, folder: Option<&NotePath>, name: &str, research: bool, source: crate::note::bookmark::Bookmark,
+    ) -> Result<NotePath> {
+        self.create_page(folder, name, None, research, Some(source))
+    }
+
+    fn create_page(
+        &mut self, folder: Option<&NotePath>, name: &str, template: Option<&Slug>, research: bool, source: Option<crate::note::bookmark::Bookmark>,
+    ) -> Result<NotePath> {
         self.check_folder(folder)?;
         if let Some(kind) = template.filter(|kind| self.entity_type(kind).is_none()) {
             return Err(no_type(kind));
         }
+        let note = match source {
+            Some(data) => Note::web(data, "")?,
+            None => Note::new(template)?,
+        };
+        if research || folder.is_some_and(|folder| folder.section() == crate::items::Section::Research) {
+            return self.write_research_page(folder, name, note);
+        }
         let path = self.free_note_path(folder, check_name(name)?, ".md", None);
-        self.write_note(&path, Note::new(template)?)?;
+        self.check_reservation(&path)?;
+        self.write_note(&path, note)?;
         Ok(path)
     }
 
     /// Make a folder called `name` in `folder`.
-    pub fn create_note_folder(&mut self, folder: Option<&NotePath>, name: &str) -> Result<NotePath> {
+    pub fn create_note_folder(
+        &mut self,
+        folder: Option<&NotePath>,
+        name: &str,
+    ) -> Result<NotePath> {
         self.check_folder(folder)?;
+        if folder.is_some_and(|folder| folder.section() == crate::items::Section::Research) {
+            return self.create_research_folder(folder, name);
+        }
+        let parent = folder.map_or_else(|| NOTES_DIR.to_owned(), NotePath::to_project);
+        if folder.is_none() {
+            let root = self.root.join(NOTES_DIR);
+            fs::create_dir_all(&root).map_err(|e| Error::io(&root, e))?;
+        }
+        crate::fsutil::checked_path(&self.root, &parent)?;
         let path = self.free_note_path(folder, check_name(name)?, "", None);
+        self.check_reservation(&path)?;
         let dir = self.note_file(&path);
-        fs::create_dir_all(&dir).map_err(|e| Error::io(&dir, e))?;
+        fs::create_dir(&dir).map_err(|e| Error::io(&dir, e))?;
         self.notes.folders.insert(path.clone());
         Ok(path)
+    }
+
+    /// Replace only the source after the caller checkpoints the old page.
+    pub fn update_bookmark(&mut self, path: &NotePath, data: crate::note::bookmark::Bookmark) -> Result<()> {
+        let note = self.note(path).filter(|note| note.bookmark().is_some()).ok_or_else(|| no_note(path))?;
+        if let Some(original) = note.bookmark() {
+            original.check_retarget(&data)?;
+        }
+        let updated = Note::web(data, note.prose())?;
+        let file = crate::fsutil::checked_path(&self.root, &path.to_project())?;
+        crate::fsutil::write_checked(&file, Some(&note.to_text()), &updated.to_text())?;
+        self.notes.notes.insert(path.clone(), updated);
+        Ok(())
     }
 
     /// Write a note's fields and the prose under them, or, for one without
     /// fields, `prose` as the whole file; a no-op if nothing changed. Fails with [`Error::ChangedOnDisk`] if the file changed on
     /// disk since it was read or written; nothing is written then.
-    pub fn save_note(&mut self, path: &NotePath, meta: Option<&NoteMeta>, prose: &str) -> Result<()> {
+    pub fn save_note(
+        &mut self,
+        path: &NotePath,
+        meta: Option<&NoteMeta>,
+        prose: &str,
+    ) -> Result<()> {
         let note = self.note(path).ok_or_else(|| no_note(path))?;
         if note.prose() == prose && note.meta() == meta {
             return Ok(());
         }
-        self.check_note_on_disk(path)?;
-        self.overwrite_note(path, meta, prose)
+        self.write_note(path, note.edited(meta, prose)?)
     }
 
     /// Like [`Self::save_note`], but writes even if the file changed on disk.
-    pub fn overwrite_note(&mut self, path: &NotePath, meta: Option<&NoteMeta>, prose: &str) -> Result<()> {
-        let note = self.note(path).ok_or_else(|| no_note(path))?;
-        self.write_note(path, note.edited(meta, prose)?)
+    pub fn overwrite_note(
+        &mut self,
+        path: &NotePath,
+        meta: Option<&NoteMeta>,
+        prose: &str,
+    ) -> Result<()> {
+        let note = self.note(path).ok_or_else(|| no_note(path))?.edited(meta, prose)?;
+        let target = crate::fsutil::optional_path(&self.root, &path.to_project())?;
+        write_atomic(&target, note.to_text().as_bytes())?;
+        self.notes.notes.insert(path.clone(), note);
+        Ok(())
     }
 
     /// Look at a note's text anew, before it is opened: in one open as text
@@ -121,8 +209,10 @@ impl Project {
 
     /// Read a note from disk again, replacing what's in memory.
     pub fn reload_note(&mut self, path: &NotePath) -> Result<()> {
-        let text = read_to_string(&self.note_file(path))?;
-        self.notes.notes.insert(path.clone(), Note::parse(path, &text));
+        let text = read_page(&self.root, path)?;
+        self.notes
+            .notes
+            .insert(path.clone(), Note::parse(path, &text));
         Ok(())
     }
 
@@ -130,7 +220,9 @@ impl Project {
     /// the fields hold stays in the file.
     pub fn set_note_template(&mut self, path: &NotePath, kind: Option<&Slug>) -> Result<()> {
         if path.is_plain_text() {
-            return Err(Error::Invalid("only a Markdown (.md) note can have fields".into()));
+            return Err(Error::Invalid(
+                "only a Markdown (.md) note can have fields".into(),
+            ));
         }
         if let Some(kind) = kind.filter(|kind| self.entity_type(kind).is_none()) {
             return Err(no_type(kind));
@@ -144,24 +236,28 @@ impl Project {
         self.write_note(path, changed)
     }
 
-    /// Write a note's file, and keep it.
+    /// Recheck the previous contents after syncing the temporary file.
     fn write_note(&mut self, path: &NotePath, note: Note) -> Result<()> {
-        let file = self.note_file(path);
-        // Through a link to what it names, instead of replacing the link.
-        let target = if file.is_symlink() { file.canonicalize().map_err(|e| Error::io(&file, e))? } else { file };
-        write_atomic(&target, note.to_text().as_bytes())?;
+        let target = crate::fsutil::optional_path(&self.root, &path.to_project())?;
+        let before = self.note(path).map(Note::to_text);
+        crate::fsutil::write_checked(&target, before.as_deref(), &note.to_text())?;
         self.notes.notes.insert(path.clone(), note);
         Ok(())
     }
 
-    fn check_note_on_disk(&self, path: &NotePath) -> Result<()> {
+    pub(crate) fn check_note_on_disk(&self, path: &NotePath) -> Result<()> {
         let note = self.note(path).ok_or_else(|| no_note(path))?;
-        check_file_unchanged(&self.note_file(path), &note.to_text())
+        check_file_unchanged(
+            &crate::fsutil::checked_path(&self.root, &path.to_project())?,
+            &note.to_text(),
+        )
     }
 
     fn check_folder(&self, folder: Option<&NotePath>) -> Result<()> {
         match folder.filter(|folder| !self.has_note_folder(folder)) {
-            Some(folder) => Err(Error::Invalid(format!("there is no folder {folder} in Notes"))),
+            Some(folder) => Err(Error::Invalid(format!(
+                "there is no folder {folder} in Notes"
+            ))),
             None => Ok(()),
         }
     }
@@ -170,8 +266,17 @@ impl Project {
     /// that is taken by anything there, whatever its case: some file
     /// systems don't tell names apart by it. `itself` is the name of the
     /// file that is being renamed, which takes none.
-    fn free_note_path(&self, folder: Option<&NotePath>, stem: &str, extension: &str, itself: Option<&str>) -> NotePath {
-        let dir = folder.map_or_else(|| self.root.join(NOTES_DIR), |folder| self.note_file(folder));
+    fn free_note_path(
+        &self,
+        folder: Option<&NotePath>,
+        stem: &str,
+        extension: &str,
+        itself: Option<&str>,
+    ) -> NotePath {
+        let dir = folder.map_or_else(
+            || self.root.join(NOTES_DIR),
+            |folder| self.note_file(folder),
+        );
         let taken: BTreeSet<String> = (fs::read_dir(dir).into_iter().flatten().flatten())
             .map(|entry| entry.file_name())
             .filter(|name| Some(name.as_os_str()) != itself.map(OsStr::new))
@@ -184,19 +289,83 @@ impl Project {
         NotePath::join(folder, &name)
     }
 
+    fn check_reservation(&self, path: &NotePath) -> Result<()> {
+        let index = crate::items::records::Index::read(&self.root)?;
+        index.check()?;
+        if index.iter().any(|(_, record)| !record.missing && record.path.note_path().is_some_and(|item| item == *path || item.is_in(path))) {
+            return Err(Error::Invalid(format!("{} is already reserved", path.to_project())));
+        }
+        Ok(())
+    }
+
+    pub fn create_research_folder(&mut self, folder: Option<&NotePath>, name: &str) -> Result<NotePath> {
+        self.check_folder(folder)?;
+        let parent = folder.map_or_else(|| "research".to_owned(), NotePath::to_project);
+        let path = NotePath::page_path(&format!("{parent}/{}", check_name(name)?)).ok_or_else(|| Error::Invalid("Invalid folder".into()))?;
+        self.check_reservation(&path)?;
+        let root = self.root.join("research");
+        fs::create_dir_all(&root).map_err(|e| Error::io(&root,e))?;
+        let dir = crate::fsutil::checked_path(&self.root, &parent)?.join(path.file_name());
+        fs::create_dir(&dir).map_err(|e| Error::io(&dir,e))?;
+        self.notes.folders.insert(path.clone());
+        self.refresh_research();
+        Ok(path)
+    }
+
+    pub fn create_research_page(&mut self, folder: Option<&NotePath>, name: &str, template: Option<&Slug>) -> Result<NotePath> {
+        self.create_page(folder, name, template, true, None)
+    }
+
+    fn write_research_page(&mut self, folder: Option<&NotePath>, name: &str, note: Note) -> Result<NotePath> {
+        let parent = folder.map_or_else(|| "research".to_owned(), NotePath::to_project);
+        let path = NotePath::page_path(&format!("{parent}/{}.md", check_name(name)?))
+            .ok_or_else(|| Error::Invalid("Invalid page name".into()))?;
+        self.check_reservation(&path)?;
+        let file = self.note_file(&path);
+        if let Some(folder) = folder {
+            crate::fsutil::checked_path(&self.root, &folder.to_project())?;
+        } else {
+            fs::create_dir_all(self.root.join("research")).map_err(|e| Error::io(&file, e))?;
+            crate::fsutil::checked_path(&self.root, "research")?;
+        }
+        crate::fsutil::write_checked(&file, None, &note.to_text())?;
+        self.notes.notes.insert(path.clone(), note);
+        self.refresh_research();
+        Ok(path)
+    }
+
     /// Read every note. What can't be read is reported, and isn't shown.
     pub(crate) fn load_notes(&mut self, problems: &mut Vec<Problem>) {
-        let Listing { notes, folders } = list(&self.root);
+        let Listing { notes, folders, files } = match list(&self.root) {
+            Ok(listing) => listing,
+            Err(error) => {
+                problems.push(Problem {
+                    path: self.root.join(NOTES_DIR),
+                    message: error.to_string(),
+                });
+                return;
+            }
+        };
         self.notes.folders = folders;
+        self.notes.files = files;
+        if let Ok(index) = crate::items::records::Index::read(&self.root) {
+            for message in index.problems {
+                problems.push(Problem { path: self.root.join("item-links"), message });
+            }
+        }
         let loaded = super::map_batch(notes.into_iter().collect(), |path| {
             let file = self.note_file(&path);
-            read_to_string(&file)
+            read_page(&self.root, &path)
                 .map(|text| (Note::parse(&path, &text), path))
-                .map_err(|e| Problem { path: file, message: e.to_string() })
+                .map_err(|e| Problem {
+                    path: file,
+                    message: e.to_string(),
+                })
         });
         for result in loaded {
             match result {
                 Ok((note, path)) => {
+                    self.notes.files.remove(&path.to_project());
                     self.notes.notes.insert(path, note);
                 }
                 Err(problem) => problems.push(problem),
@@ -225,53 +394,50 @@ fn by_parts(a: &NotePath, b: &NotePath) -> std::cmp::Ordering {
     }
 }
 
-/// What is in `notes/`: folders, and `.md` and `.txt` files. Hidden ones
-/// are skipped, and so are links out of the project and links that lead
-/// back to a folder they are in.
-pub(super) fn list(root: &Path) -> Listing {
-    let mut out = Listing::default();
-    let dir = root.join(NOTES_DIR);
-    if let (Ok(root), Ok(real)) = (root.canonicalize(), dir.canonicalize())
-        && real.starts_with(&root)
-    {
-        list_in(&root, &dir, None, &mut vec![real], &mut out);
-    }
-    out
+pub(super) fn read_page(root: &Path, path: &NotePath) -> Result<String> {
+    crate::items::ItemPath::from_note(path)
+        .ok_or_else(|| no_note(path))?
+        .read_page(root)
 }
 
-/// `within`: the folder listed and those it is in, without links.
-fn list_in(root: &Path, dir: &Path, folder: Option<&NotePath>, within: &mut Vec<PathBuf>, out: &mut Listing) {
-    let Ok(entries) = fs::read_dir(dir) else { return };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let Some(path) = name.to_str().filter(|name| !name.starts_with('.')).map(|name| NotePath::join(folder, name))
-        else {
-            continue;
-        };
-        let file = entry.path();
-        let Ok(kind) = entry.file_type() else { continue };
-        // Only links and directories need a resolved path for containment
-        // and cycle checks. This walk also runs on each folder refresh.
-        if kind.is_file() {
-            if path.is_note() {
-                out.notes.insert(path);
-            }
-            continue;
+pub(super) fn list(root: &Path) -> Result<Listing> {
+    let mut out = Listing::default();
+    let records = crate::items::records::Index::read(root)?;
+    for (_, record) in records.iter() {
+        if record.missing || record.storage.is_none() { continue; }
+        let Some(path) = record.path.note_path() else { continue };
+        let mut parent = path.parent();
+        while let Some(folder) = parent {
+            parent = folder.parent();
+            out.folders.insert(folder);
         }
-        let Some(real) = file.canonicalize().ok().filter(|real| !kind.is_symlink() || real.starts_with(root)) else {
-            continue;
-        };
-        if real.is_dir() {
-            if !within.contains(&real) {
-                within.push(real);
-                list_in(root, &file, Some(&path), within, out);
-                within.pop();
-                out.folders.insert(path);
-            }
-        } else if real.is_file() && path.is_note() {
-            out.notes.insert(path);
+        if path.section() == crate::items::Section::Notes {
+            out.files.insert(path.to_project(), crate::research::Entry::File { bytes: 0, modified: None });
         }
     }
+    for section in [crate::items::Section::Notes, crate::items::Section::Research] {
+    for (item, entry) in crate::items::discover(root, section)? {
+        if section == crate::items::Section::Notes && matches!(entry, crate::research::Entry::File { .. }) {
+            out.files.insert(item.project_path(), entry.clone());
+        }
+        if records.find(&item).and_then(|id| records.record(id)).is_some_and(|record| record.storage.is_some()) {
+            continue;
+        }
+        let Some(path) = item.note_path() else {
+            continue;
+        };
+        match entry {
+            crate::research::Entry::Folder => {
+                out.folders.insert(path);
+            }
+            crate::research::Entry::File { .. } if path.is_note() => {
+                out.notes.insert(path);
+            }
+            crate::research::Entry::File { .. } => {}
+        }
+    }
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

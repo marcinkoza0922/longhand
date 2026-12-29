@@ -18,8 +18,9 @@ each be shown or hidden:
 
 {workspace::FocusEditor} returns to the editor.
 
-Each panel also has a button that hides it: at the right of the novel's
-title in the binder, of the inspector's heading, and of the bottom panel's
+To hide the binder or inspector, click the button at the top of the panel
+nearest the editor. It's on the right in the binder and on the left in the
+inspector. To hide the bottom panel, click the button to the right of its
 tabs. Where the binder or the inspector was, a narrow strip stays at the
 edge of the window; click anywhere on it to bring the panel back. For the
 bottom panel, click **Panel** in the status bar (or use its key) to show or

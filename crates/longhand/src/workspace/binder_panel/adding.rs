@@ -16,7 +16,7 @@ use gpui_kit::component::{IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::super::notes::{NewNote, NewNoteFolder, NewNoteFromTemplate};
+use super::super::notes::{NewPage, NewNoteFolder, NewNoteFromTemplate};
 use super::super::{NewCalendar, NewDocument, NewEntity, NewManuscriptFolder, NewTopLevelFolder, Workspace};
 use crate::binder::{self, BinderRef};
 
@@ -52,7 +52,9 @@ pub(super) fn in_entity_type(name: &str) -> Vec<Addition> {
 
 pub(super) fn in_notes() -> Vec<Addition> {
     vec![
-        addition("New note…", NewNote),
+        addition("New page…", NewPage),
+        addition("Add web page…", super::super::notes::AddWebPage),
+        addition("Add files…", super::super::research::AddFiles),
         addition("New note from template…", NewNoteFromTemplate),
         addition("New folder…", NewNoteFolder),
     ]
@@ -71,7 +73,7 @@ fn in_row(
         return in_entity_type(name);
     }
     if *row == binder::RESEARCH.id() || matches!(BinderRef::parse(row), Some(BinderRef::ResearchFolder(_))) {
-        return vec![addition("Add research…", super::super::research::AddResearch)];
+        return in_notes();
     }
     let groups: [GroupAdditions; 3] = [
         (binder::CODEX, in_codex),

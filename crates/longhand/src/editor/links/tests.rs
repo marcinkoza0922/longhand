@@ -337,3 +337,32 @@ fn adjacent_links_to_the_same_entry_consolidate_for_hover_and_underline(cx: &mut
         assert!(matches!(e.target_at(2), Some(Target::Entity { range, ref mentions, .. }) if range == (0..16) && mentions.len() == 2));
     });
 }
+
+#[gpui::test]
+fn web_menu_selects_the_definition_only_on_pages(cx: &mut TestAppContext) {
+    use super::super::web::WebAction;
+    let text = "[Map][source]\n\n[source]: https://Example.org";
+    let (editor, cx) = editor(cx, text);
+    set_cursor(&editor, cx, 2);
+    editor.update_in(cx, |e, window, cx| {
+        assert!(e.web_at(2).is_none());
+        e.enable_web_links(cx);
+        assert!(e.context_menu_groups(cx).iter().flatten().any(|(label, _)| label == "Copy link address"));
+        e.on_web_action(&WebAction::Copy, window, cx);
+        assert_eq!(cx.read_from_clipboard().and_then(|item| item.text()).as_deref(), Some("https://Example.org"));
+        e.on_web_action(&WebAction::Edit, window, cx);
+        assert_eq!(&text[e.state.read(cx).selected_range()], "https://Example.org");
+    });
+}
+
+#[gpui::test]
+fn web_pointer_targets_the_label(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, "See [Map](https://example.org)");
+    editor.update(cx, |e, cx| e.enable_web_links(cx));
+    let label = bounds_of(&editor, cx, 5..8).center();
+    let prose = bounds_of(&editor, cx, 0..3).center();
+    editor.read_with(cx, |e, cx| {
+        assert_eq!(e.web_hit(label, cx), Some("https://example.org"));
+        assert_eq!(e.web_hit(prose, cx), None);
+    });
+}

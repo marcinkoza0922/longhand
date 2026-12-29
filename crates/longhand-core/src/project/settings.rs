@@ -193,7 +193,7 @@ impl Project {
         Ok(())
     }
 
-    pub(super) fn ensure_format(&mut self, version: u32) -> Result<()> {
+    pub(crate) fn ensure_format(&mut self, version: u32) -> Result<()> {
         if self.manifest.format >= version {
             return Ok(());
         }

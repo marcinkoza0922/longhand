@@ -60,20 +60,12 @@ bottom panel closed, and Clean page on.
 
 Status, POV and Synopsis are always shown (plus Title when inspecting a
 scene from a planning or story view; in the scene editor the title is edited
-directly on the page). Goal, Time and Threads stay behind a compact **More**
-summary row by default.
+directly on the page). Details also shows Location, Author, Time and Threads.
 
-- When **More** is collapsed, any filled-in goal, time or thread count is
-  summarized inline on the **More** row. A field with a validation error
-  surfaces automatically.
-- Goal and Time validate while typing. Enter, Save and leaving the
+- Time validates while typing. Enter, Save and leaving the
   field apply a valid value to the scene being edited. Background saves
   leave the draft alone. Escape cancels. Leaving an invalid field
   restores the previous value with an explanation.
-- More stays open from scene to scene until **Less**, and is kept in the UI
-  state (`show_more_fields`).
-- The scene's words against its goal are under Goal ("1,200 of 2,500
-  (48%)", over a bar), when it has one.
 
 ## Empty places
 
@@ -89,7 +81,7 @@ manual. Keep filenames out of these messages.
 - A button runs a command, so its tooltip teaches the key. A place the
   writer can't fill directly (Issues) has only the link.
 - **The timeline** shows guidance above the Undated list while nothing is
-  dated. It points to **Time** in the inspector and **More** if the field is hidden.
+  dated. It points to **Time** in Details.
 - Tests check that each button names a command and each link a section.
 
 ## One word per thing

@@ -96,7 +96,14 @@ pub const MENUS: &[Menu] = &[
                     cmd("Theme…", "workspace::ImportTheme"),
                 ],
             },
+            cmd("New Note…", "workspace::NewNote"),
+            cmd("New Page…", "workspace::NewPage"),
+            cmd("Add Web Page…", "workspace::AddWebPage"),
+            cmd("New Notes or Research Folder…", "workspace::NewNoteFolder"),
+            cmd("Add Files…", "workspace::AddFiles"),
+            cmd("Browse Folder Images…", "workspace::BrowseImages"),
             cmd("Add Research…", "workspace::AddResearch"),
+            cmd("New research page…", "workspace::NewResearchPage"),
             cmd("Collate…", "workspace::OpenCollate"),
             Item::Submenu {
                 label: "Export",
@@ -127,6 +134,22 @@ pub const MENUS: &[Menu] = &[
             cmd("Replace in Project", "workspace::ReplaceInProject"),
             SEP,
             cmd("Quick Note…", "workspace::QuickNote"),
+            cmd("Relate…", "workspace::Relate"),
+            cmd("Relate to other pane", "workspace::RelateBeside"),
+            cmd("Related items…", "workspace::RelatedItems"),
+            Item::Submenu {
+                label: "Recording",
+                items: &[
+                    cmd("Play or Pause Recording", "workspace::PlayRecording"),
+                    cmd("Skip Recording Back 5 s", "workspace::RecordingBack"),
+                    cmd("Skip Recording Forward 5 s", "workspace::RecordingForward"),
+                    cmd("Add Observation…", "workspace::RecordingObservation"),
+                    cmd("Start Range", "workspace::RecordingStart"),
+                    cmd("End Range…", "workspace::RecordingEnd"),
+                    cmd("Replay Range", "workspace::RecordingReplay"),
+                    cmd("Loop Range", "workspace::RecordingLoop"),
+                ],
+            },
             Item::Submenu {
                 label: "Reminder",
                 items: &[

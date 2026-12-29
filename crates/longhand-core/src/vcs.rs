@@ -159,7 +159,13 @@ impl Vcs {
         let repo = gix::open(&self.root).map_err(vcs)?;
         let head_commit = repo.head_id().ok().map(|id| id.detach());
         let old = head_files(&repo, head_commit)?;
+        let pending = crate::items::records::moves::pending(&self.root)?;
 
+        if let Some(text) = crate::fsutil::read_optional(&self.root, crate::manifest::MANIFEST_FILE)?
+            && let Ok(manifest) = toml::from_str::<crate::manifest::Manifest>(&text)
+            && manifest.format >= crate::manifest::ITEM_LINKS_FORMAT {
+            crate::project::references::register_files(&self.root, &manifest)?;
+        }
         let mut files = self.scan_reporting(&repo, &old, ignored)?;
         let held_back = hold_back(&mut files, &old, limits);
         let mut new = BTreeMap::new();
@@ -169,11 +175,22 @@ impl Vcs {
 
         let changes = Changes::between(&old, &new);
         if let Some(head) = head_commit && changes.is_empty() {
+            if !pending.is_empty() {
+                crate::items::records::moves::committed(&self.root)?;
+            }
             return Ok((head, CommitOutcome { commit: None, summary: None, held_back }));
         }
         let summary = if head_commit.is_none() { "Created project".to_owned() } else { changes.summary() };
         let summary = message.map(str::trim).filter(|m| !m.is_empty()).map(str::to_owned).unwrap_or(summary);
+        let summary = match pending.as_slice() {
+            [(from, to)] => history::move_message(&format!("Moved {from} → {to}"), from, to),
+            [] => summary,
+            moves => history::moves_message(&summary, moves),
+        };
         let commit = write_commit(&repo, &new, &format!("{summary}\n\n{}\n", changes.details()), author, author, head_commit)?;
+        if !pending.is_empty() {
+            crate::items::records::moves::committed(&self.root)?;
+        }
         Ok((commit, CommitOutcome { commit: Some(commit.to_string()), summary: Some(summary.lines().next().unwrap_or_default().to_owned()), held_back }))
     }
 
@@ -290,6 +307,14 @@ impl Vcs {
         tracked: &BTreeMap<String, (EntryKind, ObjectId)>,
         mut ignored: Option<&mut Vec<String>>,
     ) -> Result<Vec<FileEntry>> {
+        let manifest = crate::fsutil::read_optional(&self.root, crate::manifest::MANIFEST_FILE)?
+            .and_then(|text| toml::from_str::<crate::manifest::Manifest>(&text).ok());
+        let mut references = BTreeSet::new();
+        if let Some(manifest) = manifest.as_ref().filter(|m| m.format >= crate::manifest::ITEM_LINKS_FORMAT) {
+            let index = crate::items::records::Index::read(&self.root)?;
+            index.check()?;
+            references = crate::project::references::excluded_paths(&index, manifest);
+        }
         let index = gix::index::State::new(repo.object_hash());
         let mut excludes = repo
             .excludes(&index, None, gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped)
@@ -336,7 +361,9 @@ impl Vcs {
                     stack.push(rel);
                 } else if file_type.is_file() {
                     let meta = entry.metadata().map_err(|e| Error::io(entry.path(), e))?;
-                    out.push(self.file_entry(rel, &meta));
+                    if !references.contains(&rel) {
+                        out.push(self.file_entry(rel, &meta));
+                    }
                 }
                 // Symlinks and other special files are not versioned.
             }
@@ -408,6 +435,8 @@ use large_files::{hold_back, is_binary, sniff_binary};
 use tree::{head_files, relative_slash_path, write_commit};
 
 pub use gitignore::{ensure_ignored, ignore_file};
+pub(crate) use gitignore::{ignore_reference, sync_references};
+pub(crate) use gitignore::check_included;
 pub use large_files::Inclusion;
 
 #[cfg(test)]

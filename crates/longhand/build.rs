@@ -16,6 +16,8 @@ use longhand_theme::bundle::{self, AboutRow, Sources, SourcesFile};
 
 #[path = "build/icons.rs"]
 mod icons;
+#[path = "build/pdfium.rs"]
+mod pdfium;
 
 fn main() {
     let manifest_dir = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").expect("set by cargo"));
@@ -24,6 +26,7 @@ fn main() {
     println!("cargo::rerun-if-changed={}", upstream.display());
     commit(&manifest_dir);
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("set by cargo"));
+    pdfium::bundle(&manifest_dir.join("../../vendor/pdfium"), &out_dir).expect("verified PDFium bundle");
     icons::generate(&out_dir);
 
     let sources = Sources::snapshot(&upstream);

@@ -147,7 +147,7 @@ impl Workspace {
             // The split view's manuscript isn't kept.
             BinderRef::Import => false,
             BinderRef::Note(path) => self.project.note(path).is_some(),
-            BinderRef::Research(path) => matches!(self.project.research().get(path), Some(longhand_core::research::Entry::File { .. })),
+            BinderRef::Research(path) => matches!(self.project.research().get(path).or_else(|| self.project.note_files().get(path)), Some(longhand_core::research::Entry::File { .. })),
             BinderRef::ResearchFolder(path) => matches!(self.project.research().get(path), Some(longhand_core::research::Entry::Folder)),
             BinderRef::NoteFolder(path) => self.project.has_note_folder(path),
         }

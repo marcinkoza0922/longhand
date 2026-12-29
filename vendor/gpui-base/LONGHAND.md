@@ -322,3 +322,8 @@ a trait of its own.
   composition intents to the host before changing the source. Batch edits
   and history replay are blocked while diverted. The host owns the separate
   replacement input and temporarily lifts diversion for explicit decisions.
+
+- Reuse shaped lines when navigating soft-wrapped prose in code editor
+  mode without a syntax highlighter. Include the display map version in
+  the cache key so changes to wrapping and spacers invalidate the lines
+  even when the row count stays the same.

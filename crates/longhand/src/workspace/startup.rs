@@ -74,7 +74,8 @@ impl Workspace {
                     let beside = restored.beside.as_deref().and_then(BinderRef::parse)
                         .filter(|item| item.opens() && self.exists(item));
                     if let Some(item) = beside.or(first) {
-                        self.open_item(item, true, window, cx);
+                        self.open_item(item, false, window, cx);
+                        self.focus_open(window, cx);
                     } else {
                         self.focus.focus(window, cx);
                     }
@@ -86,7 +87,8 @@ impl Workspace {
                 }
                 (Some(BinderRef::View(binder::StoryView::Progress)), _) => self.defer_progress(window, cx),
                 (Some(item), _) => {
-                    self.open_item(item.clone(), true, window, cx);
+                    self.open_item(item.clone(), !matches!(item, BinderRef::Research(_)), window, cx);
+                    if matches!(item, BinderRef::Research(_)) { self.focus_open(window,cx); }
                     let in_sheet_view = matches!(
                         self.pane.open.as_ref().map(|o| &o.doc),
                         Some(super::Doc::Entity(sheet)) if sheet.read(cx).is_view_mode()

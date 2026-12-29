@@ -28,11 +28,33 @@ pub struct Config {
     /// What to do with images added to `research/`
     /// (`docs/design/version-control/milestone-9.md#adding-images`).
     pub images: longhand_core::research::ImageSettings,
+    pub files: FilePreferences,
     pub startup: StartupConfig,
     pub agents: crate::launcher::Preferences,
 }
 
 impl Global for Config {}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ImportPreference {
+    #[default]
+    Copy,
+    Link,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct FilePreferences {
+    pub preferred: ImportPreference,
+    pub ask_on_large_drops: bool,
+}
+
+impl Default for FilePreferences {
+    fn default() -> Self {
+        Self { preferred: ImportPreference::Copy, ask_on_large_drops: true }
+    }
+}
 
 /// `[startup]`: what opens with a project (`docs/design/ui/README.md#startup`).
 /// A project's `longhand.toml` can override it.

@@ -3,7 +3,6 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::tree::TreeState;
 use gpui_kit::*;
@@ -52,6 +51,7 @@ pub(super) struct StoryCache {
 }
 pub struct Workspace {
     pub(crate) project: Project,
+    related: notes::related::Cache,
     palette: Entity<crate::color_picker::Palette>,
     binder: Entity<TreeState>,
     binder_rows: std::cell::OnceCell<Rc<binder_panel::RowData>>,
@@ -139,7 +139,7 @@ pub struct Workspace {
     archive_dialog: Option<WeakEntity<crate::export::ArchiveDialog>>,
     #[cfg(test)]
     date_panel: Option<WeakEntity<crate::date_panel::DatePanel>>,
-    /// The manuscript being imported, while the split view is open.
+    file_import: Option<Arc<std::sync::atomic::AtomicBool>>,
     import: Option<import::ImportSession>,
     ui_state: UiStateStore,
     /// Command names, most recently run first.
@@ -217,7 +217,7 @@ impl Workspace {
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
         let cards = codex_data::cards(&project);
         let (tab_in, collapsed) = (restored.inspector_tab_or_default(), &restored.inspector_collapsed);
-        let inspector = cx.new(|cx| Inspector::new(cards.clone(), restored.show_more_fields, tab_in, collapsed, window, cx));
+        let inspector = cx.new(|cx| Inspector::new(cards.clone(), tab_in, collapsed, window, cx));
         let tab = restored.bottom_tab_or_default();
         let scope = restored
             .history_scope
@@ -250,6 +250,7 @@ impl Workspace {
         let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref());
         cx.set_global(restored.marks);
         let mut this = Self {
+            related: notes::related::Cache::load(project.root()),
             project,
             binder,
             binder_rows: Default::default(),
@@ -307,6 +308,7 @@ impl Workspace {
             #[cfg(test)]
             date_panel: None,
             import: None,
+            file_import: None,
             ui_state,
             recent_commands: restored.recent_commands.clone(),
             last_type: restored.last_type.as_deref().and_then(|id| Slug::new(id).ok()),

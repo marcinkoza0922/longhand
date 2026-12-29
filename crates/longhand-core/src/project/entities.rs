@@ -11,6 +11,7 @@ use crate::entity::{
     link_names, populate_name_parts, resolve_entity_at, scene_anachronisms,
 };
 use crate::fsutil::{read_to_string, write_atomic};
+use crate::related::{Kind as RelatedKind, Relations};
 use crate::{Error, Project, Result, Slug};
 
 mod load;
@@ -53,7 +54,8 @@ impl Project {
         let ty = self.resolved_entity_type(kind).ok_or_else(|| no_type(kind))?;
         let plural = ty.plural.clone();
         let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("entity").expect("valid"));
-        let id = Slug::unique(base, |s| self.entity_id_taken(s));
+        let related = Relations::read(self.root())?;
+        let id = Slug::unique(base, |s| self.entity_id_taken(s) || related.reserved(RelatedKind::Entry, s));
         let mut meta = EntityMeta::new(id.clone(), kind.clone(), name);
         meta.extra = fields;
         populate_name_parts(&mut meta, &ty);
@@ -218,7 +220,8 @@ impl Project {
         if id == new_id {
             return Ok(0);
         }
-        if self.entity_id_taken(new_id) {
+        let related = Relations::read(self.root())?;
+        if self.entity_id_taken(new_id) || related.reserved(RelatedKind::Entry, new_id) {
             return Err(Error::Invalid(format!("an entry with the ID {new_id} already exists")));
         }
         // Check every file this touches before changing any of them.
@@ -293,6 +296,7 @@ impl Project {
             return Err(e);
         }
         self.entities.insert(new_id.clone(), entity);
+        related.retarget(self.root(), RelatedKind::Entry, id, new_id)?;
         remove_file_if_exists(&old_path)?;
 
         let result = self

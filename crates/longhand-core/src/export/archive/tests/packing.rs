@@ -98,7 +98,7 @@ fn round_trip_with_history() {
     assert_eq!(before.len(), 2);
 
     let archive = dir.path().join("Harbour.longhand.zip");
-    write(&root, &archive, ArchiveOptions { include_history: true }).unwrap();
+    write(&root, &archive, ArchiveOptions { include_history: true, include_linked: false }).unwrap();
     let names = names(&archive);
     assert!(names.contains(&"Harbour/.git/HEAD".to_owned()), "{names:?}");
     assert!(!names.iter().any(|n| n.starts_with("Harbour/exports")));
@@ -121,7 +121,7 @@ fn round_trip_preserves_review_records_and_decisions() {
     let proposal = original.proposals().0.first().unwrap().id.clone();
     original.reject_proposal(&proposal).unwrap();
     let archive = dir.path().join("Harbour.longhand.zip");
-    write(&root, &archive, ArchiveOptions { include_history: true }).unwrap();
+    write(&root, &archive, ArchiveOptions { include_history: true, include_linked: false }).unwrap();
     let copy = unpack(&archive, &dir.path().join("copy")).unwrap();
     let reopened = Project::open(copy).unwrap();
     assert_eq!(reopened.proposals(), original.proposals());
@@ -246,7 +246,7 @@ fn a_repository_inside_the_project_is_packed_without_its_git_folder() {
 
     for include_history in [false, true] {
         let archive = dir.path().join("Harbour.longhand.zip");
-        let summary = write(&root, &archive, ArchiveOptions { include_history }).unwrap();
+        let summary = write(&root, &archive, ArchiveOptions { include_history, include_linked: false }).unwrap();
         assert_eq!(summary.skipped, ["research/harbours/.git"]);
         let names = names(&archive);
         assert!(names.contains(&"Harbour/research/harbours/tides.md".to_owned()), "{names:?}");

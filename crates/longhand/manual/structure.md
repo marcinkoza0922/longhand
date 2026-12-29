@@ -41,7 +41,7 @@ The order of parts, chapters and scenes is kept in one file, `manuscript/structu
 ## Scene and folder metadata
 <!-- keywords: metadata, planning, location, author, byline -->
 
-Scenes have two built-in optional fields under **More** in the inspector:
+Scenes have two built-in optional fields in **Details** in the inspector:
 
 - **Location** links the scene to a Codex **Location** entry (or subtype). It
   appears in the location's references and feeds travel continuity audits.
@@ -274,13 +274,11 @@ The inspector shows the details of what is open. It starts closed in the corkboa
 
 **For a scene**, three tabs keep the panel tidy ({inspector::PreviousTab} and {inspector::NextTab} switch between them, and Longhand remembers your active tab):
 
-- **Details** shows the scene's **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis** (plus **Title** when inspecting a scene from Corkboard, Outline or Timeline; in the scene editor the title is editable directly on the page), followed by a compact **More** row holding **Goal**, **Time**, **Location**, **Author** and **Threads**. When **More** is collapsed, any filled-in goal, time, location, author override or thread count is summarized on the row. Press `Enter`, choose **Save** or leave Goal, Time or Author to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
-  - The **Goal** is how many words the scene should have, or empty for none; the words it has are shown against it.
+- **Details** shows the scene's **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis** (plus **Title** when inspecting a scene from Corkboard, Outline or Timeline; in the scene editor the title is editable directly on the page), followed by **Location**, **Author**, **Time** and **Threads**. Press `Enter`, choose **Save** or leave Time or Author to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
   - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [Times](story.md#times).
   - **Location** links a Codex **Location** entry (or subtype), or creates one on the fly.
   - **Author** overrides the author for this scene; leave blank to inherit from the enclosing folder, manuscript byline, or project author.
   - **Threads** are chips: click one to open the thread, × to take the scene out of it, **Add…** to pick another or make one.
-  - **More** stays open until you choose **Less**.
 - **Story** groups story context for the scene, with a dot on the tab when a conflict, timed-name warning, ambiguous name or stale item needs attention:
   - [**Continuity**](story.md#continuity-in-a-scene) compares what the POV character and reader know, filtering to facts relevant to this scene first, with links to where they learned it.
   - **Mentioned in this scene**: the Codex entries the prose names, grouped by top-level type, with how often. Long lists show the top entries first with **Show all**. Click one to open it.

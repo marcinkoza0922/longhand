@@ -10,6 +10,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _, StyledExt as _,
     button::{Button, ButtonVariants as _},
+    checkbox::Checkbox,
     h_flex,
     scroll::Scrollbar,
     v_flex,
@@ -185,22 +186,6 @@ impl Inspector {
                     .into_any_element(),
             );
         }
-        if !self.review.ignored.is_empty() {
-            rows.push(Button::new("show-ignored").small().ghost()
-                .label(if self.review.show_ignored { "Hide ignored issues" } else { "Show ignored issues" })
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.review.show_ignored = !this.review.show_ignored;
-                    cx.notify();
-                })).into_any_element());
-            if self.review.show_ignored {
-                for row in &self.review.ignored {
-                    rows.push(v_flex().gap_1().child(row.title.clone())
-                        .child(crate::story::issues_view::check_buttons(row, true, true, cx,
-                            |_, row, action, cx| cx.emit(super::InspectorEvent::Proofread(row, action))))
-                        .into_any_element());
-                }
-            }
-        }
         for problem in &self.review.problems {
             rows.push(
                 div()
@@ -232,6 +217,29 @@ impl Inspector {
                     self.review.reveal = None;
                 }
                 rows.push(self.review_item(item, index > 0, c, cx));
+            }
+        }
+        if !self.review.ignored.is_empty() {
+            rows.push(
+                div().mt_2().px_1().py_1().child(
+                    Checkbox::new("show-ignored")
+                        .small()
+                        .checked(self.review.show_ignored)
+                        .accessibility_label("Show ignored issues")
+                        .child(div().text_color(c.muted).child("Show ignored issues"))
+                        .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                            this.review.show_ignored = *checked;
+                            cx.notify();
+                        })),
+                ).into_any_element(),
+            );
+            if self.review.show_ignored {
+                for row in &self.review.ignored {
+                    rows.push(v_flex().gap_1().child(row.title.clone())
+                        .child(crate::story::issues_view::check_buttons(row, true, true, cx,
+                            |_, row, action, cx| cx.emit(super::InspectorEvent::Proofread(row, action))))
+                        .into_any_element());
+                }
             }
         }
         div()

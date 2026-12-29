@@ -99,7 +99,8 @@ or change the rules above.
 | `threads/<id>.toml` | Plot threads: main plot, subplots, arcs |
 | `issues/<id>.toml` | Issues: plot holes, loose ends and other problems in the story |
 | `notes/` | The writer's scratch space: ideas, drafts, things undecided. `search` with scope `everything` finds them |
-| `research/` | The writer's reference material |
+| `research/` | Private reference material and pages. Agent search excludes this section. Read it only at the writer's request |
+| `item-links/` | Page attachments and file identities. Leave these files to Longhand. External locations are device-local |
 
 ## File formats
 

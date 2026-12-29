@@ -25,10 +25,8 @@ dash or a scene break on its own doesn't count. Markdown markers such as
 ## Scene goals
 <!-- keywords: word target, scene length -->
 
-To give a scene a word goal, open it and type a number in **Goal** in the
-inspector's scene form ({workspace::FocusInspector}); until a scene of the
-novel has one, the field is under **More**. The scene's words are shown
-against it there. It is stored in the scene's details as `goal_words`.
+To give a scene a word goal, open the **Outline** and choose **Table**.
+Edit the scene’s **Goal** cell and enter the number of words. The goal is stored as `goal_words`.
 Leave it empty for no goal.
 
 <!-- m7: check against implementation -->

@@ -106,6 +106,15 @@ Your details for a standard manuscript's cover, and how you like it laid out. Th
 
 See [Standard manuscript](export.md#standard-manuscript-word-and-opendocument).
 
+### [files]
+
+Choose how to add files to Notes and Research under **Settings › Images**.
+
+| Key | Default | Meaning | In Settings |
+|---|---|---|---|
+| `preferred` | `"copy"` | Show **Copy** or **Link** first. Use `"link"` for links. | Settings › Images › Preferred action |
+| `ask_on_large_drops` | `true` | Confirm a copy when a dropped file exceeds the project's single-file limit. | Settings › Images › Ask before copying large drops |
+
 ### [images]
 <!-- keywords: image quality -->
 

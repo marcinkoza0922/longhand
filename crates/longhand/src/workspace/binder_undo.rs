@@ -20,6 +20,7 @@ pub(super) struct Change {
 
 enum Undo {
     Files(Edit),
+    Attachments { page: NotePath, owner: uuid::Uuid, before: Vec<uuid::Uuid>, after: Vec<uuid::Uuid> },
     NoteMove { from: NotePath, to: NotePath, expected: [u8; 32] },
 }
 
@@ -77,7 +78,7 @@ impl Workspace {
         }
         if remove && !matches!(item, BinderRef::Section(_)) {
             let mut folders = Vec::new();
-            let paths = if let BinderRef::NoteFolder(path) = item {
+            let mut paths = if let BinderRef::NoteFolder(path) = item {
                 folders.push(path.to_project());
                 folders.extend(
                     self.project.note_folders().into_iter().filter(|p| p.is_in(path)).map(NotePath::to_project),
@@ -95,6 +96,19 @@ impl Workspace {
                 }
                 paths
             };
+            // Deletion and conversion to the Codex remove page identities too.
+            // Undo must reconnect relations and restore the page's attachments.
+            if let BinderRef::Note(path) | BinderRef::NoteFolder(path) = item {
+                let index = longhand_core::items::records::Index::read(root)?;
+                index.check()?;
+                for (id, record) in index.iter() {
+                    if record.storage.is_none()
+                        && record.path.note_path().is_some_and(|p| &p == path || p.is_in(path))
+                    {
+                        paths.push(format!("item-links/{id}.toml"));
+                    }
+                }
+            }
             removed = Some(Edit::deleting(root, paths, folders)?);
         }
         Ok(Pending { item: item.clone(), message, removed, rewriting })
@@ -160,14 +174,25 @@ impl Workspace {
         }
     }
 
+    pub(super) fn record_detach(&mut self, page: &NotePath, owner: uuid::Uuid, before: Vec<uuid::Uuid>, cx: &mut Context<Self>) {
+        let Ok(after) = self.project.attachments(page) else { return };
+        self.push_change(Change {
+            item: BinderRef::Note(page.clone()),
+            message: "Removed attachment".into(),
+            undo: Undo::Attachments { page: page.clone(), owner, before, after },
+        }, cx);
+    }
+
     pub(super) fn record_note_move(&mut self, from: &NotePath, to: &NotePath, cx: &mut Context<Self>) {
         if from == to {
             return;
         }
         let item = if self.project.has_note_folder(to) {
-            BinderRef::NoteFolder(from.clone())
-        } else {
+            BinderRef::folder(from.clone())
+        } else if self.project.note(to).is_some() {
             BinderRef::Note(from.clone())
+        } else {
+            BinderRef::Research(from.to_project())
         };
         let message = format!("Moved “{}”", from.name()).into();
         let expected = match self.project.note_move_fingerprint(to) {
@@ -200,6 +225,7 @@ impl Workspace {
         let Some(change) = self.binder_undo.pop() else { return };
         let result = match &change.undo {
             Undo::Files(edit) => edit.restore(self.project.root()),
+            Undo::Attachments { page, owner, before, after } => self.project.restore_attachments(page, *owner, before, after),
             Undo::NoteMove { from, to, expected } => {
                 self.project.undo_note_move(to, from, expected).map(|()| self.note_moved(to, from, cx))
             }
@@ -230,7 +256,7 @@ impl Workspace {
         let message = format!("Undid: {}", change.message);
         let commit = match &change.undo {
             Undo::NoteMove { from, to, .. } => longhand_core::vcs::history::move_message(&message, &to.to_project(), &from.to_project()),
-            Undo::Files(_) => message.clone(),
+            Undo::Files(_) | Undo::Attachments { .. } => message.clone(),
         };
         if self.commit_blocking(Some(commit), cx) {
             self.report_info(message.into(), None, cx);

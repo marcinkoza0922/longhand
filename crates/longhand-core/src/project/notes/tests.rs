@@ -19,6 +19,34 @@ fn path(p: &str) -> NotePath {
     NotePath::new(p).unwrap()
 }
 
+#[test]
+fn grouping_same_named_pages_keeps_both_identities_and_research_scope() {
+    use crate::{items::ItemPath, related::Kind, vcs::history};
+    let (_dir, mut project) = temp_project();
+    let a = project.create_research_page(None, "Map", None).unwrap();
+    let b = project.create_note(None, "Map", None).unwrap();
+    let scene = project.scenes().next().unwrap().0.clone();
+    for page in [&a, &b] {
+        project.relate(Kind::Scene, scene.clone(), &ItemPath::from_note(page).unwrap(), None).unwrap();
+    }
+    let root = project.root().to_owned();
+    let index = crate::items::records::Index::read(&root).unwrap();
+    let folder = project.group_notes(&a, &b).unwrap();
+    assert_eq!(folder.to_project(), "research/Map");
+    let mut project = Project::open(&root).unwrap();
+    let moved = crate::items::records::Index::read(&root).unwrap();
+    for (old, new) in [(a, "research/Map/Map.md"), (b, "research/Map/Map 2.md")] {
+        let id = index.find(&ItemPath::from_note(&old).unwrap()).unwrap();
+        assert_eq!(moved.find(&ItemPath::parse(new).unwrap()), Some(id));
+    }
+    let head = history::head_id(&root).unwrap();
+    let info = history::commit_info(&root, &head).unwrap();
+    assert_eq!(info.message.matches("Longhand-Move:").count(), 2);
+    let pages = project.flat_notes(&folder).unwrap();
+    let combined = project.combine_notes(&pages, Some(&folder), false).unwrap();
+    assert_eq!(combined.to_project(), "research/Map.md");
+}
+
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }
@@ -126,16 +154,14 @@ fn links_out_of_the_project_and_round_in_circles_are_skipped() {
     symlink(notes.join("gone.md"), notes.join("broken.md")).unwrap();
     symlink(notes.join("real/a.md"), notes.join("also.md")).unwrap();
     let mut project = Project::open(project.root()).unwrap();
-    assert_eq!(tree(&project), ["real/", "real/a.md", "also.md"]);
+    assert_eq!(tree(&project), ["real/", "real/a.md"]);
     assert!(project.problems.is_empty(), "{:?}", project.problems);
 
-    // Writing goes through a link; deleting takes only the link.
-    project.save_note(&path("also.md"), None, "B.").unwrap();
-    assert!(notes.join("also.md").is_symlink());
-    assert_eq!(read(&project, "real/a.md"), "B.");
+    assert!(project.save_note(&path("also.md"), None, "B.").is_err());
+    assert_eq!(read(&project, "real/a.md"), "A.");
     assert_eq!(project.files_at_note(&path("real")).unwrap(), ["notes/real/a.md", "notes/real/up"]);
     project.refresh();
-    project.delete_note(&path("also.md")).unwrap();
+    fs::remove_file(notes.join("also.md")).unwrap();
     project.delete_note(&path("real")).unwrap();
     assert!(tree(&project).is_empty() && notes.is_dir() && outside.join("secret.md").exists());
 }
@@ -200,7 +226,8 @@ fn an_unreadable_note_is_reported_and_left_alone() {
     let (_dir, mut project) = temp_project();
     let file = project.root().join("notes/latin.txt");
     fs::write(&file, b"caf\xe9").unwrap();
-    assert!(project.refresh().is_empty());
+    assert!(project.refresh().note_folders);
+    assert!(project.note_files().contains_key("notes/latin.txt"));
     assert!(project.problems.iter().any(|p| p.path == file));
     assert!(Project::open(project.root()).unwrap().problems.iter().any(|p| p.path == file));
     fs::remove_file(&file).unwrap();
@@ -348,4 +375,92 @@ fn overwriting_writes_the_note_as_it_was_open() {
     assert_eq!(read(&project, "a.md"), "---\ntemplate: character\naliases:\n- the ferryman\n---\n\nMine.");
     project.overwrite_note(&a, None, "Only text.").unwrap();
     assert_eq!(read(&project, "a.md"), "Only text.");
+}
+
+#[test]
+fn invalid_text_is_excluded_on_open_and_refresh() {
+    let (_dir, project) = temp_project();
+    write(&project, "bad.md", "bad\0text");
+    write(&project, "good.txt", "good");
+    let mut project = Project::open(project.root()).unwrap();
+    assert!(project.note(&path("bad.md")).is_none());
+    write(&project, "good.txt", "now\0bad");
+    project.refresh();
+    assert!(project.note(&path("good.txt")).is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn substituted_parent_link_blocks_note_saves() {
+    let (dir, project) = temp_project();
+    write(&project, "folder/a.md", "old");
+    let mut project = Project::open(project.root()).unwrap();
+    let folder = project.root().join("notes/folder");
+    let outside = dir.path().join("outside");
+    fs::rename(&folder, &outside).unwrap();
+    std::os::unix::fs::symlink(&outside, &folder).unwrap();
+    assert!(project.save_note(&path("folder/a.md"), None, "new").is_err());
+    assert!(project.create_note_folder(Some(&path("folder")), "Nested").is_err());
+    assert!(!outside.join("Nested").exists());
+    assert_eq!(fs::read_to_string(outside.join("a.md")).unwrap(), "old");
+}
+
+#[test]
+fn moving_a_page_never_replaces_unrelated_proofreading_decisions() {
+    let (_dir, mut project) = temp_project();
+    let note = project.create_note(None, "Map", None).unwrap();
+    let dir = project.root().join("annotations/research");
+    fs::create_dir_all(&dir).unwrap();
+    let occupied = dir.join("Map.md.jsonl");
+    fs::write(&occupied, "other decisions").unwrap();
+    assert!(project.move_item(&note, None, crate::items::Section::Research).is_err());
+    assert!(project.note_file(&note).is_file());
+    assert_eq!(fs::read_to_string(occupied).unwrap(), "other decisions");
+}
+
+#[cfg(unix)]
+#[test]
+fn substituted_decision_folder_blocks_moves_and_deletion() {
+    let (dir, mut project) = temp_project();
+    let note = project.create_research_page(None, "Map", None).unwrap();
+    let outside = dir.path().join("Map.md.jsonl");
+    fs::write(&outside, "keep").unwrap();
+    let annotations = project.root().join("annotations");
+    fs::create_dir_all(&annotations).unwrap();
+    std::os::unix::fs::symlink(dir.path(), annotations.join("research")).unwrap();
+    assert!(project.rename_note(&note, "Chart").is_err());
+    assert!(project.delete_note(&note).is_err());
+    assert!(project.note_file(&note).is_file());
+    assert_eq!(fs::read_to_string(outside).unwrap(), "keep");
+}
+
+#[test]
+fn shared_pages_and_attachments_follow_folder_moves() {
+    use crate::items::{ItemPath, Section};
+    let (_dir, mut project) = temp_project();
+    let folder = project.create_research_folder(None, "Work").unwrap();
+    let page = project.create_research_page(Some(&folder), "Interview", None).unwrap();
+    project.save_note(&page, None, "research secret").unwrap();
+    write(&project, "Interview.md", "notes");
+    fs::write(project.root().join("research/Work/voice.ogg"), [0, 1, 2]).unwrap();
+    project.refresh();
+    assert_eq!(project.notes().count(), 1);
+    assert_eq!(project.pages().count(), 2);
+    let mut desktop = crate::search::Corpus::build_in(&project, crate::search::SearchIn::default());
+    desktop.add_research_pages(&project);
+    let target = crate::search::DocRef::Note(page.to_project());
+    assert!(desktop.doc(&target).is_some());
+    assert!(crate::search::Corpus::build(&project, crate::search::Scope::Everything).doc(&target).is_none());
+    let file = ItemPath::parse("research/Work/voice.ogg").unwrap();
+    project.attach_files(&page, &[file]).unwrap();
+    let ids = project.attachments(&page).unwrap();
+    let moved = project.move_item(&folder, None, Section::Notes).unwrap();
+    let page = page.moved(&folder, &moved).unwrap();
+    let project = Project::open(project.root()).unwrap();
+    assert_eq!(project.attachments(&page).unwrap(), ids);
+    assert_eq!(project.note(&page).unwrap().prose(), "research secret");
+    assert_eq!(fs::read(project.root().join("notes/Work/voice.ogg")).unwrap(), [0, 1, 2]);
+    assert_eq!(project.notes().count(), 2);
+    let target = crate::search::DocRef::Note(page.to_project());
+    assert!(crate::search::Corpus::build(&project, crate::search::Scope::Everything).doc(&target).is_some());
 }

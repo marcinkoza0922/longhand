@@ -302,7 +302,7 @@ From the keyboard:
 lists the fixes and **Ignore here**. Choose **Ignore here** to hide one issue
 until you change or remove the marked text. Longhand remembers your choice
 when you reopen the project. Use **Undo** in the status bar or open **Review**,
-choose **Show ignored issues** and select **Stop ignoring**.
+check **Show ignored issues** near the bottom and select **Stop ignoring**.
 
 **Add word to dictionary** takes the misspelled word
 at the cursor, or the word under it.

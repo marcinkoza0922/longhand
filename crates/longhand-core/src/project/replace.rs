@@ -134,11 +134,14 @@ impl Project {
     }
 
     fn replace_in_note(&mut self, path: &str, edits: &[Replacement]) -> Result<()> {
-        let found = NotePath::from_project(path).and_then(|path| Some((self.note(&path)?.clone(), path)));
+        let found = NotePath::page_path(path).and_then(|path| Some((self.note(&path)?.clone(), path)));
         let (note, path) = found.ok_or_else(|| Error::Invalid(format!("{path} isn't a note")))?;
         let (name_edits, content_edits): (Vec<Replacement>, Vec<Replacement>) =
             edits.iter().cloned().partition(|e| e.field == Field::Name);
         if !content_edits.is_empty() {
+            if crate::note::bookmark::marked(note.prose()) {
+                return Err(Error::Invalid("Repair the web page source before replacing text.".into()));
+            }
             let mut prose = note.prose().to_owned();
             match note.meta() {
                 None => {
@@ -163,7 +166,7 @@ impl Project {
     }
 
     fn replace_in_note_folder(&mut self, path: &str, edits: &[Replacement]) -> Result<()> {
-        let folder = NotePath::from_project(path).ok_or_else(|| Error::Invalid(format!("{path} isn't a folder")))?;
+        let folder = NotePath::page_path(path).ok_or_else(|| Error::Invalid(format!("{path} isn't a folder")))?;
         if !self.has_note_folder(&folder) {
             return Err(Error::Invalid(format!("{path} isn't a note folder")));
         }

@@ -371,7 +371,6 @@ impl Workspace {
             toolbars: self.toolbars,
             pane_split: self.panels.saved_split(),
             show_empty_types: self.show_empty_types,
-            show_more_fields: self.inspector.read(cx).shows_more(),
             inspector_collapsed: self.inspector.read(cx).collapsed_overrides(),
             history_scope: Some(self.history_view.read(cx).scope().key().to_owned()),
             recent_commands: self.recent_commands.clone(),
@@ -402,6 +401,10 @@ impl Workspace {
         self.save_reading_mode_place(&mut states);
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
             let (key, state) = match &open.doc {
+                Doc::Research(v) => {
+                    v.read(cx).remember(&mut states);
+                    continue;
+                }
                 Doc::Timeline(v) => (StoryView::Timeline.key(), v.read(cx).view_state()),
                 Doc::Knowledge(v) => (StoryView::Knowledge.key(), v.read(cx).view_state()),
                 Doc::Issues(v) => (StoryView::Issues.key(), v.read(cx).view_state()),
@@ -414,7 +417,6 @@ impl Workspace {
                 | Doc::Calendar(_)
                 | Doc::Progress(_)
                 | Doc::History(_)
-                | Doc::Research(_)
                 | Doc::Import(_) => continue,
             };
             states.insert(key.to_owned(), state);

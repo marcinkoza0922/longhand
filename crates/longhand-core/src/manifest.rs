@@ -32,7 +32,10 @@ pub const COLLATION_FORMAT: u32 = 11;
 pub const IMAGE_FORMAT: u32 = 12;
 /// Issues, record suggestions and immutable text suggestion anchors.
 pub const REVIEW_FORMAT: u32 = 13;
-pub const FORMAT_VERSION: u32 = REVIEW_FORMAT;
+pub const ITEM_LINKS_FORMAT: u32 = 14;
+pub const TRANSCRIPT_FORMAT: u32 = 15;
+pub const RELATED_FORMAT: u32 = 16;
+pub const FORMAT_VERSION: u32 = RELATED_FORMAT;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Manifest {
@@ -109,7 +112,7 @@ impl Manifest {
         let message = match self.format {
             SINGLE_FORMAT if !series => return Ok(()),
             DRAFT_FORMAT | TEMPLATE_FORMAT | FIELDS_FORMAT | 9 | ITEM_FORMAT | COLLATION_FORMAT
-            | IMAGE_FORMAT | REVIEW_FORMAT => return Ok(()),
+            | IMAGE_FORMAT | REVIEW_FORMAT | ITEM_LINKS_FORMAT | TRANSCRIPT_FORMAT | RELATED_FORMAT => return Ok(()),
             SERIES_FORMAT if series => return Ok(()),
             SINGLE_FORMAT => "a manuscript role requires project format 5".to_owned(),
             SERIES_FORMAT => "format 5 needs at least one manuscript level".to_owned(),
@@ -125,7 +128,7 @@ impl Manifest {
 
     pub fn new(title: impl Into<String>) -> Self {
         Self {
-            format: FORMAT_VERSION,
+            format: REVIEW_FORMAT,
             styles: Default::default(),
             templates: Default::default(),
             id: Uuid::new_v4(),

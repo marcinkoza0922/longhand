@@ -121,6 +121,7 @@ impl SearchPanel {
                 |a| a.notes = !a.notes,
                 cx,
             ),
+            self.area_button("research", "Research", self.areas.research, "Research pages and folders", |a| a.research = !a.research, cx),
         ];
         let no_results = self.results.total == 0;
         let replace_all_tip = match no_results {

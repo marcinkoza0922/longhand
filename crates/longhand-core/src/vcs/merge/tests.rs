@@ -79,6 +79,22 @@ impl Copies {
 }
 
 #[test]
+fn update_rejects_a_transcript_without_its_recording_identity() {
+    if !remote::git_available() {
+        return;
+    }
+    let c = copies();
+    Project::open(&c.there).unwrap().enable_transcripts().unwrap();
+    let dir = c.there.join("transcripts").join(Uuid::new_v4().to_string());
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join(format!("{}.json", "a".repeat(64))), "{}").unwrap();
+    c.send();
+    let error = c.check().prepare().err().expect("orphan transcript");
+    assert!(error.to_string().contains("no recording record"), "{error}");
+    c.clean();
+}
+
+#[test]
 fn cancel_then_fast_forward_and_recover_the_previous_draft() {
     if !remote::git_available() {
         return;
@@ -136,6 +152,29 @@ fn independent_paragraphs_move_and_edit_and_both_parents_survive() {
     c.clean();
     remote::push(&c.here).unwrap();
     assert_eq!(c.check().update(), Update::Current);
+}
+
+#[test]
+fn bookmark_merge_keeps_headers_whole_and_merges_observations() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("Novel");
+    Project::create(&root, "Novel").unwrap();
+    commit(&root, "Initial");
+    let repo = gix::open(&root).unwrap();
+    let path = "research/Map.md";
+    let original = "<!-- longhand-bookmark {\"address\":\"https://example.test/a\"} -->\nBody";
+    let local = original.replace("/a", "/b");
+    let incoming = original.replace("/a", "/c");
+    let entry = |text: &str| Some((EntryKind::Blob, repo.write_blob(text).unwrap().detach()));
+    let combine = |other: &str| combine::combine(&repo, path, entry(original), entry(&local), entry(other)).unwrap();
+    let conflict = combine(&incoming);
+    assert_eq!(conflict.local, entry(&local));
+    assert_eq!(conflict.incoming, entry(&incoming));
+    let combined = combine(&original.replace("Body", "New"));
+    assert_eq!(combined.local, entry(&local.replace("Body", "New")));
+    assert_eq!(combined.incoming, combined.local);
+    let invalid = incoming.replace("https:", "file:");
+    assert_eq!(combine(&invalid).incoming, entry(&invalid));
 }
 
 #[test]

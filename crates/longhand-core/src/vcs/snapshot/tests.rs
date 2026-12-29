@@ -110,7 +110,7 @@ fn archives_keep_names_but_need_history_to_recover_them() {
     assert_eq!(draft.ignored, ["research/private/page"]);
     for include_history in [true, false] {
         let archive = dir.path().join("novel.longhand.zip");
-        archive::write(root, &archive, ArchiveOptions { include_history }).unwrap();
+        archive::write(root, &archive, ArchiveOptions { include_history, include_linked: false }).unwrap();
         let folder = archive::unpack(&archive, &dir.path().join(include_history.to_string())).unwrap();
         assert!(folder.join("research/map.png").exists());
         assert_eq!(list(&folder).unwrap(), [(draft.clone(), include_history)]);
@@ -167,9 +167,11 @@ fn publishing_after_an_export_keeps_the_original_revision_and_later_edits() {
     let limits = Versioning::default();
     let scene = project.structure.scenes().next().unwrap().clone();
     project.save_scene_prose(&scene, "For Jo").unwrap();
-    let (export, _) = vcs.prepare_snapshot("For Jo", &author, &limits).unwrap();
+    let (mut export, _) = vcs.prepare_snapshot("For Jo", &author, &limits).unwrap();
     project.save_scene_prose(&scene, "Next draft").unwrap();
     let later = save(&mut vcs, "Second", &limits);
+    // Make preparation order distinct even when both snapshots take less than a second.
+    export.time = later.time - 1;
     project.save_scene_prose(&scene, "Still writing").unwrap();
     vcs.record_snapshot(&export, &author, &limits).unwrap();
     let root = project.root();
@@ -182,7 +184,7 @@ fn publishing_after_an_export_keeps_the_original_revision_and_later_edits() {
     assert!(contains(&export.commit, "For Jo"));
     assert!(contains(&head, "Next draft"));
     assert_eq!(project.scene(&scene).unwrap().prose(), "Still writing");
-    assert_eq!(list(root).unwrap(), [(export, true), (later, true)]);
+    assert_eq!(list(root).unwrap(), [(later, true), (export, true)]);
 }
 
 #[test]

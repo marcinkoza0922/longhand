@@ -91,6 +91,9 @@ impl Workspace {
             Some(BinderRef::Thread(id)) => self.rename_record(RecordKind::Thread, id, window, cx),
             Some(BinderRef::Calendar(id)) => self.rename_calendar(id, window, cx),
             Some(BinderRef::Note(path) | BinderRef::NoteFolder(path)) => self.rename_note(path, window, cx),
+            Some(BinderRef::Research(path) | BinderRef::ResearchFolder(path)) => {
+                if let Some(path) = longhand_core::note::NotePath::page_path(&path) { self.rename_note(path, window, cx); }
+            }
             _ => {}
         }
     }

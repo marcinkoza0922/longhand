@@ -40,6 +40,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let drafts = snapshot::list(self.project.root());
+        let references = longhand_core::items::records::Index::read(self.root()).map_or(0, |index| index.iter().filter(|(_, record)| record.storage.is_some() && !record.missing).count());
         let this = cx.entity().downgrade();
         let backups = self.backups.clone();
         window.open_dialog(cx, move |dialog, window, cx| {
@@ -56,6 +57,8 @@ impl Workspace {
                 .children(records.error.map(|error| div().text_color(danger).child(error)))
                 .child(status("Local save", "No edits saved yet.", &records.local, cx))
                 .child(status("Project archive", "No archive made yet.", &records.archive, cx))
+                .child(status("Archive with all reference files", "No complete archive yet.", &records.complete_archive, cx))
+                .children((references > 0).then(|| div().text_xs().text_color(muted).child(format!("Snapshots and pushes omit the contents of {references} reference files."))))
                 .child(status("Push", "No successful push yet.", &records.push, cx))
                 .child(div().text_xs().text_color(muted).child(
                     "A push covers committed files only. For a backup, export an archive to another drive. \

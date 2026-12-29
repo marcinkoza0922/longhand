@@ -31,13 +31,7 @@ aren't shown.
 section that repeated the chapter and the word count the binder and the
 status bar already show.
 
-**Now.** [Four fields, and the rest behind More](../ui/README.md#the-scenes-form).
-Facts is gone: the words against the goal are under Goal.
-
-**Settled.** A writer who dates every scene wants Time on the new ones too,
-so once any scene in the novel uses a field, it is always shown. A field
-that is shown stays while its scene does: emptying the novel's only goal to
-type another doesn't take the field away under the cursor.
+**Now.** [Details shows all scene fields](../ui/README.md#the-scenes-form) together. Edit the word goal in the Outline table.
 
 ## An inspector that hides itself
 

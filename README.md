@@ -88,6 +88,8 @@ See the [Agents chapter](crates/longhand/manual/agents.md) of the manual for det
 
 - A recent stable [Rust](https://www.rust-lang.org/tools/install) toolchain.
 - **On Linux:** the desktop and graphics libraries required by GPUI—Wayland and/or X11, `xkbcommon`, `fontconfig`, `freetype`, and Vulkan drivers.
+- The desktop build embeds PDFium for reading PDFs on Linux (glibc), Windows and macOS on x86-64 and ARM64. Run `longhand --pdfium-licenses` for the bundled notices. PDF export works independently.
+- Optional local OCR for scanned PDF pages uses Tesseract with English language data. Make `tesseract` available on PATH.
 
 ### Build and run
 
@@ -106,6 +108,29 @@ You can also open a `.longhand` project folder, its `longhand.toml` file, or a `
 
 ```sh
 cargo run --release -p longhand -- path/to/MyNovel.longhand
+```
+
+For optional Linux recording playback, install the GStreamer 1.22 or
+newer core and base development packages and the PulseAudio client
+development package (`pulseaudio-libs-devel` on Fedora). Build the helper into
+the same directory as the editor.
+
+```sh
+cargo build --locked --release --manifest-path playback/Cargo.toml --target-dir target
+```
+
+See [Linux playback setup](crates/longhand/manual/files.md#linux-playback-setup)
+for the runtime packages. Run `target/release/longhand-player --check`
+to check the installed GStreamer elements. See the [playback checks](docs/spikes/media-playback.md#editor-integration-test)
+for isolated transport and output timing tests. Omit `--release` for a debug editor.
+
+For a Fedora-compatible RPM, package the helper built on the target
+distribution. The package installs alongside an editor in `/usr/bin`.
+
+```sh
+mkdir -p target/rpm/SOURCES
+cp target/release/longhand-player LICENSE target/rpm/SOURCES/
+rpmbuild -bb --define "_topdir $PWD/target/rpm" playback/longhand-player.spec
 ```
 
 For desktop and project folder icons, build a release binary and run

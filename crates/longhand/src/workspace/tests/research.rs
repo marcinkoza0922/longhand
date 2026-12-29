@@ -54,11 +54,10 @@ fn the_image_dialog_converts_with_its_choices(cx: &mut TestAppContext) {
     let dialog = cx.update(|_, cx| cx.new(|cx| ResearchDialog::new(vec![source.clone()], &ImageSettings::default(), false, cx)));
     cx.run_until_parked();
     let answer = dialog.read_with(cx, |d, _| d.result());
-    assert_eq!(answer.choice.format, Format::Webp, "WebP is the default");
-    assert_eq!(answer.choice.max_edge, Some(1920), "1920 px is the default");
-    let converted = answer.images[0].1.clone().expect("converted in the background");
-    assert_eq!((converted.width, converted.height), (1920, 960));
-    assert_eq!(converted.extension, "webp");
+    assert_eq!(answer.choice.format, Format::Keep);
+    assert_eq!(answer.choice.max_edge, None);
+    let converted = answer.images.first().unwrap().1.as_ref().unwrap();
+    assert_eq!((converted.width, converted.height), (3000, 1500));
 }
 
 #[gpui::test]
@@ -184,7 +183,10 @@ fn research_filters_opens_beside_the_draft_and_refreshes_after_a_move(cx: &mut T
 #[gpui::test]
 fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omissions(cx: &mut TestAppContext) {
     use crate::binder::BinderRef;
-    let (dir, root, workspace, cx) = setup(cx);
+    super::init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = super::open_with_root(cx, &root, crate::ui_state::UiStateStore::none());
     let folder = "research/Atlas";
     fs::create_dir_all(root.join(folder)).unwrap();
     let source = dir.path().join("map.png");
@@ -198,10 +200,14 @@ fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omission
         ws.refresh_from_disk(window, cx);
         ws.select_in_binder(&BinderRef::ResearchFolder(folder.into()), cx);
     });
-    cx.dispatch_action(super::super::research::AddResearch);
+    cx.dispatch_action(super::super::research::AddFiles);
     cx.run_until_parked();
     assert!(cx.did_prompt_for_paths());
     cx.simulate_path_prompt_response(move |_| Some(vec![source]));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(image::image_dimensions(root.join(folder).join("map-2.webp")).unwrap(), (30, 15));
     assert_eq!(fs::read(root.join(folder).join("map.webp")).unwrap(), b"original");
@@ -220,4 +226,246 @@ fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omission
     cx.run_until_parked();
     assert!(workspace.read_with(cx, details).2.contains("Excluded"));
     assert_eq!(fs::read(root.join(pdf)).unwrap(), vec![0; 6000]);
+}
+
+#[gpui::test]
+fn research_pages_and_note_files_use_their_own_editors(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use crate::workspace::Doc;
+    super::init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
+    let (workspace, cx) = super::open_with_root(cx, &root, crate::ui_state::UiStateStore::none());
+    fs::write(root.join("notes/audio.ogg"), "bytes").unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.dispatch_action(crate::workspace::notes::NewResearchPage);
+    cx.run_until_parked();
+    cx.simulate_input("Interview");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.pane.target().unwrap().id().to_string()), "research-page:Interview.md");
+    cx.simulate_input("A question");
+    cx.executor().advance_clock(crate::workspace::AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(root.join("research/Interview.md")).unwrap(), "A question");
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Research("notes/audio.ogg".into()), true, window, cx));
+    cx.run_until_parked();
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.pane.target().unwrap().id().to_string()), "note-file:audio.ogg");
+    workspace.read_with(cx, |ws, _| {
+        assert!(matches!(ws.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Research(_))));
+    });
+}
+
+#[gpui::test]
+fn removing_a_reference_folder_rechecks_hidden_files_before_deleting(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    let folder = "research/Interview";
+    fs::create_dir_all(root.join(folder)).unwrap();
+    let recording = root.join(folder).join("recording.ogg");
+    fs::write(&recording, "keep").unwrap();
+    fs::write(root.join(".gitignore"), "*.private\n").unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.ask_to_remove_research(folder.into(), true, window, cx);
+    });
+    cx.run_until_parked();
+    let hidden = root.join(folder).join(".new.private");
+    fs::write(&hidden, "secret").unwrap();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(fs::read_to_string(&hidden).unwrap(), "secret");
+    assert_eq!(fs::read_to_string(&recording).unwrap(), "keep");
+    fs::remove_file(hidden).unwrap();
+    workspace.update_in(cx, |ws, window, cx| ws.ask_to_remove_research(folder.into(), true, window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!root.join(folder).exists());
+}
+
+#[gpui::test]
+fn image_details_from_keyboard_and_pointer_and_folder_navigation(cx: &mut TestAppContext) {
+    use longhand_core::items::{ItemPath, records::Index};
+    use longhand_core::research::visual::{Album, Kind};
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    fs::create_dir_all(root.join("notes")).unwrap();
+    let path = "notes/a.png";
+    write_png(&root.join(path), 2400, 300);
+    write_png(&root.join("notes/b.png"), 40, 20);
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), true, window, cx);
+    });
+    cx.run_until_parked();
+    let center = cx.debug_bounds("research-image").unwrap().center();
+    cx.simulate_click(center, gpui::Modifiers::none());
+    cx.simulate_keystrokes("1 right p enter");
+    cx.simulate_input("Ferry stop");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    let index = Index::read(&root).unwrap();
+    let id = index.find(&ItemPath::parse(path).unwrap()).unwrap();
+    let album = Album::read(&index, id).unwrap();
+    assert_eq!(album.details.len(), 1);
+    let pin = &album.details[0];
+    assert_eq!(pin.text, "Ferry stop");
+    assert_eq!(pin.kind, Kind::Pin);
+    assert!(pin.start.x > 0.5);
+    cx.simulate_keystrokes("r");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("v");
+    cx.simulate_input("Dock");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let album = Album::read(&Index::read(&root).unwrap(), id).unwrap();
+    assert_eq!(album.details[1].camera.turns, 1);
+    cx.simulate_keystrokes("g");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("image-gallery").is_some());
+    cx.simulate_keystrokes("right enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        assert!(details(ws, cx).0.contains("40 × 20"));
+        assert!(ws.current_view_states(cx).contains_key(&format!("picture-{id}")));
+    });
+}
+
+#[gpui::test]
+fn crop_refreshes_the_other_pane_and_notes_images_follow_disk_changes(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use longhand_core::note::NotePath;
+
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    fs::create_dir_all(root.join("notes")).unwrap();
+    let image = "notes/map.png";
+    let note = root.join("notes/page.md");
+    write_png(&root.join(image), 400, 300);
+    fs::write(&note, "Before").unwrap();
+    workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.open_note(NotePath::new("page.md").unwrap(), true, window, cx);
+        ws.open_to_side(BinderRef::Research(image.into()), window, cx);
+    });
+    cx.run_until_parked();
+    let center = cx.debug_bounds("research-image").unwrap().center();
+    cx.simulate_click(center, gpui::Modifiers::none());
+    cx.simulate_keystrokes("1 b enter right down enter");
+    cx.simulate_input("Dock");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    fs::write(&note, "Updated externally").unwrap();
+    cx.simulate_keystrokes("c");
+    cx.run_until_parked();
+    assert!(root.join("notes/map-crop.png").exists());
+    workspace.read_with(cx, |ws, cx| {
+        let other = ws.beside.as_ref().unwrap().open.as_ref().unwrap();
+        assert_eq!(other.prose(cx).unwrap().read(cx).text(cx), "Updated externally");
+    });
+    write_png(&root.join(image), 100, 80);
+    workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| assert!(details(ws, cx).0.contains("100 × 80")));
+}
+
+mod pdf;
+
+#[cfg(target_os = "linux")]
+#[gpui::test]
+fn recording_preview_marks_and_offline_edits(cx: &mut TestAppContext) {
+    use longhand_core::items::{ItemPath, records::Index};
+    use longhand_core::research::media::Marks;
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    let path = "research/interview.ogg";
+    fs::write(root.join(path), "interview").unwrap();
+    let view = workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), false, window, cx);
+        ws.focus_open(window,cx);
+        let Some(super::super::Doc::Research(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else {panic!("recording")};
+        view.clone()
+    });
+    view.update(cx,|v,cx|v.fixture_clock(3456,cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("a");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    assert!(cx.update(gpui_kit::component::WindowExt::has_active_dialog));
+    cx.simulate_input("The boat is Linnet");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    let index=Index::read(&root).unwrap();
+    let id=index.find(&ItemPath::parse(path).unwrap()).unwrap();
+    let marks=Marks::read(&index,id).unwrap();
+    assert_eq!(marks.observations.len(),1);
+    assert_eq!(marks.observations[0].start_ms,3456);
+    assert_eq!(marks.observations[0].text,"The boat is Linnet");
+    drop(view);
+    fs::remove_file(root.join(path)).unwrap();
+    workspace.update_in(cx,|ws,window,cx|{
+        ws.close_open(cx);
+        ws.refresh_from_disk(window,cx);
+        ws.open_research(path.into(),false,window,cx);
+        ws.focus_open(window,cx);
+    });
+    cx.run_until_parked();
+    let button=cx.debug_bounds("recording-find").unwrap();
+    cx.simulate_click(button.center(),gpui::Modifiers::none());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let more=cx.debug_bounds("recording-m").unwrap();
+    cx.simulate_click(more.center(),gpui::Modifiers::none());
+    cx.simulate_input("Edit observation");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_input("Earlier version");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    let updated=Marks::read(&Index::read(&root).unwrap(),id).unwrap();
+    assert_eq!(updated.observations[0].text,"Earlier version");
+    assert_eq!(updated.observations[0].start_ms,3456);
+    assert_eq!(updated.observations[0].digest,marks.observations[0].digest);
+}
+
+#[cfg(target_os = "linux")]
+#[gpui::test]
+fn recording_from_draft_preserves_selection(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use longhand_core::Slug;
+    let (_dir, root, workspace, cx) = super::setup_with_root(cx);
+    let path = "notes/interview.ogg";
+    fs::write(root.join(path), "interview").unwrap();
+    let view = workspace.update_in(cx, |ws, window, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(window, cx);
+        ws.open_research(path.into(), false, window, cx);
+        let Some(super::super::Doc::Research(view)) = ws.pane.open.as_ref().map(|o| &o.doc) else {
+            panic!("recording")
+        };
+        let view = view.clone();
+        ws.open_to_side(BinderRef::Scene(Slug::new("untitled-scene").unwrap()), window, cx);
+        ws.focus_open(window, cx);
+        view
+    });
+    cx.run_until_parked();
+    cx.simulate_input("Linnet");
+    cx.simulate_keystrokes("shift-left shift-left");
+    let editor = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), 4..6);
+    view.update(cx, |v, cx| v.fixture_clock(3456, cx));
+    cx.update(|window, cx| {
+        let action = cx.build_action("workspace::RecordingObservation", None).unwrap();
+        window.dispatch_action(action, cx);
+    });
+    cx.run_until_parked();
+    assert!(cx.update(gpui_kit::component::WindowExt::has_active_dialog));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), 4..6);
+    cx.simulate_input("a");
+    assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "Linna");
 }

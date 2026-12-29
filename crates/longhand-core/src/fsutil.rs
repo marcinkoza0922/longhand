@@ -111,3 +111,15 @@ pub(crate) fn checked_path(root: &Path, relative: &str) -> Result<std::path::Pat
     }
     Ok(path)
 }
+
+/// Check the entire existing prefix, including the final component if present.
+/// Missing directories are normal for sidecars and linked items after a clone.
+pub(crate) fn optional_path(root: &Path, relative: &str) -> Result<std::path::PathBuf> {
+    if !relative.split('/').all(ordinary_name) {
+        return Err(Error::Invalid(format!("Unsafe project path {relative:?}")));
+    }
+    match checked_path(root, relative) {
+        Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => Ok(root.join(relative)),
+        result => result,
+    }
+}

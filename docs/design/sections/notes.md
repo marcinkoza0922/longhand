@@ -1,7 +1,13 @@
-# Notes (milestone 17, done)
+# Notes and Research
+
+Both sections use the same page editor. A page can have ordered attachments
+stored in [item records](../improvements/notes-and-research/storage.md#persistent-identity-and-attachments).
+The binder lists pages, folders and other files in either section. The
+desktop project search includes Research pages. Agent search uses Notes.
+Quick captures continue to use `notes/Inbox.md`.
 
 Whatever the writer wants to keep, organised as they like. Notes are loose
-where the Codex is canonical: nothing links to them, and nothing depends on
+where the Codex is canonical. [Related items](../improvements/notes-and-research/related.md) can point to
 them. Before this milestone `notes/` was only written by imports and read
 by search.
 
@@ -15,9 +21,10 @@ by search.
   a file system refuses are refused with a message, and a taken name gets a
   number, as imports do.
 - **Order**: folders first, then notes, alphabetically, numbers by value.
-- **`.md` and `.txt` files are notes.** Others are left alone and not
-  listed ([research](../version-control/milestone-9.md) is for those);
-  hidden files and links to outside the project are skipped.
+- **`.md` and `.txt` files are pages** unless a reference identity
+  overrides the extension. Other files open in the reference viewer.
+  hidden files and symbolic links are skipped. Text must be UTF-8
+  without NUL characters to open in the note editor.
 - A new novel's Notes is empty, and the row is shown even so.
 
 ## In the binder
@@ -36,16 +43,15 @@ by search.
 
 ## In the app
 
-- **Commands**: **New note** and **New folder**, in the selected folder, or
-  beside the selected note; **New note from template…**; Rename…; **Move to
-  folder…**, which can make the folder; Delete…. They are in the context menu, the palette and the
-  menu bar. With something outside Notes selected, new notes go at the top.
+- **New note** and **Add research…** target the top of Notes and Research respectively.
+  **New page…**, **New folder…** and **Add files…** use the selected folder or the
+  parent of the selected file. **New page…** defaults to Notes. The binder menu
+  also offers **New note from template…**, **Rename…**, **Move to folder…** and **Delete…**.
   `Ctrl+Shift+M` moves notes as it moves scenes.
 - **Deleting** asks and commits a snapshot first. A folder's
-  dialog counts everything in it, unlisted files included. If some of it
-  isn't in version control (too large, or ignored), the dialog names those
-  files and the folder can't be deleted from the app. The same goes for a
-  single note.
+  dialog counts hidden files too. It names local references that History cannot
+  recover and counts links whose originals stay untouched. Other ignored or
+  oversized files block deletion.
 - **A note opens in the prose editor**, with its views, spelling and
   grammar, history and find. Names of Codex entries are linked in it, to
   open them; that doesn't count as a mention, and the inspector's
@@ -70,7 +76,7 @@ Maybe Tobin's father? Decide before Part Two.
 ```
 
 - **It isn't an entity.** Its name and aliases aren't linked, nothing can
-  refer to it, it isn't in the inspector, and agents' entity tools don't
+  refer to it as a Codex entry, it has no Codex inspector, and agents' entity tools don't
   list it. The header says "Note · Character fields".
 - Templates are the entity types: there is no second format to define. A
   blank note can have a template set later, or removed (its fields and any

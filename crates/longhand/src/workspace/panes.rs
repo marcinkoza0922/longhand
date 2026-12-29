@@ -94,6 +94,11 @@ impl Workspace {
             Some(Doc::Scene(editor)) => self.scene_with_reminder(editor, cx),
             Some(Doc::Entity(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Note(note)) => {
+                if let Some(crate::binder::BinderRef::Note(path)) = open.map(|doc| &doc.target)
+                    && let Some(source) = self.project.note(path).and_then(|n| n.bookmark())
+                    && let NoteDoc::Text(editor) = note {
+                    return self.bookmark_view(path, source, editor, cx);
+                }
                 let note = match note {
                     NoteDoc::Text(editor) => editor.clone().into_any_element(),
                     NoteDoc::Fields { sheet, .. } => sheet.clone().into_any_element(),
@@ -139,6 +144,11 @@ impl Render for Workspace {
                 .child(self.render_reading_mode(size.width, size.height, window, cx));
         }
         self.sync_panes(window, cx);
+        if let Some(Doc::Research(view)) = self.pane.open.as_ref().map(|open| &open.doc)
+            && view.read(cx).fullscreen
+        {
+            return v_flex().id("workspace").size_full().track_focus(&self.focus).child(view.clone());
+        }
         // A missing synopsis has just been filled in. Keep the selection
         // through autosaves, until the keyboard leaves the actual field.
         if self.planning.editing_synopsis.is_some() && !self.inspector.read(cx).editing_synopsis(window, cx) {
@@ -189,7 +199,7 @@ impl Render for Workspace {
             }))
             // Files dropped on the window go to research/, as with Add research….
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
-                this.add_research(paths.paths().to_vec(), window, cx);
+                this.offer_drop("research".into(), paths.paths().to_vec(), window, cx);
             }))
             .on_action(cx.listener(Self::on_new_scene))
             .on_action(cx.listener(Self::on_change_template))
@@ -284,6 +294,8 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_check_for_changes))
             .on_action(cx.listener(Self::on_version_control_settings))
             .on_action(cx.listener(Self::on_add_research))
+            .on_action(cx.listener(Self::on_add_files))
+            .on_action(cx.listener(Self::on_browse_images))
             .on_action(cx.listener(Self::on_large_files))
             .on_action(cx.listener(Self::on_accept_suggestion))
             .on_action(cx.listener(Self::on_reject_suggestion))

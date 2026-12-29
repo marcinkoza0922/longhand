@@ -210,7 +210,7 @@ fn rechecks_edits_before_overwriting_a_file(cx: &mut TestAppContext) {
     assert!(notice(&workspace, cx).unwrap().starts_with("Export stopped"));
     assert_eq!(fs::read_to_string(&file).unwrap(), "Previous draft");
     let archive = root.join("Draft.longhand.zip");
-    workspace.update(cx, |ws, cx| ws.archive_to(archive.clone(), false, cx));
+    workspace.update(cx, |ws, cx| ws.archive_to(archive.clone(), false, false, cx));
     cx.run_until_parked();
     assert!(!archive.exists());
 }

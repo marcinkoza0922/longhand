@@ -268,10 +268,15 @@ See [longhand.toml](configuration.md#the-projects-export) for the details, and [
 
 A project archive is the whole project folder in one file, ending in `.longhand.zip`: a backup, or a way to take the novel to another computer or send it to someone who uses Longhand.
 
-**Export project archive…** ({workspace::ExportArchive}) asks one question, **Include history**:
+**Export project archive…** ({workspace::ExportArchive}) offers **Include history**.
 
 - Unchecked (the default), the archive holds the project's files as they are now. The recovered project starts fresh history. It keeps snapshot names, but the earlier drafts are unavailable.
 - Checked, it also holds every version Longhand has committed, so the copy has the whole history.
+
+When there are links, turn on **Include linked research files** to package
+the originals as local files in the copy. Check the list before sharing.
+With this option off, reconnect each link on the other computer. Local
+files are included either way.
 
 Then it asks where to save the archive, like an export, named after the novel (`Harbour.longhand.zip`). The `exports/` folder is never included. If a folder in the project is a git repository of its own (reference material you cloned into `research/`, say), its files are included but its `.git` folder isn't.
 

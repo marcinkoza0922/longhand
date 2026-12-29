@@ -123,7 +123,7 @@ fn an_unpacked_history_gets_a_fresh_config_and_nothing_that_runs_programs() {
     fs::write(git.join("worktrees/other/gitdir"), "/elsewhere/.git\n").unwrap();
 
     let archive = dir.path().join("Harbour.longhand.zip");
-    write(&root, &archive, ArchiveOptions { include_history: true }).unwrap();
+    write(&root, &archive, ArchiveOptions { include_history: true, include_linked: false }).unwrap();
     assert!(
         names(&archive).contains(&"Harbour/.git/hooks/post-checkout".to_owned()),
         "the writer's own archive is whole"

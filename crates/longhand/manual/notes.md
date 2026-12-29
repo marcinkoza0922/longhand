@@ -1,9 +1,78 @@
 # Notes
 <!-- keywords: ideas, scratch, brainstorm, outline, jot, memo, research, folders -->
 
-Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questions for later. You organise them as you like, in folders to any depth. Nothing in the story depends on them: they aren't linked, counted or exported, and agents are told that they aren't canon.
+Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questions for later. You organise them as you like, in folders to any depth. Nothing in the story depends on them: they stay out of manuscript word counts and exports, and agents are told that they aren't canon.
 
-They are the last section of the [binder](structure.md#the-binder), under a line that sets them apart from the manuscript, the Codex and the story.
+Notes and Research both hold pages, folders and files. Use **New research page…** to start Research, or choose **+** on either section and select **New page…**. Select **Research** under **Search in** to find pages there. To replace text in Research, select it again after opening Replace. Moving a page to Notes makes it available to agent search.
+
+## Related items
+<!-- keywords: Relate, connections, map, interview, references -->
+
+Open a scene or Codex entry and choose **Edit → Relate…**. Search Notes and Research for a page or file. If it has saved details, choose **Whole item** or pick an image observation, PDF annotation, named view or recording observation. You can also start from the page or file and choose a scene or entry.
+
+With both open side by side, choose **Edit → Relate to other pane**. This uses the selected saved detail, or the whole item when none is selected. To choose a different detail, use **Relate…**. Bookmarks and transcript cues link as whole items.
+
+The first relation upgrades the project to format 16. Older versions cannot open it. If you're upgrading from before format 14, back up reference files first. New snapshots and pushes leave out the original files. A project archive can include them.
+
+Open **Related** in the inspector on either side or choose **Edit → Related items…**. Select a row and press Enter to open it in the other pane. Press F6 to return. To disconnect the two, choose **Remove relation** for that row. Both items stay in the project.
+
+Splitting keeps relations on the first scene. Merging brings both sets together. If an item or detail goes missing, restore it with the same ID or relate a replacement and remove the old relation. A different edition can show the saved text without jumping to a position.
+
+
+## Web links
+<!-- keywords: URL, browser, hyperlink, Markdown -->
+
+In Notes or Research, hold Ctrl (Command on Mac) and click an underlined web address or Markdown link to open it in your default browser. A normal click places the cursor.
+
+Use a complete HTTP or HTTPS address without a username or password. Longhand leaves malformed addresses, including incomplete percent escapes, as ordinary text. Both the address and its browser-encoded form must fit in 8,192 bytes.
+
+Right-click the link or place the cursor in it and press Shift+F10. Choose **Open in browser**, **Copy link address** or **Edit link address**. Edit selects the address so you can type over it. For a Markdown reference, changing the definition updates every link that uses it.
+
+## Bookmarks and saved excerpts
+<!-- keywords: Add web page, quotation, source, observations -->
+
+In Notes or Research, choose **+** beside a folder or section, then **Add web page…**. Enter the web address and title. You can add the author, publication and date you visited, and paste a passage into **Saved excerpt**. Choose **Save**. Longhand keeps the excerpt in the project without downloading the site.
+
+Write your own notes under **Observations**. **Open in browser** returns to the source. **Copy address** keeps the spelling you entered. Use **Edit source…** to change the address, details or quotation. Longhand saves the previous version in History first. If that fails, your changes stay in the dialog for you to retry. Rename the page in the binder to change its title.
+
+Project search and replacement cover the title and observations. The source and excerpt live in a comment on the first line of the Markdown file. If that line is damaged, edit the raw text or open a previous version in History and copy the intact line. Project search skips the body until you repair and reopen the page.
+
+## YouTube moments
+<!-- keywords: timestamps, share links, video, YouTube -->
+
+Choose **Add web page…** and save a YouTube video or share link. On the page choose **Edit moments…**. Enter one time per line, with a space before an optional label.
+
+```text
+0:12 First bell
+1:04:20 Boat leaves the harbour
+```
+
+You can also enter seconds or paste a timed link to the same video at the start of a line. Longhand keeps the time and label. It can't read the playhead in your browser.
+
+Choose **Save** or press Ctrl+Enter to replace the list. Escape cancels. Keep up to 100 different times. Choose a time to open it in your browser. **Open in browser** always opens the original address. Clear the list and save before changing to a different video.
+
+## Wikipedia revisions
+<!-- keywords: permanent link, oldid, attribution, section -->
+
+Save the article with **Add web page…**. Include the section in the address to return to it. Choose **Set revision…** and paste a permanent link from Wikipedia with the article title and `oldid`. Choose **Save**, then **Open revision** to check it in the browser. Longhand checks the title and language edition locally. Only Wikipedia can confirm the revision. A section on the permanent link takes precedence.
+
+Before changing articles, choose **Set revision…**, clear the permanent link and save. If you filed a permanent link as the original address, use **Open in browser** to revisit that revision and **Edit source…** to change it.
+
+List contributors under **Author**, the edition and license under **Publication**, and when you read it under **Date accessed**. Keep quoted text in **Saved excerpt** and describe your changes in **Observations**.
+
+Both kinds of bookmark keep their details and your text offline. Longhand sends a link to your browser only when you open it. It doesn't download articles or videos. Older versions of Longhand may show the raw bookmark comment when you save moments or a revision.
+
+## Attachments
+<!-- keywords: reference, recording, linked files -->
+
+Open a page and choose **Attach file…** from the command palette. Choose **Choose from project…** to use a file already in either section, or **Add files…** to bring in files from disk. A file can belong to several pages.
+
+Choose **Show attachments** to reopen the inspector. Select a file to open it beside the page, or choose **Open here**. **Remove attachment** removes the association from this page. The file stays in the binder. If a file is unavailable, **Locate…** reconnects it for every page that uses it.
+
+If a different file takes a missing attachment’s place, the attachment stays unavailable.
+Press **Ctrl+Z** in the binder to undo **Remove attachment**, even for a missing file.
+
+Before moving a page to the Codex, remove its attachments. Moving a page between folders keeps its attachments in their own locations.
 
 ## Quick notes
 <!-- keywords: inbox, capture, save selection, cut passage, ideas -->
@@ -29,18 +98,18 @@ If the passage disappears, save the reminder again at the right place. For disca
 | To | Do |
 |---|---|
 | Make a note | **New note…**, and type its name. It opens, ready to write in |
-| Make a folder | **New folder…** in the binder's menu, or **New folder in Notes…** from the palette |
+| Make a folder | **New folder…** in the binder menu or **New Notes or Research folder…** in the command palette |
 | Rename a note or folder | **Rename…** ({workspace::RenameItem}) |
 | Move a note or folder | [Drag it](structure.md#dragging) onto a folder, or **Move to folder…** ({workspace::MoveTo}), which can also make the folder |
 | Delete a note or folder | **Delete…** ({workspace::DeleteItem}) |
 
-A new note or folder goes in the folder selected in the binder, or beside the selected note; with anything else selected, it goes at the top of Notes. Folders are listed first, then notes, both by name.
+**New note…** always starts at the top of Notes. **New page…** and **New folder…** use the selected folder or the parent of the selected file in Notes or Research. Elsewhere they default to Notes. Folders are listed first, then notes, both by name.
 
 Drop a note on the middle of another note to preview **Prepend** and **Append**, or choose **Create folder** to keep both notes separate. Right-click a folder containing only notes and choose **Consolidate folder…** to combine them in binder order into one Markdown note. Longhand includes the full text of each note, including any fields. Press **Ctrl+Z** in the binder to undo the entire change.
 
 The commands are in the menu you get by right-clicking a row of Notes, and in the [command palette](keyboard.md#the-command-palette).
 
-**Deleting** asks first and commits a snapshot, so you can get the note back from the [history](files.md#history). Deleting a folder deletes everything in it; the question says how much that is, files the binder doesn't list included. If the folder holds files that aren't in version control, because they are too large or ignored, Longhand names them and doesn't delete the folder: the history couldn't bring them back.
+**Deleting** asks first and commits a snapshot, so you can get the note back from the [history](files.md#history). Deleting a folder deletes everything in it; the question says how much that is, files the binder doesn't list included. Longhand lists project references that History cannot recover and asks before deleting them. Linked originals stay in place. Other ignored or oversized files block deletion.
 
 ## Writing in a note
 
@@ -75,7 +144,7 @@ Each move is a commit of its own, after a snapshot of what was there.
 ## Notes on disk
 <!-- keywords: files, markdown, txt, obsidian, file manager -->
 
-Notes are the Markdown (`.md`) and text (`.txt`) files in the project's `notes/` folder, and its folders are the folders in the binder. You can add, move and edit them with any other program: Longhand [picks up the changes](agents.md#when-files-change-outside-longhand). Other kinds of files are left alone and not listed, and so are hidden files.
+Pages are Markdown (`.md`) and text (`.txt`) files under `notes/` or `research/`. Save pages as UTF-8 text without NUL characters. Longhand skips hidden files and symbolic links. Use the binder to move files with attachments so their identities follow them. Longhand [picks up changes](agents.md#when-files-change-outside-longhand) made in other editors.
 
 A note's name is its file's name, so it can't contain characters that some systems refuse in one, such as `/`, `?` or `:`. If the name is taken, the new file gets a number. `.txt` files show punctuation literally.
 

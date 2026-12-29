@@ -84,7 +84,7 @@ fn init(cx: &mut TestAppContext) {
 fn setup(cx: &mut TestAppContext, subject: Subject) -> (Entity<Inspector>, &mut VisualTestContext, Events) {
     init(cx);
     let (root, cx) = cx.add_window_view(|window, cx| {
-        let inspector = cx.new(|cx| Inspector::new(cards(), false, InspectorTab::Details, &[], window, cx));
+        let inspector = cx.new(|cx| Inspector::new(cards(), InspectorTab::Details, &[], window, cx));
         Root::new(inspector, window, cx)
     });
     let inspector = root.read_with(cx, |root, _| root.view().clone().downcast::<Inspector>().ok().unwrap());
@@ -202,7 +202,6 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
     assert_eq!(meta.extra["mood"], serde_json::json!("grim"));
 
     // Synopsis.
-    click(cx, "inspector-more");
     let synopsis = inspector.read_with(cx, |i, _| i.synopsis.clone());
     cx.update(|window, cx| synopsis.update(cx, |s, cx| s.focus(window, cx)));
     cx.run_until_parked();

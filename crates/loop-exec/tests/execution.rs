@@ -61,6 +61,14 @@ impl Repo {
                 .env("LOOP_EXEC_CARGO", &self.fake)
                 .env("LOOP_EXEC_ASTRA", "planner")
                 .env("LOOP_EXEC_SOL", "worker")
+                .env(
+                    "LOOP_EXEC_IDLE_SECS",
+                    if self.root.path().join("short-timeout").exists() {
+                        "1"
+                    } else {
+                        "900"
+                    },
+                )
                 .args(args),
         )
     }
@@ -165,6 +173,29 @@ fn decision_resumes_the_same_task_without_replanning() {
 }
 
 #[test]
+fn blocked_spec_findings_survive_status_and_resume() {
+    let repo = Repo::new(&["block-review", "revise"]);
+    let output = repo.run(&["run", "design", "--from-phase", "3"]);
+    let mut state: serde_json::Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(state["paused"], "Choose encoding");
+    assert_eq!(state["action"], "review");
+    assert_eq!(state["roadmap"]["revisions"], 0);
+    assert_eq!(state["findings"][0]["id"], "S1");
+    assert_eq!(state["findings"][0]["detail"], "Which encoding?");
+    let path = repo.repo.join(".git/loop-exec/state.json");
+    let saved: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert_eq!(saved, state);
+
+    // Simulate a pause saved by the previous controller.
+    state["findings"] = serde_json::json!([]);
+    fs::write(path, state.to_string()).unwrap();
+    let status: serde_json::Value = serde_json::from_str(&repo.run(&["status"])).unwrap();
+    assert_eq!(status, saved);
+    repo.run(&["resume", "Use UTF-8"]);
+    repo.finished();
+}
+
+#[test]
 fn revises_spec_before_first_implementation() {
     let repo = Repo::new(&["revise"]);
     repo.run(&["run", "design", "--from-phase", "3"]);
@@ -173,4 +204,24 @@ fn revises_spec_before_first_implementation() {
     let before_code = calls.split_once("implement worker").unwrap().0;
     assert_eq!(before_code.matches("plan planner high").count(), 2);
     assert_eq!(before_code.matches("review planner medium").count(), 2);
+}
+
+#[test]
+fn silent_agent_retries_with_partial_work_and_diagnostics() {
+    let repo = Repo::new(&["stall", "short-timeout"]);
+    repo.run(&["run", "design"]);
+    repo.finished();
+    assert_eq!(repo.read("calls").matches("implement ").count(), 2);
+    assert!(
+        repo.read("retry")
+            .contains("Agent stalled after 1s without output")
+    );
+}
+
+#[test]
+fn output_keeps_a_long_attempt_alive() {
+    let repo = Repo::new(&["heartbeat", "short-timeout"]);
+    repo.run(&["run", "design"]);
+    repo.finished();
+    assert_eq!(repo.read("calls").matches("implement ").count(), 1);
 }

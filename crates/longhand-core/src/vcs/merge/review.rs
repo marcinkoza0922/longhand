@@ -189,7 +189,7 @@ pub(super) fn compare(
     // A move and an edit on different computers can coexist. Typed IDs
     // also live inside files, so leave those for explicit review.
     for (from, to) in left_moves.iter().chain(&right_moves) {
-        if !["notes/", "research/"].iter().any(|dir| from.starts_with(dir) && to.starts_with(dir)) {
+        if crate::items::ItemPath::parse(from).is_none() || crate::items::ItemPath::parse(to).is_none() {
             continue;
         }
         if left_moves.get(from).zip(right_moves.get(from)).is_some_and(|(l, r)| l != r) {

@@ -17,6 +17,12 @@ use crate::sheet::{EntitySheet, EntitySheetEvent};
 
 mod codex_moves;
 mod deleting;
+mod destinations;
+mod attachments;
+pub(super) mod related;
+mod repair;
+mod creating;
+mod bookmarks;
 mod quick;
 pub(super) use quick::Draft;
 pub use quick::SendSelectionToNotes;
@@ -27,9 +33,15 @@ pub(super) use rows::{ExpandedNotes, divider};
 actions!(
     workspace,
     [
-        /// Make a note in the selected folder of Notes, or beside the selected note.
+        /// Make a note at the top of Notes.
         NewNote,
-        /// Make a folder in Notes, in the selected one or beside the selected note.
+        NewPage,
+        AddWebPage,
+        NewResearchPage,
+        Relate, RelateBeside, RelatedItems,
+        AttachFile,
+        ShowAttachments,
+        /// Make a folder in the selected section or folder.
         NewNoteFolder,
         /// Make a note with the fields of an entity type, such as a character's.
         NewNoteFromTemplate,
@@ -54,7 +66,15 @@ mod proofreading;
 impl Workspace {
     /// The notes' commands, on the workspace's root element.
     pub(super) fn note_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        root.on_action(cx.listener(Self::on_new_note))
+        Self::recording_actions(root,cx).on_action(cx.listener(Self::on_new_note))
+            .on_action(cx.listener(Self::on_relate))
+            .on_action(cx.listener(Self::on_relate_beside))
+            .on_action(cx.listener(Self::on_related_items))
+            .on_action(cx.listener(Self::on_attach_file))
+            .on_action(cx.listener(Self::on_show_attachments))
+            .on_action(cx.listener(Self::on_new_page))
+            .on_action(cx.listener(Self::on_add_web_page))
+            .on_action(cx.listener(Self::on_new_research_page))
             .on_action(cx.listener(Self::on_quick_note))
             .on_action(cx.listener(Self::on_send_selection))
             .on_action(cx.listener(Self::on_new_note_folder))
@@ -122,6 +142,7 @@ impl Workspace {
                 body.set_checker(checker, cx);
             });
         }
+        doc.body(cx).update(cx, |body, cx| body.enable_web_links(cx));
         self.load_note_decisions(&path, &doc, cx);
         self.install_visit(OpenDoc { target, doc: Doc::Note(doc), _subscription: subscription }, arrival, window, cx);
     }
@@ -252,61 +273,22 @@ impl Workspace {
 
     /// Where a new note or folder goes: the selected folder, or the folder
     /// of the selected note; the top of Notes when something else is.
-    fn new_note_place(&self, cx: &App) -> Option<NotePath> {
-        let item = self.selected_in_notes(cx)?;
+    pub(super) fn new_note_place(&self, cx: &App) -> Option<NotePath> {
+        let item = self.target(cx)?;
         if let BinderRef::Note(path) = item {
             path.parent()
         } else if let BinderRef::NoteFolder(path) = item {
             Some(path)
+        } else if let BinderRef::ResearchFolder(path) = item {
+            NotePath::page_path(&path)
+        } else if let BinderRef::Research(path) = item {
+            NotePath::page_path(&path)?.parent()
         } else {
             None
         }
     }
 
     // ---- Creating -----------------------------------------------------------
-
-    fn on_new_note(&mut self, _: &NewNote, window: &mut Window, cx: &mut Context<Self>) {
-        self.ask_note_name("New note", None, window, cx);
-    }
-
-    fn on_new_note_from_template(&mut self, _: &NewNoteFromTemplate, window: &mut Window, cx: &mut Context<Self>) {
-        self.pick_type("New note with the fields of…", super::create::Choices::Entities, window, cx, |this, kind, window, cx| {
-            let name = this.project.entity_type(&kind).map_or_else(String::new, |ty| ty.name.to_lowercase());
-            this.ask_note_name(&format!("New note with {name} fields"), Some(kind), window, cx);
-        });
-    }
-
-    fn ask_note_name(&mut self, title: &str, template: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = self.new_note_place(cx);
-        self.prompt(in_folder(title, folder.as_ref()), NAME_DETAIL, String::new(), "Create", move |this, name, window, cx| {
-            let made = this.project.create_note(folder.as_ref(), &name, template.as_ref());
-            let path = made.map_err(|e| e.to_string())?;
-            this.notes_changed(cx);
-            this.open_note(path, false, window, cx);
-            this.focus_open_after_dialog(window, cx);
-            Ok(())
-        }, window, cx);
-    }
-
-    fn on_new_note_folder(&mut self, _: &NewNoteFolder, window: &mut Window, cx: &mut Context<Self>) {
-        let parent = self.new_note_place(cx);
-        self.prompt(in_folder("New folder", parent.as_ref()), NAME_DETAIL, String::new(), "Create", move |this, name, _, cx| {
-            let path = this.project.create_note_folder(parent.as_ref(), &name).map_err(|e| e.to_string())?;
-            this.notes_changed(cx);
-            this.select_in_binder(&BinderRef::NoteFolder(path), cx);
-            Ok(())
-        }, window, cx);
-    }
-
-    /// Give the keyboard to what is open once the dialog that led to it has
-    /// closed and put it back where it was.
-    fn focus_open_after_dialog(&self, window: &mut Window, cx: &mut Context<Self>) {
-        cx.spawn_in(window, async move |this, cx| {
-            // Gone with its window.
-            this.update_in(cx, |this, window, cx| this.on_focus_editor(&FocusEditor, window, cx)).ok();
-        })
-        .detach();
-    }
 
     // ---- Changing ----------------------------------------------------------
 
@@ -372,21 +354,13 @@ impl Workspace {
 
     /// "Move to folder…": pick one of the folders, or the top of Notes.
     pub(super) fn on_move_note(&mut self, _: &MoveNote, window: &mut Window, cx: &mut Context<Self>) {
-        let moving = match self.selected_in_notes(cx) {
-            Some(BinderRef::Note(path) | BinderRef::NoteFolder(path)) => path,
-            _ => match self.target_note(cx) {
-                Some(path) => path,
-                None => return self.report("Select a note or a folder in Notes to move.".into(), cx),
-            },
+        let moving = match self.target(cx) {
+            Some(BinderRef::Note(path) | BinderRef::NoteFolder(path)) => Some(path),
+            Some(BinderRef::Research(path) | BinderRef::ResearchFolder(path)) => NotePath::page_path(&path),
+            _ => self.target_note(cx),
         };
-        let here = moving.parent();
-        let into = |folder: &&NotePath| **folder != moving && !folder.is_in(&moving);
-        let folders = self.project.note_folders().into_iter().filter(into).cloned().map(Some);
-        let places: Vec<Option<NotePath>> = std::iter::once(None).chain(folders).filter(|p| *p != here).collect();
-        let title = format!("Move “{}” to…", moving.name());
-        self.pick_folder(title, places, window, cx, move |this, folder, _, cx| {
-            this.move_note_into(&moving, folder.as_ref(), cx);
-        });
+        let Some(moving) = moving else { return self.report("Select a page, file or folder to move.".into(), cx) };
+        self.pick_item_destination(moving, window, cx);
     }
 
     /// Move a note or a folder into `folder`, or to the top of Notes.
@@ -394,7 +368,12 @@ impl Workspace {
         if let Err(e) = self.before_rename(cx) {
             return self.report_error(e, cx);
         }
-        match self.project.move_note(moving, folder) {
+        let result = if moving.section() == longhand_core::items::Section::Notes && folder.is_none_or(|f| f.section() == moving.section()) && self.project.manifest.format < longhand_core::manifest::ITEM_LINKS_FORMAT {
+            self.project.move_note(moving, folder)
+        } else {
+            self.project.move_item(moving, folder, longhand_core::items::Section::Notes)
+        };
+        match result {
             Ok(new) => {
                 self.note_moved(moving, &new, cx);
                 self.record_note_move(moving, &new, cx);
@@ -455,7 +434,9 @@ impl Workspace {
             if let BinderRef::Note(path) = item {
                 path.moved(from, to).map(BinderRef::Note)
             } else if let BinderRef::NoteFolder(path) = item {
-                path.moved(from, to).map(BinderRef::NoteFolder)
+                path.moved(from, to).map(BinderRef::folder)
+            } else if let BinderRef::Research(path) | BinderRef::ResearchFolder(path) = item {
+                NotePath::page_path(path)?.moved(from, to).map(|p| if matches!(item, BinderRef::ResearchFolder(_)) { BinderRef::folder(p) } else { BinderRef::Research(p.to_project()) })
             } else {
                 None
             }
@@ -480,7 +461,7 @@ impl Workspace {
         self.expanded_notes.rows = rows.map(|(id, expanded)| (follow(&id).unwrap_or(id), expanded)).collect();
         self.notes_changed(cx);
         let folder = self.project.has_note_folder(to);
-        let item = if folder { BinderRef::NoteFolder(to.clone()) } else { BinderRef::Note(to.clone()) };
+        let item = if folder { BinderRef::folder(to.clone()) } else if self.project.note(to).is_some() { BinderRef::Note(to.clone()) } else { BinderRef::Research(to.to_project()) };
         self.select_in_binder(&item, cx);
         self.history_changed(cx);
         self.persist_ui_state(cx);

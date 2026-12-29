@@ -10,7 +10,7 @@ New projects use **format 13**. Issues live in `issues/` and suggestions in
 `suggestions/`. A text suggestion keeps the original passage alongside
 its current position, so you can check a change even after editing the scene.
 
-Longhand opens formats 4 through 13. Opening a project or changing your
+Longhand opens formats 4 through 16. Opening a project or changing your
 screen font leaves the format alone. Saving an issue, suggestion or text
 suggestion upgrades an older project to format 13.
 
@@ -40,6 +40,7 @@ removes the named pass settings.
 | Path | What it holds |
 |---|---|
 | `longhand.toml` | The project's title, author and settings (see [Configuration](configuration.md#longhandtoml)). Opening this file opens the project. |
+| `related.toml` | [Related items](notes.md#related-items) for scenes and Codex entries, from format 16. |
 | `manuscript/structure.toml` | The order of [parts, chapters and scenes](#the-manuscripts-structure). |
 | `manuscript/scenes/<id>.html` | One scene per file: its details (title, POV, status, …) at the top, then the prose. |
 | `codex/types/<type>.toml` | Overlays for the 16 built-in Codex types (icon, visibility, `hidden_fields`, custom fields) and definitions of [subtypes](codex.md#subtypes) (with `parent` and optional `shown_fields`). |
@@ -368,10 +369,29 @@ separate copy of that edit before restoring the expected version.
 ### Adding research
 <!-- keywords: pictures, photos, attachments, references -->
 
-Choose **Add research…** from File or the command palette for your
-first file. You can also drop files on the window. Longhand copies them
-into `research/`. The originals stay as they are. A name already taken
-gets `-2`, `-3`… added.
+Choose **Add research…** to add files at the top of Research. Use **+ → Add files…** in
+Notes or Research to choose a folder. You can also drop files on the window.
+
+- **Copy** keeps the originals and adds independent copies. Copied text files stay references, even in Notes. A name already taken gets a number.
+- **Link** keeps the originals in place. The chain marks linked files. Each computer needs its own permission to open them.
+- **Move** removes the originals after copying and verifying them. Binder undo cannot return them to their old locations.
+
+Use **Cancel import** in the status bar to stop before the next file.
+Longhand keeps completed imports. Under **Settings › Images**, choose
+the preferred action and whether to confirm large drops.
+
+If a drive has moved, open a missing link and choose **Locate folder…**.
+Choose the folder that corresponds to the link's parent in the binder.
+Review the matches and choose **Reconnect** to update every page that
+uses those files. Unmatched links stay unavailable.
+
+If History cannot save a move, choose **Retry commit** in the status bar.
+Longhand checks the saved files and completes the move on reopening.
+
+Enabling attachments or links upgrades the project to format 14. Save a
+backup of each checkout before updating it. History keeps earlier commits.
+New snapshots and pushes track page text, file names and attachments. Back up the
+reference bytes separately or use a project archive.
 
 **Research** appears below Notes in the binder. Use **+** on a folder to
 add files there. The binder filter finds files and folders, including
@@ -387,6 +407,178 @@ to find a PDF or any other file on disk.
 The file view tells you whether a new snapshot can recover the file.
 [Held-back](#large-files) and excluded files need a separate backup or
 a [project archive](export.md#project-archives).
+
+### Playing recordings
+
+Open a recording in Notes or Research with **Enter**. Use **Ctrl+Enter**
+to keep the draft beside it. On a preview or after returning with Back,
+choose **Load recording**. Playback starts paused. You can play from the
+beginning during **Checking recording…**. Longhand checks the contents
+before offering a saved position or letting you save a new observation.
+Position, volume and speed stay on this device. If you change the volume,
+speed or position during the check, Longhand keeps your changes and
+offers **Resume at** when there’s a saved position.
+
+Longhand uses the sound device’s reported delay to time playback and
+observations. If the device disconnects, check your sound output and
+choose **Retry**. If the recording drive stops responding, copy any
+unsaved observation before closing its form. Reconnect the drive and
+choose **Retry**. Use **Locate…** if the file moved.
+
+| With the player focused | Action |
+|---|---|
+| Space | Play or pause |
+| Left, Right | Skip five seconds |
+| Home, End | Go to the beginning or end |
+| G | Go to time… |
+| M | More… for volume, speed, subtitles and observations |
+| A | Add observation… |
+| I, O | Start and end a range |
+
+Drag the seek bar to preview a time and release to jump. Escape cancels.
+Click the elapsed time to enter seconds, minutes and seconds, or hours,
+minutes and seconds. For example, `1:05.250` means 65¼ seconds.
+
+Switch to the draft with **F6**. Keep listening even when a narrow
+window or focus mode hides the recording. Use **Edit › Recording** or
+the command palette to control playback while writing. These commands
+start without shortcuts. Assign them in **Settings › Keyboard**.
+With two recordings open the active pane takes priority. Playing one
+pauses the other. Closing the pane or replacing its document stops playback.
+
+#### Observations and ranges
+
+Choose **More… › Add observation…** to capture the current moment.
+Correct the time if needed, enter the observation and press **Ctrl+Enter**.
+For a passage, choose **Start range** and then **End range…**. Use
+**Observations…** to search by text or time. Enter selects the observation
+and pauses at its start. **Replay range** plays it once. **Loop range**
+repeats a passage of at least half a second. Choose **Stop loop** to finish.
+Use **More…** to edit or remove the selected observation.
+
+#### Transcripts
+
+Use **More… › Import transcript…** to preview a UTF-8 SRT or WebVTT file
+up to 2 MiB and 10,000 cues. Use plain text without styling or cue settings.
+Overlapping speech is fine. Confirm to keep one transcript per recording
+version. The first import upgrades the project to format 15. Older versions
+of Longhand cannot open it. **Transcript…** searches the text and jumps
+to a cue. Choose the transcript under **More… › Subtitles…** to follow
+along. Embedded plain text subtitles are available there too. Use **More…
+› Remove transcript…** to remove the selected transcript.
+
+Longhand stores observations in `item-links/` and transcripts in
+`transcripts/`. Both enter History, pushes and archives, even when
+you omit linked recordings. Import only material you want to share with
+everyone who receives the project. Playback and transcript search run
+locally. Removing text leaves earlier revisions in History. To retrieve
+it, select an earlier revision in **History** and choose **Open as a copy…**.
+Before deleting a recording, Longhand checks that History saved any
+observations and transcripts that would be deleted with it. If the check
+fails, review ignore rules and **Large files…** before trying again.
+Back up recordings separately or include them in a project archive.
+
+If a recording disappears, read and copy saved text in the file pane.
+Use **Locate…** to reconnect it. For a local recording choose an
+unassigned file inside Notes or Research. **Other versions** keeps text
+from a different recording available without jumping to the wrong time.
+You can still edit observation text offline.
+
+#### Linux playback setup
+
+Install the matching `longhand-player` beside Longhand, Bubblewrap,
+GStreamer with the base, good, bad and libav plugins, and the PulseAudio
+client libraries. Use PulseAudio or PipeWire with PulseAudio support.
+For H.264, install OpenH264 if your libav package omits that decoder.
+Run `longhand-player --check` to find missing GStreamer components.
+Playback needs permission
+to create isolated user namespaces. Supported files include seekable
+PCM WAV, MP3, FLAC, Ogg Vorbis, M4A with AAC, MP4 with H.264 and optional
+AAC, and WebM with VP9 and optional Opus. On other platforms and when
+playback is unavailable, you can still open the file details and saved text.
+
+### Reading PDFs
+<!-- keywords: PDF, page number, outline, scanned document, PDFium, annotations, highlights, OCR, Tesseract -->
+
+Open a PDF in Notes or Research. To read beside the draft, right-click
+the file and choose **Open in right pane** or **Open in left pane**.
+
+- Use **Previous** and **Next** or Page Up and Page Down. Select the page
+  number or press **G** to jump. Home and End go to the first and last
+  pages. Page numbers include the cover and front matter.
+  Longhand remembers the last page on this computer. A changed file
+  starts on page one. Reopen a linked file to see external changes.
+- Zoom with the wheel or **−** and **=**. Drag or use the arrows to pan.
+  **Fit** (**0**) shows the whole page again.
+- Choose **Outline…** (**O**) to jump to a heading, if the PDF has an
+  outline. **Find…** (**/**) lists pages containing a word or phrase.
+  Choose a result with the arrows and Enter. Use **Page text…** (**T**)
+  to select and copy text. Check quotations against the page, especially
+  for columns.
+- Choose **Annotate…** (**M**) to add a pin (**P**), rectangle (**B**),
+  arrow (**A**) or **Highlight region** (**L**). Click the pin location,
+  the two ends of the arrow or opposite corners of a region. With the
+  keyboard, pan with the arrows and press Enter at each point. Escape
+  cancels placement. Add an observation and press Ctrl+Enter to save.
+  A highlight can be left without an observation.
+- Save a named view with **V**. Use **Annotations…** (**N**) to find a
+  view or mark across pages. Select a mark to edit its text (**E**) or
+  remove it (**D**). **H** hides or shows marks. Longhand keeps these
+  details in the project and leaves the PDF untouched. The first save
+  may require upgrading to format 14. Marks from an earlier version
+  remain in the list but stay off the new pages.
+- For a scan, choose **OCR page…** (**X**) to recognize English text
+  locally. Install Tesseract with English data and make sure Longhand
+  can find `tesseract` on PATH. Check the result against the scan.
+  **Page text…** shows the recognized text and **Find…** searches it
+  alongside the PDF’s own text. Copy anything you want to keep before
+  closing the file. Longhand keeps up to 8 MiB of OCR text in memory
+  and drops lower-numbered pages when it needs space.
+
+The PDF reader comes with Longhand on supported platforms.
+Longhand makes a temporary copy up to 256 MiB and displays one page at
+a time, up to 2,048 pixels along its longer edge. Search reads up to
+8 MiB of text. For a locked or unusually large document, or to see finer
+detail, use **Show in folder** and open it in a dedicated PDF reader.
+For a missing link, use **Locate…**.
+
+### Studying images
+
+Select a picture in Notes or Research. Drag to pan or use the arrow keys.
+Roll the wheel over a detail to zoom there. Use **−** and **+** (or the
+**−** and **=** keys), **Fit** (**0**), **100%** (**1**) and **Rotate**
+(**R**). **More…** (**M**) includes **Fullscreen** (**F**). Longhand
+remembers your position on this device.
+
+- Choose **More… → Add pin** (**P**) and click a detail. For **Add rectangle**
+  (**B**) or **Add arrow** (**A**), click both corners or the start and tip.
+  With the keyboard, pan to put each point in the center and press Enter.
+  Escape cancels placement. Type your observation and press Ctrl+Enter.
+- Select a mark to read it. **More…** lets you edit or remove the selected
+  detail, or hide all marks (**H**). Select a rectangle and choose **More… →
+  Save rectangle as crop** (**C**) to save a separate PNG in the same folder.
+  The crop keeps its source name and region. Rotation and marks stay
+  out of the saved pixels.
+- Choose **More… → Save view…** (**V**) to name the current position.
+  **Find…** (**/**) searches this image’s observations and views. Select a
+  result to return to it. Longhand reloads an open project image when it
+  detects a change on disk. If you replace a linked image, reopen it. Earlier
+  observations remain readable but their marks stay hidden until the
+  original bytes return.
+- Right-click a folder and choose **Browse folder images…** or press **G**
+  in an image. Use the arrows and Enter to open a thumbnail. Page Up and
+  Page Down change pages.
+
+The first saved detail can require the same format 14 upgrade as attachments.
+Before deleting an image, PDF or folder, Longhand checks that History saved
+the annotations and named views that would be lost. To recover them, select
+the earlier revision in **History** and choose **Open as a copy…**.
+Include the images and crops in a project archive
+to back up their contents. The viewer shows the first frame and accepts up
+to 128 MiB, 40 million pixels and 65,536 pixels per side. For larger files,
+use **Show in folder** to open the original in another application.
+
+### Image import settings
 
 For images (PNG, JPEG, WebP, GIF, BMP, TIFF), Longhand asks two separate
 questions, because images make the history large for good:

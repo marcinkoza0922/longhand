@@ -8,6 +8,8 @@
 mod browse;
 pub use browse::{Entry, file_path, is_symlink, remove, valid_path};
 mod convert;
+pub mod visual;
+pub mod media;
 mod settings;
 #[cfg(test)]
 mod tests;
@@ -46,34 +48,58 @@ pub fn add_to_research(root: &Path, source: &Path, converted: Option<&Converted>
 /// Add to an existing folder selected in the binder. Only the top level
 /// can be created here. A moved folder must be selected again.
 pub fn add_in(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>) -> Result<String> {
+    copy_in(root, folder, source, converted, false)
+}
+
+/// Copy after the writer has enabled item links. Even Markdown and plain text
+/// imported as attachments must stay out of page discovery and agent search.
+pub fn copy_reference(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>) -> Result<String> {
+    copy_in(root, folder, source, converted, true)
+}
+
+fn copy_in(root: &Path, folder: &str, source: &Path, converted: Option<&Converted>, reference: bool) -> Result<String> {
+    use crate::items::{ItemPath, records::{Index, Storage}};
     let name = source
         .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
+        .and_then(|n| n.to_str()).map(str::to_owned)
         .ok_or_else(|| Error::Invalid(format!("{} isn't a file", source.display())))?;
-    if !crate::fsutil::ordinary_name(&name) {
+    if ItemPath::parse(&format!("{folder}/{name}")).is_none() {
         return Err(Error::Invalid(format!("Invalid research file name {name:?}")));
     }
     let (stem, extension) = split_name(&name);
     let extension = converted.map_or(extension, |c| Some(c.extension.as_str()));
-    if folder == RESEARCH_DIR {
+    if matches!(folder, RESEARCH_DIR | "notes") {
         fs::create_dir_all(root).map_err(|e| Error::io(root, e))?;
-        let dir = root.join(RESEARCH_DIR);
+        let dir = root.join(folder);
         if let Err(e) = fs::create_dir(&dir) && e.kind() != std::io::ErrorKind::AlreadyExists {
             return Err(Error::io(&dir, e));
         }
-    } else if !valid_path(folder) {
+    } else if ItemPath::parse(folder).is_none() {
         return Err(Error::Invalid(format!("Invalid research folder {folder}")));
     }
     let dir = crate::fsutil::checked_path(root, folder)?;
-    let target = reserve_name(&dir, stem, extension)?;
+    let mut index = Index::read(root)?;
+    let target = reserve_name(root, folder, &dir, stem, extension)?;
     let path = dir.join(&target);
-    let written = match converted {
-        Some(converted) => write_atomic(&path, &converted.bytes),
-        None => copy_atomic(source, &path),
-    };
+    let mut identity = None;
+    let written = (|| {
+        if reference {
+            let item = ItemPath::parse(&format!("{folder}/{target}"))
+                .ok_or_else(|| Error::Invalid(format!("Invalid reference name {target}")))?;
+            crate::vcs::ignore_reference(root, &item.project_path())?;
+            identity = Some(index.identify(root, &item, Some(Storage::Local))?);
+        }
+        match converted {
+            Some(converted) => write_atomic(&path, &converted.bytes),
+            None => copy_atomic(source, &path),
+        }
+    })();
     if let Err(e) = written {
         // Give the reserved name back; the write's error is the one to report.
         fs::remove_file(&path).ok();
+        if let Some(id) = identity {
+            index.remove_record(root, id)?;
+        }
         return Err(e);
     }
     Ok(format!("{folder}/{target}"))
@@ -98,7 +124,7 @@ pub fn replace_in_place(root: &Path, rel_path: &str, converted: &Converted) -> R
         return Ok(rel_path.to_owned());
     }
     let dir = path.parent().map_or_else(|| root.to_path_buf(), Path::to_path_buf);
-    let target = reserve_name(&dir, stem, Some(&converted.extension))?;
+    let target = reserve_name(root, dir_rel, &dir, stem, Some(&converted.extension))?;
     if let Err(e) = write_atomic(&dir.join(&target), &converted.bytes) {
         fs::remove_file(dir.join(&target)).ok();
         return Err(e);
@@ -119,12 +145,17 @@ fn split_name(name: &str) -> (&str, Option<&str>) {
 /// The first of `stem.ext`, `stem-2.ext`, `stem-3.ext`… not taken in `dir`,
 /// reserved by creating it empty (`create_new`), so two adds running at once
 /// never pick the same name. The caller writes over it.
-fn reserve_name(dir: &Path, stem: &str, extension: Option<&str>) -> Result<String> {
+fn reserve_name(root: &Path, folder: &str, dir: &Path, stem: &str, extension: Option<&str>) -> Result<String> {
+    let index = crate::items::records::Index::read(root)?;
+    index.check()?;
     let name = |suffix: Option<u32>| {
         let stem = suffix.map_or_else(|| stem.to_owned(), |n| format!("{stem}-{n}"));
         extension.map_or_else(|| stem.clone(), |ext| format!("{stem}.{ext}"))
     };
     for candidate in std::iter::once(None).chain((2..).map(Some)).map(name) {
+        if crate::items::ItemPath::parse(&format!("{folder}/{candidate}")).is_some_and(|path| index.find(&path).is_some()) {
+            continue;
+        }
         let path: PathBuf = dir.join(&candidate);
         match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(_) => return Ok(candidate),

@@ -15,7 +15,9 @@ impl Project {
     /// Returns where it is now.
     pub fn rename_note(&mut self, path: &NotePath, name: &str) -> Result<NotePath> {
         self.check_in_notes(path)?;
-        let extension = if self.has_note_folder(path) { "" } else { path.extension() };
+        let extension = if self.has_note_folder(path) { "" } else {
+            path.file_name().rsplit_once('.').and_then(|(_, ext)| path.file_name().get(path.file_name().len() - ext.len() - 1..)).unwrap_or("")
+        };
         let name = name.trim();
         // The extension, if the writer typed it too.
         let typed = name.len().checked_sub(extension.len()).and_then(|at| name.split_at_checked(at));
@@ -23,7 +25,12 @@ impl Project {
             Some((stem, end)) if !extension.is_empty() && end.eq_ignore_ascii_case(extension) => stem,
             _ => name,
         };
-        let new = self.free_note_path(path.parent().as_ref(), check_name(stem)?, extension, Some(path.file_name()));
+        if self.manifest.format < crate::manifest::ITEM_LINKS_FORMAT && path.section() == crate::items::Section::Notes {
+            let new = self.free_note_path(path.parent().as_ref(), check_name(stem)?, extension, Some(path.file_name()));
+            return self.move_to(path, new);
+        }
+        let parent = path.parent().map_or_else(|| path.section().directory().to_owned(), |p| p.to_project());
+        let new = NotePath::page_path(&format!("{parent}/{}{extension}", check_name(stem)?)).ok_or_else(|| no_note(path))?;
         self.move_to(path, new)
     }
 
@@ -49,6 +56,12 @@ impl Project {
     pub fn note_move_fingerprint(&self, path: &NotePath) -> Result<[u8; 32]> {
         let mut hash = blake3::Hasher::new();
         let mut buffer = [0; 8192];
+        let index = crate::items::records::Index::read(self.root())?;
+        for (id, record) in index.iter() {
+            if record.path.note_path().is_some_and(|p| p == *path || p.is_in(path)) {
+                hash.update(id.as_bytes()).update(record.original.as_bytes());
+            }
+        }
         for name in self.files_at_note(path)? {
             let file = self.root.join(&name);
             let mut content = blake3::Hasher::new();
@@ -94,40 +107,116 @@ impl Project {
         if path == &new {
             return Ok(new);
         }
-        let (from, to) = (self.note_file(path), self.note_file(&new));
-        fs::rename(&from, &to).map_err(|e| Error::io(&from, e))?;
+        self.check_note_move(path, &new)?;
+        let root = self.root.join(new.section().directory());
+        if !root.exists() {
+            fs::create_dir(&root).map_err(|e| Error::io(&root, e))?;
+        }
+        crate::items::records::moves::relocate(&self.root, path, &new)?;
+        self.apply_note_move(path, new)
+    }
+
+    pub(super) fn check_note_move(&self, path: &NotePath, new: &NotePath) -> Result<()> {
+        self.check_cover_move(path)?;
+        for note in self.notes.notes.keys() {
+            let Some(destination) = note.moved(path, new) else { continue };
+            self.decision_file(note)?;
+            let next = self.decision_file(&destination)?;
+            if next.exists() {
+                return Err(Error::ChangedOnDisk(next));
+            }
+        }
+        Ok(())
+    }
+
+    fn decision_file(&self, path: &NotePath) -> Result<std::path::PathBuf> {
+        let file = crate::fsutil::optional_path(self.root(), &Self::note_decision_path(path))?;
+        if file.exists() && !file.is_file() {
+            return Err(Error::ChangedOnDisk(file));
+        }
+        Ok(file)
+    }
+
+    pub(super) fn apply_note_move(&mut self, path: &NotePath, new: NotePath) -> Result<NotePath> {
         for note in self.notes.notes.keys() {
             let Some(destination) = note.moved(path, &new) else { continue };
-            let old = self.root().join(Self::note_decision_path(note));
+            let old = self.decision_file(note)?;
             if !old.is_file() { continue; }
-            let next = self.root().join(Self::note_decision_path(&destination));
+            let next = self.decision_file(&destination)?;
             if let Some(dir) = next.parent() {
                 fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
             }
+            #[cfg(target_os = "linux")]
+            rustix::fs::renameat_with(rustix::fs::CWD, &old, rustix::fs::CWD, &next, rustix::fs::RenameFlags::NOREPLACE)
+                .map_err(|e| Error::io(&old, e.into()))?;
+            #[cfg(not(target_os = "linux"))]
             fs::rename(&old, &next).map_err(|e| Error::io(&old, e))?;
         }
         let moved = |p: NotePath| p.moved(path, &new).unwrap_or(p);
         self.notes.folders = std::mem::take(&mut self.notes.folders).into_iter().map(moved).collect();
         self.notes.notes = std::mem::take(&mut self.notes.notes).into_iter().map(|(p, note)| (moved(p), note)).collect();
+        self.refresh_research();
+        self.notes.files = super::list(&self.root)?.files;
+        for page in self.notes.notes.keys() {
+            self.notes.files.remove(&page.to_project());
+        }
         Ok(new)
+    }
+
+    fn check_cover_move(&self, path: &NotePath) -> Result<()> {
+        let mut books = Vec::new();
+        let covers = self.manifest.manuscript.books.iter().map(|(id, book)| (id.to_string(), book.cover.as_deref()))
+            .chain(std::iter::once((self.title().to_owned(), self.manifest.export.cover.as_deref())));
+        for (name, cover) in covers {
+            if cover.and_then(|p| NotePath::page_path(p.trim().strip_prefix("./").unwrap_or(p.trim()))).is_some_and(|cover| cover == *path || cover.is_in(path)) {
+                books.push(name);
+            }
+        }
+        if books.is_empty() { Ok(()) } else {
+            Err(Error::Invalid(format!("Change the cover of {} first.", books.join(", "))))
+        }
+    }
+
+    pub fn move_item(&mut self, from: &NotePath, folder: Option<&NotePath>, section: crate::items::Section) -> Result<NotePath> {
+        self.check_in_notes(from)?;
+        self.check_folder(folder)?;
+        let parent = folder.map_or_else(|| section.directory().to_owned(), NotePath::to_project);
+        let to = NotePath::page_path(&format!("{parent}/{}", from.file_name())).ok_or_else(|| no_note(from))?;
+        self.move_to(from, to)
     }
 
     /// Delete a note's file, or a folder and everything in it. Callers ask,
     /// and commit a snapshot, first; [`Self::files_at_note`] says what goes.
     pub fn delete_note(&mut self, path: &NotePath) -> Result<()> {
         self.check_in_notes(path)?;
+        self.check_cover_move(path)?;
+        let index = crate::items::records::Index::read(self.root())?;
+        index.check()?;
         let file = self.note_file(path);
-        if file.is_dir() && !file.is_symlink() {
-            fs::remove_dir_all(&file).map_err(|e| Error::io(&file, e))?;
-        } else {
-            remove_file_if_exists(&file)?;
+        let virtual_item = !file.exists() && index.iter()
+            .any(|(_, record)| record.path.note_path().is_some_and(|p| p == *path || p.is_in(path)));
+        if !virtual_item {
+            crate::fsutil::checked_path(&self.root, &path.to_project())?;
+        }
+        for (_, record) in index.iter() {
+            if !record.missing && record.storage == Some(crate::items::records::Storage::Linked)
+                && record.path.note_path().is_some_and(|p| p == *path || p.is_in(path))
+                && self.root.join(record.path.project_path()).exists() {
+                return Err(Error::ChangedOnDisk(self.root.join(record.path.project_path())));
+            }
         }
         let gone = |p: &NotePath| p == path || p.is_in(path);
         for note in self.notes.notes.keys().filter(|p| gone(p)) {
-            remove_file_if_exists(&self.root().join(Self::note_decision_path(note)))?;
+            self.decision_file(note)?;
+        }
+        crate::items::records::recovery::delete(self.root(), path)?;
+        for note in self.notes.notes.keys().filter(|p| gone(p)) {
+            remove_file_if_exists(&self.decision_file(note)?)?;
         }
         self.notes.folders.retain(|p| !gone(p));
         self.notes.notes.retain(|p, _| !gone(p));
+        self.notes.files.retain(|p, _| !NotePath::page_path(p).is_some_and(|item| gone(&item)));
+        self.refresh_research();
         Ok(())
     }
 
@@ -157,6 +246,9 @@ impl Project {
     }
 
     fn check_in_notes(&self, path: &NotePath) -> Result<()> {
-        if self.note(path).is_some() || self.has_note_folder(path) { Ok(()) } else { Err(no_note(path)) }
+        if self.note(path).is_some() || self.has_note_folder(path)
+            || self.notes.files.contains_key(&path.to_project()) || self.research.contains_key(&path.to_project()) {
+            Ok(())
+        } else { Err(no_note(path)) }
     }
 }

@@ -38,6 +38,8 @@ pub(super) fn combine(
         return Ok(Options::same(incoming));
     }
     let conflict = Options { local, incoming };
+    // A transcript is one edition. Combining cue lines can splice different imports.
+    if path.starts_with("transcripts/") { return Ok(conflict); }
     let (Some((left_mode, left)), Some((right_mode, right))) = (local, incoming) else {
         return Ok(conflict);
     };
@@ -72,15 +74,31 @@ pub(super) fn combine(
         } else if path == STRUCTURE_FILE {
             structure(&old, &ours, &theirs, prefer_local)
         } else {
-            let before = lines(&old);
-            let left = lines(&ours);
-            let right = lines(&theirs);
-            Some(sequence(&before, &left, &right, prefer_local).concat())
+            merge_text(path, &old, &ours, &theirs, prefer_local)
         }
     };
     let (Some(a), Some(b)) = (resolve(true), resolve(false)) else { return Ok(conflict) };
     let store = |s: &str| repo.write_blob(s.as_bytes()).map(|id| Some((mode, id.detach()))).map_err(vcs);
     Ok(Options { local: store(&a)?, incoming: store(&b)? })
+}
+
+fn merge_text(path: &str, old: &str, ours: &str, theirs: &str, prefer_local: bool) -> Option<String> {
+    let merge = |base: &str, left: &str, right: &str| {
+        sequence(&lines(base), &lines(left), &lines(right), prefer_local).concat()
+    };
+    if let Some(page) = crate::note::NotePath::page_path(path)
+        && !page.is_plain_text()
+        && [old, ours, theirs].into_iter().any(crate::note::bookmark::marked)
+    {
+        let [base, left, right] = [old, ours, theirs].map(|text| crate::note::Note::parse(&page, text));
+        let original = base.bookmark_header()?;
+        let a = left.bookmark_header()?;
+        let b = right.bookmark_header()?;
+        // Keep each header intact, including quotations and source details. Only the observations participate in line merging.
+        let header = if a == original { b } else if b == original || a == b { a } else { return None };
+        return Some(format!("{header}{}", merge(base.prose(), left.prose(), right.prose())));
+    }
+    Some(merge(old, ours, theirs))
 }
 
 fn lines(s: &str) -> Vec<&str> {

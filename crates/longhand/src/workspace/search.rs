@@ -170,7 +170,11 @@ impl Workspace {
             return Corpus { docs: self.open_search_doc(cx).into_iter().collect() };
         }
         let mut corpus = Corpus::build_in(&self.project, areas);
-        if let Some(doc) = self.open_search_doc(cx) {
+        if areas.research {
+            corpus.add_research_pages(&self.project);
+        }
+        if let Some(doc) = self.open_search_doc(cx)
+            && (!matches!(&doc.target, DocRef::Note(path) if path.starts_with("research/")) || areas.research) {
             corpus.replace_doc(doc);
         }
         corpus
@@ -204,6 +208,9 @@ impl Workspace {
         panel.update(cx, |panel, cx| {
             panel.set_entire_project(entire_project, window, cx);
             panel.set_show_replace(replace, cx);
+            if entire_project && !replace && panel.areas() == SearchIn::default() {
+                panel.set_areas(SearchIn { research: true, ..panel.areas() }, cx);
+            }
         });
         if let Some(seed) = seed {
             panel.update(cx, |panel, cx| panel.set_query(&seed, window, cx));
@@ -281,13 +288,13 @@ impl Workspace {
             DocRef::Event(id) => BinderRef::Event(id.clone()),
             DocRef::Fact(id) => BinderRef::Fact(id.clone()),
             DocRef::Thread(id) => BinderRef::Thread(id.clone()),
-            DocRef::Note(path) => match NotePath::from_project(path) {
+            DocRef::Note(path) => match NotePath::page_path(path) {
                 Some(path) => BinderRef::Note(path),
                 None => return,
             },
             DocRef::NoteFolder(path) => {
-                if let Some(folder) = NotePath::from_project(path) {
-                    self.select_in_binder(&BinderRef::NoteFolder(folder), cx);
+                if let Some(folder) = NotePath::page_path(path) {
+                    self.select_in_binder(&BinderRef::folder(folder), cx);
                 }
                 if keep_panel {
                     self.bottom_panel.update(cx, |panel, cx| panel.focus(window, cx));

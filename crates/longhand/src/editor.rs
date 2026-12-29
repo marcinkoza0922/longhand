@@ -27,6 +27,7 @@ pub(crate) mod arrival;
 mod autocorrect;
 mod clipboard;
 mod context_menu;
+mod web;
 pub(crate) mod cuts;
 pub(crate) use clipboard::copied;
 mod derived;
@@ -192,6 +193,7 @@ pub struct SceneEditor {
     hidden: Vec<Range<usize>>,
     modal: modal::Modal,
     /// Entity links, when set (`set_links`).
+    web: Option<Vec<web::Link>>,
     links: Option<links::LinkState>,
     hover: links::Hover,
     /// Gutter and overview-ruler marks, by layer.
@@ -346,6 +348,7 @@ impl SceneEditor {
             selection_words: 0,
             hidden: Vec::new(),
             modal: modal::Modal::new(Self::initial_mode(cx)),
+            web: None,
             links: None,
             hover: links::Hover::default(),
             marks,

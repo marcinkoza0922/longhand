@@ -1,6 +1,5 @@
 //! The binder: following its selection and filter, moving through it, and
 //! drawing it with its context menus.
-
 use gpui_base::actions::{SelectFirst, SelectLast};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
@@ -73,6 +72,7 @@ impl Workspace {
     }
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        self.reload_related(cx);
         for pane in self.panes() {
             pane.navigation.invalidate();
         }
@@ -439,6 +439,13 @@ impl Workspace {
                     let is_beside = beside_id.as_ref() == Some(&item.id);
                     let row = h_flex()
                         .id(("binder-row", ix))
+                        .when_some(labels::drop_folder(&item.id), |row, folder| {
+                            let ws = this.clone();
+                            row.on_drop(move |paths: &ExternalPaths, window, cx| {
+                                cx.stop_propagation();
+                                ws.update(cx, |ws, cx| ws.offer_drop(folder.clone(), paths.paths().to_vec(), window, cx)).ok();
+                            })
+                        })
                         .when(is_book && !selected, |row| {
                             row.rounded_sm().bg(book_color.opacity(0.08))
                         })

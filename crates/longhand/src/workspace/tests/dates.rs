@@ -76,9 +76,6 @@ fn saved(root: &std::path::Path, path: &str, cx: &mut VisualTestContext) -> Stri
 fn a_scenes_time(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     open(&workspace, BinderRef::Scene(slug("untitled-scene")), cx);
-    let more = cx.debug_bounds("inspector-more").expect("no inspector-more");
-    cx.simulate_click(more.center(), Modifiers::default());
-    cx.run_until_parked();
     press(&workspace, "scene-time-choose", cx);
     // The year has the keyboard.
     keys(cx, "ctrl-a 1 1 9 0 enter");

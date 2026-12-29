@@ -36,6 +36,12 @@ pub struct Report {
 }
 
 impl Report {
+    fn read(path: &Path, review: bool) -> Result<Self> {
+        let report: Self = serde_json::from_slice(&fs::read(path)?)?;
+        report.validate(review)?;
+        Ok(report)
+    }
+
     fn validate(&self, review: bool) -> Result<()> {
         ensure!(!self.summary.trim().is_empty(), "Missing report summary");
         ensure!(review || self.findings.is_empty(), "Unexpected findings");
@@ -69,19 +75,53 @@ pub fn excerpt(path: &Path) -> Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-pub fn launch(command: &mut Command, log: &Path) -> Result<bool> {
+pub fn launch(
+    command: &mut Command,
+    log: &Path,
+    idle: Option<std::time::Duration>,
+) -> Result<bool> {
     let file = File::create(log)?;
     file.try_lock()?;
+    #[cfg(unix)]
+    if idle.is_some() {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
     let mut child = command
         .stdout(file.try_clone()?)
         .stderr(file.try_clone()?)
         .spawn()?;
-    let status = child.wait()?;
+    let status = match idle {
+        Some(limit) => crate::watchdog::wait(&mut child, &file, limit)?,
+        None => child.wait()?,
+    };
     writeln!(&file, "\n{status}")?;
     Ok(status.success())
 }
 
 impl State {
+    pub fn load(path: &Path) -> Result<Self> {
+        let mut state: Self = serde_json::from_slice(&fs::read(path)?)?;
+        // Older controllers saved only the summary of a blocked review.
+        // Missing or invalid transcripts must never prevent a resume.
+        if matches!(state.action, Action::Review | Action::Recheck)
+            && state.findings.is_empty()
+            && let Some(summary) = &state.paused
+            && summary == &state.diagnostics
+            && let Ok(report) = Report::read(
+                &state
+                    .directory
+                    .join(format!("attempt-{}.json", state.attempts)),
+                true,
+            )
+            && matches!(report.status, Status::Blocked)
+            && report.summary == *summary
+        {
+            state.findings = report.findings;
+        }
+        Ok(state)
+    }
+
     fn prompt(&self) -> Result<String> {
         let action = serde_json::to_value(self.action)?;
         let action = action.as_str().context("Invalid action")?;
@@ -136,7 +176,7 @@ impl State {
         Ok(prompt)
     }
 
-    pub fn agent(&self) -> Result<Report> {
+    pub fn agent(&self, idle: Option<std::time::Duration>) -> Result<Report> {
         let read_only = matches!(self.action, Action::Review | Action::Recheck);
         let sol = matches!(
             self.action,
@@ -189,10 +229,11 @@ impl State {
             .arg(&output)
             .arg("-")
             .stdin(Stdio::from(File::open(prompt)?));
-        ensure!(launch(&mut command, &log)?, "Agent exited unsuccessfully");
-        let report: Report = serde_json::from_slice(&fs::read(output)?)?;
-        report.validate(read_only)?;
-        Ok(report)
+        ensure!(
+            launch(&mut command, &log, idle)?,
+            "Agent exited unsuccessfully"
+        );
+        Report::read(&output, read_only)
     }
 
     pub fn committed_plan(&self) -> Result<Plan> {

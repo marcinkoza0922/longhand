@@ -84,7 +84,9 @@ Use `cargo loop-exec plan DESIGN` to inspect the first plan before continuing.
 Run `cargo loop-exec status` from the original checkout for a JSON snapshot.
 Use `cargo loop-exec pause` for a stop between actions, then
 `cargo loop-exec resume`. Check `paused` for the reason and `action` for
-what happens next. Only `complete` means all work passed review and checks.
+what happens next. For a blocked review, read `findings` for the individual
+questions. Resuming sends the findings and your guidance to the same review.
+Only `complete` means all work passed review and checks.
 If an agent needs a decision, pass it as one argument, for example
 `cargo loop-exec resume "Keep title fetching disabled"`. The controller
 includes that guidance in subsequent prompts for this run.
@@ -102,6 +104,7 @@ worktree and local diagnostics in place.
 | `LOOP_EXEC_ASTRA` | `gpt-6.3-astra` |
 | `LOOP_EXEC_SOL` | `gpt-6.2-sol` |
 | `LOOP_EXEC_LIMIT` | Unlimited total agent invocations. Raise the limit before resuming. |
+| `LOOP_EXEC_IDLE_SECS` | 900 seconds without agent output. Set to 0 to disable. |
 | `LOOP_EXEC_CODEX` | `codex` |
 | `LOOP_EXEC_CARGO` | `cargo` |
 
@@ -111,3 +114,9 @@ criteria and ordered phases. Tasks reference requirements by number. The
 Each report contains `status` (complete or blocked), a `summary` and an array
 of `findings` with `id` and `detail`. Inspect these files locally. They may
 contain source and private diagnostic information.
+
+Each write that grows the agent log resets the inactivity timer. On timeout,
+the controller stops the agent (its process group on Unix), records the
+stall in the log and retries with partial work under the usual retry limits.
+A long silent tool call can trigger this timeout. Increase the interval for
+such tasks. The controller’s own Cargo checks have no inactivity timeout.

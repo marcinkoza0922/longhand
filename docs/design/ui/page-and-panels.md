@@ -133,9 +133,9 @@ The binder and inspector could be hidden from the keyboard (`Ctrl+Alt+B`,
 `Ctrl+Alt+I`) and from the View menu, but there was no visible way to do it,
 and no way back but those.
 
-- **A collapse button** on each panel's header: at the right of the
-  binder's title row (the novel-settings gear is at the left, beside the title); at the right of the
-  inspector's "INSPECTOR" row. Icons are Lucide's `panel-left-close` and
+- **A collapse button** on the edge of each header nearest the editor.
+  It sits at the right of the binder's title row and at the left of the
+  inspector's tabs or heading. Icons are Lucide's `panel-left-close` and
   `panel-right-close`, added to the app's assets. The tooltip names the command and its key ("Hide binder
   Ctrl+Alt+B"), as every button's does ([Help](help.md)).
 - **A rail** is left on that edge when a panel is collapsed: a strip about
