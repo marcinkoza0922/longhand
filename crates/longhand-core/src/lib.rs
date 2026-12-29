@@ -52,6 +52,7 @@ pub mod note;
 pub mod num;
 pub mod project;
 pub mod record_suggestion;
+pub mod related;
 pub mod research;
 pub mod review;
 pub mod sample;

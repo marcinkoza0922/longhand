@@ -115,6 +115,7 @@ impl ResearchView {
                         let page = doc.resume(saved);
                         reader.doc = Some(Arc::new(doc));
                         v.go_to(page, cx);
+                        v.selected = v.pending_detail;
                     }
                     Err(e) => {
                         reader.message = e.to_string();
@@ -167,6 +168,7 @@ impl ResearchView {
                         });
                         reader.message.clear();
                         v.image = Some(p);
+                        v.finish_related(cx);
                     }
                     Err(e) => reader.message = format!("Page {page} · {e}"),
                 }

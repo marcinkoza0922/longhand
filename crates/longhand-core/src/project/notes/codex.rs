@@ -8,6 +8,7 @@ use crate::filename::safe_name;
 use crate::note::{Note, NoteMeta, NotePath};
 use crate::project::entities::retarget_value;
 use crate::project::{StoryTarget, no_entity, no_type};
+use crate::related::{Kind as RelatedKind, Relations};
 use crate::{Error, Project, Result, Slug};
 
 /// What refers to an entity.
@@ -44,9 +45,11 @@ impl Project {
         };
         let meta = note.meta().ok_or_else(|| no_note(path))?.clone();
         let before = meta.codex_id.as_deref().and_then(|id| Slug::new(id).ok());
+        let related = Relations::read(self.root())?;
+        let restored = before.clone();
         let base = before.or_else(|| Slug::from_title(path.name()));
         let base = base.unwrap_or_else(|| Slug::new("entity").expect("valid"));
-        let id = Slug::unique(base, |id| self.entity_id_taken(id));
+        let id = Slug::unique(base, |id| self.entity_id_taken(id) || (Some(id) != restored.as_ref() && related.reserved(RelatedKind::Entry, id)));
         let entity = EntityFile::new(meta.into_entity(id.clone(), kind.clone(), path.name()), note.prose())?;
         crate::items::records::recovery::convert(self.root(), &self.note_file(path), &self.sheet_path(&plural, &id), &entity.to_text())?;
         self.entities.insert(id.clone(), entity);

@@ -10,7 +10,7 @@ New projects use **format 13**. Issues live in `issues/` and suggestions in
 `suggestions/`. A text suggestion keeps the original passage alongside
 its current position, so you can check a change even after editing the scene.
 
-Longhand opens formats 4 through 14. Opening a project or changing your
+Longhand opens formats 4 through 16. Opening a project or changing your
 screen font leaves the format alone. Saving an issue, suggestion or text
 suggestion upgrades an older project to format 13.
 
@@ -40,6 +40,7 @@ removes the named pass settings.
 | Path | What it holds |
 |---|---|
 | `longhand.toml` | The project's title, author and settings (see [Configuration](configuration.md#longhandtoml)). Opening this file opens the project. |
+| `related.toml` | [Related items](notes.md#related-items) for scenes and Codex entries, from format 16. |
 | `manuscript/structure.toml` | The order of [parts, chapters and scenes](#the-manuscripts-structure). |
 | `manuscript/scenes/<id>.html` | One scene per file: its details (title, POV, status, …) at the top, then the prose. |
 | `codex/types/<type>.toml` | Overlays for the 16 built-in Codex types (icon, visibility, `hidden_fields`, custom fields) and definitions of [subtypes](codex.md#subtypes) (with `parent` and optional `shown_fields`). |

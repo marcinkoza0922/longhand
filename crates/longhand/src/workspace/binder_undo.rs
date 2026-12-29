@@ -78,7 +78,7 @@ impl Workspace {
         }
         if remove && !matches!(item, BinderRef::Section(_)) {
             let mut folders = Vec::new();
-            let paths = if let BinderRef::NoteFolder(path) = item {
+            let mut paths = if let BinderRef::NoteFolder(path) = item {
                 folders.push(path.to_project());
                 folders.extend(
                     self.project.note_folders().into_iter().filter(|p| p.is_in(path)).map(NotePath::to_project),
@@ -96,6 +96,19 @@ impl Workspace {
                 }
                 paths
             };
+            // Deletion and conversion to the Codex remove page identities too.
+            // Undo must reconnect relations and restore the page's attachments.
+            if let BinderRef::Note(path) | BinderRef::NoteFolder(path) = item {
+                let index = longhand_core::items::records::Index::read(root)?;
+                index.check()?;
+                for (id, record) in index.iter() {
+                    if record.storage.is_none()
+                        && record.path.note_path().is_some_and(|p| &p == path || p.is_in(path))
+                    {
+                        paths.push(format!("item-links/{id}.toml"));
+                    }
+                }
+            }
             removed = Some(Edit::deleting(root, paths, folders)?);
         }
         Ok(Pending { item: item.clone(), message, removed, rewriting })

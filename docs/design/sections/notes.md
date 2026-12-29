@@ -7,7 +7,7 @@ desktop project search includes Research pages. Agent search uses Notes.
 Quick captures continue to use `notes/Inbox.md`.
 
 Whatever the writer wants to keep, organised as they like. Notes are loose
-where the Codex is canonical: nothing links to them, and nothing depends on
+where the Codex is canonical. [Related items](../improvements/notes-and-research/related.md) can point to
 them. Before this milestone `notes/` was only written by imports and read
 by search.
 
@@ -76,7 +76,7 @@ Maybe Tobin's father? Decide before Part Two.
 ```
 
 - **It isn't an entity.** Its name and aliases aren't linked, nothing can
-  refer to it, it isn't in the inspector, and agents' entity tools don't
+  refer to it as a Codex entry, it has no Codex inspector, and agents' entity tools don't
   list it. The header says "Note · Character fields".
 - Templates are the entity types: there is no second format to define. A
   blank note can have a template set later, or removed (its fields and any

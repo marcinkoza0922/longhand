@@ -167,6 +167,7 @@ impl ResearchView {
                             v.size = format!("{w} × {h} px   ·   {}", v.size);
                         }
                         v.image = Some(p);
+                        v.finish_related(cx);
                     }
                     Err(e) => v.size.push_str(&format!("   ·   {e}")),
                 }

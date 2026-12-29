@@ -178,6 +178,7 @@ impl Workspace {
         let base = self.open_scene_id().map(|id| self.project.annotations(id));
         let known = self.project.problems.clone();
         let changes = self.project.refresh();
+        self.reload_related(cx);
         for problem in self.project.problems.iter().filter(|p| !known.contains(p)) {
             eprintln!("longhand: {}: {}", problem.path.display(), problem.message);
         }

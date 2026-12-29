@@ -27,6 +27,7 @@ pub(super) struct Player {
     seen: Rc<std::cell::Cell<Instant>>,
     marks: Result<Marks, String>,
     selected: Option<String>,
+    pending_mark: Option<String>,
     start: Option<u64>,
     message: Option<String>,
     editions: Vec<String>,
@@ -67,6 +68,7 @@ impl Player {
             seen: Rc::new(std::cell::Cell::new(Instant::now())),
             marks,
             selected: None,
+            pending_mark: None,
             start: None,
             message,
             editions: editions.ok().flatten().unwrap_or_default(),
@@ -237,6 +239,15 @@ impl ResearchView {
             }
             if p.editions.contains(&hash) {
                 load = Some(hash.clone())
+            }
+            if let Some(id) = p.pending_mark.take()
+                && p.selected.as_ref() == Some(&id)
+                && let Some(m) = p.current()
+                && m.matches(&hash, s.duration)
+            {
+                s.clear_range();
+                s.seek(m.start_ms, false);
+                p.resume = None;
             }
             p.verified = Some(hash);
             changed = true;
@@ -415,5 +426,62 @@ impl ResearchView {
             _ => return,
         }
         cx.notify();
+    }
+}
+
+impl ResearchView {
+    pub(in crate::workspace) fn related_selection(&self) -> Option<Uuid> {
+        self.player
+            .as_ref()
+            .and_then(Player::current)
+            .and_then(|m| Uuid::parse_str(&m.id).ok())
+            .or_else(|| self.current().map(|d| d.id))
+    }
+    pub(in crate::workspace) fn show_related(
+        &mut self,
+        item: Uuid,
+        id: Uuid,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.identity != Some(item) {
+            return false;
+        }
+        let Ok(index) = Index::read(&self.root) else {
+            return false;
+        };
+        if let Some(p) = &mut self.player {
+            let Ok(marks) = Marks::read(&index, item) else {
+                return false;
+            };
+            let key = id.to_string();
+            if !marks.observations.iter().any(|m| m.id == key) {
+                return false;
+            }
+            p.marks = Ok(marks);
+            p.selected = Some(key.clone());
+            p.line = None;
+            p.pending_mark = p.verified.is_none().then_some(key);
+            if let Some(mut s) = p.state()
+                && let Some(m) = p.current()
+                && s.digest
+                    .as_deref()
+                    .is_some_and(|hash| m.matches(hash, s.duration))
+            {
+                s.clear_range();
+                s.seek(m.start_ms, false);
+            }
+            cx.notify();
+        } else {
+            let Ok(album) = Album::read(&index, item) else {
+                return false;
+            };
+            if !album.details.iter().any(|d| d.id == id) {
+                return false;
+            }
+            self.album = Ok(album);
+            self.pending_detail = self.image.is_none().then_some(id);
+            self.reveal_detail(Some(id), cx);
+        }
+        true
     }
 }

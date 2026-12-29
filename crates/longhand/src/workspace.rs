@@ -3,7 +3,6 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-
 use gpui_kit::component::input::InputState;
 use gpui_kit::component::tree::TreeState;
 use gpui_kit::*;
@@ -52,6 +51,7 @@ pub(super) struct StoryCache {
 }
 pub struct Workspace {
     pub(crate) project: Project,
+    related: notes::related::Cache,
     palette: Entity<crate::color_picker::Palette>,
     binder: Entity<TreeState>,
     binder_rows: std::cell::OnceCell<Rc<binder_panel::RowData>>,
@@ -250,6 +250,7 @@ impl Workspace {
         let story_doc = story_doc::StoryDoc::new(restored.story_view.as_deref());
         cx.set_global(restored.marks);
         let mut this = Self {
+            related: notes::related::Cache::load(project.root()),
             project,
             binder,
             binder_rows: Default::default(),

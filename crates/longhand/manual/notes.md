@@ -1,9 +1,23 @@
 # Notes
 <!-- keywords: ideas, scratch, brainstorm, outline, jot, memo, research, folders -->
 
-Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questions for later. You organise them as you like, in folders to any depth. Nothing in the story depends on them: they aren't linked, counted or exported, and agents are told that they aren't canon.
+Notes are for whatever fits nowhere else: ideas, outlines, cut passages, questions for later. You organise them as you like, in folders to any depth. Nothing in the story depends on them: they stay out of manuscript word counts and exports, and agents are told that they aren't canon.
 
 Notes and Research both hold pages, folders and files. Use **New research page…** to start Research, or choose **+** on either section and select **New page…**. Select **Research** under **Search in** to find pages there. To replace text in Research, select it again after opening Replace. Moving a page to Notes makes it available to agent search.
+
+## Related items
+<!-- keywords: Relate, connections, map, interview, references -->
+
+Open a scene or Codex entry and choose **Edit → Relate…**. Search Notes and Research for a page or file. If it has saved details, choose **Whole item** or pick an image observation, PDF annotation, named view or recording observation. You can also start from the page or file and choose a scene or entry.
+
+With both open side by side, choose **Edit → Relate to other pane**. This uses the selected saved detail, or the whole item when none is selected. To choose a different detail, use **Relate…**. Bookmarks and transcript cues link as whole items.
+
+The first relation upgrades the project to format 16. Older versions cannot open it. If you're upgrading from before format 14, back up reference files first. New snapshots and pushes leave out the original files. A project archive can include them.
+
+Open **Related** in the inspector on either side or choose **Edit → Related items…**. Select a row and press Enter to open it in the other pane. Press F6 to return. To disconnect the two, choose **Remove relation** for that row. Both items stay in the project.
+
+Splitting keeps relations on the first scene. Merging brings both sets together. If an item or detail goes missing, restore it with the same ID or relate a replacement and remove the old relation. A different edition can show the saved text without jumping to a position.
+
 
 ## Web links
 <!-- keywords: URL, browser, hyperlink, Markdown -->

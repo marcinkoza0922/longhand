@@ -7,6 +7,20 @@ use std::path::Path;
 
 use crate::{Error, Result};
 
+/// Check the ignore rules even before a new project file exists.
+pub(crate) fn check_included(root: &Path, path: &str) -> Result<()> {
+    use super::vcs;
+    let repo = gix::open(root).map_err(vcs)?;
+    let index = gix::index::State::new(repo.object_hash());
+    let mut excludes = repo
+        .excludes(&index, None, gix::worktree::stack::state::ignore::Source::WorktreeThenIdMappingIfNotSkipped)
+        .map_err(vcs)?;
+    if excludes.at_path(path, Some(gix::index::entry::Mode::FILE)).map_err(vcs)?.is_excluded() {
+        return Err(Error::Invalid(format!("History ignores {path}. Check the project's ignore rules.")));
+    }
+    Ok(())
+}
+
 /// Make sure the project's `.gitignore` lists `pattern` (such as
 /// `exports/`), adding the line if it isn't there; creates the file if
 /// there is none. A line that differs only by a leading `/` or the trailing

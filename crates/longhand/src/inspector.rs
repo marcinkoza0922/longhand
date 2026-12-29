@@ -475,3 +475,9 @@ fn textarea_state(input: &Entity<TextareaState>, window: &Window, cx: &App) -> (
 
 #[cfg(test)]
 mod tests;
+
+/// Shared header for a page or file whose only inspector content is Related.
+pub(crate) fn item_header(cx: &App) -> Div {
+    let colors = Colors::new(cx);
+    render::header(colors, cx).text_xs().text_color(colors.muted).child("Inspector")
+}

@@ -163,7 +163,10 @@ impl Project {
                     )));
                 }
                 let base = Slug::from_title(name).unwrap_or_else(|| Slug::new("entity").expect("valid"));
-                Slug::unique(base, |s| !self.entity_id_free(s))
+                let related = crate::related::Relations::read(self.root())?;
+                Slug::unique(base, |s| {
+                    !self.entity_id_free(s) || related.reserved(crate::related::Kind::Entry, s)
+                })
             }
         };
         let mut meta = EntityMeta::new(id.clone(), input.kind.clone(), name);

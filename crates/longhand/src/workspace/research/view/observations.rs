@@ -105,32 +105,7 @@ impl ResearchView {
             items,
             move |i, _, cx| {
                 view.update(cx, |v, cx| {
-                    v.selected = ids.get(i).copied();
-                    v.tool = None;
-                    v.start = None;
-                    if let Some(d) = v.current().cloned()
-                        && v.same_edition(&d)
-                    {
-                        if let Some(page) = d.page
-                            && Some(page) != v.pdf_page()
-                        {
-                            v.go_to(page, cx);
-                            v.selected = Some(d.id);
-                        }
-                        let old = v.camera.turns;
-                        v.camera = d.camera;
-                        if d.kind != Kind::View {
-                            v.camera.center = Spot {
-                                x: (d.start.x + d.end.x) / 2.,
-                                y: (d.start.y + d.end.y) / 2.,
-                            };
-                        }
-                        v.hidden = false;
-                        if old != v.camera.turns {
-                            v.load_picture(cx);
-                        }
-                    }
-                    cx.notify();
+                    v.reveal_detail(ids.get(i).copied(), cx);
                 })
                 .ok();
             },
@@ -358,4 +333,42 @@ fn save(
     .map_err(|e| e.to_string())?;
     ws.commit(Some(format!("Updated file details for {path}")), cx);
     Ok(())
+}
+
+impl ResearchView {
+    pub(super) fn reveal_detail(&mut self, id: Option<Uuid>, cx: &mut Context<Self>) {
+        self.selected = id;
+        self.tool = None;
+        self.start = None;
+        if let Some(d) = self.current().cloned()
+            && self.same_edition(&d)
+        {
+            if let Some(page) = d.page
+                && Some(page) != self.pdf_page()
+            {
+                self.go_to(page, cx);
+                self.selected = Some(d.id);
+            }
+            let old = self.camera.turns;
+            self.camera = d.camera;
+            if d.kind != Kind::View {
+                self.camera.center = Spot {
+                    x: (d.start.x + d.end.x) / 2.,
+                    y: (d.start.y + d.end.y) / 2.,
+                };
+            }
+            self.hidden = false;
+            if old != self.camera.turns && self.pdf.is_none() {
+                self.load_picture(cx)
+            }
+        }
+        cx.notify();
+    }
+    pub(super) fn finish_related(&mut self, cx: &mut Context<Self>) {
+        if let Some(id) = self.pending_detail.take()
+            && self.selected == Some(id)
+        {
+            self.reveal_detail(Some(id), cx);
+        }
+    }
 }

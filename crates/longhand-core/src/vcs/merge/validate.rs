@@ -29,6 +29,7 @@ pub(super) fn project(repo: &Repository, files: &Files, id: Uuid) -> Result<()> 
         fs::write(&target, &data.data).map_err(|e| Error::io(target, e))?;
     }
     let project = Project::open(root)?;
+    crate::related::Relations::read(root)?;
     if project.manifest.id != id {
         return Err(vcs("The result would change the project's ID."));
     }

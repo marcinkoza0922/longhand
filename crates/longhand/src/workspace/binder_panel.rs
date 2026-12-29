@@ -1,6 +1,5 @@
 //! The binder: following its selection and filter, moving through it, and
 //! drawing it with its context menus.
-
 use gpui_base::actions::{SelectFirst, SelectLast};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::list::ListItem;
@@ -73,6 +72,7 @@ impl Workspace {
     }
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        self.reload_related(cx);
         for pane in self.panes() {
             pane.navigation.invalidate();
         }

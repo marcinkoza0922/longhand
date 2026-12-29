@@ -6,7 +6,9 @@ contain several independently specified releases. The PDF viewer alone
 deserves a full feature design. Finishing one phase never authorizes
 starting the next from this outline.
 
-Implementation specs cover Phase 1, the first two increments of Phase 2, Phase 3, the reader in Phase 4, recordings in Phase 5 and offline bookmarks in Phase 6.
+Implementation specs cover Phase 1, the first two increments of Phase 2, Phase 3, the reader in Phase 4, recordings in Phase 5 and offline bookmarks in Phase 6, plus related items in Phase 7.
+
+- [Related items](related.md) covers scene and Codex connections to items and saved details.
 
 - [YouTube moments](youtube.md) covers collecting times and opening them in the browser.
 - [Wikipedia revisions](wikipedia.md) covers keeping a permanent link with a passage.
@@ -176,6 +178,8 @@ what leaves the device, cache expiry and what survives offline.
   provenance for saved passages, images and explicit offline copies.
 
 ## 7. Related items
+
+The [Phase 7 implementation](related.md) covers whole pages and files, saved image and PDF details, and recording observations.
 
 This is the main expansion into manuscript and Codex work. Specify two
 levels together. A scene or entry can refer to a whole item or to one

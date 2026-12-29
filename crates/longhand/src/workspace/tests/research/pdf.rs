@@ -188,3 +188,48 @@ fn pdf_reader_ocr_reads_raster_when_tesseract_is_available(cx: &mut TestAppConte
         assert!(view.read(cx).ocr_text().contains("Ferry"));
     });
 }
+
+#[gpui::test]
+fn related_highlight_overrides_resume_on_cold_open(cx: &mut TestAppContext) {
+    use crate::binder::BinderRef;
+    use crate::workspace::notes::{RelateBeside, RelatedItems};
+    use longhand_core::related::Relations;
+    if !crate::pdf_worker::supported() {
+        return;
+    }
+    let (_dir, root, workspace, cx) = super::super::setup_with_root(cx);
+    let path = "research/Chart.pdf";
+    fs::write(root.join(path), reference_pdf()).unwrap();
+    workspace.update_in(cx, |ws, w, cx| {
+        ws.project.enable_item_links().unwrap();
+        ws.refresh_from_disk(w, cx);
+        ws.open_to_side(BinderRef::Research(path.into()), w, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("end");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("l enter right down enter ctrl-enter");
+    cx.run_until_parked();
+    cx.dispatch_action(RelateBeside);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let data = Relations::read(&root).unwrap();
+    let row = &data.rows()[0];
+    assert!(row.detail.is_some());
+    cx.simulate_keystrokes("home");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-w");
+    cx.run_until_parked();
+    cx.dispatch_action(RelatedItems);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        let super::super::super::Doc::Research(view) = &ws.pane.open.as_ref().unwrap().doc else {
+            panic!("PDF should open beside the scene")
+        };
+        assert_eq!(view.read(cx).related_selection(), row.detail);
+        assert_eq!(view.read(cx).visible_marks(), 1);
+    });
+}

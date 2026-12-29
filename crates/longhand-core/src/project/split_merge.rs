@@ -15,6 +15,7 @@ use crate::scene::SceneMeta;
 use crate::scene::compose::{self, Composed};
 use crate::story::records::RecordRef;
 use crate::story::time::TimeSpec;
+use crate::related::{Kind as RelatedKind, Relations};
 use crate::{Error, Project, Result, Slug};
 
 impl Project {
@@ -144,6 +145,7 @@ impl Project {
         scene.set_prose(joined.text());
         self.check_scene_files(first)?;
         self.check_scene_files(second)?;
+        let related = Relations::read(self.root())?;
 
         let mut plan = self.plan_retarget(&StoryTarget::Scene(second.clone()), first);
         // Their own times are in the merged details; the passages are below.
@@ -183,6 +185,7 @@ impl Project {
         }
         self.apply_retarget(plan)?;
         self.stamp(based, &[first])?;
+        related.retarget(self.root(), RelatedKind::Scene, second, first)?;
         self.delete_scene(second)?;
         Ok(joined.start_of(1))
     }

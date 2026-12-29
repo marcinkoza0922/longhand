@@ -434,6 +434,7 @@ use tree::{head_files, relative_slash_path, write_commit};
 
 pub use gitignore::{ensure_ignored, ignore_file};
 pub(crate) use gitignore::{ignore_reference, sync_references};
+pub(crate) use gitignore::check_included;
 pub use large_files::Inclusion;
 
 #[cfg(test)]
