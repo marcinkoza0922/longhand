@@ -17,6 +17,8 @@ mod commands;
 mod marks;
 mod surface;
 mod transcripts;
+#[cfg(all(test, target_os = "linux"))]
+mod tests;
 
 pub(super) struct Player {
     request: Uuid,
@@ -27,7 +29,7 @@ pub(super) struct Player {
     seen: Rc<std::cell::Cell<Instant>>,
     marks: Result<Marks, String>,
     selected: Option<String>,
-    pending_mark: Option<String>,
+    pending_mark: Option<(String, u64)>,
     start: Option<u64>,
     message: Option<String>,
     editions: Vec<String>,
@@ -234,13 +236,15 @@ impl ResearchView {
                 })
                 .ok()
                 .flatten();
+            // Restoring a saved position can itself issue a seek.
+            let pending = p.pending_mark.take().filter(|(_, seq)| *seq == s.command_sequence());
             if let Some(resume) = state.and_then(|t| Resume::deserialize(t).ok()) {
                 p.resume = s.restore(resume);
             }
             if p.editions.contains(&hash) {
                 load = Some(hash.clone())
             }
-            if let Some(id) = p.pending_mark.take()
+            if let Some((id, _)) = pending
                 && p.selected.as_ref() == Some(&id)
                 && let Some(m) = p.current()
                 && m.matches(&hash, s.duration)
@@ -460,7 +464,9 @@ impl ResearchView {
             p.marks = Ok(marks);
             p.selected = Some(key.clone());
             p.line = None;
-            p.pending_mark = p.verified.is_none().then_some(key);
+            p.pending_mark = p.verified.is_none().then(|| {
+                (key, p.state().map_or(0, |s| s.command_sequence()))
+            });
             if let Some(mut s) = p.state()
                 && let Some(m) = p.current()
                 && s.digest

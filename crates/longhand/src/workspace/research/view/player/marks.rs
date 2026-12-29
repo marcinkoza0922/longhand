@@ -324,6 +324,7 @@ fn save(
         }
     })
     .map_err(|e| e.to_string())?;
+    ws.reload_related(cx);
     ws.commit(Some("Updated recording observations".into()), cx);
     Ok(())
 }

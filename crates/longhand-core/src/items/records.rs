@@ -229,9 +229,29 @@ impl Index {
         self.incoming.get(&id).map_or(&[], Vec::as_slice)
     }
 
+    /// A missing attachment can share its last path with a new, unrelated file.
+    pub fn attachment_source(&self, root: &Path, id: Uuid) -> Result<PathBuf> {
+        self.check()?;
+        let record = self.record(id).filter(|r| !r.missing && r.storage.is_some())
+            .ok_or_else(|| Error::Invalid(format!("Unavailable attachment {id}")))?;
+        let path = record.path.project_path();
+        if record.storage == Some(Storage::Linked) {
+            if root.join(&path).try_exists().map_err(|e| Error::io(root, e))? {
+                return Err(Error::ChangedOnDisk(root.join(path)));
+            }
+            super::links::resolve(root, id)
+        } else {
+            super::file_path(root, &path)
+        }
+    }
+
     /// Update an existing page after checking the caller's snapshot and the
     /// current target records. The caller must serialize project mutations.
     pub fn set_attachments(&self, root: &Path, page: Uuid, targets: &[Uuid]) -> Result<()> {
+        self.write_attachments(root, page, targets, false)
+    }
+
+    pub(crate) fn write_attachments(&self, root: &Path, page: Uuid, targets: &[Uuid], restoring: bool) -> Result<()> {
         let current = Self::read(root)?;
         let file = record_path(root, page)?;
         let old = self
@@ -251,11 +271,10 @@ impl Index {
             if !seen.insert(*id) {
                 continue;
             }
-            if !old.attachments.contains(id)
-                && current
-                    .record(*id)
-                    .is_none_or(|item| item.storage.is_none() || item.missing)
-            {
+            // Undo restores the original ID even when the source or record is gone.
+            let allow_missing = restoring || old.attachments.contains(id);
+            if id.get_version_num() != 4 || current.record(*id)
+                .map_or(!allow_missing, |item| item.storage.is_none() || item.missing && !allow_missing) {
                 return Err(Error::Invalid(format!("Unavailable attachment {id}")));
             }
             list.push(id.to_string());

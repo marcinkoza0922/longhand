@@ -570,7 +570,10 @@ remembers your position on this device.
   Page Down change pages.
 
 The first saved detail can require the same format 14 upgrade as attachments.
-History tracks the details. Include the images and crops in a project archive
+Before deleting an image, PDF or folder, Longhand checks that History saved
+the annotations and named views that would be lost. To recover them, select
+the earlier revision in **History** and choose **Open as a copy…**.
+Include the images and crops in a project archive
 to back up their contents. The viewer shows the first frame and accepts up
 to 128 MiB, 40 million pixels and 65,536 pixels per side. For larger files,
 use **Show in folder** to open the original in another application.

@@ -160,8 +160,17 @@ fn unsupported_metadata_is_never_replaced() {
     let folder = root.join(format!("transcripts/{id}"));
     fs::create_dir_all(&folder).unwrap();
     let path = folder.join(format!("{hash}.json"));
-    fs::write(&path, "{\"version\":2}").unwrap();
-    assert!(transcript::change(root, id, &hash, None, None).is_err());
-    assert_eq!(fs::read_to_string(path).unwrap(), "{\"version\":2}");
+    let valid = Transcript::parse(SRT, false, "Interview", &hash, 3000).unwrap();
+    for malformed in [
+        serde_json::json!({"version":2}),
+        serde_json::json!([1, hash, "Interview", valid.cues]),
+        serde_json::json!({"version":1, "digest":hash, "title":"Interview", "cues":[[0,1,"boat"]]}),
+    ] {
+        let original = malformed.to_string();
+        fs::write(&path, &original).unwrap();
+        assert!(transcript::read(root, id, &hash).is_err());
+        assert!(transcript::change(root, id, &hash, None, Some(&valid)).is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
     assert!(transcript::read(root, id, "../path").is_err());
 }

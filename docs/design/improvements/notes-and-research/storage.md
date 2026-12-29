@@ -116,6 +116,8 @@ metadata conflicts affecting the operation.
    panes, retained editors, selection, expanded folders, Back/Forward,
    search targets and history paths. Record the existing `Longhand-Move`
    pair for the file or folder in the same commit as its metadata.
+   **Create folder** on two pages records both moves in one journal and
+   both pairs in one commit so binder undo restores both pages together.
    Keep the journal until completion. If a commit fails after disk changes,
    show the saved state with a retry and prevent a second move.
 4. Recover before normal project refresh or automatic commits. For an
@@ -133,10 +135,13 @@ Notes rules. For managed local references explicitly confirm the count
 and paths and warn that History cannot recover their contents. Count
 links separately and remove only their records. Show incoming attachment
 counts and explain that surviving pages will show missing files.
+Check that History saved any visual details, crop origins, recording
+observations and transcripts that would be removed with their records.
 Remove deleted page records and unreferenced
 target records in the deletion commit. For referenced targets retain the
 last path and set `missing = true`. A new file at that address gets a
-new identity. Exclude missing records from live path uniqueness.
+new identity. Exclude missing records from live path uniqueness. Resolve
+attachment actions by ID, including when undoing a detach after path reuse.
 Retire an unattached page's record on conversion to the Codex.
 
 For local files refresh by path. Treat in-place edits as the same item.

@@ -69,6 +69,9 @@ Open a page and choose **Attach file…** from the command palette. Choose **Cho
 
 Choose **Show attachments** to reopen the inspector. Select a file to open it beside the page, or choose **Open here**. **Remove attachment** removes the association from this page. The file stays in the binder. If a file is unavailable, **Locate…** reconnects it for every page that uses it.
 
+If a different file takes a missing attachment’s place, the attachment stays unavailable.
+Press **Ctrl+Z** in the binder to undo **Remove attachment**, even for a missing file.
+
 Before moving a page to the Codex, remove its attachments. Moving a page between folders keeps its attachments in their own locations.
 
 ## Quick notes

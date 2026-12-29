@@ -10,6 +10,7 @@ use longhand_core::{Error, Result};
 struct Removal {
     checkpoints: Vec<(uuid::Uuid, Option<String>)>,
     observations: usize,
+    visual_details: usize,
     transcripts: usize,
     files: Vec<String>,
     local: Vec<String>,
@@ -49,11 +50,15 @@ impl Workspace {
             plan.uses += uses;
             // Surviving attachments keep the missing record and all its text.
             if uses == 0 {
+                let album = research::visual::Album::read(&index, id)?;
                 let marks = research::media::Marks::read(&index, id)?;
                 let editions = research::media::transcript::editions(self.root(), id)?;
+                plan.visual_details += album.details.len();
                 plan.observations += marks.observations.len();
                 plan.transcripts += editions.len();
-                if !marks.observations.is_empty() || !editions.is_empty() {
+                if !album.details.is_empty() || album.origin.is_some()
+                    || !marks.observations.is_empty() || !editions.is_empty()
+                {
                     plan.checkpoints.push((id, None));
                     plan.checkpoints
                         .extend(editions.into_iter().map(|hash| (id, Some(hash))));
@@ -101,6 +106,12 @@ impl Workspace {
         } else {
             path.clone()
         };
+        if plan.visual_details > 0 {
+            description.push_str(&format!(
+                "\nThis also removes {} saved image or PDF details. Recover them through History.",
+                plan.visual_details
+            ));
+        }
         if plan.observations + plan.transcripts > 0 {
             description.push_str(&format!(
                 "\nAffected observations: {}. Transcripts: {}. Recover saved text through History.",
@@ -181,6 +192,44 @@ impl Workspace {
 mod tests {
     use super::{Index, NotePath, research};
     use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn ignored_visual_details_block_folder_deletion(cx: &mut TestAppContext) {
+        use longhand_core::items::ItemPath;
+        use research::visual::{Album, Camera, Detail, Kind, Spot};
+        let (_dir, root, ws, cx) = crate::workspace::tests::setup_with_root(cx);
+        let item = NotePath::page_path("notes/Charts").unwrap();
+        let path = "notes/Charts/map.pdf";
+        std::fs::create_dir(root.join(item.to_project())).unwrap();
+        std::fs::write(root.join(path), "map").unwrap();
+        ws.update_in(cx, |ws, window, cx| {
+            ws.project.enable_item_links().unwrap();
+            ws.refresh_from_disk(window, cx);
+            let index = Index::read(&root).unwrap();
+            let id = index.find(&ItemPath::parse(path).unwrap()).unwrap();
+            let point = Spot { x: 0.5, y: 0.5 };
+            let album = Album {
+                origin: None,
+                details: vec![Detail {
+                    id: uuid::Uuid::new_v4(),
+                    digest: "a".repeat(64),
+                    kind: Kind::Pin,
+                    page: Some(1),
+                    start: point,
+                    end: point,
+                    text: "Ford".into(),
+                    camera: Camera::default(),
+                }],
+            };
+            album.save(&root, id, &Album::default()).unwrap();
+            std::fs::write(root.join(".gitignore"), "/item-links/\n").unwrap();
+            let plan = ws.removal(&item).unwrap();
+            assert_eq!(plan.visual_details, 1);
+            ws.remove_reference(&item, &plan, cx);
+            assert!(root.join(path).exists());
+            assert_eq!(Album::read(&Index::read(&root).unwrap(), id).unwrap(), album);
+        });
+    }
     #[gpui::test]
     fn ignored_transcript_blocks_recording_deletion(cx: &mut TestAppContext) {
         use longhand_core::items::ItemPath;

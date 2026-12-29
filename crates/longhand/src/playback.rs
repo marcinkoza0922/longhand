@@ -62,6 +62,10 @@ pub struct State {
     received: Instant,
 }
 impl State {
+    /// A deferred jump must yield to any later transport command.
+    pub fn command_sequence(&self) -> u64 {
+        self.command.seq
+    }
     pub fn request_check(&mut self) -> u64 {
         self.request += 1;
         self.request

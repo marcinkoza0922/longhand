@@ -19,6 +19,34 @@ fn path(p: &str) -> NotePath {
     NotePath::new(p).unwrap()
 }
 
+#[test]
+fn grouping_same_named_pages_keeps_both_identities_and_research_scope() {
+    use crate::{items::ItemPath, related::Kind, vcs::history};
+    let (_dir, mut project) = temp_project();
+    let a = project.create_research_page(None, "Map", None).unwrap();
+    let b = project.create_note(None, "Map", None).unwrap();
+    let scene = project.scenes().next().unwrap().0.clone();
+    for page in [&a, &b] {
+        project.relate(Kind::Scene, scene.clone(), &ItemPath::from_note(page).unwrap(), None).unwrap();
+    }
+    let root = project.root().to_owned();
+    let index = crate::items::records::Index::read(&root).unwrap();
+    let folder = project.group_notes(&a, &b).unwrap();
+    assert_eq!(folder.to_project(), "research/Map");
+    let mut project = Project::open(&root).unwrap();
+    let moved = crate::items::records::Index::read(&root).unwrap();
+    for (old, new) in [(a, "research/Map/Map.md"), (b, "research/Map/Map 2.md")] {
+        let id = index.find(&ItemPath::from_note(&old).unwrap()).unwrap();
+        assert_eq!(moved.find(&ItemPath::parse(new).unwrap()), Some(id));
+    }
+    let head = history::head_id(&root).unwrap();
+    let info = history::commit_info(&root, &head).unwrap();
+    assert_eq!(info.message.matches("Longhand-Move:").count(), 2);
+    let pages = project.flat_notes(&folder).unwrap();
+    let combined = project.combine_notes(&pages, Some(&folder), false).unwrap();
+    assert_eq!(combined.to_project(), "research/Map.md");
+}
+
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }
@@ -375,6 +403,35 @@ fn substituted_parent_link_blocks_note_saves() {
     assert!(project.create_note_folder(Some(&path("folder")), "Nested").is_err());
     assert!(!outside.join("Nested").exists());
     assert_eq!(fs::read_to_string(outside.join("a.md")).unwrap(), "old");
+}
+
+#[test]
+fn moving_a_page_never_replaces_unrelated_proofreading_decisions() {
+    let (_dir, mut project) = temp_project();
+    let note = project.create_note(None, "Map", None).unwrap();
+    let dir = project.root().join("annotations/research");
+    fs::create_dir_all(&dir).unwrap();
+    let occupied = dir.join("Map.md.jsonl");
+    fs::write(&occupied, "other decisions").unwrap();
+    assert!(project.move_item(&note, None, crate::items::Section::Research).is_err());
+    assert!(project.note_file(&note).is_file());
+    assert_eq!(fs::read_to_string(occupied).unwrap(), "other decisions");
+}
+
+#[cfg(unix)]
+#[test]
+fn substituted_decision_folder_blocks_moves_and_deletion() {
+    let (dir, mut project) = temp_project();
+    let note = project.create_research_page(None, "Map", None).unwrap();
+    let outside = dir.path().join("Map.md.jsonl");
+    fs::write(&outside, "keep").unwrap();
+    let annotations = project.root().join("annotations");
+    fs::create_dir_all(&annotations).unwrap();
+    std::os::unix::fs::symlink(dir.path(), annotations.join("research")).unwrap();
+    assert!(project.rename_note(&note, "Chart").is_err());
+    assert!(project.delete_note(&note).is_err());
+    assert!(project.note_file(&note).is_file());
+    assert_eq!(fs::read_to_string(outside).unwrap(), "keep");
 }
 
 #[test]

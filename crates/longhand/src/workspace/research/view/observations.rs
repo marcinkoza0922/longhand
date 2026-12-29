@@ -331,6 +331,7 @@ fn save(
         cx.notify();
     })
     .map_err(|e| e.to_string())?;
+    ws.reload_related(cx);
     ws.commit(Some(format!("Updated file details for {path}")), cx);
     Ok(())
 }

@@ -158,15 +158,15 @@ impl Project {
         index.set_attachments(self.root(), id, &attachments)
     }
 
-    pub fn restore_attachments(&self, page: &NotePath, before: &[Uuid], after: &[Uuid]) -> Result<()> {
+    pub fn restore_attachments(&self, page: &NotePath, owner: Uuid, before: &[Uuid], after: &[Uuid]) -> Result<()> {
         let index = Index::read(self.root())?;
         let id = ItemPath::from_note(page)
             .and_then(|path| index.find(&path))
             .ok_or_else(|| Error::Invalid("The page has moved".into()))?;
-        if index.record(id).is_none_or(|record| record.attachments != after) {
+        if id != owner || index.record(id).is_none_or(|record| record.attachments != after) {
             return Err(Error::Invalid("The attachments have changed".into()));
         }
-        index.set_attachments(self.root(), id, before)
+        index.write_attachments(self.root(), id, before, true)
     }
 
     pub fn detach_file(&self, page: &NotePath, target: Uuid) -> Result<()> {
@@ -174,9 +174,18 @@ impl Project {
         let id = ItemPath::from_note(page)
             .and_then(|path| index.find(&path))
             .ok_or_else(|| Error::Invalid("This page has no attachments".into()))?;
-        let mut attachments = self.attachments(page)?;
+        self.detach_from_page(page, id, target).map(|_| ())
+    }
+
+    pub fn detach_from_page(&self, page: &NotePath, owner: Uuid, target: Uuid) -> Result<Vec<Uuid>> {
+        let index = Index::read(self.root())?;
+        let before = &index.record(owner)
+            .filter(|r| r.path.note_path().as_ref() == Some(page) && r.attachments.contains(&target))
+            .ok_or_else(|| Error::Invalid("The page or its attachments changed.".into()))?.attachments;
+        let mut attachments = before.clone();
         attachments.retain(|item| *item != target);
-        index.set_attachments(self.root(), id, &attachments)
+        index.set_attachments(self.root(), owner, &attachments)?;
+        Ok(before.clone())
     }
 
     pub fn locate_item(&self, id: Uuid, source: &Path) -> Result<()> {
@@ -203,6 +212,7 @@ impl Project {
         if record.storage.is_none()
             || index.find(&relative).is_some_and(|other| other != id)
             || relative.note_path().is_some_and(|path| self.note(&path).is_some())
+            || index.find(&relative).is_none() && is_page(self.root(), &relative)?
         {
             return Err(Error::Invalid("Choose an unassigned reference file".into()));
         }
@@ -218,6 +228,34 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn undo_detach_keeps_missing_identity_after_path_reuse() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut p = Project::create(dir.path().join("Book"), "Book").unwrap();
+        let page = p.create_note(None, "Chart", None).unwrap();
+        let path = ItemPath::parse("research/map.png").unwrap();
+        let file = p.root().join(path.project_path());
+        std::fs::write(&file, "old").unwrap();
+        p.refresh();
+        p.attach_files(&page, std::slice::from_ref(&path)).unwrap();
+        let index = Index::read(p.root()).unwrap();
+        let owner = index.find(&ItemPath::from_note(&page).unwrap()).unwrap();
+        let id = index.find(&path).unwrap();
+        p.delete_note(&path.note_path().unwrap()).unwrap();
+        std::fs::write(&file, "new").unwrap();
+        p.enable_item_links().unwrap();
+        let index = Index::read(p.root()).unwrap();
+        assert!(index.attachment_source(p.root(), id).is_err());
+        assert_eq!(index.attachment_source(p.root(), index.find(&path).unwrap()).unwrap(), file);
+        p.detach_file(&page, id).unwrap();
+        assert!(p.restore_attachments(&page, Uuid::new_v4(), &[id], &[]).is_err());
+        p.restore_attachments(&page, owner, &[id], &[]).unwrap();
+        assert_eq!(p.attachments(&page).unwrap(), [id]);
+        let new_page = p.root().join("notes/new.md");
+        std::fs::write(&new_page, "unscanned prose").unwrap();
+        assert!(p.locate_item(id, &new_page).is_err());
+    }
 
     #[test]
     fn a_disappearing_page_is_a_scan_error() {

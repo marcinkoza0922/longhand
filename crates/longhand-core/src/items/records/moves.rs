@@ -28,6 +28,15 @@ struct Move {
     fingerprint: Option<String>,
 }
 
+// Keep single moves readable from older journals. Grouping two pages
+// needs both renames in one History commit for binder undo.
+#[derive(Serialize, Deserialize)]
+struct Journal {
+    #[serde(flatten)]
+    first: Move,
+    second: Option<Move>,
+}
+
 fn journal(root: &Path) -> Result<PathBuf> {
     let dir = root.join(".git");
     if !fs::symlink_metadata(&dir).is_ok_and(|meta| meta.is_dir()) {
@@ -40,7 +49,7 @@ fn destination(root: &Path, path: &NotePath) -> Result<PathBuf> {
     let parent = path
         .parent()
         .map_or_else(|| path.section().directory().to_owned(), |p| p.to_project());
-    let dir = crate::fsutil::checked_path(root, &parent)?;
+    let dir = crate::fsutil::optional_path(root, &parent)?;
     Ok(dir.join(path.file_name()))
 }
 
@@ -109,7 +118,7 @@ fn changed(id: Uuid, before: &str, to: &NotePath) -> Result<Change> {
 }
 
 impl Move {
-    fn finish(&self, root: &Path, file: &Path) -> Result<()> {
+    fn finish(&self, root: &Path) -> Result<bool> {
         let from = checked(&self.from)?;
         let to = checked(&self.to)?;
         let source = destination(root, &from)?;
@@ -157,10 +166,7 @@ impl Move {
                 crate::fsutil::write_checked(&path, Some(&change.before), &change.after)?;
             }
         }
-        if (started || !self.physical) && needs_history(root)? {
-            return Ok(());
-        }
-        fs::remove_file(file).map_err(|e| Error::io(file, e))
+        Ok(started || !self.physical)
     }
 }
 
@@ -173,16 +179,25 @@ fn needs_history(root: &Path) -> Result<bool> {
     Ok(manifest.format >= crate::manifest::ITEM_LINKS_FORMAT)
 }
 
-pub(crate) fn pending(root: &Path) -> Result<Option<(String, String)>> {
+pub(crate) fn pending(root: &Path) -> Result<Vec<(String, String)>> {
     let path = root.join(JOURNAL);
     if !exists(&path)? {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     let file = journal(root)?;
     let text = crate::fsutil::read_to_string(&file)?;
-    let operation: Move = toml::from_str(&text).map_err(|e| Error::parse(&file, e))?;
-    operation.finish(root, &file)?;
-    Ok(exists(&file)?.then_some((operation.from, operation.to)))
+    let batch: Journal = toml::from_str(&text).map_err(|e| Error::parse(&file, e))?;
+    let mut completed = Vec::new();
+    for operation in std::iter::once(batch.first).chain(batch.second) {
+        if operation.finish(root)? {
+            completed.push((operation.from, operation.to));
+        }
+    }
+    if completed.is_empty() || !needs_history(root)? {
+        committed(root)?;
+        completed.clear();
+    }
+    Ok(completed)
 }
 
 pub(crate) fn committed(root: &Path) -> Result<()> {
@@ -191,7 +206,7 @@ pub(crate) fn committed(root: &Path) -> Result<()> {
 }
 
 pub(crate) fn recover(root: &Path) -> Result<()> {
-    if pending(root)?.is_some() {
+    if !pending(root)?.is_empty() {
         let file = crate::fsutil::checked_path(root, crate::manifest::MANIFEST_FILE)?;
         let manifest: crate::manifest::Manifest =
             toml::from_str(&crate::fsutil::read_to_string(&file)?).map_err(|e| Error::parse(&file, e))?;
@@ -202,7 +217,7 @@ pub(crate) fn recover(root: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn relocate(root: &Path, from: &NotePath, to: &NotePath) -> Result<()> {
+fn prepare(root: &Path, from: &NotePath, to: &NotePath) -> Result<Move> {
     if exists(&root.join(JOURNAL))? {
         return Err(Error::Invalid(
             "Finish the previous move in History before moving another item.".into(),
@@ -214,6 +229,9 @@ pub(crate) fn relocate(root: &Path, from: &NotePath, to: &NotePath) -> Result<()
     let source = destination(root, from)?;
     let target = destination(root, to)?;
     let physical = exists(&source)?;
+    if physical && let Some(dir) = target.parent() {
+        fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+    }
     if exists(&target)? {
         return Err(Error::ChangedOnDisk(target));
     }
@@ -238,35 +256,83 @@ pub(crate) fn relocate(root: &Path, from: &NotePath, to: &NotePath) -> Result<()
     if !physical && changes.is_empty() {
         return Err(Error::ChangedOnDisk(source));
     }
-    let operation = Move {
+    Ok(Move {
         from: from.to_project(),
         to: to.to_project(),
         changes,
         physical,
         fingerprint: physical.then(|| fingerprint(&source)).transpose()?,
-    };
-    let file = journal(root)?;
-    let text = toml::to_string(&operation).map_err(|e| Error::Invalid(e.to_string()))?;
-    crate::fsutil::write_checked(&file, None, &text)?;
-    if physical {
-        #[cfg(target_os = "linux")]
-        rustix::fs::renameat_with(
-            rustix::fs::CWD,
-            &source,
-            rustix::fs::CWD,
-            &target,
-            rustix::fs::RenameFlags::NOREPLACE,
-        )
-        .map_err(|e| Error::io(&source, e.into()))?;
-        #[cfg(not(target_os = "linux"))]
-        return Err(Error::Invalid("This platform needs a no-overwrite rename".into()));
+    })
+}
+
+pub(crate) fn relocate(root: &Path, from: &NotePath, to: &NotePath) -> Result<()> {
+    publish(root, Journal { first: prepare(root, from, to)?, second: None })
+}
+
+pub(crate) fn group(root: &Path, a: (&NotePath, &NotePath), b: (&NotePath, &NotePath)) -> Result<()> {
+    let first = prepare(root, a.0, a.1)?;
+    let second = prepare(root, b.0, b.1)?;
+    if !first.physical || !second.physical || first.from == second.from || first.to == second.to {
+        return Err(Error::Invalid("Choose two different pages.".into()));
     }
-    operation.finish(root, &file)
+    publish(root, Journal { first, second: Some(second) })
+}
+
+fn publish(root: &Path, batch: Journal) -> Result<()> {
+    let file = journal(root)?;
+    let text = toml::to_string(&batch).map_err(|e| Error::Invalid(e.to_string()))?;
+    crate::fsutil::write_checked(&file, None, &text)?;
+    if batch.first.physical
+        && let Err(error) = rename(root, &batch.first.from, &batch.first.to)
+    {
+        committed(root)?;
+        return Err(error);
+    }
+    if let Some(second) = &batch.second
+        && let Err(error) = rename(root, &second.from, &second.to)
+    {
+        rename(root, &batch.first.to, &batch.first.from)?;
+        committed(root)?;
+        return Err(error);
+    }
+    pending(root).map(|_| ())
+}
+
+fn rename(root: &Path, from: &str, to: &str) -> Result<()> {
+    let source = destination(root, &checked(from)?)?;
+    let target = destination(root, &checked(to)?)?;
+    #[cfg(target_os = "linux")]
+    rustix::fs::renameat_with(
+        rustix::fs::CWD,
+        &source,
+        rustix::fs::CWD,
+        &target,
+        rustix::fs::RenameFlags::NOREPLACE,
+    )
+    .map_err(|e| Error::io(&source, e.into()))?;
+    #[cfg(not(target_os = "linux"))]
+    return Err(Error::Invalid("This platform needs a no-overwrite rename".into()));
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linked_item_moves_without_physical_parent_directories() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join(".git")).unwrap();
+        let from = checked("research/maps/ford.png").unwrap();
+        let to = checked("notes/charts/ford.png").unwrap();
+        let mut index = Index::default();
+        let item = crate::items::ItemPath::from_note(&from).unwrap();
+        let id = index.identify(root, &item, Some(super::super::Storage::Linked)).unwrap();
+        relocate(root, &from, &to).unwrap();
+        assert_eq!(Index::read(root).unwrap().record(id).unwrap().path.note_path(), Some(to));
+        assert!(!root.join("notes").exists());
+    }
 
     #[test]
     fn recovery_replays_a_renamed_folder_once_and_refuses_divergence() {

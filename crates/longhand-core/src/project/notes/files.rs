@@ -107,20 +107,49 @@ impl Project {
         if path == &new {
             return Ok(new);
         }
-        self.check_cover_move(path)?;
+        self.check_note_move(path, &new)?;
         let root = self.root.join(new.section().directory());
         if !root.exists() {
             fs::create_dir(&root).map_err(|e| Error::io(&root, e))?;
         }
         crate::items::records::moves::relocate(&self.root, path, &new)?;
+        self.apply_note_move(path, new)
+    }
+
+    pub(super) fn check_note_move(&self, path: &NotePath, new: &NotePath) -> Result<()> {
+        self.check_cover_move(path)?;
+        for note in self.notes.notes.keys() {
+            let Some(destination) = note.moved(path, new) else { continue };
+            self.decision_file(note)?;
+            let next = self.decision_file(&destination)?;
+            if next.exists() {
+                return Err(Error::ChangedOnDisk(next));
+            }
+        }
+        Ok(())
+    }
+
+    fn decision_file(&self, path: &NotePath) -> Result<std::path::PathBuf> {
+        let file = crate::fsutil::optional_path(self.root(), &Self::note_decision_path(path))?;
+        if file.exists() && !file.is_file() {
+            return Err(Error::ChangedOnDisk(file));
+        }
+        Ok(file)
+    }
+
+    pub(super) fn apply_note_move(&mut self, path: &NotePath, new: NotePath) -> Result<NotePath> {
         for note in self.notes.notes.keys() {
             let Some(destination) = note.moved(path, &new) else { continue };
-            let old = self.root().join(Self::note_decision_path(note));
+            let old = self.decision_file(note)?;
             if !old.is_file() { continue; }
-            let next = self.root().join(Self::note_decision_path(&destination));
+            let next = self.decision_file(&destination)?;
             if let Some(dir) = next.parent() {
                 fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
             }
+            #[cfg(target_os = "linux")]
+            rustix::fs::renameat_with(rustix::fs::CWD, &old, rustix::fs::CWD, &next, rustix::fs::RenameFlags::NOREPLACE)
+                .map_err(|e| Error::io(&old, e.into()))?;
+            #[cfg(not(target_os = "linux"))]
             fs::rename(&old, &next).map_err(|e| Error::io(&old, e))?;
         }
         let moved = |p: NotePath| p.moved(path, &new).unwrap_or(p);
@@ -170,16 +199,19 @@ impl Project {
             crate::fsutil::checked_path(&self.root, &path.to_project())?;
         }
         for (_, record) in index.iter() {
-            if record.storage == Some(crate::items::records::Storage::Linked)
+            if !record.missing && record.storage == Some(crate::items::records::Storage::Linked)
                 && record.path.note_path().is_some_and(|p| p == *path || p.is_in(path))
                 && self.root.join(record.path.project_path()).exists() {
                 return Err(Error::ChangedOnDisk(self.root.join(record.path.project_path())));
             }
         }
-        crate::items::records::recovery::delete(self.root(), path)?;
         let gone = |p: &NotePath| p == path || p.is_in(path);
         for note in self.notes.notes.keys().filter(|p| gone(p)) {
-            remove_file_if_exists(&self.root().join(Self::note_decision_path(note)))?;
+            self.decision_file(note)?;
+        }
+        crate::items::records::recovery::delete(self.root(), path)?;
+        for note in self.notes.notes.keys().filter(|p| gone(p)) {
+            remove_file_if_exists(&self.decision_file(note)?)?;
         }
         self.notes.folders.retain(|p| !gone(p));
         self.notes.notes.retain(|p, _| !gone(p));

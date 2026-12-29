@@ -182,8 +182,7 @@ impl Project {
         if note.prose() == prose && note.meta() == meta {
             return Ok(());
         }
-        self.check_note_on_disk(path)?;
-        self.overwrite_note(path, meta, prose)
+        self.write_note(path, note.edited(meta, prose)?)
     }
 
     /// Like [`Self::save_note`], but writes even if the file changed on disk.
@@ -193,8 +192,11 @@ impl Project {
         meta: Option<&NoteMeta>,
         prose: &str,
     ) -> Result<()> {
-        let note = self.note(path).ok_or_else(|| no_note(path))?;
-        self.write_note(path, note.edited(meta, prose)?)
+        let note = self.note(path).ok_or_else(|| no_note(path))?.edited(meta, prose)?;
+        let target = crate::fsutil::optional_path(&self.root, &path.to_project())?;
+        write_atomic(&target, note.to_text().as_bytes())?;
+        self.notes.notes.insert(path.clone(), note);
+        Ok(())
     }
 
     /// Look at a note's text anew, before it is opened: in one open as text
@@ -234,17 +236,11 @@ impl Project {
         self.write_note(path, changed)
     }
 
-    /// Write a note's file, and keep it.
+    /// Recheck the previous contents after syncing the temporary file.
     fn write_note(&mut self, path: &NotePath, note: Note) -> Result<()> {
-        let file = self.note_file(path);
-        let target = crate::fsutil::checked_path(&self.root, &path.to_project()).or_else(|error| {
-            if matches!(&error, Error::Io {source, ..} if source.kind() == std::io::ErrorKind::NotFound) {
-                Ok(file)
-            } else {
-                Err(error)
-            }
-        })?;
-        write_atomic(&target, note.to_text().as_bytes())?;
+        let target = crate::fsutil::optional_path(&self.root, &path.to_project())?;
+        let before = self.note(path).map(Note::to_text);
+        crate::fsutil::write_checked(&target, before.as_deref(), &note.to_text())?;
         self.notes.notes.insert(path.clone(), note);
         Ok(())
     }

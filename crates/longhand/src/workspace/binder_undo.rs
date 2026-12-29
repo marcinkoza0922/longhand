@@ -20,7 +20,7 @@ pub(super) struct Change {
 
 enum Undo {
     Files(Edit),
-    Attachments { page: NotePath, before: Vec<uuid::Uuid>, after: Vec<uuid::Uuid> },
+    Attachments { page: NotePath, owner: uuid::Uuid, before: Vec<uuid::Uuid>, after: Vec<uuid::Uuid> },
     NoteMove { from: NotePath, to: NotePath, expected: [u8; 32] },
 }
 
@@ -174,12 +174,12 @@ impl Workspace {
         }
     }
 
-    pub(super) fn record_detach(&mut self, page: &NotePath, before: Vec<uuid::Uuid>, cx: &mut Context<Self>) {
+    pub(super) fn record_detach(&mut self, page: &NotePath, owner: uuid::Uuid, before: Vec<uuid::Uuid>, cx: &mut Context<Self>) {
         let Ok(after) = self.project.attachments(page) else { return };
         self.push_change(Change {
             item: BinderRef::Note(page.clone()),
             message: "Removed attachment".into(),
-            undo: Undo::Attachments { page: page.clone(), before, after },
+            undo: Undo::Attachments { page: page.clone(), owner, before, after },
         }, cx);
     }
 
@@ -225,7 +225,7 @@ impl Workspace {
         let Some(change) = self.binder_undo.pop() else { return };
         let result = match &change.undo {
             Undo::Files(edit) => edit.restore(self.project.root()),
-            Undo::Attachments { page, before, after } => self.project.restore_attachments(page, before, after),
+            Undo::Attachments { page, owner, before, after } => self.project.restore_attachments(page, *owner, before, after),
             Undo::NoteMove { from, to, expected } => {
                 self.project.undo_note_move(to, from, expected).map(|()| self.note_moved(to, from, cx))
             }

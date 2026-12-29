@@ -17,7 +17,40 @@ pub struct Transcript {
     version: u8,
     pub digest: String,
     pub title: String,
+    #[serde(deserialize_with = "read_cues")]
     pub cues: Vec<Cue>,
+}
+
+// Serde also accepts positional arrays for derived structs. Require named
+// fields so an unsupported file cannot be silently rewritten on import.
+struct Object<T>(T);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
+    fn deserialize<D: serde::Deserializer<'de>>(reader: D) -> Result<Self, D::Error> {
+        struct Visitor<T>(std::marker::PhantomData<T>);
+        impl<'de, T: Deserialize<'de>> serde::de::Visitor<'de> for Visitor<T> {
+            type Value = Object<T>;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a JSON object")
+            }
+
+            fn visit_map<M: serde::de::MapAccess<'de>>(
+                self,
+                map: M,
+            ) -> Result<Self::Value, M::Error> {
+                T::deserialize(serde::de::value::MapAccessDeserializer::new(map)).map(Object)
+            }
+        }
+        reader.deserialize_map(Visitor(std::marker::PhantomData))
+    }
+}
+
+fn read_cues<'de, D: serde::Deserializer<'de>>(reader: D) -> Result<Vec<Cue>, D::Error> {
+    Ok(Vec::<Object<Cue>>::deserialize(reader)?
+        .into_iter()
+        .map(|cue| cue.0)
+        .collect())
 }
 
 fn invalid() -> Error {
@@ -230,7 +263,7 @@ pub fn read(root: &Path, id: Uuid, hash: &str) -> Result<Option<Saved>> {
     if original.len() > 16777216 {
         return Err(invalid());
     }
-    let transcript: Transcript =
+    let Object(transcript): Object<Transcript> =
         serde_json::from_str(&original).map_err(|e| Error::Invalid(format!("{rel} {e}")))?;
     transcript.check(hash, u64::MAX)?;
     Ok(Some(Saved {

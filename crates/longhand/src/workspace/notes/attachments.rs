@@ -3,7 +3,7 @@
 use super::*;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, WindowExt as _, h_flex, v_flex};
-use longhand_core::items::{ItemPath, links, records::Index};
+use longhand_core::items::{ItemPath, records::Index};
 
 impl Workspace {
     pub(in crate::workspace) fn page_menu(&self, page: &NotePath) -> impl IntoElement {
@@ -226,8 +226,13 @@ impl Workspace {
     }
 
     pub(in crate::workspace) fn attachments_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (page, ids) = self.page_attachments()?;
+        let page = self.pane.open.as_ref()?.note_path()?;
         let index = Index::read(self.project.root()).ok()?;
+        let page_id = index.find(&ItemPath::from_note(page)?)?;
+        let ids = &index.record(page_id)?.attachments;
+        if ids.is_empty() {
+            return None;
+        }
         let mut panel = v_flex()
             .id("attachments")
             .size_full()
@@ -235,11 +240,9 @@ impl Workspace {
             .p_3()
             .gap_2()
             .child(div().font_semibold().child("Attachments"));
-        for id in ids {
+        for &id in ids {
             let path = index.record(id).map(|r| r.path.project_path());
-            let source = path
-                .as_ref()
-                .and_then(|path| links::source(self.project.root(), path).ok());
+            let source = index.attachment_source(self.root(), id).ok();
             let label = path.clone().unwrap_or_else(|| id.to_string());
             let name = label.rsplit('/').next().unwrap_or(&label).to_owned();
             let workspace = cx.entity().downgrade();
@@ -251,13 +254,9 @@ impl Workspace {
                 .on_click(move |_, _, cx| {
                     workspace
                         .update(cx, |ws, cx| {
-                            let before = match ws.project.attachments(&owner) {
-                                Ok(before) => before,
-                                Err(error) => return ws.report_error(error, cx),
-                            };
-                            match ws.project.detach_file(&owner, id) {
-                                Ok(()) => {
-                                    ws.record_detach(&owner, before, cx);
+                            match ws.project.detach_from_page(&owner, page_id, id) {
+                                Ok(before) => {
+                                    ws.record_detach(&owner, page_id, before, cx);
                                     ws.commit(Some("Removed attachment".into()), cx);
                                 }
                                 Err(error) => ws.report_error(error, cx),
@@ -269,7 +268,7 @@ impl Workspace {
             let mut row = v_flex()
                 .gap_1()
                 .child(div().text_xs().text_color(cx.theme().muted_foreground).child(label));
-            if let (Some(path), Some(source)) = (path, source) {
+            if source.is_some() {
                 if index
                     .record(id)
                     .is_some_and(|record| record.storage == Some(longhand_core::items::records::Storage::Linked))
@@ -278,7 +277,12 @@ impl Workspace {
                 }
                 let workspace = cx.entity().downgrade();
                 let here = workspace.clone();
-                let target = path.clone();
+                let reveal = workspace.clone();
+                let current = move |ws: &Workspace| {
+                    let index = Index::read(ws.root()).ok()?;
+                    let file = index.attachment_source(ws.root(), id).ok()?;
+                    Some((index.record(id)?.path.project_path(), file))
+                };
                 row = row
                     .child(
                         Button::new(SharedString::from(format!("attachment-{id}")))
@@ -286,7 +290,9 @@ impl Workspace {
                             .on_click(move |_, window, cx| {
                                 workspace
                                     .update(cx, |ws, cx| {
-                                        ws.open_to_side(BinderRef::Research(path.clone()), window, cx)
+                                        if let Some((target, _)) = current(ws) {
+                                            ws.open_to_side(BinderRef::Research(target), window, cx)
+                                        }
                                     })
                                     .ok();
                             }),
@@ -301,7 +307,11 @@ impl Workspace {
                                     .ghost()
                                     .label("Open here")
                                     .on_click(move |_, window, cx| {
-                                        here.update(cx, |ws, cx| ws.open_research(target.clone(), true, window, cx))
+                                        here.update(cx, |ws, cx| {
+                                            if let Some((target, _)) = current(ws) {
+                                                ws.open_research(target, true, window, cx)
+                                            }
+                                        })
                                             .ok();
                                     }),
                             )
@@ -310,7 +320,13 @@ impl Workspace {
                                     .small()
                                     .ghost()
                                     .label("Show in folder")
-                                    .on_click(move |_, _, cx| cx.reveal_path(&source)),
+                                    .on_click(move |_, _, cx| {
+                                        reveal.update(cx, |ws, cx| {
+                                            if let Some((_, file)) = current(ws) {
+                                                cx.reveal_path(&file);
+                                            }
+                                        }).ok();
+                                    }),
                             ),
                     );
             } else {
