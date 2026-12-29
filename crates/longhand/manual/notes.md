@@ -164,6 +164,9 @@ the underline goes under Harbor. With an empty label it goes under the
 address. Markdown references such as `[Harbor][map]`, `[map][]` and
 `[map]` need a matching definition like `[map]: https://example.org/port`.
 Unresolved labels stay plain text even when they contain a URL.
+After a word and a colon, leave a space or use parentheses, as in
+`See: (https://example.org/port)`. Addresses inside another address,
+such as `view-source:https://example.org/port`, stay plain text.
 
 Text pages (`.txt`) recognize the same forms and keep every character
 visible. In Markdown, bare addresses in code and HTML are skipped.

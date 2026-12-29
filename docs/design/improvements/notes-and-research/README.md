@@ -140,21 +140,21 @@ margin around the visible rows limits decoration work on navigation.
 
 Each cell below is the median of alternating runs in milliseconds,
 baseline followed by revised. Each run took nine samples per key.
-Plain and Scene used three runs. The link fixtures used five.
+Plain and Scene used three runs, References five. Inline used 12 pairs
+with alternating start order and CPU affinity 2,4.
 
 | Fixture | Right | Left | x | Backspace | Unique first frame | Unique settled |
 | --- | --- | --- | --- | --- | --- | --- |
 | Plain | 3.33 / 3.27 | 3.34 / 3.22 | 3.81 / 3.36 | 3.80 / 3.39 | 3.76 / 3.53 | 5.30 / 5.39 |
 | Scene | 9.37 / 9.16 | 9.39 / 9.16 | 14.63 / 14.55 | 14.58 / 14.53 | 14.54 / 14.53 | 19.09 / 19.09 |
-| Inline | 5.10 / 5.26 | 5.11 / 5.26 | 83.08 / 17.00 | 84.46 / 17.79 | 83.85 / 68.03 | 85.87 / 81.76 |
+| Inline | 5.81 / 4.49 | 5.75 / 4.47 | 90.38 / 18.25 | 92.17 / 19.26 | 90.70 / 70.67 | 92.89 / 85.07 |
 | References | 6.88 / 6.73 | 6.89 / 6.76 | 99.11 / 19.73 | 97.48 / 20.21 | 99.28 / 82.13 | 102.26 / 99.98 |
 
-The shared pass previously took 141 ms settled for inline edits and
-158 ms for references. Scanning ASCII brackets directly cut the dense
-label scan from 30 to 7 ms. Inline destinations reuse source offsets
-when the decoded bytes match. The editor caches the visible range and
-skips redundant toolbar updates. Inline navigation still costs up to
-0.16 ms more per key with underlines visible.
+With underlines visible, inline navigation initially cost an extra
+0.16 ms per key. GPUI now reuses shaped lines for soft-wrapped prose
+without a syntax highlighter. Changes to decorations or the display map
+invalidate the cache. Right ranged from 5.20–6.05 ms at baseline and
+4.03–5.42 ms after the change. Left ranged from 5.17–5.97 and 4.02–5.41 ms.
 
 **Headless screenshots.** In Longhand Light, Longhand Dark and Github
 Dark High Contrast the excerpt detail showed the focused quotation,

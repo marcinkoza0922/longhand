@@ -79,9 +79,10 @@ fn scan_gap(
         if ch.is_whitespace() || ch.is_control() || matches!(ch, '"' | '\'' | '<' | '>' | '“' | '”' | '‘' | '’' | '«' | '»' | '‹' | '›' | '`') {
             address_token = false;
         } else if ch == ':' {
-            let rest = text.get(start + 1..).unwrap_or_default();
-            address_token |= rest.starts_with("//")
-                || (in_scheme && !scheme(rest));
+            // A scheme owns its payload, including an immediately nested URL.
+            // An opening delimiter after prose punctuation starts a fresh token.
+            address_token |= rest.starts_with("://")
+                || (in_scheme && !matches!(rest.as_bytes().get(1), Some(b'(' | b'{' | b'[')));
         }
         if !ch.is_ascii_alphanumeric() && !matches!(ch, '+' | '-' | '.') {
             in_scheme = false;

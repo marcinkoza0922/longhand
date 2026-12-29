@@ -191,15 +191,19 @@ pub fn repair_header_end(text: &str) -> usize {
 
 fn boundary(text: &str) -> Option<usize> {
     let mut end = 0;
-    for (index, line) in text
+    let mut saw_opener = false;
+    for line in text
         .as_bytes()
         .get(..text.len().min(MAX_HEADER_BYTES))?
         .split_inclusive(|byte| *byte == b'\n')
-        .enumerate()
     {
         end += line.len();
-        // The writer may have erased just the version on the opening line.
-        if index != 0 && matches!(line, b"```\n" | b"```\r\n") {
+        // Leading blank lines can shift an opener whose version was erased.
+        if !saw_opener {
+            saw_opener = !line.iter().all(u8::is_ascii_whitespace);
+            continue;
+        }
+        if matches!(line, b"```\n" | b"```\r\n") {
             return Some(end);
         }
     }

@@ -104,7 +104,7 @@ fn damaged(text: &str, end: usize) {
 #[test]
 fn erased_opening_version_keeps_metadata_protected() {
     for newline in ["\n", "\r\n"] {
-        let raw = format!("```{newline}Harbor{newline}");
+        let raw = format!(" {newline}{newline}```{newline}Harbor{newline}");
         assert_eq!(web::repair_header_end(&raw), raw.len());
         let closed = format!("{raw}```{newline}");
         assert_eq!(web::repair_header_end(&format!("{closed}Harbor")), closed.len());

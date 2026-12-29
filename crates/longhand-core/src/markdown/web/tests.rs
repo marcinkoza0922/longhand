@@ -69,7 +69,7 @@ fn duplicate_definitions_and_embedded_addresses_are_inert() {
 
 #[test]
 fn opaque_uris_do_not_expose_nested_addresses() {
-    let text = "mailto:writer@example.test?body=https://decoy.test/ urn:foo=http://bad.test x+app:go?url=https://bad.test (https://ok.test) see:https://ok.test a=https://ok.test";
+    let text = "mailto:writer@example.test?body=https://decoy.test/ urn:foo=http://bad.test x+app:go?url=https://bad.test (https://ok.test) view-source:https://decoy.test/ custom:http://decoy.test/ See:(https://ok.test) a=https://ok.test";
     for format in [Format::Markdown, Format::Literal] {
         assert_eq!(sources(text, &occurrences(text, format)), ["https://ok.test"; 3]);
     }
