@@ -14,6 +14,7 @@ workspace = true
 serde.workspace = true
 serde_json.workspace = true
 url = "2"
+percent-encoding = "2"
 jsonc-parser = { version = "0.34.2", features = ["cst"] }
 pulldown-cmark.workspace = true
 serde-saphyr.workspace = true

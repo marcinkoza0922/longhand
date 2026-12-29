@@ -8,6 +8,7 @@ use gpui_kit::component::{
     scroll::ScrollableElement as _,
     v_flex,
 };
+use gpui_kit::prelude::FluentBuilder as _;
 use longhand_core::note::bookmark::{Bookmark, browser_url};
 use std::rc::Rc;
 
@@ -74,6 +75,7 @@ impl Workspace {
                     publication: publication.value(cx),
                     accessed: accessed.value(cx),
                     excerpt: excerpt.value(cx),
+                    ..source.clone()
                 };
                 if let Some(path) = &path {
                     if data != source {
@@ -157,7 +159,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let path = path.clone();
-        let source = source.clone();
+        let source = Rc::new(source.clone());
         let address = source.address.clone();
         let copy = address.clone();
         let details = [&source.author, &source.publication]
@@ -168,6 +170,7 @@ impl Workspace {
             .collect::<Vec<_>>()
             .join(" · ");
         let id = editor.entity_id();
+        let online = self.online_controls(path.clone(), source.clone(), id, cx);
         v_flex()
             .size_full()
             .key_context(NOTE_CONTEXT)
@@ -209,7 +212,7 @@ impl Workspace {
                                         move |this, _, window, cx| {
                                             this.source_dialog(
                                                 Some(path.clone()),
-                                                original.clone(),
+                                                original.as_ref().clone(),
                                                 window,
                                                 cx,
                                             )
@@ -217,7 +220,8 @@ impl Workspace {
                                     })),
                             ),
                     )
-                    .child(div().truncate().child(source.address))
+                    .child(div().truncate().child(source.address.clone()))
+                    .children(online)
                     .children((!details.is_empty()).then(|| div().truncate().child(details)))
                     .children((!source.excerpt.is_empty()).then(|| {
                         v_flex().gap_1().child("Saved excerpt").child(
@@ -225,12 +229,161 @@ impl Workspace {
                                 .id(("excerpt", id))
                                 .max_h(px(140.))
                                 .overflow_y_scrollbar()
-                                .child(source.excerpt),
+                                .child(source.excerpt.clone()),
                         )
                     }))
                     .child("Observations"),
             )
             .child(div().flex_1().min_h_0().child(editor.clone()))
             .into_any_element()
+    }
+}
+
+impl Workspace {
+    fn online_controls(
+        &self,
+        path: NotePath,
+        source: Rc<Bookmark>,
+        id: EntityId,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        use longhand_core::note::bookmark::Moment;
+        if let Some(video) = source.video() {
+            let times = source
+                .moments
+                .iter()
+                .map(|moment| {
+                    let url = video.destination(moment.seconds);
+                    h_flex()
+                        .gap_2()
+                        .child(
+                            Button::new(("moment", moment.seconds))
+                                .ghost()
+                                .label(Moment::time(moment.seconds))
+                                .on_click(move |_, _, cx| cx.open_url(&url)),
+                        )
+                        .child(div().min_w_0().truncate().child(moment.label.clone()))
+                })
+                .collect::<Vec<_>>();
+            let start = video
+                .start
+                .map(|s| format!("Source starts at {}", Moment::time(s)));
+            return Some(
+                v_flex()
+                    .id(("youtube", id))
+                    .max_h(px(140.))
+                    .overflow_y_scrollbar()
+                    .child(
+                        h_flex()
+                            .flex_wrap()
+                            .child(
+                                Button::new(("moments", id))
+                                    .debug_selector(|| "edit-moments".into())
+                                    .ghost()
+                                    .label("Edit moments…")
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.edit_online(
+                                            path.clone(),
+                                            source.as_ref().clone(),
+                                            window,
+                                            cx,
+                                        );
+                                    })),
+                            )
+                            .children(start),
+                    )
+                    .children(times)
+                    .into_any_element(),
+            );
+        }
+        let article = source.article()?;
+        let pinned = !source.revision.is_empty();
+        let can_edit = pinned || article.revision.is_none();
+        Some(
+            h_flex()
+                .flex_wrap()
+                .children(article.revision.map(|id| format!("Revision {id}")))
+                .when(pinned, |row| {
+                    row.child(
+                        Button::new(("open-revision", id))
+                            .ghost()
+                            .label("Open revision")
+                            .on_click(move |_, _, cx| cx.open_url(article.destination.as_str())),
+                    )
+                })
+                .when(can_edit, |row| {
+                    row.child(
+                        Button::new(("revision", id))
+                            .debug_selector(|| "set-revision".into())
+                            .ghost()
+                            .label("Set revision…")
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.edit_online(path.clone(), source.as_ref().clone(), window, cx);
+                            })),
+                    )
+                })
+                .into_any_element(),
+        )
+    }
+
+    fn edit_online(
+        &mut self,
+        path: NotePath,
+        source: Bookmark,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use longhand_core::note::bookmark::Moment;
+        let video = source.video();
+        let (input, title, detail, hint) = if video.is_some() {
+            let text = source
+                .moments
+                .iter()
+                .map(Moment::line)
+                .collect::<Vec<_>>()
+                .join("\n");
+            (
+                PromptBox::Text(cx.new(|cx| {
+                    TextareaState::new(window, cx)
+                        .auto_grow(4, 10)
+                        .default_value(text)
+                })),
+                "Edit moments",
+                "Enter a time or timed YouTube link per line. Add a label after a space.",
+                "For example, 1:20 Harbour bell. Save replaces the list. Clear it to remove all moments.",
+            )
+        } else {
+            (
+                PromptBox::Line(
+                    cx.new(|cx| InputState::new(window, cx).default_value(source.revision.clone())),
+                ),
+                "Set revision",
+                "Paste the Wikipedia permanent link for this article.",
+                "Use a link with the title and oldid. Leave blank to remove the saved revision.",
+            )
+        };
+        self.ask_with(
+            input,
+            title.into(),
+            detail.into(),
+            "Save",
+            Rc::new(move |this, text, _, cx| {
+                let mut next = source.clone();
+                if let Some(video) = &video {
+                    next.moments = video.moments(&text)?;
+                } else {
+                    next.revision = text.trim().into();
+                }
+                if next != source {
+                    this.save_source(&path, &source, next, cx)?;
+                }
+                Ok(())
+            }),
+            Some(Rc::new(move |_| {
+                div().text_sm().child(hint).into_any_element()
+            })),
+            window,
+            cx,
+        );
     }
 }

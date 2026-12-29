@@ -1,9 +1,15 @@
 //! Local web references. Keep the original header byte-for-byte across prose edits.
 use super::*;
 use url::Url;
+mod wikipedia;
+mod youtube;
+pub use wikipedia::Article;
+pub use youtube::{Moment, Video};
 pub const LIMIT: usize = crate::web::MAX_ADDRESS_BYTES;
 pub fn browser_url(raw: &str) -> Option<Url> {
-    crate::web::WebAddress::parse(raw).ok().map(|address| address.into_url())
+    crate::web::WebAddress::parse(raw)
+        .ok()
+        .map(|address| address.into_url())
 }
 
 const MARK: &str = "<!-- longhand-bookmark";
@@ -19,6 +25,10 @@ pub struct Bookmark {
     pub accessed: String,
     #[serde(default)]
     pub excerpt: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moments: Vec<Moment>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub revision: String,
 }
 
 pub fn marked(text: &str) -> bool {
@@ -27,7 +37,11 @@ pub fn marked(text: &str) -> bool {
 
 impl Note {
     pub(crate) fn bookmark_header(&self) -> Option<&str> {
-        if let Body::Web(header, ..) = &self.body { Some(header) } else { None }
+        if let Body::Web(header, ..) = &self.body {
+            Some(header)
+        } else {
+            None
+        }
     }
 
     pub fn bookmark(&self) -> Option<&Bookmark> {
@@ -43,6 +57,7 @@ impl Note {
                 "Enter a valid HTTP or HTTPS address up to 8,192 bytes.".into(),
             ));
         }
+        data.validate_details()?;
         let json = serde_json::to_string(&data)
             .map_err(|e| Error::Invalid(e.to_string()))?
             .replace('>', "\\u003e")
@@ -66,6 +81,7 @@ impl Note {
         }
         let data: Bookmark = serde_json::from_str(json).ok()?;
         browser_url(&data.address)?;
+        data.validate_details().ok()?;
         Some(Self {
             body: Body::Web(format!("{line}\n"), Box::new(data), prose.to_owned()),
         })
@@ -79,3 +95,35 @@ fn positional_metadata_stays_visible_as_raw_text() {
     assert!(note.bookmark().is_none());
     assert_eq!(note.prose(), text);
 }
+
+impl Bookmark {
+    pub fn video(&self) -> Option<Video> {
+        Video::parse(&self.address)
+    }
+
+    fn validate_details(&self) -> Result<()> {
+        if !self.moments.is_empty()
+            && (self.video().is_none() || !Moment::valid_list(&self.moments))
+        {
+            return Err(Error::Invalid(
+                "Check the YouTube moments and video address.".into(),
+            ));
+        }
+        if !self.revision.is_empty() && self.article().is_none() {
+            return Err(Error::Invalid("Paste a permanent link with the same Wikipedia article title and a revision number, or clear the link.".into()));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn check_retarget(&self, next: &Self) -> Result<()> {
+        if !self.moments.is_empty() && self.video().map(|v| v.id) != next.video().map(|v| v.id) {
+            return Err(Error::Invalid(
+                "Clear the saved moments before changing videos.".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -159,6 +159,9 @@ impl Project {
     /// Replace only the source after the caller checkpoints the old page.
     pub fn update_bookmark(&mut self, path: &NotePath, data: crate::note::bookmark::Bookmark) -> Result<()> {
         let note = self.note(path).filter(|note| note.bookmark().is_some()).ok_or_else(|| no_note(path))?;
+        if let Some(original) = note.bookmark() {
+            original.check_retarget(&data)?;
+        }
         let updated = Note::web(data, note.prose())?;
         let file = crate::fsutil::checked_path(&self.root, &path.to_project())?;
         crate::fsutil::write_checked(&file, Some(&note.to_text()), &updated.to_text())?;

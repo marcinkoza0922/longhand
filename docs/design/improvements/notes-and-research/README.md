@@ -6,7 +6,10 @@ contain several independently specified releases. The PDF viewer alone
 deserves a full feature design. Finishing one phase never authorizes
 starting the next from this outline.
 
-Implementation specs cover Phase 1, the first two increments of Phase 2, Phase 3, the reader in Phase 4 and recordings in Phase 5.
+Implementation specs cover Phase 1, the first two increments of Phase 2, Phase 3, the reader in Phase 4, recordings in Phase 5 and offline bookmarks in Phase 6.
+
+- [YouTube moments](youtube.md) covers collecting times and opening them in the browser.
+- [Wikipedia revisions](wikipedia.md) covers keeping a permanent link with a passage.
 
 - [Audio and video](playback.md) covers local playback, timed observations and imported transcripts.
 - [Playback runtime](playback-runtime.md) covers source validation, resume, isolation and Linux packaging.
@@ -156,6 +159,8 @@ Keep observations available if the recording disappears and reconnect
 them by item ID when the writer locates it.
 
 ## 6. Online sources
+
+The first release covers [YouTube moments](youtube.md) and [Wikipedia revisions](wikipedia.md) in both roots. Both use local bookmark data and explicit browser actions. Native previews, downloads and pairing remain open.
 
 Design the two providers separately. Keep the saved URL usable when a
 provider changes, the network is off or a lookup fails. Specify consent,

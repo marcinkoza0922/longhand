@@ -98,3 +98,68 @@ fn add_web_page_from_keyboard(cx: &mut TestAppContext) {
     assert!(saved.contains("https://example.org/Book"));
     assert!(saved.ends_with("My thoughts"));
 }
+
+#[gpui::test]
+fn edit_provider_details_beside_observations(cx: &mut TestAppContext) {
+    let video =
+        "<!-- longhand-bookmark {\"address\":\"https://youtu.be/abcdef_-123?t=1\"} -->\nBell";
+    let article = "<!-- longhand-bookmark {\"address\":\"https://en.wikipedia.org/wiki/Dover#Port\"} -->\nHarbour";
+    let (_dir, root, workspace, cx) = setup(&[("Video.md", video), ("Port.md", article)], cx);
+    open_item(&workspace, note("Video.md"), cx);
+    cx.run_until_parked();
+    let edit = cx.debug_bounds("edit-moments").unwrap().center();
+    cx.simulate_click(edit, gpui::Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_input("1:90");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    assert!(asking(cx));
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("1:30 Ring");
+    cx.simulate_keystrokes("ctrl-enter");
+    cx.run_until_parked();
+    assert!(!asking(cx));
+    let saved = read(&root, "notes/Video.md");
+    assert!(saved.contains("\"seconds\":90"));
+    assert!(saved.ends_with("Bell"));
+    open_item(&workspace, note("Port.md"), cx);
+    cx.run_until_parked();
+    let pin = cx.debug_bounds("set-revision").unwrap().center();
+    cx.simulate_click(pin, gpui::Modifiers::none());
+    cx.run_until_parked();
+    answer("https://en.wikipedia.org/wiki/Dover?oldid=42", cx);
+    assert!(!asking(cx));
+    let saved = read(&root, "notes/Port.md");
+    assert!(saved.contains("oldid=42"));
+    assert!(saved.ends_with("Harbour"));
+}
+
+#[gpui::test]
+fn a_saved_moment_stays_with_its_video_in_both_sections(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(&[], cx);
+    workspace.update(cx, |ws, cx| {
+        for research in [false, true] {
+            let mut original = source("Dock worker");
+            original.address = "https://youtu.be/abcdef_-123".into();
+            let path = ws
+                .project
+                .create_bookmark(None, "Bell", research, original.clone())
+                .unwrap();
+            let mut timed = original.clone();
+            timed.moments = timed.video().unwrap().moments("90 Bell").unwrap();
+            ws.save_source(&path, &original, timed.clone(), cx).unwrap();
+            let mut other = timed.clone();
+            other.address = "https://youtu.be/abcdef_-124".into();
+            assert!(ws.save_source(&path, &timed, other, cx).is_err());
+            assert_eq!(ws.project.note(&path).unwrap().bookmark(), Some(&timed));
+            ws.save_source(&path, &timed, original, cx).unwrap();
+            let head = history::head_id(&root).unwrap();
+            let saved = history::file_at(&root, &head, &path.to_project())
+                .unwrap()
+                .unwrap();
+            let older =
+                longhand_core::note::Note::parse(&path, std::str::from_utf8(&saved).unwrap());
+            assert_eq!(older.bookmark(), Some(&timed));
+        }
+    });
+}

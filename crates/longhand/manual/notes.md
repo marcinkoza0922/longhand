@@ -23,6 +23,31 @@ Write your own notes under **Observations**. **Open in browser** returns to the 
 
 Project search and replacement cover the title and observations. The source and excerpt live in a comment on the first line of the Markdown file. If that line is damaged, edit the raw text or open a previous version in History and copy the intact line. Project search skips the body until you repair and reopen the page.
 
+## YouTube moments
+<!-- keywords: timestamps, share links, video, YouTube -->
+
+Choose **Add web page…** and save a YouTube video or share link. On the page choose **Edit moments…**. Enter one time per line, with a space before an optional label.
+
+```text
+0:12 First bell
+1:04:20 Boat leaves the harbour
+```
+
+You can also enter seconds or paste a timed link to the same video at the start of a line. Longhand keeps the time and label. It can't read the playhead in your browser.
+
+Choose **Save** or press Ctrl+Enter to replace the list. Escape cancels. Keep up to 100 different times. Choose a time to open it in your browser. **Open in browser** always opens the original address. Clear the list and save before changing to a different video.
+
+## Wikipedia revisions
+<!-- keywords: permanent link, oldid, attribution, section -->
+
+Save the article with **Add web page…**. Include the section in the address to return to it. Choose **Set revision…** and paste a permanent link from Wikipedia with the article title and `oldid`. Choose **Save**, then **Open revision** to check it in the browser. Longhand checks the title and language edition locally. Only Wikipedia can confirm the revision. A section on the permanent link takes precedence.
+
+Clear the permanent link and save to remove it. If you filed a permanent link as the original address, use **Open in browser** to revisit that revision and **Edit source…** to change it.
+
+List contributors under **Author**, the edition and license under **Publication**, and when you read it under **Date accessed**. Keep quoted text in **Saved excerpt** and describe your changes in **Observations**.
+
+Both kinds of bookmark keep their details and your text offline. Longhand sends a link to your browser only when you open it. It doesn't download articles or videos. Older versions of Longhand may show the raw bookmark comment when you save moments or a revision.
+
 ## Attachments
 <!-- keywords: reference, recording, linked files -->
 

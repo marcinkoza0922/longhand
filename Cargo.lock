@@ -7381,6 +7381,7 @@ dependencies = [
  "image",
  "jiff 1.1.1",
  "jsonc-parser",
+ "percent-encoding",
  "pulldown-cmark",
  "quick-xml 0.43.0",
  "rayon",
