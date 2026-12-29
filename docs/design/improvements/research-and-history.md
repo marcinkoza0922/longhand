@@ -6,6 +6,11 @@ before its file changed names. These finish two parts of
 
 ## Research in the binder
 
+In either pane, Find searches the open reference. Use Ctrl+F in Standard
+or / in Vim and Helix. F3 and Shift+F3 or n and N cycle through the
+matching pages in a PDF, passages in an EPUB, or matches in a DOCX, ODT
+or RTF preview. Each pane keeps its own results.
+
 Show **Research** below Notes when `research/` contains files. Keep
 **Add research…** in File and the palette for the first one. Mirror the
 folder tree, including files imported from Scrivener. Let the binder

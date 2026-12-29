@@ -548,6 +548,17 @@ AAC, MP3 or Opus, and WebM with VP9 and optional Opus or Vorbis.
 On other platforms and when
 playback is unavailable, you can still open the file details and saved text.
 
+### Search within a reference
+
+In Notes or Research, open a PDF, EPUB, DOCX, ODT or RTF file.
+Choose **Find…** or press Ctrl+F. In Vim and Helix, press **/**.
+Enter a word or phrase, then choose a result with the arrows and Enter.
+Search ignores case. For DOCX, ODT and RTF, it searches the Markdown
+preview and highlights the match.
+
+Press F3 or Shift+F3 to move to the next or previous result.
+In Vim and Helix, use **n** or **N**. The results wrap around.
+
 ### Reading EPUBs
 <!-- keywords: EPUB, ebook, e-book, reader, chapters, contents, text size, find -->
 
@@ -561,7 +572,7 @@ order and can include a cover, title page and other front matter.
   Home and End open the first and last sections.
 - Scroll with the wheel, Up and Down, or Page Up and Page Down. The page
   keys also cross section boundaries.
-- Choose **Contents…** (**O**) to jump to a heading. **Find…** (**/**)
+- Choose **Contents…** (**O**) to jump to a heading. **Find…**
   lists matching passages throughout the book. Choose one with the arrows
   and Enter. Escape clears the highlight. Drag across text to select it
   and press Ctrl+C to copy.
@@ -594,7 +605,7 @@ the file and choose **Open in right pane** or **Open in left pane**.
 - Zoom with the wheel or **−** and **=**. Drag or use the arrows to pan.
   **Fit** (**0**) shows the whole page again.
 - Choose **Outline…** (**O**) to jump to a heading, if the PDF has an
-  outline. **Find…** (**/**) lists pages containing a word or phrase.
+  outline. **Find…** lists pages containing a word or phrase.
   Choose a result with the arrows and Enter. Use **Page text…** (**T**)
   to select and copy text. Check quotations against the page, especially
   for columns.
@@ -604,7 +615,7 @@ the file and choose **Open in right pane** or **Open in left pane**.
   keyboard, pan with the arrows and press Enter at each point. Escape
   cancels placement. Add an observation and press Ctrl+Enter to save.
   A highlight can be left without an observation.
-- Save a named view with **V**. Use **Annotations…** (**N**) to find a
+- Save a named view with **V**. Use **Annotations…** (N in Standard) to find a
   view or mark across pages. Select a mark to edit its text (**E**) or
   remove it (**D**). **H** hides or shows marks. Longhand keeps these
   details in the project and leaves the PDF untouched. The first save

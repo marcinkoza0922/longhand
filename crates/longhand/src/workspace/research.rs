@@ -33,6 +33,10 @@ actions!(
     [
         /// Copy files into the project's research folder, converting images if you like.
         AddResearch,
+        /// Go to the next match in the open reference.
+        NextReferenceMatch,
+        /// Go to the previous match in the open reference.
+        PreviousReferenceMatch,
         /// Add files beside the current item in Notes or Research.
         AddFiles,
         BrowseImages,

@@ -1,7 +1,7 @@
 //! Reading, marking and recognizing text on PDF pages.
 use super::*;
 /// Two physical pages, one outline destination and one searchable passage.
-fn reference_pdf() -> String {
+pub(in crate::workspace::tests) fn reference_pdf() -> String {
     use std::fmt::Write as _;
     let text = "BT /F1 18 Tf 20 80 Td (Ferry crossing) Tj ET";
     let objects = [

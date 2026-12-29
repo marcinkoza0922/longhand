@@ -10,6 +10,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 mod actions;
 mod document;
+mod search;
 mod epub;
 mod controls;
 mod observations;
@@ -61,7 +62,8 @@ pub(in crate::workspace) struct ResearchView {
     coverage: String,
     checking: Option<Task<()>>,
     preview: Option<Task<()>>,
-    document: Option<Result<super::documents::Page, String>>,
+    matches: search::Matches,
+    document: Option<Result<document::Preview, String>>,
     linked: Option<Uuid>,
 }
 
@@ -238,6 +240,7 @@ impl ResearchView {
             coverage: "Checking snapshot coverage…".into(),
             checking: None,
             preview: None,
+            matches: search::Matches::default(),
             document: None,
             linked,
         };
@@ -311,6 +314,7 @@ impl Render for ResearchView {
                 .p_2()
                 .gap_2()
                 .track_focus(&self.focus)
+                .when(self.pdf.is_some(), |el| self.search_actions(el, cx))
                 .on_key_down(cx.listener(Self::key))
                 .child(
                     h_flex()
@@ -437,6 +441,7 @@ impl Render for ResearchView {
             .relative()
             .debug_selector(|| "research-view".into())
             .track_focus(&self.focus)
+            .when(reader || document, |el| self.search_actions(el, cx))
             .when(reader, |el| el.child(
                 h_flex().child(Button::new("toggle-file-details").small().ghost()
                     .debug_selector(|| "toggle-file-details".into())

@@ -371,7 +371,7 @@ fn crop_refreshes_the_other_pane_and_notes_images_follow_disk_changes(cx: &mut T
 
 mod actions;
 mod epub;
-mod pdf;
+pub(super) mod pdf;
 
 #[cfg(target_os = "linux")]
 #[gpui::test]

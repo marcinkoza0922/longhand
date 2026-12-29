@@ -84,7 +84,7 @@ fn epub_reader_navigates_finds_and_resumes_the_same_edition(cx: &mut TestAppCont
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(position(cx), [0, 0, 20]);
-    cx.simulate_keystrokes("/");
+    cx.simulate_keystrokes("ctrl-f");
     cx.simulate_input("FERRY CROSSING");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();

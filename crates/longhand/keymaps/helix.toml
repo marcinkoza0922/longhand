@@ -774,3 +774,11 @@ context = "EntitySheetView"
 [section.bindings]
 "leader c c" = "scene_editor::AddComment"
 "leader c s" = "scene_editor::AddSuggestion"
+
+[[section]]
+context = "ReferenceReader"
+
+[section.bindings]
+"/" = "workspace::Find"
+"n" = "workspace::NextReferenceMatch"
+"N" = "workspace::PreviousReferenceMatch"

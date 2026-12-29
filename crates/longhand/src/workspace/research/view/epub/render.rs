@@ -188,7 +188,7 @@ impl Reading {
                 h_flex()
                     .gap_1()
                     .child(button("o", "Contents…", "Table of contents (O)", false))
-                    .child(button("/", "Find…", "Find in EPUB (/)", self.searching)),
+                    .child(button("/", "Find…", "Find in EPUB", self.searching)),
             )
             .child(
                 h_flex()

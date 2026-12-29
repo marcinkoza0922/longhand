@@ -68,7 +68,7 @@ impl Reading {
         reading
     }
 
-    fn go(&mut self, section: usize, paragraph: usize, found: Option<Range<usize>>) {
+    pub(super) fn go(&mut self, section: usize, paragraph: usize, found: Option<Range<usize>>) {
         let Some(part) = self.book.sections().get(section) else {
             return;
         };
@@ -111,6 +111,10 @@ impl Reading {
 }
 
 impl ResearchView {
+    pub(super) fn epub_busy(&self) -> bool {
+        matches!(&self.epub, Some(Reader::Ready(reader)) if reader.searching)
+    }
+
     fn epub_state_key(&self) -> String {
         format!(
             "epub-{}",
@@ -195,14 +199,15 @@ impl ResearchView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !event.keystroke.modifiers.modified()
+        if event.keystroke.key != "/"
+            && !event.keystroke.modifiers.modified()
             && self.epub_command(&event.keystroke.key, window, cx)
         {
             cx.stop_propagation();
         }
     }
 
-    fn epub_command(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    pub(super) fn epub_command(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(Reader::Ready(reader)) = &mut self.epub else {
             return false;
         };
@@ -222,6 +227,7 @@ impl ResearchView {
             "o" => Self::epub_picker("Contents", reader.book.contents(), window, cx),
             "g" | "/" if !reader.searching => self.epub_prompt(key == "g", count, window, cx),
             "escape" if reader.found.is_some() || !reader.message.is_empty() => {
+                self.matches.clear();
                 reader.found = None;
                 reader.message.clear();
             }
@@ -281,6 +287,7 @@ impl ResearchView {
         let Some(Reader::Ready(reader)) = &mut self.epub else {
             return;
         };
+        self.matches.clear();
         reader.searching = true;
         reader.message.clear();
         let book = reader.book.clone();
@@ -297,7 +304,7 @@ impl ResearchView {
                 match result {
                     Err(e) => reader.message = e.to_string(),
                     Ok(rows) if view.focus.is_focused(window) => {
-                        Self::epub_picker("Choose a passage", &rows, window, cx)
+                        view.show_matches(rows.into_iter().map(search::Hit::Epub).collect(), window, cx)
                     }
                     Ok(_) => reader.message = "Return to the EPUB and choose Find… again.".into(),
                 }

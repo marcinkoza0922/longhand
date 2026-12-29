@@ -109,7 +109,8 @@ impl ResearchView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !event.keystroke.modifiers.modified() && self.command(&event.keystroke.key, window, cx) {
+        if !(self.pdf.is_some() && event.keystroke.key == "/")
+            && !event.keystroke.modifiers.modified() && self.command(&event.keystroke.key, window, cx) {
             cx.stop_propagation();
         }
     }

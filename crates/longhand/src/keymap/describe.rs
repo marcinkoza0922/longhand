@@ -18,6 +18,7 @@ pub const PLACES: &[(&[&str], &str)] = &[
     (&["InspectorValue"], "in the inspector's goal and time fields"),
     (&["Inspector", "Input"], "in the inspector's fields"),
     (&["Inspector"], "in the inspector"),
+    (&["ReferenceReader"], "in a reference document"),
     (&["SearchResults"], "in Find in Project's results"),
     (&["SearchQuery"], "in Find in Project's search field"),
     (&["SearchReplace"], "in Find in Project's replace field"),

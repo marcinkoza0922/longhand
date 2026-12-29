@@ -325,6 +325,7 @@ mod returning;
 mod remote;
 mod media_header;
 mod research;
+mod reference_search;
 mod revision;
 mod revision_progress;
 mod search;
