@@ -105,6 +105,8 @@ impl Workspace {
             can_suggest: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).can_suggest()),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
             has_cuts,
+            has_related: self.has_related(),
+            has_media: self.recording_target("workspace::PlayRecording", cx).is_some_and(|(_, id, _)| !id.is_nil()),
             two_panes: self.shows_both(),
             folder_combination: self.folder_combination(cx),
             merge_previous: self.merge_pair(true, cx).is_some(),

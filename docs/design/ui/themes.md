@@ -129,7 +129,7 @@ background = ["#B6C6F4", "#E79196", "#D9B9FA", "#B5DB98", "#FFDF75", "#86D9B2", 
   keep their icons. Two more slots, `manuscript` and `codex`, color those
   sections in the binder: the palette's blue and reddish purple, shifted to
   4.5:1 with the panel, as they are text ([Sections](../sections/README.md#the-binder)).
-- **Theme picker** ("Choose theme…": `Ctrl+K Ctrl+T`; `leader T`): every
+- **Theme picker** ("Choose theme…": `Ctrl+K Ctrl+T`; `leader T`): Follow system clears the saved name and restores appearance-based selection. The list includes every
   theme, bundled and user, with its mode and author, and "Your themes" on the
   writer's own, filtered as you type. The collection isn't shown: these
   are common themes, not Helix's. Moving through the list previews the theme live; Enter

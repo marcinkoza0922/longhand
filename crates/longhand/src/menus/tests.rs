@@ -112,7 +112,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
     cx.update(|cx: &mut App| {
         let menus = build(Options { project: true, mnemonics: false }, cx);
         let names: Vec<&str> = menus.iter().map(|m| m.name.as_ref()).collect();
-        assert_eq!(names, ["File", "Edit", "Format", "View", "Go", "Story", "Help"]);
+        assert_eq!(names, ["File", "Edit", "Media", "Format", "View", "Go", "Story", "Help"]);
         let file = labels(find(&menus, "File"));
         assert_eq!(
             &file[..8],

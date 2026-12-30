@@ -434,7 +434,7 @@ fn recording_preview_marks_and_offline_edits(cx: &mut TestAppContext) {
 
 #[cfg(target_os = "linux")]
 #[gpui::test]
-fn recording_from_draft_preserves_selection(cx: &mut TestAppContext) {
+fn recording_in_other_pane_ignores_commands(cx: &mut TestAppContext) {
     use crate::binder::BinderRef;
     use longhand_core::Slug;
     let (_dir, root, workspace, cx) = super::setup_with_root(cx);
@@ -463,9 +463,7 @@ fn recording_from_draft_preserves_selection(cx: &mut TestAppContext) {
         window.dispatch_action(action, cx);
     });
     cx.run_until_parked();
-    assert!(cx.update(gpui_kit::component::WindowExt::has_active_dialog));
-    cx.simulate_keystrokes("escape");
-    cx.run_until_parked();
+    assert!(!cx.update(gpui_kit::component::WindowExt::has_active_dialog));
     assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), 4..6);
     cx.simulate_input("a");
     assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "Linna");

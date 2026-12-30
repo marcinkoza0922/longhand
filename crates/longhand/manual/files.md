@@ -487,7 +487,7 @@ Click the elapsed time to enter seconds, minutes and seconds, or hours,
 minutes and seconds. For example, `1:05.250` means 65¼ seconds.
 
 Switch to the draft with **F6**. Keep listening even when a narrow
-window or focus mode hides the recording. Use **Edit › Recording** or
+window or focus mode hides the recording. Use **Media** or
 the command palette to control playback while writing. These commands
 start without shortcuts. Assign them in **Settings › Keyboard**.
 With two recordings open the active pane takes priority. Playing one

@@ -71,7 +71,7 @@ Longhand comes with its own light and dark themes, **Longhand Light** and
 light when the system is light, dark when it's dark.
 
 To choose a theme, run **Choose theme…** ({picker::Themes}). The list opens
-on **Current** and keeps the same order each time. It has
+on your current choice. Choose **Follow system** to switch themes with your system’s light or dark appearance. The list has
 every theme, with whether it's light or dark, its author, and whether it's
 one of yours; type to filter it. As you move through the list, the window
 changes to show each theme. Press `Enter` to keep the one you're on, or

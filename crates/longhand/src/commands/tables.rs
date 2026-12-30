@@ -65,7 +65,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::AddFiles", "Add files…"),
     ("workspace::BrowseImages", "Browse folder images…"),
     ("workspace::Relate", "Link note or research…"),
-    ("workspace::RelatedItems", "Related items…"),
+    ("workspace::RelatedItems", "Related notes or research…"),
     ("workspace::AttachFile", "Attach file…"),
     ("workspace::ShowAttachments", "Show attachments"),
     ("workspace::NewResearchPage", "New research page…"),

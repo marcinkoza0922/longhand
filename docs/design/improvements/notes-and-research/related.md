@@ -20,7 +20,7 @@ the map. Use the same workflow for a Codex entry.
    lack stable individual IDs. Never infer a detail from scroll or time.
 3. Show a collapsible **Related** group only with matches in the active
    inspector, including all reverse matches on an item. Respect a hidden
-   inspector. **Related items…** lists the same rows by keyboard, including
+   inspector. **Related notes or research…** lists the same rows by keyboard, including
    **Remove link**. Name the counterpart and detail in each row.
    Use searchable pickers with arrow keys, Enter to choose, Escape to
    cancel and return focus. Keep repeated choices harmless.

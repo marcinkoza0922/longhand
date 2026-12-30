@@ -386,12 +386,16 @@ pub fn manuscript_color(cx: &App) -> Hsla {
 pub fn open_picker(window: &mut Window, cx: &mut App) {
     let before = active(cx).clone();
     let listed = list(cx);
-    let current = listed.iter().position(|l| l.name.as_ref() == before.name);
-    let items = listed
+    let following = cx.global::<Config>().theme.name.is_none();
+    let current = if following { Some(0) } else { listed.iter().position(|l| l.name.as_ref() == before.name).map(|i| i + 1) };
+    let mut settings = cx.global::<Config>().theme.clone();
+    settings.name = None;
+    let system = configured_name(&settings, window.appearance());
+    let mut items: Vec<_> = listed
         .iter()
         .map(|l| {
             let mut detail = l.detail();
-            if l.name.as_ref() == before.name {
+            if !following && l.name.as_ref() == before.name {
                 detail.insert_str(0, "Current · ");
             }
             if let Some(author) = &l.author {
@@ -400,7 +404,8 @@ pub fn open_picker(window: &mut Window, cx: &mut App) {
             PickerItem::new(l.name.clone()).detail(detail)
         })
         .collect();
-    let names: Rc<Vec<SharedString>> = Rc::new(listed.into_iter().map(|l| l.name).collect());
+    items.insert(0, PickerItem::new("Follow system").detail(if following { format!("Current · {system}") } else { system.clone() }));
+    let names: Rc<Vec<SharedString>> = Rc::new(std::iter::once(system.into()).chain(listed.into_iter().map(|l| l.name)).collect());
     let preview = {
         let names = names.clone();
         move |ix: usize, _: &mut Window, cx: &mut App| {
@@ -412,9 +417,14 @@ pub fn open_picker(window: &mut Window, cx: &mut App) {
         }
     };
     let pick = move |ix: usize, _: &mut Window, cx: &mut App| {
+        if ix == 0 {
+            save_choice(None, cx);
+            apply_configured(cx.window_appearance(), cx);
+            return;
+        }
         let Some(theme) = names.get(ix).and_then(|n| find(n, cx)) else { return };
         apply(&theme, cx);
-        save_choice(&theme.name, cx);
+        save_choice(Some(&theme.name), cx);
     };
     let dismiss = move |cx: &mut App| {
         if *active(cx) != before {
@@ -426,10 +436,10 @@ pub fn open_picker(window: &mut Window, cx: &mut App) {
 }
 
 /// Remember `name` as the theme: `[theme] name` in `config.toml`.
-fn save_choice(name: &str, cx: &mut App) {
-    cx.global_mut::<Config>().theme.name = Some(name.to_owned());
+fn save_choice(name: Option<&str>, cx: &mut App) {
+    cx.global_mut::<Config>().theme.name = name.map(str::to_owned);
     if let Some(dir) = cx.global::<ConfigDir>().0.clone()
-        && let Err(e) = config::save_setting(&dir, "theme", "name", toml_edit::value(name))
+        && let Err(e) = config::save_setting(&dir, "theme", "name", name.map_or(toml_edit::Item::None, toml_edit::value))
     {
         eprintln!("longhand: config: {e}");
     }
@@ -459,7 +469,7 @@ pub fn import(path: &Path, cx: &mut App) -> Result<String, String> {
     themes.user.push((theme.clone(), file.clone()));
     themes.user.sort_by(|a, b| a.1.cmp(&b.1));
     apply(&theme, cx);
-    save_choice(&theme.name, cx);
+    save_choice(Some(&theme.name), cx);
     Ok(format!("Imported “{}” ({} theme) to {}", theme.name, format.label(), file.display()))
 }
 

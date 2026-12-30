@@ -200,7 +200,7 @@ fn the_picker_previews_and_escape_restores(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(cx.read(|cx| active(cx).name.clone()), LONGHAND_LIGHT_NAME, "the current theme is first");
 
-    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("down down");
     cx.run_until_parked();
     assert_eq!(cx.read(|cx| active(cx).name.clone()), LONGHAND_DARK_NAME, "previewed");
     cx.read(|cx| assert!(cx.theme().is_dark()));
@@ -222,7 +222,7 @@ fn reopening_keeps_theme_order_and_selects_the_current_row(cx: &mut TestAppConte
     cx.update(open_picker);
     cx.run_until_parked();
     let initial = crate::picker::testing::rows(cx);
-    cx.simulate_keystrokes("down");
+    cx.simulate_keystrokes("down down");
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();

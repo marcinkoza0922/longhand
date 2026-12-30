@@ -52,10 +52,8 @@ for Manuscript, Notes and Research.
 
 ## The menus
 
-Seven top-level menus (`File`, `Edit`, `Format`, `View`, `Go`, `Story`, `Help`)
-with no duplicate commands across menus. View-specific micro-toggles live in
-their views and the command palette rather than the global menu bar. Keys
-shown are Standard's.
+Eight top-level menus (`File`, `Edit`, `Media`, `Format`, `View`, `Go`, `Story`, `Help`)
+Each command appears once. View-specific toggles live in their views and the command palette. Keys shown use Standard.
 
 **File.** New Project…, Open Project… (`Ctrl+O`), Open
 Recent ▸, Open Project Archive… · New Document…, New Folder…, New Manuscript… · Save (`Ctrl+S`), Version
@@ -73,6 +71,8 @@ Leave a Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send
 Selection to Notes · Split File at Cursor, Merge with Previous File…, Merge with Next File…, Move Selection
 to Cuts, Scene Cuts… (`Ctrl+K C`, enabled when the scene has cuts) · Rename
 (`F2`), Move to… (`Ctrl+Shift+M`), Delete….
+
+**Media.** Playback, observations and ranges for audio or video in the active pane.
 
 **Format.** Text formatting only: Bold (`Ctrl+B`), Italic (`Ctrl+I`),
 Underline, Strikethrough, Small caps, Style…, Characters ▸, Paragraph ▸,

@@ -370,7 +370,11 @@ pub fn save_settings(dir: &Path, section: &str, values: Vec<(&str, toml_edit::It
         return Err(format!("{}: `{section}` isn't a table", path.display()));
     };
     for (key, value) in values {
-        table.insert(key, value);
+        if value.is_none() {
+            table.remove(key);
+        } else {
+            table.insert(key, value);
+        }
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(&path, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))

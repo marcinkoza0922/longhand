@@ -128,20 +128,7 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Quick Note…", "workspace::QuickNote"),
             cmd("Link Note or Research…", "workspace::Relate"),
-            cmd("Related items…", "workspace::RelatedItems"),
-            Item::Submenu {
-                label: "Recording",
-                items: &[
-                    cmd("Play or Pause Recording", "workspace::PlayRecording"),
-                    cmd("Skip Recording Back 5 s", "workspace::RecordingBack"),
-                    cmd("Skip Recording Forward 5 s", "workspace::RecordingForward"),
-                    cmd("Add Observation…", "workspace::RecordingObservation"),
-                    cmd("Start Range", "workspace::RecordingStart"),
-                    cmd("End Range…", "workspace::RecordingEnd"),
-                    cmd("Replay Range", "workspace::RecordingReplay"),
-                    cmd("Loop Range", "workspace::RecordingLoop"),
-                ],
-            },
+            cmd("Related notes or research…", "workspace::RelatedItems"),
             Item::Submenu {
                 label: "Reminder",
                 items: &[
@@ -161,6 +148,19 @@ pub const MENUS: &[Menu] = &[
             cmd("Rename…", "workspace::RenameItem"),
             cmd("Move to…", "workspace::MoveTo"),
             cmd("Delete…", "workspace::DeleteItem"),
+        ],
+    },
+    Menu {
+        name: "&Media",
+        items: &[
+            cmd("Play or Pause Recording", "workspace::PlayRecording"),
+            cmd("Skip Recording Back 5 s", "workspace::RecordingBack"),
+            cmd("Skip Recording Forward 5 s", "workspace::RecordingForward"),
+            cmd("Add Observation…", "workspace::RecordingObservation"),
+            cmd("Start Range", "workspace::RecordingStart"),
+            cmd("End Range…", "workspace::RecordingEnd"),
+            cmd("Replay Range", "workspace::RecordingReplay"),
+            cmd("Loop Range", "workspace::RecordingLoop"),
         ],
     },
     Menu {

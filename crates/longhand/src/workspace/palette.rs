@@ -35,6 +35,9 @@ impl Workspace {
                 if command.name == "workspace::NewScene" && self.creates_scene_immediately(cx) {
                     command.title = "New scene".into();
                 }
+                if command.name == "workspace::RelatedItems" && !self.has_related() {
+                    return (command, Some("with linked notes or research"));
+                }
                 if let Some((path,_,reason))=self.recording_target(command.name,cx) {
                     if !path.is_empty(){ command.title=format!("{} · {path}",command.title).into(); }
                     return (command,reason);
