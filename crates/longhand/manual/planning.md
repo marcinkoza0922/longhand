@@ -7,7 +7,7 @@ Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Thre
 
 Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, switching to either view selects it in its parent. Use the parent link (**↑**) or breadcrumbs to go back up. **Project** returns to the manuscript root.
 
-The count beside the folder path shows how many documents are in scope. Choose **Whole manuscript** there to see all cards or the full table. In Outline, **Table** expands the rows in the current view. Choose **View › Whole Manuscript as Cards** to see documents in columns by folder, or **View › Whole Manuscript as Table** to expand all folders. Both clear the shared planning filters.
+The count beside the folder path shows how many documents are in scope. Choose **Whole manuscript** there to see all cards or the full table. In Outline, **Table** expands the rows in the current view. Choose **View › Manuscript Corkboard** to see documents in columns by folder, or **View › Manuscript Outline** to expand all folders. Both clear the shared planning filters.
 
 From a scene, run **Edit scene synopsis** or **Change scene status…** in the command palette to edit that field in the inspector.
 
