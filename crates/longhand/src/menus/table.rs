@@ -127,8 +127,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Replace in Project", "workspace::ReplaceInProject"),
             SEP,
             cmd("Quick Note…", "workspace::QuickNote"),
-            cmd("Relate…", "workspace::Relate"),
-            cmd("Relate to other pane", "workspace::RelateBeside"),
+            cmd("Link Note or Research…", "workspace::Relate"),
             cmd("Related items…", "workspace::RelatedItems"),
             Item::Submenu {
                 label: "Recording",

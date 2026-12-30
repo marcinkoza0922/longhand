@@ -8,15 +8,15 @@ Notes and Research both hold pages, folders and files. Choose **File › New Doc
 ## Related items
 <!-- keywords: Relate, connections, map, interview, references -->
 
-Open a scene or Codex entry and choose **Edit → Relate…**. Search Notes and Research for a page or file. If it has saved details, choose **Whole item** or pick an image observation, PDF annotation, named view or recording observation. You can also start from the page or file and choose a scene or entry.
+Choose **Edit → Link Note or Research…** from a scene or Codex entry, then search for a page or file in Notes or Research. You can also start from the page or file and choose a scene or entry. The link applies to the entire scene or entry, even when you select a passage.
 
-With both open side by side, choose **Edit → Relate to other pane**. This uses the selected saved detail, or the whole item when none is selected. To choose a different detail, use **Relate…**. Bookmarks and transcript cues link as whole items.
+When the two items are open side by side, press Enter to choose **Other pane** at the top of the list. If the file has saved details, choose **Whole item** or pick an image observation, PDF annotation, named view or recording observation. The selected detail appears first. Bookmarks and transcript cues link as whole items.
 
-The first relation upgrades the project to format 16. Older versions cannot open it. If you're upgrading from before format 14, back up reference files first. New snapshots and pushes leave out the original files. A project archive can include them.
+The first link upgrades the project to format 16. Older versions cannot open it. If you're upgrading from before format 14, back up reference files first. New snapshots and pushes leave out the original files. A project archive can include them.
 
-Open **Related** in the inspector on either side or choose **Edit → Related items…**. Select a row and press Enter to open it in the other pane. Press F6 to return. To disconnect the two, choose **Remove relation** for that row. Both items stay in the project.
+Open **Related** in the inspector on either side or choose **Edit → Related items…**. Select a row and press Enter to open it in the other pane. Press F6 to return. To disconnect the two, choose **Remove link** for that row. Both items stay in the project.
 
-Splitting keeps relations on the first scene. Merging brings both sets together. If an item or detail goes missing, restore it with the same ID or relate a replacement and remove the old relation. A different edition can show the saved text without jumping to a position.
+Splitting keeps links on the first scene. Merging brings both sets together. If an item or detail goes missing, restore it with the same ID or link a replacement and remove the old link. A different edition can show the saved text without jumping to a position.
 
 
 ## Web links

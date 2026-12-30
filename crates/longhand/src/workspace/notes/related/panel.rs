@@ -98,7 +98,7 @@ impl Workspace {
                 (row.clone(), false),
             ));
             options.push((
-                PickerItem::new(format!("Remove relation · {label}")).detail("Keep both items"),
+                PickerItem::new(format!("Remove link · {label}")).detail("Keep both items"),
                 (row.clone(), true),
             ));
         }
@@ -123,7 +123,7 @@ impl Workspace {
                     Ok(()) => {
                         ws.reload_related(cx);
                         ws.schedule_commit(cx);
-                        ws.report("Relation removed.".into(), cx)
+                        ws.report("Link removed.".into(), cx)
                     }
                     Err(e) => ws.report_error(e, cx),
                 }
@@ -139,7 +139,7 @@ impl Workspace {
             .find(|r| r.relation == row.relation)
         else {
             return self.report(
-                "This relation changed. Open Related items… again.".into(),
+                "This link changed. Open Related items… again.".into(),
                 cx,
             );
         };
@@ -156,7 +156,7 @@ impl Workspace {
             }
         }) else {
             return self.report(
-                "Missing item. Restore it or remove the relation in Related items…".into(),
+                "Missing item. Restore it or remove the link in Related items…".into(),
                 cx,
             );
         };
@@ -182,7 +182,7 @@ impl Workspace {
             && !view.update(cx, |v, cx| v.show_related(row.relation.item, id, cx))
         {
             self.report(
-                "The saved detail is missing. Choose Relate… to add a replacement.".into(),
+                "The saved detail is missing. Choose Link Note or Research… to add a replacement.".into(),
                 cx,
             )
         }

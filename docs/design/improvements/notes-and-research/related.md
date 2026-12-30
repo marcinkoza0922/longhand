@@ -6,22 +6,22 @@ the map. Use the same workflow for a Codex entry.
 
 ## From either pane
 
-1. Offer **Relate…** in Edit and the command palette from a scene, entry,
-   page or reference in either root. From a scene or entry search files
-   by name and path, then choose the whole item or a saved detail. From
-   the other end choose the scope and search scenes and entries by title,
-   with book or type for context. Skip the scope step without details.
-   Use the active scene in Continuous draft. Exclude folders and books.
-2. With compatible panes, **Relate to other pane** uses the displayed
-   selection in one action. Name the detail or whole item in the action
-   context. A selected image or PDF observation, named view or recording
+1. Offer **Link Note or Research…** in Edit and the command palette. From
+   a scene or Codex entry, search Notes and Research by name and path.
+   From a page or file in either root, search scenes and entries by title,
+   with book or type for context. Use the active scene in Continuous draft.
+   Exclude folders and books. Links apply to the whole scene or entry.
+2. List a compatible target once at the top as **Other pane**. After
+   choosing a target, offer the whole item or a saved detail, listing
+   the selected detail first. Skip this step without saved details.
+   A selected image or PDF observation, named view or recording
    observation has a persistent UUID. Use whole pages for bookmarks,
    including moments, and whole recordings for transcript cues, which
    lack stable individual IDs. Never infer a detail from scroll or time.
 3. Show a collapsible **Related** group only with matches in the active
    inspector, including all reverse matches on an item. Respect a hidden
    inspector. **Related items…** lists the same rows by keyboard, including
-   **Remove relation**. Name the counterpart and detail in each row.
+   **Remove link**. Name the counterpart and detail in each row.
    Use searchable pickers with arrow keys, Enter to choose, Escape to
    cancel and return focus. Keep repeated choices harmless.
 4. Open beside the source using [pane rules](../../ui/side-by-side.md).
