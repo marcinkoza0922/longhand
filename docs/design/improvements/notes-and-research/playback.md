@@ -9,20 +9,32 @@ Notes to Research.
 imported transcripts. Playback requires the optional Linux helper.
 See [runtime limits](playback-runtime.md#implementation-status) and
 [release checks](#release-checks). Use the existing file pane in both
-roots. Keep plain pages, binder previews, file import, recording backup rules,
+roots. Keep plain pages, file import, recording backup rules,
 manuscript exports, project search and agent tools unchanged. No recording,
-streaming, automatic transcription or new permanent controls.
+streaming or automatic transcription.
 
 ## 1. Listen beside the draft
 
-Open the file with Enter or beside the draft with Ctrl+Enter. Show the
-title, existing file actions and a wrapping row with **Back 5 s**,
-**Play**, **Forward 5 s**, elapsed time, duration and **More…**. Fit video
-above the row with its aspect ratio and orientation preserved. Audio needs
-no picture. Start paused. Opening a project, previewing a binder row and
-returning through Back must never start sound. Only an explicit file open
-or **Load recording** authorizes probing, hashing and decoding for this
-session. Restored panes, binder previews and Back show saved text and
+Center the audio player as a group in the pane. Show embedded album art
+above the controls and a rolling waveform during playback. Reserve its
+space on pause so the controls stay put. Offer **Hide visualizer** and
+**Show visualizer** under **More…**. Remember the choice per project on
+this device and default to hidden with reduced motion.
+
+Selecting a recording in the binder loads it paused. Enter focuses it and
+Ctrl+Enter opens it beside the draft. Keep the title and file actions.
+Center the five-second skip icons around Play, Pause or Replay. Center
+elapsed time, duration and **More…** below them. Fit the picture in the
+remaining space, centered with its aspect ratio and orientation preserved.
+Click the picture to focus the player and toggle playback, including
+replay at the end. Center a translucent play icon over the paused picture.
+Beside the time, show **−**, **Volume** with the current percentage
+and **+**. Step by five percentage points or click **Volume** for an
+exact value. Replace these controls with **No playable audio track**
+and omit **Volume** from **More…** when no audio stream is available.
+Under **More…**, switch between **Original video size** (cap enlargement
+at the decoded frame size) and **Fit video to pane** (default per view).
+Audio needs no picture. Restored panes and Back show saved text and
 **Load recording** without reading media. A replacement needs fresh consent.
 
 - Drag the seek bar to preview the destination time. Pause during drag,

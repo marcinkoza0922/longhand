@@ -256,7 +256,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         page: KEYBOARD,
         group: "Keymap",
         name: "Leader key",
-        description: "The key that starts the Helix and Vim keymaps' commands: leader f opens the scene picker.",
+        description: "The key that starts the Helix and Vim keymaps' commands: leader f opens the manuscript picker.",
         keywords: &["prefix", "space", "shortcuts"],
         control: Control::Key,
         default: Lit::Str("space"),

@@ -13,7 +13,10 @@ impl OutlineView {
     fn base_width(&self, column: Column) -> Pixels {
         let configured = self.widths.get(column.key(&self.manuscript)).copied();
         let width = px(f32::from(configured.unwrap_or_else(|| column.initial_width())));
-        if column == Column::Title {
+        if column == Column::Status {
+            // Leave room for the selected label and the select's caret.
+            width.max(px(120.))
+        } else if column == Column::Title {
             // A wide saved title must still leave room in a split.
             let reserve = if self.columns().nth(1).is_some() { px(184.) } else { px(GUTTERS) };
             width.min((self.viewport - reserve).max(px(104.)))

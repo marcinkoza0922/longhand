@@ -50,10 +50,19 @@ impl Tracks {
             {
                 ("audio", format!("aacparse ! avdec_aac ! {SOUND}"))
             }
-            ("webm", "audio/x-opus") if self.audio.is_none() => {
+            ("mp4", "audio/mpeg")
+                if self.audio.is_none() && s.get::<i32>("mpegversion") == Ok(1) =>
+            {
+                // qtdemux can omit the layer. Verify it after parsing.
+                (
+                    "audio",
+                    format!("mpegaudioparse ! audio/mpeg,layer=3 ! mpg123audiodec ! {SOUND}"),
+                )
+            }
+            ("webm" | "mp4", "audio/x-opus") if self.audio.is_none() => {
                 ("audio", format!("opusdec ! {SOUND}"))
             }
-            ("ogg", "audio/x-vorbis") if self.audio.is_none() => {
+            ("ogg" | "webm", "audio/x-vorbis") if self.audio.is_none() => {
                 ("audio", format!("vorbisdec ! {SOUND}"))
             }
             (_, "text/x-raw") if self.text.len() < 16 && s.get::<&str>("format") == Ok("utf8") => (
@@ -82,12 +91,22 @@ impl Tracks {
     }
 }
 
+fn has_id3() -> bool {
+    use std::os::unix::fs::FileExt;
+    let mut magic = [0; 3];
+    std::fs::File::open("/proc/self/fd/0")
+        .and_then(|f| f.read_exact_at(&mut magic, 0))
+        .is_ok()
+        && magic == *b"ID3"
+}
+
 pub fn open(ext: &str) -> Result<(gst::Pipeline, Tracks)> {
     let demux = match ext {
         "mp4" | "m4a" => "qtdemux",
         "webm" => "matroskademux",
         "ogg" => "oggdemux",
         "wav" => "wavparse ! audio/x-raw",
+        "mp3" if has_id3() => "id3demux ! mpegaudioparse ! audio/mpeg,layer=3 ! mpg123audiodec",
         "mp3" => "mpegaudioparse ! audio/mpeg,layer=3 ! mpg123audiodec",
         "flac" => "flacparse ! flacdec",
         _ => bail!("Unsupported recording format"),
@@ -181,6 +200,7 @@ pub fn check() -> Result<()> {
         "videoscale",
         "videorate",
         "wavparse",
+        "id3demux",
         "mpegaudioparse",
         "mpg123audiodec",
         "flacparse",

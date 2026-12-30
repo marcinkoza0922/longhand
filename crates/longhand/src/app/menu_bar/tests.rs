@@ -90,7 +90,7 @@ fn f10_opens_the_first_menu_and_escape_goes_back(cx: &mut TestAppContext) {
     assert_eq!(items.first().map(|(l, ..)| l.as_ref()), Some("New Project…"));
     cx.simulate_keystrokes("escape");
     assert!(open_menu(&app, cx).is_none(), "Escape closes it");
-    let focused = app.read_with(cx, |app, _| app.focus.clone());
+    let focused = app.read_with(cx, |app, _| app.start_writing.clone());
     cx.update(|window, _| assert!(focused.is_focused(window), "the keyboard is back where it was"));
 }
 

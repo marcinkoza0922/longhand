@@ -25,6 +25,13 @@ cards. Undo twice to restore the original order.
 
 ## One source
 
+Harbour uses format 16 for related items. The four files attached to
+*Ideas* are original material for the novel. The quay video moves across
+the existing Dockside illustration. The bell recording uses synthesised
+sound. The pilot’s guide and the office register are fictional documents.
+The scenes link to the two timed observations, the highlighted fare and
+the full documents. Codex entries link back to the sources.
+
 Its files are in `crates/longhand-core/sample/` and built into the app
 (`longhand_core::sample`); a test checks that each file there is listed. The
 project around them is made as New project makes one, so it always has the

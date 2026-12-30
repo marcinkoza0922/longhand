@@ -9,6 +9,37 @@ use crate::{Project, Slug};
 
 /// Every file in the folder is built in, and nothing else.
 #[test]
+fn research_links_open_in_a_fresh_copy() {
+    use crate::{items::records::Index, note::NotePath, related, research};
+
+    let dir = tempfile::tempdir().unwrap();
+    let project = create(dir.path()).unwrap();
+    let root = project.root();
+    let index = Index::read(root).unwrap();
+    index.check().unwrap();
+    let attachments = project.attachments(&NotePath::new("Ideas.md").unwrap()).unwrap();
+    assert_eq!(attachments.len(), 4);
+    let relations = related::Relations::read(root).unwrap();
+    for row in relations.rows() {
+        match row.kind {
+            related::Kind::Scene => assert!(project.scene(&row.owner).is_some()),
+            related::Kind::Entry => assert!(project.entity(&row.owner).is_some()),
+        }
+        let path = index.record(row.item).unwrap().path.project_path();
+        assert!(root.join(&path).is_file());
+        if let Some(detail) = row.detail {
+            let digest = blake3::hash(&std::fs::read(root.join(path)).unwrap()).to_string();
+            let marks = research::media::Marks::read(&index, row.item).unwrap();
+            let album = research::visual::Album::read(&index, row.item).unwrap();
+            assert!(marks.observations.iter().any(|m| m.id == detail.to_string() && m.digest == digest)
+                || album.details.iter().any(|d| d.id == detail && d.digest == digest));
+        }
+    }
+    let book = research::epub::Book::open(root, "research/Pilot.epub", &Default::default()).unwrap();
+    assert!(book.sections().len() >= 3);
+}
+
+#[test]
 fn every_file_is_listed() {
     fn walk(dir: &Path, root: &Path, out: &mut BTreeSet<String>) {
         for entry in std::fs::read_dir(dir).unwrap() {

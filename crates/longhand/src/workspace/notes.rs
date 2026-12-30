@@ -38,7 +38,7 @@ actions!(
         NewPage,
         AddWebPage,
         NewResearchPage,
-        Relate, RelateBeside, RelatedItems,
+        Relate, RelatedItems,
         AttachFile,
         ShowAttachments,
         /// Make a folder in the selected section or folder.
@@ -68,7 +68,6 @@ impl Workspace {
     pub(super) fn note_actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         Self::recording_actions(root,cx).on_action(cx.listener(Self::on_new_note))
             .on_action(cx.listener(Self::on_relate))
-            .on_action(cx.listener(Self::on_relate_beside))
             .on_action(cx.listener(Self::on_related_items))
             .on_action(cx.listener(Self::on_attach_file))
             .on_action(cx.listener(Self::on_show_attachments))

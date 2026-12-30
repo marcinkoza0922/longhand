@@ -375,20 +375,20 @@ pub fn manuscript_color(cx: &App) -> Hsla {
     cx.global::<ThemeState>().book
 }
 
-/// "Choose theme…": every theme, the one in use first. Moving through the
+/// "Choose theme…": every theme, the one in use selected. Moving through the
 /// list previews each; Enter keeps it and saves `[theme] name`; Escape (or
 /// closing the picker) puts the one before back.
 pub fn open_picker(window: &mut Window, cx: &mut App) {
     let before = active(cx).clone();
-    let mut listed = list(cx);
-    if let Some(i) = listed.iter().position(|l| l.name.as_ref() == before.name) {
-        let current = listed.remove(i);
-        listed.insert(0, current);
-    }
+    let listed = list(cx);
+    let current = listed.iter().position(|l| l.name.as_ref() == before.name);
     let items = listed
         .iter()
         .map(|l| {
             let mut detail = l.detail();
+            if l.name.as_ref() == before.name {
+                detail.insert_str(0, "Current · ");
+            }
             if let Some(author) = &l.author {
                 detail.push_str(&format!(" · {author}"));
             }
@@ -416,7 +416,8 @@ pub fn open_picker(window: &mut Window, cx: &mut App) {
             apply(&before, cx);
         }
     };
-    Picker::open_with_preview("Choose a theme…", items, preview, pick, dismiss, window, cx);
+    let picker = Picker::open_with_preview("Choose a theme…", items, preview, pick, dismiss, window, cx);
+    picker.update(cx, |picker, _| picker.initial_row = current);
 }
 
 /// Remember `name` as the theme: `[theme] name` in `config.toml`.

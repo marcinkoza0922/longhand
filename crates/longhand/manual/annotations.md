@@ -182,10 +182,11 @@ it: it is kept in the file and listed under **Resolved** in the inspector.
 ### Orphaned annotations
 <!-- keywords: lost comment, deleted text, detached -->
 
-If the text an annotation was attached to is deleted, the annotation isn't
-lost: it is **orphaned**. The inspector lists orphans under **Unplaced**,
-with the text they were on. To attach one again, select the right text in
-the editor and click **Place at selection**; or delete it.
+Deleting an entire passage leaves its annotations **orphaned**. Undo the
+deletion to restore the text and its attached comments, suggestions and
+issue locations. The inspector lists orphans under **Unplaced** with
+the text they were on. To attach one again, select the right text in
+the editor and click **Place at selection**.
 
 ## TODO and provisional text
 <!-- keywords: todo, provisional, placeholder, tentative, unfinished, draft mark -->
@@ -213,6 +214,11 @@ to insert new text. In a narrow pane, open **Mark** to find both commands.
 From the context menu or command palette, select text and choose **Mark as TODO…**
 or **Mark as provisional…**. To insert new marked text at the cursor, choose
 **Add TODO text…** or **Add provisional text…**.
+
+To find a passage again, search the command palette for “TODO” or “flag”
+and choose **Show draft marks…**. Type a few words of the passage and
+press `Enter` to jump to it. These marks stay with the document and
+appear under **Draft marks** in the inspector.
 
 To unmark text while keeping the prose, right-click it and choose
 **Clear TODO mark** or **Clear provisional mark**, hover the passage and

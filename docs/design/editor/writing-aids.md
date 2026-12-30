@@ -138,7 +138,9 @@ Settled while building focus mode, typewriter scrolling and autocorrect:
   scene heading, and shows a faint bottom-right word count (`[focus]
   word_count = true`) that fades while typing and returns on pause. By
   default `[focus] clean_page = true` also turns on [Clean page](README.md#clean-page). Leaving restores the
-  previous Clean page choice. An entity sheet in focus mode
+  previous Clean page choice. Show **Leave focus mode** near the top edge
+  as the pointer approaches and in the prose context menu, even with the
+  word count hidden. An entity sheet in focus mode
   shows only its prose, until "Focus the fields" (`Ctrl+Alt+F`; `g f`)
   brings the header and fields back, and "Focus the prose" hides them
   again. The dimming fades the text color by 70% outside the lit

@@ -27,7 +27,7 @@ to select the text and choose the command again.
 The first time, that was "About Longhand" and "Accept all marks of pass…".
 Commands that couldn't run where the writer was looked like the others.
 
-**Now.** [Recent, Suggested, then All commands](../ui/keymaps.md#what-the-palette-lists),
+**Now.** [Recent, Find and go to, Suggested, then All commands](../ui/keymaps.md#what-the-palette-lists),
 with the ones that can't run dimmed and last.
 
 **Settled.** A dimmed command can still be picked: it says where it works

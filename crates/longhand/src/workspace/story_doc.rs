@@ -207,7 +207,11 @@ impl Workspace {
                         | BinderRef::History
                         | BinderRef::Import
                 );
-            self.open_item(row.clone(), focus_pane, window, cx);
+            if let BinderRef::Research(path) = &row {
+                self.select_research(path.clone(), focus_pane, true, window, cx);
+            } else {
+                self.open_item(row.clone(), focus_pane, window, cx);
+            }
             if self.is_open(&row) {
                 self.pane.places.visited();
                 if matches!(row, BinderRef::Section(_)) {
@@ -258,6 +262,9 @@ impl Workspace {
         }))
         .on_action(cx.listener(|this, _: &OpenIssues, window, cx| {
             this.open_view(StoryView::Issues, true, window, cx);
+            if let Some(view) = this.issues() {
+                view.update(cx, |page, cx| page.show_project(window, cx));
+            }
         }))
         .on_action(cx.listener(|this, _: &super::OpenProgress, window, cx| {
             this.open_view(StoryView::Progress, true, window, cx);

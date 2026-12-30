@@ -36,7 +36,7 @@ pub const SCRIVENER_CONTEXT: &str = "ScrivenerPreview";
 /// The manual's section about importing a Scrivener project, for F1.
 pub const SCRIVENER_HELP: &str = "export.md#importing-a-scrivener-project";
 
-/// The kinds of manuscript Import manuscript… reads.
+/// The kinds of manuscript Import document… reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ManuscriptKind {
     Docx,
@@ -82,7 +82,7 @@ pub fn choose_manuscript(
         files: true,
         directories: false,
         multiple: false,
-        prompt: Some(kind.map_or("Import manuscript", ManuscriptKind::label).into()),
+        prompt: Some(kind.map_or("Import document", ManuscriptKind::label).into()),
     });
     async move {
         match paths.await {
@@ -107,16 +107,28 @@ pub fn read_manuscript(path: &Path) -> Result<SourceDoc, String> {
     let kind = ManuscriptKind::of(path)
         .ok_or_else(|| format!("{} isn't a Word (.docx), OpenDocument (.odt), Rich Text (.rtf), Markdown (.md) or text (.txt) file", file_name(path)))?;
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    parse_document(kind, &bytes)
+}
+
+pub(crate) fn parse_document(kind: ManuscriptKind, bytes: &[u8]) -> Result<SourceDoc, String> {
     match kind {
-        ManuscriptKind::Docx => docx::read(&bytes).map_err(|e| e.to_string()),
-        ManuscriptKind::Odt => odt::read(&bytes).map_err(|e| e.to_string()),
+        ManuscriptKind::Docx => docx::read(bytes).map_err(|e| e.to_string()),
+        ManuscriptKind::Odt => odt::read(bytes).map_err(|e| e.to_string()),
         ManuscriptKind::Rtf => {
-            let converted = longhand_core::import::rtf::to_markdown(&bytes);
+            if !longhand_core::import::rtf::is_rtf(bytes) {
+                return Err("this isn't an RTF document".into());
+            }
+            let converted = longhand_core::import::rtf::to_markdown(bytes);
             let mut doc = split::read_markdown(&converted.markdown);
             doc.warnings.extend(converted.warnings);
             Ok(doc)
         }
-        ManuscriptKind::Markdown | ManuscriptKind::Text => Ok(split::read_markdown(&longhand_core::import::rtf::decode_text(&bytes))),
+        ManuscriptKind::Markdown | ManuscriptKind::Text => {
+            if bytes.contains(&0) {
+                return Err("This file contains binary data.".into());
+            }
+            Ok(split::read_markdown(&longhand_core::import::rtf::decode_text(bytes)))
+        }
     }
 }
 
@@ -133,6 +145,13 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 /// under the names of the project's `levels`, with the parts before them if
 /// the plan has any.
 pub fn totals(plan: &ImportPlan, levels: &Levels) -> String {
+    if plan.flat {
+        return format!(
+            "{}, {}",
+            plural(plan.scene_count(), "document", "documents"),
+            plural(plan.word_count(), "word", "words")
+        );
+    }
     let divisions = levels.divisions();
     let parts = divisions.iter().rev().enumerate().rev().filter_map(|(ix, level)| {
         let count = plan.sections.iter().filter(|s| s.up == ix + 1).count();

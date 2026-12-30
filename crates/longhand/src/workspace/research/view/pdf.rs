@@ -76,6 +76,10 @@ impl ResearchView {
             .map_or("", AsRef::as_ref)
     }
 
+    pub(super) fn pdf_busy(&self) -> bool {
+        self.pdf.as_ref().is_some_and(|reader| reader.rendering)
+    }
+
     fn pdf_key(&self) -> String {
         format!(
             "pdf-{}",
@@ -304,6 +308,10 @@ impl ResearchView {
             return;
         };
         let page = reader.page;
+        let searching = matches!(request, Request::Find(_));
+        if searching {
+            self.matches.clear();
+        }
         let ocr = matches!(request, Request::Ocr);
         let scans = reader.scans.clone();
         let recognized = ocr || scans.contains_key(&page);
@@ -357,6 +365,9 @@ impl ResearchView {
                                 })
                                 .child(Textarea::new(&input).readonly(true))
                         });
+                    }
+                    Ok(Content::Pages(rows)) if searching => {
+                        v.show_matches(rows.into_iter().map(|(page, label)| search::Hit::Pdf(page, label)).collect(), window, cx);
                     }
                     Ok(Content::Pages(rows)) => {
                         let items = rows

@@ -16,7 +16,7 @@ pub(super) fn column(view: &super::ImportView, cx: &App) -> Div {
     let destination = if view.new_project {
         "These chapters will start a new project.".to_owned()
     } else if let Some(title) = &view.destination {
-        format!("Added to “{title}” after its last {}.", levels.chapter_level().lower())
+        format!("Add to {title}")
     } else {
         format!("Added after the project's last {}.", levels.chapter_level().lower())
     };
@@ -27,7 +27,7 @@ pub(super) fn column(view: &super::ImportView, cx: &App) -> Div {
         let scenes = chapter.scenes.iter().map(|scene| {
             let count = longhand_core::text::word_count(&scene.prose);
             v_flex()
-                .pl(px(36.))
+                .when(!plan.flat, |row| row.pl(px(36.)))
                 .py_1()
                 .child(
                     h_flex()
@@ -47,31 +47,36 @@ pub(super) fn column(view: &super::ImportView, cx: &App) -> Div {
             .border_b_1()
             .border_color(border)
             .children(part_rows(plan, ix, levels, cx))
-            .child(
-                h_flex()
-                    .gap_3()
-                    .pt_2()
-                    .pb_1()
-                    .child(
-                        div()
-                            .w(px(24.))
-                            .flex_none()
-                            .text_right()
-                            .text_sm()
-                            .text_color(muted)
-                            .child(format!("{}", ix + 1)),
-                    )
-                    .child(
-                        div().flex_1().min_w_0().truncate().font_semibold().text_color(fg).child(chapter.title.clone()),
-                    )
-                    .child(
-                        div()
-                            .flex_none()
-                            .text_sm()
-                            .text_color(muted)
-                            .child(format!("{scene_count} · {}", words(chapter_words(chapter)))),
-                    ),
-            )
+            .when(!plan.flat, |row| {
+                row.child(
+                    h_flex()
+                        .items_start()
+                        .gap_3()
+                        .pt_2()
+                        .pb_1()
+                        .child(
+                            div()
+                                .w(px(24.))
+                                .flex_none()
+                                .text_right()
+                                .text_sm()
+                                .text_color(muted)
+                                .child(format!("{}", ix + 1)),
+                        )
+                        .child(
+                            v_flex()
+                                .flex_1()
+                                .min_w_0()
+                                .child(div().font_semibold().text_color(fg).child(chapter.title.clone()))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(muted)
+                                        .child(format!("{scene_count} · {}", words(chapter_words(chapter)))),
+                                ),
+                        ),
+                )
+            })
             .children(scenes)
     });
     let empty = plan.chapters.is_empty().then(|| {
@@ -106,5 +111,13 @@ pub(super) fn column(view: &super::ImportView, cx: &App) -> Div {
                     .child(div().text_xs().text_color(muted).child("The original file stays unchanged.")),
             )
         })
-        .child(v_flex().child(heading(&plural(&levels.chapter_level().name), cx)).children(chapters).children(empty))
+        .child(
+            v_flex()
+                .child(heading(
+                    &if plan.flat { "Documents".to_owned() } else { plural(&levels.chapter_level().name) },
+                    cx,
+                ))
+                .children(chapters)
+                .children(empty),
+        )
 }

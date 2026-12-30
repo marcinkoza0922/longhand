@@ -59,7 +59,7 @@ removes the named pass settings.
 | `submissions/` | [Recorded exports](export.md#submissions-and-reader-copies), including the exported passages and the revision they came from. |
 | `exports/` | Files you exported (see [Import and export](export.md#the-exports-folder)). It is in `.gitignore`, so exports aren't versioned. |
 | `notes/` | Your [notes](notes.md), in Markdown or plain text, in folders as you like. |
-| `research/` | Reference material, in any format. Longhand creates this folder and versions what you put in it; **Add research…** copies files there (see [Adding research](#adding-research)). The binder shows Research below Notes once it contains files. |
+| `research/` | Reference material, in any format. Longhand keeps editable pages in History. Use [Import](#adding-research) to add pages and reference files. The binder shows Research below Notes once it contains files. |
 | `AGENTS.md`, `CLAUDE.md`, `.mcp.json` | Instructions and settings for AI agents (see [Agents](agents.md#connecting-an-agent)). |
 | `.agents/`, `.claude/skills/`, `.codex/config.toml`, `.pi/mcp.json`, `opencode.json` | Skills and server settings added when you prepare an [external tool](agents.md#tools-and-settings). |
 | `.gitignore` | Files version control leaves out. |
@@ -369,12 +369,28 @@ separate copy of that edit before restoring the expected version.
 ### Adding research
 <!-- keywords: pictures, photos, attachments, references -->
 
-Choose **Add research…** to add files at the top of Research. Use **+ → Add files…** in
-Notes or Research to choose a folder. You can also drop files on the window.
+Choose **File › Import › Document…** to bring in writing or **File › Import › Files…**
+for images, PDFs, EPUBs, recordings and other files. You can also use **+ › Add files…**
+or drop files onto Notes or Research. A folder receives files directly.
+A page or file adds them to its parent folder. Check the destination and
+the action for each file before adding it.
 
-- **Copy** keeps the originals and adds independent copies. Copied text files stay references, even in Notes. A name already taken gets a number.
+- **Copy** keeps the originals and adds independent copies. Markdown and plain text become editable pages. Plain text keeps punctuation literal. Files added through **Attach file…** remain references. A name already taken gets a number.
 - **Link** keeps the originals in place. The chain marks linked files. Each computer needs its own permission to open them.
 - **Move** removes the originals after copying and verifying them. Binder undo cannot return them to their old locations.
+
+For Word, OpenDocument and Rich Text, Notes starts with **Convert to
+editable page**. Research starts with your Copy or Link preference. Check
+the Markdown preview and warnings. The page keeps its headings. Leave
+**Attach original file** selected to keep an unchanged project copy beside
+the page. Page edits never change the original. Snapshots and pushes omit
+the reference file's contents. **Move unchanged files…** instead moves the
+originals after a separate confirmation.
+
+Select a Word, OpenDocument or Rich Text reference to preview it.
+**Open file** uses the system application. **Create editable page…** can
+attach the existing reference. **Import into manuscript…** asks for a
+position and opens the split preview. Both leave the reference in place.
 
 Use **Cancel import** in the status bar to stop before the next file.
 Longhand keeps completed imports. Under **Settings › Images**, choose
@@ -399,7 +415,7 @@ those imported from Scrivener. You can move files in your file manager.
 Longhand refreshes the list and skips symbolic links.
 
 Icons beside binder items distinguish web pages, text, pictures, recordings,
-PDFs and other files. Select a file for its format, location and size.
+PDFs, EPUBs and other files. Select a file for its format, location and size.
 If Longhand can’t preview the file, a centred card shows these details
 and grows to fit your notes. Choose **Open file** to use your system’s
 default app for that file type. For a linked file, this opens the original.
@@ -423,9 +439,27 @@ a [project archive](export.md#project-archives).
 
 ### Playing recordings
 
-Open a recording in Notes or Research with **Enter**. Use **Ctrl+Enter**
-to keep the draft beside it. On a preview or after returning with Back,
-choose **Load recording**. Playback starts paused. You can play from the
+Select a recording in Notes or Research to load it paused. Press **Enter**
+to focus the player or **Ctrl+Enter** to keep the draft beside it.
+After reopening a project or returning with Back, choose **Load recording**.
+
+For audio recordings, Longhand shows embedded JPEG or PNG album art
+when available. The visualizer shows the last two seconds of sound as
+you listen. Choose **More… › Hide visualizer** or **More… › Show visualizer**.
+Longhand remembers the choice for this project on this device. With
+reduced motion enabled, the visualizer starts hidden.
+
+Click the video to play or pause it. A translucent play symbol appears
+when paused. Use **−** and **+** beside **Volume** to change the level
+by five percentage points, or click **Volume** to enter a value from
+0 to 100. **No playable audio track** means the video has no sound
+track or Longhand can’t decode it.
+
+Video fits the available space without cropping. To keep small videos
+at their original size, choose **More… › Original video size**. Choose
+**More… › Fit video to pane** to enlarge them again.
+
+Use the arrows beside Play to skip five seconds. You can play from the
 beginning during **Checking recording…**. Longhand checks the contents
 before offering a saved position or letting you save a new observation.
 Position, volume and speed stay on this device. If you change the volume,
@@ -499,6 +533,9 @@ You can still edit observation text offline.
 
 #### Linux playback setup
 
+If you build Longhand from source, use `cargo xtask run --release` to
+build the editor and matching player together and start Longhand.
+
 Install the matching `longhand-player` beside Longhand, Bubblewrap,
 GStreamer with the base, good, bad and libav plugins, and the PulseAudio
 client libraries. Use PulseAudio or PipeWire with PulseAudio support.
@@ -507,8 +544,50 @@ Run `longhand-player --check` to find missing GStreamer components.
 Playback needs permission
 to create isolated user namespaces. Supported files include seekable
 PCM WAV, MP3, FLAC, Ogg Vorbis, M4A with AAC, MP4 with H.264 and optional
-AAC, and WebM with VP9 and optional Opus. On other platforms and when
+AAC, MP3 or Opus, and WebM with VP9 and optional Opus or Vorbis.
+On other platforms and when
 playback is unavailable, you can still open the file details and saved text.
+
+### Search within a reference
+
+In Notes or Research, open a PDF, EPUB, DOCX, ODT or RTF file.
+Choose **Find…** or press Ctrl+F. In Vim and Helix, press **/**.
+Enter a word or phrase, then choose a result with the arrows and Enter.
+Search ignores case. For DOCX, ODT and RTF, it searches the Markdown
+preview and highlights the match.
+
+Press F3 or Shift+F3 to move to the next or previous result.
+In Vim and Helix, use **n** or **N**. The results wrap around.
+
+### Reading EPUBs
+<!-- keywords: EPUB, ebook, e-book, reader, chapters, contents, text size, find -->
+
+Open an EPUB in Notes or Research. To read beside the draft, right-click
+the book and choose **Open in right pane** or **Open in left pane**.
+The text wraps to fit the pane. Section numbers follow the book’s reading
+order and can include a cover, title page and other front matter.
+
+- Choose **Previous** or **Next** (Left or Right) to change sections.
+  Select the section number or press **G** to go to a section by number.
+  Home and End open the first and last sections.
+- Scroll with the wheel, Up and Down, or Page Up and Page Down. The page
+  keys also cross section boundaries.
+- Choose **Contents…** (**O**) to jump to a heading. **Find…**
+  lists matching passages throughout the book. Choose one with the arrows
+  and Enter. Escape clears the highlight. Drag across text to select it
+  and press Ctrl+C to copy.
+- Use **−** and **+** (keys **−** and **=**) to change the text size.
+  Select the size or press **0** to reset it.
+
+Longhand remembers your paragraph and text size on this computer.
+Reopen a linked book to see changes. A changed book starts at the beginning.
+Choose **File details and notes** for file actions and notes on the book.
+
+The reader opens unprotected EPUB 2 and 3 books up to 128 MiB. It displays
+text, basic formatting and embedded pictures. Large or unsupported pictures
+may appear as descriptions. Scripts and external resources stay off.
+For a fixed layout, the publisher’s styling or a book too large to display,
+choose **File details and notes** and **Open file** to use your default app.
 
 ### Reading PDFs
 <!-- keywords: PDF, page number, outline, scanned document, PDFium, annotations, highlights, OCR, Tesseract -->
@@ -526,7 +605,7 @@ the file and choose **Open in right pane** or **Open in left pane**.
 - Zoom with the wheel or **−** and **=**. Drag or use the arrows to pan.
   **Fit** (**0**) shows the whole page again.
 - Choose **Outline…** (**O**) to jump to a heading, if the PDF has an
-  outline. **Find…** (**/**) lists pages containing a word or phrase.
+  outline. **Find…** lists pages containing a word or phrase.
   Choose a result with the arrows and Enter. Use **Page text…** (**T**)
   to select and copy text. Check quotations against the page, especially
   for columns.
@@ -536,7 +615,7 @@ the file and choose **Open in right pane** or **Open in left pane**.
   keyboard, pan with the arrows and press Enter at each point. Escape
   cancels placement. Add an observation and press Ctrl+Enter to save.
   A highlight can be left without an observation.
-- Save a named view with **V**. Use **Annotations…** (**N**) to find a
+- Save a named view with **V**. Use **Annotations…** (N in Standard) to find a
   view or mark across pages. Select a mark to edit its text (**E**) or
   remove it (**D**). **H** hides or shows marks. Longhand keeps these
   details in the project and leaves the PDF untouched. The first save

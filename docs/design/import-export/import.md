@@ -14,10 +14,9 @@ touching anything, show it, and only then write it. Scenes get ids from
 their titles like new scenes do. The import is one commit ("Imported 42
 scenes from Harbour.scriv").
 
-For imports into a [series](../improvements/multiple-manuscripts.md), pick
-the target manuscript from the selection or open scene. Ask the writer when
-the destination is ambiguous. The preview names the destination and keeps
-its ID until import. Map headings to the levels inside that manuscript.
+[Adding documents](../improvements/adding-documents.md) describes destination
+selection, placement and conversion. Retain the parent and neighbouring
+item IDs through preview and resolve the insertion index on confirmation.
 
 - **Scrivener** (`app::ImportScrivener`, "Import Scrivener project…", on
   the welcome screen and in the palette) makes a **new project**. It reads
@@ -44,8 +43,8 @@ its ID until import. Map headings to the levels inside that manuscript.
   else is plain text. Inline comments and footnotes in the RTF are dropped
   with a warning for now.
 - **DOCX, ODT, RTF, Markdown or plain text** (`workspace::ImportManuscript`, "Import
-  manuscript…") adds chapters to the **open project**, after the last
-  chapter. On the welcome screen it makes a **new project** (milestone
+  document…") adds prose at the chosen position or opens the file choices
+  in Notes or Research. On the welcome screen it makes a **new project** (milestone
   25). The same split preview uses the default levels. Create project…
   suggests a folder beside the source and uses the Scrivener import’s
   project creation and history. Both build in a temporary folder beside

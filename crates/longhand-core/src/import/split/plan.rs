@@ -122,6 +122,23 @@ struct ChapterAcc {
 /// in a part, and text before the first of them is a chapter titled like the
 /// part. One heading over the whole manuscript is taken as the book's title.
 pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
+    plan(doc, rules, None)
+}
+
+/// Keep the file intact or split only at scene boundaries. The file name
+/// supplies fallback titles, never a new chapter or a presumed book title.
+pub fn documents(doc: &SourceDoc, title: &str, scenes: Option<&SplitRules>) -> ImportPlan {
+    let rules = SplitRules {
+        chapter: ChapterRule::Pattern(String::new()),
+        scene_at_breaks: scenes.is_some_and(|r| r.scene_at_breaks),
+        scene_at_headings: scenes.is_some_and(|r| r.scene_at_headings),
+        scene_at_page_breaks: scenes.is_some_and(|r| r.scene_at_page_breaks),
+        parts: false,
+    };
+    plan(doc, &rules, Some(title))
+}
+
+fn plan(doc: &SourceDoc, rules: &SplitRules, file: Option<&str>) -> ImportPlan {
     let mut chapters: Vec<ChapterAcc> = Vec::new();
     let mut warnings = doc.warnings.clone();
     let mut above = Vec::new();
@@ -170,7 +187,7 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
                     continue;
                 }
                 let mut block = block.clone();
-                if let SourceKind::Heading(level) = block.kind {
+                if file.is_none() && let SourceKind::Heading(level) = block.kind {
                     block.kind = SourceKind::Heading((level.saturating_sub(base) + 1).clamp(2, 6));
                 }
                 let chapter = current_chapter(&mut chapters, &parts, part, &mut front);
@@ -184,7 +201,11 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
     if front && !front_kept {
         chapters.remove(0);
     }
-    if front_kept {
+    if let Some(title) = file {
+        for chapter in &mut chapters {
+            chapter.title = title.to_owned();
+        }
+    } else if front_kept {
         if let [only] = chapters.as_mut_slice() {
             only.title = "Chapter 1".into();
             warnings.push("No chapter starts were found, so everything is one chapter.".to_owned());
@@ -203,7 +224,7 @@ pub fn split(doc: &SourceDoc, rules: &SplitRules) -> ImportPlan {
 
     let mut used = std::collections::BTreeSet::new();
     let mut empty = Vec::new();
-    let mut plan = ImportPlan::default();
+    let mut plan = ImportPlan { flat: file.is_some(), ..Default::default() };
     let mut part_of = Vec::new();
     for chapter in chapters {
         let scenes: Vec<SceneAcc> = chapter.scenes.into_iter().filter(|s| !s.is_empty()).collect();

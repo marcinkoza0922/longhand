@@ -49,7 +49,7 @@ bottom panel closed, and Clean page on.
   in reading order, and what refers to it, capped per section/group with an
   inline filter when long. Section collapse choices are kept in `ui.toml`.
 - **Issues** opens in the editor with a fixed button below the binder tree.
-  Its count covers open saved feedback. See [Issues](../improvements/unified-review/issues-page.md).
+  Its count is labelled **feedback** and covers open saved feedback. See [Issues](../improvements/unified-review/issues-page.md).
   `Ctrl+Shift+R` opens Issues and `Ctrl+Shift+D` scopes it to the current
   document’s spelling and grammar. `F7` and `Shift+F7` step through open results.
 - **Bottom: Search and Highlights.** Use `Ctrl+Alt+J` to toggle the panel,
@@ -103,7 +103,11 @@ The app, its messages and the manual say (milestone 19):
 | Start writing… | Quick start |
 | Customize project… | New project… |
 
-- **Continuous draft** lets the writer edit consecutive scenes on one page.
+- Use **folder** and **document** for manuscript items in navigation and
+  creation. A document is a prose file. A [collation hint](../sections/manuscript-levels.md#collation-hints)
+  such as **Scene** describes a possible use, not the item's kind.
+  **Go to manuscript item…** lists both kinds, including items without hints.
+- **Continuous draft** lets the writer edit consecutive documents on one page.
   **Reading mode** shows the collated book on its own, free of editorial marks.
 - **Review** follows the selected scene or entry. **Issues** gathers
   feedback, stale records and spelling and grammar in the selected scope.
@@ -124,7 +128,7 @@ The app, its messages and the manual say (milestone 19):
 | Action | Use | Notes |
 |---|---|---|
 | Move to a location or passage in text | **Jump to** | Cuts, reminders, rule results, passage previews. |
-| Open a picker or named destination | **Go to …** | `Go to scene…`, `Go to entry…`, `Go to anything…`. |
+| Open a picker or named destination | **Go to …** | `Go to manuscript item…`, `Go to entry…`, `Go to anything…`. |
 | Move keyboard focus to a panel or pane | **Focus** | `Focus binder`, `Focus editor`, `Focus other pane`. |
 | Un-hide a filtered item | **Reveal** | Clearing the binder filter to show an item. |
 | Open an item, document, or view | **Open** | Prefer `Open entry` to `Open sheet`. |
@@ -184,6 +188,7 @@ Longhand shows the welcome screen until a project opens.
 
 - **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
 - **New project** on the left leads with **Start writing…** to accept or change an unused title and the default save folder before creating a blank novel.
+  Give this button initial focus so Enter opens the confirmation.
   **Customize project…** opens setup. **Import…** asks which format to import in a dialog.
   **Open** below it offers Open project, Open archive and
   [Open the sample novel](../sample-novel.md).

@@ -183,10 +183,7 @@ fn research_filters_opens_beside_the_draft_and_refreshes_after_a_move(cx: &mut T
 #[gpui::test]
 fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omissions(cx: &mut TestAppContext) {
     use crate::binder::BinderRef;
-    super::init(cx);
-    let dir = tempfile::tempdir().unwrap();
-    let root = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap().root().to_path_buf();
-    let (workspace, cx) = super::open_with_root(cx, &root, crate::ui_state::UiStateStore::none());
+    let (dir, root, workspace, cx) = super::setup_with_root(cx);
     let folder = "research/Atlas";
     fs::create_dir_all(root.join(folder)).unwrap();
     let source = dir.path().join("map.png");
@@ -200,6 +197,8 @@ fn adding_to_the_selected_folder_keeps_both_images_and_reports_snapshot_omission
         ws.refresh_from_disk(window, cx);
         ws.select_in_binder(&BinderRef::ResearchFolder(folder.into()), cx);
     });
+    cx.simulate_keystrokes("ctrl-1");
+    cx.run_until_parked();
     cx.dispatch_action(super::super::research::AddFiles);
     cx.run_until_parked();
     assert!(cx.did_prompt_for_paths());
@@ -371,7 +370,8 @@ fn crop_refreshes_the_other_pane_and_notes_images_follow_disk_changes(cx: &mut T
 }
 
 mod actions;
-mod pdf;
+mod epub;
+pub(super) mod pdf;
 
 #[cfg(target_os = "linux")]
 #[gpui::test]

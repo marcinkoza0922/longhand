@@ -22,7 +22,7 @@ Most Standard chords use `Ctrl+Alt` with a letter, because many plain `Ctrl` cho
 ### The leader key
 <!-- keywords: space key, prefix key -->
 
-In the Helix and Vim presets many commands start with the **leader** key, `Space` unless you choose another: `Space` then `f` to go to a scene, `Space` then `c` then `c` to add a comment. Leader keys work in the editor's normal mode and in the panels (binder, bottom panel, story views), not while you type in insert mode. To use another key, set `leader` under `[keymap]` in `config.toml`, for example `leader = ","`.
+In the Helix and Vim presets many commands start with the **leader** key, `Space` unless you choose another: `Space` then `f` to find a manuscript item, `Space` then `c` then `c` to add a comment. Leader keys work in the editor's normal mode and in the panels (binder, bottom panel, story views), not while you type in insert mode. To use another key, set `leader` under `[keymap]` in `config.toml`, for example `leader = ","`.
 
 ## Modal editing
 <!-- keywords: vi, kakoune -->
@@ -120,10 +120,13 @@ Motions and text objects follow prose conventions rather than a programmer's:
 ## The command palette
 <!-- keywords: run command, all commands, actions -->
 
+On Linux and Windows, click **Commands** at the right end of the menu bar to open the palette.
+
 **Command palette** ({picker::Commands}) lists every command in Longhand by name. Type a few letters of the name to narrow the list; the letters you typed are highlighted in the names that match. `Up` and `Down` move, `Enter` runs the command and `Escape` closes the palette.
 
 - Each command shows its key, as it applies where you were when you opened the palette.
-- Before you type, the list starts with **Recent**, the last five commands you ran, and **Suggested**, a few that fit where you are: in a scene, for instance, **Add comment…** and **New scene…**. **All commands** follow, by name.
+- In a project, **Recent** shows the last five commands you ran. Under **Find and go to**, choose **Go to manuscript item…**, **Go to entry…** for the Codex, **Find in project**, or **Search the manual…**. If you used one recently, look for it in **Recent**.
+- **Suggested** shows commands that fit where you are, such as **Add comment…** and **New document…** while writing. **All commands** follow, by name.
 - Commands that can't run where you are are dimmed and come last. Choose one to see in the status bar where it works.
 - A name ending in `…` asks for something before it acts, such as a title or a chapter, in the palette itself.
 - Commands are also found by other words for them, after the names: "word count" finds **Open progress**, "spell check" the spelling commands, "backup" **Checkpoint…** and **Push**. The word that matched is shown beside the name.
@@ -143,7 +146,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `history`, `log` | **Show history** |
 | `timeline`, `knowledge`, `threads`, `issues`, `progress` | Open the timeline, the knowledge matrix, the thread graph, Issues, progress |
 | `export` | **Export…** |
-| `import` | **Import manuscript…** |
+| `import` | **Import document…** |
 
 Saving is automatic, so `:w` only saves sooner, and `:q` saves before quitting.
 
@@ -154,9 +157,11 @@ Pickers find something by name and take you there. They match the same way as th
 
 | Picker | Key | Finds |
 |---|---|---|
-| **Go to scene…** | {picker::Scenes} | Scenes, with their chapter |
+| **Go to manuscript item…** | {picker::Scenes} | Manuscript folders and documents in binder order |
 | **Go to entry…** | {picker::Entities} | Codex entries, by name or alias ("the Voss girl" finds Mara), with their type |
-| **Go to anything…** | {picker::Everything} | Scenes, sections, Codex entries, notes, research, views, Editorial and manual pages |
+| **Go to note…** | {picker::Notes} | Pages and attachments in Notes |
+| **Go to research…** | {picker::Research} | Pages and files in Research |
+| **Go to anything…** | {picker::Everything} | Manuscript folders and documents, Codex entries, notes, research, views, Editorial and manual pages |
 | **Move to folder…** | {workspace::MoveNote} | Move the selected page, file or folder between Notes and Research |
 | **Attach file…** | {workspace::AttachFile} | Add a file to the open page |
 | **Go to recent…** | {picker::Recent} | What you opened recently, most recent first. The item that is open is left out, so pressing it twice goes back and forth between two |
@@ -164,7 +169,7 @@ Pickers find something by name and take you there. They match the same way as th
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
 | **Command palette** | {picker::Commands} | Every command; see [above](#the-command-palette) |
 
-A chapter or part picked in **Go to anything…** opens in [Continuous draft](planning.md#continuous-draft). {picker::PickToSide} opens what is selected [in the other pane](getting-started.md#two-documents-side-by-side).
+Press `Enter` to open the selection here or {picker::PickToSide} to open it [in the other pane](getting-started.md#two-documents-side-by-side). `Escape` clears a search. Press it again to close the picker. A chapter or part picked in **Go to anything…** opens in [Continuous draft](planning.md#continuous-draft). Choose **Go to last document** to jump to the end of the manuscript order.
 
 ### Making what isn't listed
 <!-- keywords: create from picker, new thread, new character, add missing -->
@@ -245,7 +250,7 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `Manual` | This manual |
 | `DatePanel` | The panel that [chooses a date](story.md#choosing-a-date) |
 | `ExportDialog` | The Export and project archive dialogs |
-| `ImportView` | Import manuscript's view; its pattern field is `ImportView > Input` |
+| `ImportView` | Import document's view; its pattern field is `ImportView > Input` |
 | `ScrivenerPreview` | The Scrivener import's preview |
 | `Welcome` | The welcome screen, before a project is open |
 
@@ -278,7 +283,7 @@ Every command, with its key in your keymap.
 | **Open recent project…** | {longhand::OpenRecent} |
 | **Close project** | {longhand::CloseProject} |
 | **Import Scrivener project…** | {longhand::ImportScrivener} |
-| **Import manuscript…** | {workspace::ImportManuscript} |
+| **Import document…** | {workspace::ImportManuscript} |
 | **Quit Longhand** | {longhand::Quit} |
 | **Open settings** | {workspace::OpenSettings} |
 | **Open project settings** | {workspace::OpenNovelSettings} |
@@ -295,7 +300,7 @@ Every command, with its key in your keymap.
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
 | **Move to…** | {workspace::MoveTo} |
-| **Split file** | {workspace::SplitScene} |
+| **Split file at cursor** | {workspace::SplitScene} |
 | **Merge with previous file…** | {workspace::MergeWithPreviousFile} |
 | **Merge with next file…** | {workspace::MergeWithNextScene} |
 | **Combine folder into one file…** | {workspace::ConsolidateFolder} |
@@ -305,8 +310,8 @@ Every command, with its key in your keymap.
 | **Close pane** | {workspace::ClosePane} |
 | **Back** | {workspace::Back} |
 | **Forward** | {workspace::Forward} |
-| **Previous scene** in this manuscript | {workspace::PreviousScene} |
-| **Next scene** in this manuscript | {workspace::NextScene} |
+| **Previous document** in this manuscript | {workspace::PreviousScene} |
+| **Next document** in this manuscript | {workspace::NextScene} |
 | **Toggle binder** | {workspace::ToggleBinder} |
 | **Toggle inspector** | {workspace::ToggleInspector} |
 | **Toggle formatting toolbar** | {workspace::ToggleFormattingToolbar} |
@@ -333,7 +338,7 @@ Every command, with its key in your keymap.
 | **Open the thread graph** | {workspace::OpenThreads} |
 | **Open issues** | {workspace::OpenIssues} |
 | **Choose story view…** | {workspace::OpenStoryView} |
-| **Go to scene…** | {picker::Scenes} |
+| **Go to manuscript item…** | {picker::Scenes} |
 | **Go to entry…** | {picker::Entities} |
 | **Go to anything…** | {picker::Everything} |
 | **Go to recent…** | {picker::Recent} |
@@ -435,10 +440,10 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | **Outline columns…** | {manuscript_view::ChooseColumns} |
 | **Column settings…** | {manuscript_view::ColumnOptions} |
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
-| **Next scene in Continuous draft** | {manuscript_view::NextScene} |
-| **Previous scene in Continuous draft** | {manuscript_view::PreviousScene} |
-| **Edit previous scene in Continuous draft** | {workspace::EditPreviousScene} |
-| **Edit next scene in Continuous draft** | {workspace::EditNextScene} |
+| **Next document in Continuous draft** | {manuscript_view::NextScene} |
+| **Previous document in Continuous draft** | {manuscript_view::PreviousScene} |
+| **Edit previous document in Continuous draft** | {workspace::EditPreviousScene} |
+| **Edit next document in Continuous draft** | {workspace::EditNextScene} |
 | **Return to continuous draft** | {workspace::ContinueReading} |
 
 See [Planning and reading](planning.md).

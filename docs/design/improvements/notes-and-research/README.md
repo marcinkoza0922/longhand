@@ -16,7 +16,7 @@ Implementation specs cover Phase 1, the first two increments of Phase 2, Phase 3
 - [Audio and video](playback.md) covers local playback, timed observations and imported transcripts.
 - [Playback runtime](playback-runtime.md) covers source validation, resume, isolation and Linux packaging.
 
-- [PDF reader](documents.md) covers reading, resume, outline and text in the file pane.
+- [Document readers](documents.md) covers reading PDFs and EPUBs, navigation, search and resume in the file pane.
 
 - [Visual references](images.md) covers the image viewer, observations, saved views, crops and folder thumbnails.
 
@@ -58,7 +58,7 @@ work that needs review outside that viewer.
 | 1. Shared pages and files | Both binder sections, local and linked files, page attachments | Import, relocation, refresh, panes, search, history, archives, backups, Codex moves |
 | 2. Web references | Text and bookmark pages | OS browser, clipboard, optional network policy |
 | 3. Visual references | Image and folder views | Reusable annotation storage and navigation |
-| 4. Documents | PDF viewer | Rendering dependencies, indexing and resource limits |
+| 4. Documents | PDF and EPUB readers | Rendering dependencies, indexing and resource limits |
 | 5. Audio and video | Player in one pane | Background work, keymaps, linked playback and missing sources |
 | 6. Online sources | Specialized bookmark pages | Network preferences, caches and attribution |
 | 7. Related items | Scene and Codex inspector, navigation | Persistent relationships, both panes, deletion and restore |

@@ -7,6 +7,7 @@ const PLUGINS: &[&str] = &[
     "typefindfunctions",
     "app",
     "audioparsers",
+    "id3demux",
     "audioconvert",
     "audioresample",
     "audiofx",

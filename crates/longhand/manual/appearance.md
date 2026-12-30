@@ -58,7 +58,8 @@ Longhand comes with its own light and dark themes, **Longhand Light** and
 **Longhand Dark**. Until you choose a theme, it follows your system:
 light when the system is light, dark when it's dark.
 
-To choose a theme, run **Choose theme…** ({picker::Themes}). The list has
+To choose a theme, run **Choose theme…** ({picker::Themes}). The list opens
+on **Current** and keeps the same order each time. It has
 every theme, with whether it's light or dark, its author, and whether it's
 one of yours; type to filter it. As you move through the list, the window
 changes to show each theme. Press `Enter` to keep the one you're on, or
@@ -208,7 +209,8 @@ in Appearance or the current layout takes precedence.
 
 Toggle it with **Toggle focus mode** ({workspace::ToggleFocusMode}). The
 same command (or `Escape` when no dialog is open) brings back what was
-shown before. You can still show a panel
+shown before. You can also move the pointer to the top edge or right-click
+the prose and choose **Leave focus mode**. You can still show a panel
 with its key while in focus mode. Longhand always starts outside focus
 mode.
 

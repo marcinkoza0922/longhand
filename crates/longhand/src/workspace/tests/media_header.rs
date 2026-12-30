@@ -29,7 +29,7 @@ fn media_header_reflows(cx: &mut TestAppContext) {
             let selector = if image {
                 "research-image"
             } else {
-                "recording-load"
+                "recording-surface"
             };
             let content = cx.debug_bounds(selector).unwrap();
             assert!(pane.contains(&notes.bottom_right()));

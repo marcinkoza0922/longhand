@@ -12,6 +12,35 @@ use crate::ui_state::UiStateStore;
 
 const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 
+#[cfg(target_os = "linux")]
+impl Workspace {
+    /// Only the observer sees these fields. A hidden second pane doesn't count as a comparison.
+    pub(crate) fn walkthrough_state(&self, dialog: bool, window: &gpui::Window, cx: &gpui::App) -> serde_json::Value {
+        let editor = self.prose_editor(cx).map(|e| e.read(cx));
+        let item = |pane: &super::pane::Pane| pane.target().map(|target| target.id().to_string());
+        // An expanded list of synopses has the same target as the editable table.
+        let scene_table = self.manuscript().is_some_and(|doc| {
+            matches!(doc, crate::manuscript::ManuscriptDoc::Outline(_))
+                && doc.view_state(cx).get("table").and_then(toml::Value::as_bool) == Some(true)
+                && self.project.structure.sections.iter().flat_map(|s| &s.scenes).all(|id| doc.shows(id, cx))
+        });
+        serde_json::json!({
+            "project": self.project.manifest.id,
+            "scene_table": scene_table,
+            "project_issues": self.issues().is_some_and(|v| v.read(cx).shows_open_project_issues(cx)),
+            "active": if self.progress_view().is_some() { Some("view:progress".to_owned()) } else { item(&self.pane) },
+            "covered": self.reading_mode.is_some() || (dialog && self.progress_view().is_none()),
+            "other": self.beside.as_deref().and_then(item),
+            "both": self.shows_both(),
+            "cursor": editor.map(|e| e.cursor(cx)),
+            "writing": editor.is_some_and(|e| e.is_focused(window, cx)),
+            "saved": self.panes().all(super::pane::Pane::is_saved),
+            "focus_mode": self.in_focus_mode(),
+            "manual": self.panes().any(|p| p.target() == Some(&crate::binder::BinderRef::Manual)),
+        })
+    }
+}
+
 pub(super) fn init(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
@@ -325,6 +354,7 @@ mod returning;
 mod remote;
 mod media_header;
 mod research;
+mod reference_search;
 mod revision;
 mod revision_progress;
 mod search;

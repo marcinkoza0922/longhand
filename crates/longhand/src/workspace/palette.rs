@@ -16,9 +16,12 @@ use crate::picker::{self, Picker, PickerItem, Section};
 /// How many recently used commands the palette starts with.
 const RECENT: usize = 5;
 
+/// Open a dedicated picker or the project's search panel from any view.
+const FIND_AND_GO_TO: &[&str] = &["picker::Scenes", "picker::Entities", "workspace::FindInProject", "picker::Manual"];
+
 impl Workspace {
     /// The palette. With nothing typed: the commands used last, a few that
-    /// fit where the keyboard was, then all of them. Commands that can't
+    /// for navigation, a few that fit where the keyboard was, then all of them. Commands that can't
     /// run there are dimmed and come last.
     pub(super) fn on_commands(&mut self, _: &picker::Commands, window: &mut Window, cx: &mut Context<Self>) {
         // Key hints as they apply where the writer was, not in the palette.
@@ -60,6 +63,14 @@ impl Workspace {
             let item = match command.name {
                 "longhand::NewProject" => item.detail("Set up a new project"),
                 "longhand::QuickStartProject" => item.detail("Create a blank novel"),
+                "workspace::OpenCorkboard" | "workspace::OpenOutline" => {
+                    let scope = match self.pane.target() {
+                        Some(BinderRef::Section(id)) => self.project.structure.section(id),
+                        Some(BinderRef::Scene(id)) => self.project.scene_parent(id),
+                        _ => None,
+                    };
+                    item.detail(scope.map_or_else(|| "Whole manuscript".to_owned(), |s| s.title.clone()))
+                }
                 _ => item,
             };
             if let Some(lacks) = lacks { item.dimmed(Some((*lacks).into())) } else { item }
@@ -72,7 +83,11 @@ impl Workspace {
             move |ix, window, cx| {
                 let Some((command, lacks)) = listed.get(ix) else { return };
                 if let Some(lacks) = lacks {
-                    let message = format!("“{}” works {lacks}.", command.title.trim_end_matches('…'));
+                    let message = if command.name == "workspace::CompareReturnedDraft" {
+                        (*lacks).to_owned()
+                    } else {
+                        format!("“{}” works {lacks}.", command.title.trim_end_matches('…'))
+                    };
                     this.update(cx, |ws, cx| ws.report(message.into(), cx)).ok(); // gone with its window
                     return;
                 }
@@ -89,18 +104,20 @@ impl Workspace {
         });
     }
 
-    /// The parts of the palette with nothing typed. Recent and Suggested
-    /// have only what can run here.
+    /// Before typing, only All commands includes unavailable actions.
     fn palette_sections(&self, listed: &[(Command, Option<&'static str>)], stack: &[KeyContext]) -> Vec<Section> {
         let runs = |name: &str| listed.iter().position(|(command, lacks)| command.name == name && lacks.is_none());
         let recent: Vec<usize> = self.recent_commands.iter().filter_map(|name| runs(name)).take(RECENT).collect();
-        let suggested = commands::suggested(stack).iter().filter_map(|name| runs(name));
-        let suggested: Vec<usize> = suggested.filter(|ix| !recent.contains(ix)).collect();
+        let shortcuts = |names: &[&str]| {
+            names.iter().filter_map(|name| runs(name)).filter(|ix| !recent.contains(ix)).collect()
+        };
+        let find = shortcuts(FIND_AND_GO_TO);
+        let suggested = shortcuts(commands::suggested(stack));
         let mut all: Vec<(bool, &SharedString, usize)> =
             (listed.iter().enumerate()).map(|(ix, (command, lacks))| (lacks.is_some(), &command.title, ix)).collect();
         all.sort();
         let all = all.into_iter().map(|(_, _, ix)| ix).collect();
-        [("Recent", recent), ("Suggested", suggested), ("All commands", all)]
+        [("Recent", recent), ("Find and go to", find), ("Suggested", suggested), ("All commands", all)]
             .map(|(heading, items)| Section { heading: heading.into(), items })
             .into()
     }
@@ -119,6 +136,10 @@ impl Workspace {
     fn lacks(&self, name: &str, window: &Window, cx: &App) -> Option<&'static str> {
         let target = || self.target(cx);
         let (has, needs) = match name {
+            "workspace::CompareReturnedDraft" => {
+                return longhand_core::vcs::snapshot::list(self.root())
+                    .map_or(Some("History unavailable"), |drafts| super::returned::prerequisite(&drafts));
+            }
             "manuscript_view::ShowInFolder" => {
                 use crate::manuscript::ManuscriptDoc;
                 let available = match self.manuscript() {
@@ -149,6 +170,12 @@ impl Workspace {
                 (editor.is_some_and(|e| e.read(cx).comment_for_reply(cx).is_some()), "on a comment in a scene")
             }
             "picker::Annotations" => (self.has_annotations(cx), "in a scene with comments or suggestions"),
+            "workspace::EditSceneSynopsis" | "workspace::EditSceneStatus" => (self.open_scene_id().is_some(), "in a scene"),
+            "workspace::ShowDraftMarks" => (self.annotated_editor(cx).is_some(), "in a scene"),
+            "scene_editor::ResolveComment" if self.issues().is_some() => (
+                self.issues().is_some_and(|view| view.read(cx).resolvable_comment().is_some()),
+                "on an open comment in Issues",
+            ),
             "workspace::NextTime" | "workspace::SaveSceneVersion" => (self.annotated_editor(cx).is_some(), "in a scene"),
             "workspace::JumpToReminder" | "workspace::DismissReminder" => {
                 (self.reminder(cx).is_some(), "in a scene with a reminder")
@@ -166,7 +193,7 @@ impl Workspace {
             "workspace::NextScene" | "workspace::PreviousScene" => {
                 (self.open_scene_id().is_some() || self.pane.reading.is_some(), "in a scene")
             }
-            "workspace::UndoBinder" => (!self.binder_undo.is_empty(), "after moving or deleting a binder item"),
+            "workspace::UndoBinder" => (!self.binder_undo.is_empty(), "after a binder change, split or merge"),
             "workspace::RenameItem" => (target().is_some_and(|item| self.can_be_renamed(&item)), "on a named binder item"),
             "workspace::DeleteItem" => (target().is_some_and(|item| self.can_delete(&item)), "on a deletable binder item"),
             "workspace::ChangeTemplate" => (self.template_target(cx).is_some(), "on a chapter or scene"),

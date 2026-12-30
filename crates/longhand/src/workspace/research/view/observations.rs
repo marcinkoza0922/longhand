@@ -21,7 +21,7 @@ impl ResearchView {
     }
     pub(super) fn caption(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let mut messages = Vec::new();
-        if self.pdf.is_none() && self.preview.is_some() {
+        if self.preview.is_some() && research::is_image(std::path::Path::new(&self.path)) {
             messages.push("Loading image…".to_owned());
         }
         if let Err(e) = &self.album {

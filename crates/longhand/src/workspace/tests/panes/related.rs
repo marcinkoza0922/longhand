@@ -1,6 +1,6 @@
 //! Related items from either pane, including keyboard navigation and removal.
 use super::*;
-use crate::workspace::notes::{RelateBeside, RelatedItems};
+use crate::workspace::notes::{Relate, RelatedItems};
 use longhand_core::related::Relations;
 
 #[gpui::test]
@@ -12,7 +12,8 @@ fn related_page_and_dirty_scene_in_both_directions(cx: &mut TestAppContext) {
     n.type_text("Crossing");
     n.beside(BinderRef::Note(path.clone()));
     n.type_text("Ford");
-    n.cx.dispatch_action(RelateBeside);
+    n.cx.dispatch_action(Relate);
+    n.keys("enter");
     n.keys("enter");
     assert_eq!(Relations::read(&n.root).unwrap().rows().len(), 1);
     assert!(n.workspace.read_with(n.cx, |ws, _| ws.has_related()));
@@ -46,7 +47,6 @@ fn related_page_and_dirty_scene_in_both_directions(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn related_picker_from_entry_and_research_page(cx: &mut TestAppContext) {
-    use crate::workspace::notes::Relate;
     let mut n = setup(cx);
     let path = n.workspace.update(n.cx, |ws, _| {
         ws.project
@@ -68,6 +68,9 @@ fn related_picker_from_entry_and_research_page(cx: &mut TestAppContext) {
         (Some(entity("mara")), Some(BinderRef::Note(path)), true)
     );
     n.cx.dispatch_action(Relate);
+    n.cx.run_until_parked();
+    let rows = crate::picker::testing::rows(n.cx);
+    assert!(rows[0].starts_with("Other pane · Mara"), "{rows:?}");
     n.type_text("Tobin");
     n.keys("enter");
     let data = Relations::read(&n.root).unwrap();
@@ -84,7 +87,8 @@ fn undo_page_deletion_reconnects_related_items(cx: &mut TestAppContext) {
         ws.project.create_note(None, "Map", None).unwrap()
     });
     n.beside(BinderRef::Note(path.clone()));
-    n.cx.dispatch_action(RelateBeside);
+    n.cx.dispatch_action(Relate);
+    n.keys("enter");
     n.keys("enter");
     n.workspace.update(n.cx, |ws, cx| ws.delete_note(&path, cx));
     assert!(!n.root.join(path.to_project()).exists());
@@ -92,4 +96,22 @@ fn undo_page_deletion_reconnects_related_items(cx: &mut TestAppContext) {
         .update_in(n.cx, |ws, w, cx| ws.on_undo_binder(&UndoBinder, w, cx));
     n.go(BinderRef::Note(path));
     assert!(n.workspace.read_with(n.cx, |ws, _| ws.has_related()));
+}
+
+#[gpui::test]
+fn other_pane_page_is_first_and_listed_once(cx: &mut TestAppContext) {
+    let mut n = setup(cx);
+    let path = n.workspace.update(n.cx, |ws, _| {
+        ws.project.create_note(None, "Atlas", None).unwrap();
+        ws.project.create_note(None, "Zebra", None).unwrap()
+    });
+    n.beside(BinderRef::Note(path.clone()));
+    n.keys("f6");
+    n.cx.dispatch_action(Relate);
+    n.cx.run_until_parked();
+    let rows = crate::picker::testing::rows(n.cx);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0], format!("Other pane · {}", path.to_project()));
+    n.keys("escape");
+    assert!(!n.root.join("related.toml").exists());
 }

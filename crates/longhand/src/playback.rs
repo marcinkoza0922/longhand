@@ -18,6 +18,7 @@ mod linux;
 mod monitor;
 #[cfg(target_os = "linux")]
 mod validation;
+mod waveform;
 #[cfg(target_os = "linux")]
 pub use validation::source_worker;
 
@@ -44,6 +45,9 @@ pub struct State {
     last_confirmed: u64,
     volume_changed: bool,
     pub duration: u64,
+    pub has_audio: bool,
+    pub has_video: bool,
+    pub waveform: waveform::Waveform,
     pub volume: u8,
     pub labels: Vec<String>,
     pub cues: Vec<Option<(u64, String)>>,
@@ -180,7 +184,10 @@ impl State {
         if let Some((at, _)) = self.sample.take() {
             self.last_confirmed = at;
         }
-        self.frame = None;
+        if self.has_video {
+            self.frame = None;
+        }
+        self.waveform = Default::default();
         self.cues.fill(None);
         self.command.position = at.min(self.duration);
         self.command.play = play && at < self.duration;
@@ -240,6 +247,9 @@ impl Session {
             state: Mutex::new(State {
                 last_confirmed: 0,
                 volume_changed: false,
+                has_audio: false,
+                has_video: false,
+                waveform: Default::default(),
                 command: Command {
                     rate: 100,
                     ..Default::default()
@@ -277,6 +287,8 @@ impl Session {
                     .to_string(),
             );
             state.duration = 10000;
+            state.has_audio = true;
+            state.has_video = path.ends_with(".mp4") || path.ends_with(".webm");
             state.sample = Some((ms, false));
         }
         Self(shared)

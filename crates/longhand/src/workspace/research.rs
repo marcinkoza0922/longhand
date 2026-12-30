@@ -24,6 +24,7 @@ use crate::research_dialog::{ImageChoice, ResearchDialog};
 mod view;
 mod gallery;
 mod import;
+mod documents;
 mod deleting;
 pub(super) use view::ResearchView;
 
@@ -32,6 +33,10 @@ actions!(
     [
         /// Copy files into the project's research folder, converting images if you like.
         AddResearch,
+        /// Go to the next match in the open reference.
+        NextReferenceMatch,
+        /// Go to the previous match in the open reference.
+        PreviousReferenceMatch,
         /// Add files beside the current item in Notes or Research.
         AddFiles,
         BrowseImages,
@@ -60,8 +65,12 @@ impl Workspace {
     }
 
     pub(super) fn on_add_files(&mut self, _: &AddFiles, window: &mut Window, cx: &mut Context<Self>) {
-        let folder = self.file_destination(cx);
-        self.choose_files(folder, None, window, cx);
+        use super::import::{Destination, Scope};
+        self.focused_location(Scope::Files, window, cx, |ws, target, window, cx| {
+            if let Destination::Files(folder) = target {
+                ws.choose_files(folder, None, window, cx);
+            }
+        });
     }
 
     /// Copy `paths` into `research/`: other files as they are, images as
@@ -386,6 +395,7 @@ pub(super) fn file_icon(path: &str) -> LucideIcon {
     let ext = path.rsplit_once('.').map_or("", |(_, ext)| ext);
     match ext.to_ascii_lowercase().as_str() {
         "pdf" => LucideIcon::FileScan,
+        "epub" => LucideIcon::BookOpen,
         "mp3" | "m4a" | "ogg" | "wav" | "flac" | "aac" => LucideIcon::Music,
         "mp4" | "webm" | "mov" | "mkv" | "avi" => LucideIcon::Film,
         "zip" | "gz" | "rar" | "7z" | "tar" => LucideIcon::FileArchive,

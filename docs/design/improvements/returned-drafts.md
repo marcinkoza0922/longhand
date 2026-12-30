@@ -3,7 +3,7 @@
 An editor comments on a sentence in chapter three. The writer has
 rewritten the sentence since sending the sample. **Compare returned
 draft…** shows all three versions and lets the writer decide what to
-keep. [Import manuscript](../import-export/import.md) continues to append
+keep. [Import document](../import-export/import.md) adds
 new material.
 
 ## Compare before changing anything
@@ -47,8 +47,9 @@ Verify that only deliberate applications changed prose.
 
 ## Implementation decisions
 
-- **File › Import › Compare Returned Draft…** starts with the list of
-  recorded DOCX exports. Check the pinned revision and source ranges,
+- **Compare returned draft…** opens beside each recorded Word export in
+  **Snapshots and backups…**. The palette starts with the list of
+  recorded DOCX exports. Both require available history. Check the pinned revision and source ranges,
   then compare the saved export text with the reader’s copy and both
   panes’ live text on a background thread. Cancelling needs no save.
 - Use the pre-revision text to align paragraphs and the accepted

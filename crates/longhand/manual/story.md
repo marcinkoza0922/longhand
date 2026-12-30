@@ -616,14 +616,18 @@ choosing **Mark up to date**.
 
 Search by author, passage, reply or proposed wording. Combine the scope,
 type, author and status filters. Choose a chapter to see items linked to
-any of its scenes. **Closed** shows past decisions. Use **Clear filters**
-to clear search and return to open items across the project. Your order stays in place.
+any of its scenes. **Closed** shows past decisions. Choose **Clear filters**
+({issues_view::ClearFilters}) or run **Open issues** to clear search and
+return to open items across the project. Your order stays in place.
 The count includes every match, even in collapsed groups. In a narrow pane,
 expand **Filters** to change the conditions. Search inside **Scope** or
 **Author** to narrow the choices. Press Escape to cancel a choice.
 
 To report a problem, select the passage in a scene or open the relevant
 Codex entry. Choose **Story › Report issue…**.
+
+Select an open comment and choose **Resolve** or run **Resolve comment**
+({scene_editor::ResolveComment}) to close it from Issues.
 
 Select an item to see its discussion, evidence and locations. Read the
 highlighted passage below the decisions. In a wide pane the source has

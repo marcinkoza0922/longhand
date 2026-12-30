@@ -12,7 +12,6 @@ use std::ops::Range;
 use gpui_kit::component::input::TextDecoration;
 use gpui_kit::*;
 use longhand_core::motion::{self, Object};
-use longhand_core::num::LossyFrom as _;
 
 use super::SceneEditor;
 use crate::config::{Config, FocusDim};
@@ -40,13 +39,14 @@ impl SceneEditor {
         self.focus_mode
     }
 
-    /// The text is about to be drawn `ratio` times its size (zoom): scroll so
-    /// that what is at the top stays there.
-    pub fn scale_scroll(&mut self, ratio: f64, cx: &mut Context<Self>) {
-        self.state.update(cx, |state, cx| {
-            let y = f32::lossy_from(state.scroll_y_f64() * ratio);
-            state.set_scroll_offset(point(px(0.), px(y)), cx);
-        });
+    /// Keep the heading above the first character. Elsewhere follow the
+    /// active line, or the middle of the page when reading away from it.
+    pub fn prepare_zoom(&self, cx: &mut Context<Self>) {
+        if self.cursor(cx) == 0 && self.scroll_y(cx).abs() < 0.5 {
+            self.set_scroll_y(0., cx);
+        } else {
+            self.keep_place_on_reflow(cx);
+        }
     }
 
     /// The text that stays lit: `None` when nothing is dimmed.

@@ -105,6 +105,19 @@ fn passages_follow_edits(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn undo_recovers_a_deleted_issue_passage(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx);
+    editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(13..22, cx)));
+    cx.simulate_keystrokes("backspace");
+    cx.run_until_parked();
+    assert_eq!(marked(&editor, cx).len(), 1);
+    cx.simulate_keystrokes("ctrl-z");
+    cx.run_until_parked();
+    assert_eq!(marked(&editor, cx).first(), Some(&(14..21, IssueKind::Contradiction)));
+    assert!(underlined(&editor, cx, 14..21));
+}
+
+#[gpui::test]
 fn hidden_findings_are_still_followed(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx);
     editor.update(cx, |e, cx| e.set_mark_settings(crate::editor::MarkSettings { hide_findings: true, ..Default::default() }, cx));

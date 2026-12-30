@@ -282,3 +282,51 @@ fn parts_become_the_level_above() {
     assert_eq!(project.problems, []);
     assert_eq!(places(&project)[5], place("Prologue", ""));
 }
+
+#[test]
+fn a_file_can_stay_whole_or_split_without_chapter_folders() {
+    let mut doc = split::read_markdown("# The interview\n\nFirst *answer*.[^a]\n\n***\n\nLast answer.\n\n[^a]: Check this.");
+    doc.warnings.push("A comment was omitted.".into());
+    let whole = split::documents(&doc, "Interview", None);
+    assert!(whole.flat);
+    assert_eq!(whole.scene_count(), 1);
+    let scene = &whole.chapters[0].scenes[0];
+    assert_eq!(scene.title, "Interview");
+    assert!(scene.prose.starts_with("# The interview"));
+    assert!(scene.prose.contains("***"));
+    assert!(scene.prose.contains("[^1]: Check this."));
+    let scenes = split::documents(&doc, "Interview", Some(&split::SplitRules::default()));
+    assert_eq!(scenes.scene_count(), 2);
+    assert_eq!(scenes.chapters[0].scenes[0].title, "The interview");
+    assert_eq!(scenes.warnings, doc.warnings);
+    assert_eq!(whole.warnings, doc.warnings);
+
+    let (_dir, mut project) = temp_project();
+    let folder = project.new_folder("Excluded", None, None, None).unwrap();
+    project.set_section_excluded(&folder, true).unwrap();
+    let last = project.new_document("Last", Some(&folder), None, None, "Still here.", |_| {}).unwrap();
+    apply_at(&mut project, &scenes, "Interview.md", Some(&folder), Some(0)).unwrap();
+    let project = Project::open(project.root()).unwrap();
+    let ids = project.structure.scenes_in(&folder).collect::<Vec<_>>();
+    assert_eq!(ids.len(), 3);
+    assert_eq!(ids[2], &last);
+    assert_eq!(project.scene(&last).unwrap().prose().trim(), "Still here.");
+    for id in ids {
+        let item = project.structure.section_of(id).unwrap();
+        assert_eq!(item.parent.as_ref(), Some(&folder));
+        assert!(project.structure.is_excluded(&item.id));
+    }
+}
+
+#[test]
+fn chapter_import_advances_only_at_the_destination_depth() {
+    let (_dir, mut project) = temp_project();
+    let doc = split::read_markdown("# Part One\n\n## A\n\na\n\n## B\n\nb\n\n# Part Two\n\n## C\n\nc");
+    let plan = split::split(&doc, &split::guess_rules(&doc));
+    let before = project.structure.clone();
+    assert!(apply_at(&mut project, &plan, "book", Some(&slug("gone")), Some(0)).is_err());
+    assert_eq!(project.structure, before);
+    apply_at(&mut project, &plan, "book", None, Some(0)).unwrap();
+    let roots: Vec<_> = project.structure.sections.iter().filter(|s| s.parent.is_none()).map(|s| s.title.as_str()).collect();
+    assert_eq!(roots, ["Part One", "Part Two", "Chapter 1"]);
+}

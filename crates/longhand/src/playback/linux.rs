@@ -102,7 +102,7 @@ impl Worker {
             w.line()
                 .context("Could not start the isolated player")?
                 .trim()
-                == "LH2",
+                == "LH3",
             "Update the playback package."
         );
         let mut space = [MaybeUninit::uninit(); rustix::cmsg_space!(ScmRights(1))];
@@ -218,7 +218,21 @@ fn hash_file(file: &File, shared: &Shared) -> Result<Option<String>> {
 use super::audio::Output;
 pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
     let mut w = Worker::start(&file, ext, &s)?;
-    let header = w.line()?;
+    let mut header = w.line()?;
+    let mut cover = None;
+    if let ["cover", width, height] = header.split_whitespace().collect::<Vec<_>>().as_slice() {
+        let (width, height) = (width.parse::<u32>()?, height.parse::<u32>()?);
+        ensure!(
+            (1..=512).contains(&width) && (1..=512).contains(&height),
+            "Invalid cover size"
+        );
+        cover = Some((
+            width,
+            height,
+            w.bytes(usize::try_from(width * height * 4)?)?,
+        ));
+        header = w.line()?;
+    }
     let fields = header.split_whitespace().collect::<Vec<_>>();
     let ["ready", ms, a, v, n] = fields.as_slice() else {
         bail!("Invalid player greeting")
@@ -234,6 +248,11 @@ pub(super) fn decode(file: File, ext: &str, s: Arc<Shared>) -> Result<()> {
     {
         let mut state = s.lock();
         state.duration = duration;
+        state.has_audio = has_audio;
+        state.has_video = *v == "1";
+        if !state.has_video {
+            state.frame = cover;
+        }
         state.received = Instant::now();
         state.labels = (1..=count).map(|i| format!("Track {i}")).collect();
         state.cues = vec![None; count];

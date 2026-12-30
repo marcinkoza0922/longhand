@@ -294,14 +294,18 @@ impl<M: InputModeKind> InputBaseState<M> {
         }
         let line_height = f64::from(f32::from(line_height));
         let scroll_top = (-self.effective_scroll_y_f64()).max(0.);
-        let row = ((scroll_top / line_height).floor() as usize).min(row_count - 1);
+        // longhand: a spacer maps to the adjacent text. Keep the distance
+        // from that text (negative above a scene title) through rewrapping.
+        let row = self.display_map.display_row_at_y(scroll_top / line_height);
         let point = self
             .display_map
             .display_pos_to_buffer_pos(crate::input::DisplayPoint::new(row, 0));
+        let offset = self.text.line_start_offset(point.line) + point.col;
+        let text_row = self.display_map.offset_to_display_row(offset, false);
         Some(ScrollAnchor {
             line: point.line,
-            offset: self.text.line_start_offset(point.line) + point.col,
-            past_row_top: scroll_top - row as f64 * line_height,
+            offset,
+            past_row_top: scroll_top - self.display_map.display_row_top(text_row) * line_height,
         })
     }
 
@@ -309,7 +313,8 @@ impl<M: InputModeKind> InputBaseState<M> {
     fn restore_scroll_anchor(&mut self, anchor: ScrollAnchor, line_height: Pixels) {
         let line_height = f64::from(f32::from(line_height));
         let row = self.display_map.offset_to_display_row(anchor.offset, false);
-        let y = -(row as f64 * line_height + anchor.past_row_top);
+        // longhand: measure the same row with its new height and spacers.
+        let y = -(self.display_map.display_row_top(row) * line_height + anchor.past_row_top);
         let delta = y - self.effective_scroll_y_f64();
         if delta.abs() <= f64::EPSILON {
             return;

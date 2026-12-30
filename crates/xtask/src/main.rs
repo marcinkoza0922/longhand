@@ -20,6 +20,7 @@
     )
 )]
 
+mod bundle;
 mod export;
 mod fuzz;
 mod import;
@@ -28,6 +29,7 @@ mod sample;
 mod shot;
 mod themes;
 mod upgrade_review;
+mod ux;
 #[cfg(test)]
 mod review_tests;
 
@@ -43,7 +45,12 @@ const USAGE: &str = "\
 cargo xtask <command>
 
 Commands:
+  build [OPTIONS]            Build Longhand and the Linux playback helper side by side.
+  run [OPTIONS] [-- ARGS...] Build both and launch Longhand with ARGS.
+      --release              Build both in release mode (default debug)
+      --no-default-features  Omit PDF export from Longhand
   upgrade-review SOURCE DEST  Convert a closed development project into a separate copy.
+  ux help                    Run a usability walkthrough, replay it or check results (docs/usability.md).
   shot [OPTIONS] [ITEM...]   Run Longhand on each ITEM in turn and screenshot it, without
                              opening a window.
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
@@ -154,7 +161,9 @@ fn main() -> ExitCode {
         None => (None, &[]),
     };
     let result = match command {
+        Some("build" | "run") => bundle::run(command == Some("run"), rest),
         Some("shot") => shot::ShotArgs::parse(rest).and_then(shot::run),
+        Some("ux") => ux::run(rest),
         Some("export") => export::ExportArgs::parse(rest).and_then(export::run),
         Some("themes") => themes::run(rest),
         Some("fuzz") => fuzz::FuzzArgs::parse(rest).and_then(fuzz::run),

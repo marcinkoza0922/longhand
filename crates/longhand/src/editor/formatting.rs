@@ -27,9 +27,13 @@ impl SceneEditor {
     }
 
     pub(super) fn toggle_inline(&mut self, style: Inline, window: &mut Window, cx: &mut Context<Self>) {
-        let selection = self.state.read(cx).selected_range();
+        let direction = self.formatting_direction(cx);
+        let selection = self.passage_range(cx);
         let edit = format::toggle_inline(&self.text, selection, style);
-        self.apply(edit, window, cx);
+        if !self.block_suggesting(cx) {
+            self.apply_direct(edit, window, cx);
+            self.restore_formatting_direction(direction, cx);
+        }
     }
 
     pub(super) fn on_toggle_italic(&mut self, _: &ToggleItalic, window: &mut Window, cx: &mut Context<Self>) {

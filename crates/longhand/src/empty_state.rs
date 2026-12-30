@@ -63,7 +63,7 @@ struct Content {
 const NEW_EVENT: (&str, &str) = ("New event…", "workspace::NewEvent");
 const NEW_ENTRY: (&str, &str) = ("New entry…", "workspace::NewEntity");
 const NEW_SCENE: (&str, &str) = ("New scene…", "workspace::NewScene");
-const GO_TO_SCENE: (&str, &str) = ("Go to scene…", "picker::Scenes");
+const GO_TO_MANUSCRIPT_ITEM: (&str, &str) = ("Go to manuscript item…", "picker::Scenes");
 
 impl Empty {
     #[cfg(test)]
@@ -116,8 +116,8 @@ impl Empty {
                 manual: "story.md#the-thread-graph",
             },
             Self::Sessions => Content {
-                text: "Edit a scene to start a writing session.",
-                buttons: &[GO_TO_SCENE],
+                text: "Edit a manuscript document to start a writing session.",
+                buttons: &[GO_TO_MANUSCRIPT_ITEM],
                 manual: "goals.md",
             },
             Self::History => Content {
@@ -136,8 +136,8 @@ impl Empty {
                 manual: "writing.md#find-and-replace-in-the-project",
             },
             Self::Inspector => Content {
-                text: "Select a scene or entry to see its details.",
-                buttons: &[GO_TO_SCENE],
+                text: "Select a manuscript document or Codex entry to see its details.",
+                buttons: &[GO_TO_MANUSCRIPT_ITEM],
                 manual: "structure.md#the-inspector",
             },
             Self::Mentions => Content {

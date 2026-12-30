@@ -137,6 +137,17 @@ fn endpoint(pane: &Pane, cx: &App) -> Option<(BinderRef, Option<Uuid>)> {
     Some((open.target.clone(), detail))
 }
 
+fn promote<T: PartialEq>(options: &mut [(PickerItem, T)], target: &T, hint: &str) {
+    if let Some(i) = options.iter().position(|(_, value)| value == target)
+        && let Some(prefix) = options.get_mut(..=i)
+    {
+        prefix.rotate_right(1);
+        if let Some((item, _)) = prefix.first_mut() {
+            item.label = format!("{hint} · {}", item.label).into();
+        }
+    }
+}
+
 fn choose<T: 'static>(
     title: &str,
     options: Vec<(PickerItem, T)>,
@@ -166,32 +177,13 @@ impl Workspace {
         self.related = cache;
         cx.notify();
     }
-    pub(super) fn on_relate_beside(
-        &mut self,
-        _: &RelateBeside,
-        w: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let pair =
-            endpoint(&self.pane, cx).zip(self.beside.as_deref().and_then(|p| endpoint(p, cx)));
-        if let Some((a, b)) = pair {
-            for ((from, _), (to, detail)) in [(&a, &b), (&b, &a)] {
-                if let Some((source, path)) = owner(from).zip(file(to)) {
-                    return self.add_related(source, path, *detail, w, cx);
-                }
-            }
-        }
-        self.report(
-            "Open a scene or Codex entry beside a page or file.".into(),
-            cx,
-        );
-    }
     pub(super) fn on_relate(&mut self, _: &Relate, w: &mut Window, cx: &mut Context<Self>) {
-        let Some((target, _)) = endpoint(&self.pane, cx) else {
+        let Some((target, selected)) = endpoint(&self.pane, cx) else {
             return;
         };
+        let beside = self.beside.as_deref().and_then(|p| endpoint(p, cx));
         if let Some(source) = owner(&target) {
-            let options: Vec<_> = self
+            let mut options: Vec<_> = self
                 .project
                 .pages()
                 .filter_map(|(p, _)| ItemPath::from_note(p))
@@ -205,23 +197,32 @@ impl Workspace {
             if options.is_empty() {
                 return self.report("Add a page or file to Notes or Research first.".into(), cx);
             }
+            let other = beside.and_then(|(item, detail)| file(&item).map(|p| (p, detail)));
+            if let Some((path, _)) = &other {
+                promote(&mut options, path, "Other pane");
+            }
             choose(
-                "Relate to a page or file",
+                "Link to a page or file in Notes or Research",
                 options,
                 w,
                 cx,
-                move |ws, path, w, cx| ws.choose_scope(Some(source), path, w, cx),
+                move |ws, path, w, cx| {
+                    let selected = other.filter(|(p, _)| p == &path).and_then(|(_, id)| id);
+                    ws.choose_scope(source, path, selected, w, cx);
+                },
             );
         } else if let Some(path) = file(&target) {
-            self.choose_scope(None, path, w, cx);
+            let other = beside.and_then(|(item, _)| owner(&item));
+            self.choose_owner(path, selected, other, w, cx);
         } else {
             self.report("Open a scene, Codex entry, page or file first.".into(), cx)
         }
     }
     fn choose_scope(
         &mut self,
-        source: Option<Owner>,
+        source: Owner,
         path: ItemPath,
+        selected: Option<Uuid>,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -239,11 +240,7 @@ impl Workspace {
             Err(e) => return self.report(e.to_string().into(), cx),
         };
         let next = move |ws: &mut Self, detail, w: &mut Window, cx: &mut Context<Self>| {
-            if let Some(source) = source {
-                ws.add_related(source, path, detail, w, cx)
-            } else {
-                ws.choose_owner(path, detail, w, cx)
-            }
+            ws.add_related(source, path, detail, w, cx)
         };
         if details.is_empty() {
             return next(self, None, w, cx);
@@ -254,12 +251,16 @@ impl Workspace {
                 .into_iter()
                 .map(|(id, text)| (PickerItem::new(text.replace('\n', " ")), Some(id))),
         );
+        if selected.is_some() {
+            promote(&mut options, &selected, "Selected");
+        }
         choose("Whole item or saved detail", options, w, cx, next);
     }
     fn choose_owner(
         &mut self,
         path: ItemPath,
-        detail: Option<Uuid>,
+        selected: Option<Uuid>,
+        other: Option<Owner>,
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -279,16 +280,19 @@ impl Workspace {
                 (Kind::Entry, id.clone()),
             )
         });
-        let options: Vec<_> = scenes.chain(entries).collect();
+        let mut options: Vec<_> = scenes.chain(entries).collect();
+        if let Some(other) = other {
+            promote(&mut options, &other, "Other pane");
+        }
         if options.is_empty() {
             return self.report("Create a scene or Codex entry first.".into(), cx);
         }
         choose(
-            "Relate to a scene or Codex entry",
+            "Link to a scene or Codex entry",
             options,
             w,
             cx,
-            move |ws, source, w, cx| ws.add_related(source, path, detail, w, cx),
+            move |ws, source, w, cx| ws.choose_scope(source, path, selected, w, cx),
         );
     }
     fn add_related(
@@ -304,7 +308,7 @@ impl Workspace {
                 "Related items require project format 16",
                 vec![
                     (
-                        PickerItem::new("Upgrade and relate")
+                        PickerItem::new("Upgrade and link")
                             .detail("Older versions can’t open it. Back up reference files separately before upgrading."),
                         true,
                     ),
@@ -368,9 +372,9 @@ impl Workspace {
                     })
                     .map(|r| r.label(self, true))
                     .unwrap_or_else(|| path.project_path());
-                self.report(format!("Related {id} to {label}").into(), cx)
+                self.report(format!("Linked {id} to {label}").into(), cx)
             }
-            Ok(false) => self.report("Already related.".into(), cx),
+            Ok(false) => self.report("Already linked.".into(), cx),
             Err(e) => self.report(e.to_string().into(), cx),
         }
     }

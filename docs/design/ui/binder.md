@@ -34,9 +34,12 @@ reveal it by clearing the filter.
 ## "+"
 
 - **Beside Filter** on the Manuscript tab, a permanent **+** offers
-  **New document** and **New folder** at the top of the
-  [manuscript tree](../sections/manuscript-levels.md#folders-and-documents).
-  The selection and filter have no effect on the destination.
+  **New document…** and **New folder…**. The creation dialog shows a
+  searchable **Folder** tree in [manuscript order](../sections/manuscript-levels.md#folders-and-documents).
+  Start inside the selected folder, beside the selected document or
+  at **Top level** when neither applies. Include collapsed and filtered
+  folders and show the chosen path. Recompute the suggested collation
+  hint for that folder until the writer chooses one explicitly.
 - **On a row** that can hold something: any manuscript folder, the
   Codex, its types and subtypes (including Events), Calendars, Notes and its
   folders, and [Research](../improvements/research-and-history.md) and its

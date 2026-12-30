@@ -132,15 +132,10 @@ impl IssuesView {
 
     fn content(&self, cx: &mut Context<Self>) -> AnyElement {
         if self.rows.is_empty() {
-            let empty = self.filters.scope == Scope::Project
-                && self.filters.status == Status::Open
-                && self.filters.group.is_none()
-                && self.filters.author.is_none()
-                && self.filters.import.is_none()
-                && !self.filters.feedback_only && !self.filters.checks
-                && self.search.read(cx).value().is_empty();
+            let empty = self.shows_open_project_issues(cx);
             return v_flex()
                 .track_focus(&self.focus)
+                .key_context(CONTEXT)
                 .gap_3()
                 .p_4()
                 .text_sm()
@@ -152,7 +147,9 @@ impl IssuesView {
                 } else {
                     "No matching items."
                 })
-                .when(!empty,|d|d.child(Button::new("empty-clear").small().label("Clear filters").on_click(cx.listener(|this,_,w,cx|this.clear(w,cx)))))
+                .when(!empty,|d|d.child(Button::new("empty-clear").small().label("Clear filters")
+                    .tooltip(crate::keys::tooltip("Clear filters", &ClearFilters, cx))
+                    .on_click(cx.listener(|this,_,w,cx|this.show_project(w,cx)))))
                 .into_any_element();
         }
         let detail = div()
@@ -160,7 +157,9 @@ impl IssuesView {
             .debug_selector(|| "comparison".into())
             .track_focus(&self.detail_focus)
             .key_context(CONTEXT)
-            .on_action(cx.listener(|this, _: &OpenSelected, w, cx| this.activate(w,cx)))
+            .on_action(cx.listener(|this, _: &OpenSelected, w, cx| {
+                if this.detail_focus.is_focused(w) { this.activate(w,cx); } else { cx.propagate(); }
+            }))
             .size_full()
             .overflow_y_scroll()
             .track_scroll(&self.detail_scroll)
@@ -218,6 +217,12 @@ impl Render for IssuesView {
         };
         v_flex()
             .id("issues")
+            .on_action(cx.listener(|this, _: &ClearFilters, w, cx| this.show_project(w, cx)))
+            .on_action(cx.listener(|this, _: &crate::editor::annotations::ResolveComment, _, cx| {
+                if let Some(row) = this.resolvable_comment() {
+                    cx.emit(Event::Decide(row.clone(), true));
+                }
+            }))
             .size_full()
             .relative()
             .bg(cx.theme().background)

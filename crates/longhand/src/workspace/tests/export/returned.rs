@@ -134,3 +134,61 @@ fn place_a_detached_reader_comment_and_reply(cx: &mut TestAppContext) {
     assert_eq!(notes.replies(&comment.id).next().unwrap().body, "Tuesday");
     assert_eq!(text(&ws, cx), ORIGINAL);
 }
+
+#[gpui::test]
+fn comparison_requires_a_recorded_word_export_with_history(cx: &mut TestAppContext) {
+    use crate::workspace::returned::{prerequisite, RECORD_DOCX};
+    use longhand_core::vcs::snapshot;
+
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    assert_eq!(prerequisite(&snapshot::list(&root).unwrap()), Some(RECORD_DOCX));
+    run(cx, "ctrl-shift-p");
+    cx.simulate_input("compare returned draft");
+    cx.run_until_parked();
+    assert!(crate::picker::testing::rows(cx).contains(&"(Compare returned draft…)".into()));
+    run(cx, "enter");
+    assert!(!cx.did_prompt_for_paths());
+    record(&ws, cx);
+    let mut saved = snapshot::list(&root).unwrap();
+    assert_eq!(prerequisite(&saved), None);
+    saved[0].1 = false;
+    assert_eq!(prerequisite(&saved), Some("History unavailable"));
+    saved[0].1 = true;
+    saved[0].0.submission.as_mut().unwrap().format = "pdf".into();
+    assert_eq!(prerequisite(&saved), Some(RECORD_DOCX));
+    cx.dispatch_action(crate::workspace::ShowSnapshots);
+    cx.run_until_parked();
+    let selector = Box::leak(format!("return-{}", saved[0].0.id).into_boxed_str());
+    let point = cx.debug_bounds(selector).unwrap().center();
+    cx.simulate_click(point, gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.did_prompt_for_paths());
+    let returned = root.parent().unwrap().join("From Jo.docx");
+    word(
+        &returned,
+        &format!("{RETURN}<w:p><w:r><w:commentReference w:id='1'/></w:r></w:p>"),
+        "<w:comment w:id='1' w:author='Jo'><w:p><w:r><w:t>Which day?</w:t></w:r></w:p></w:comment>",
+    );
+    let copy = returned.clone();
+    cx.simulate_path_prompt_response(move |_| Some(vec![copy]));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("return-preview").is_some());
+    run(cx, "escape");
+
+    // Import Document on the very same file should show new prose and warnings.
+    cx.dispatch_action(crate::import::ImportManuscript);
+    cx.run_until_parked();
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(move |_| Some(vec![returned]));
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, cx| {
+        let view = ws.import_view().unwrap();
+        let plan = view.read(cx).plan();
+        assert!(plan.flat);
+        assert_eq!(plan.scene_count(), 1);
+        assert!(plan.warnings.iter().any(|w| w.contains("Comments")));
+    });
+    run(cx, "escape");
+    assert_eq!(count(&ws, cx), 0);
+    assert_eq!(text(&ws, cx), ORIGINAL);
+}

@@ -19,6 +19,28 @@ fn percent(cx: &mut VisualTestContext) -> u16 {
 }
 
 #[gpui::test]
+fn a_long_scene_opens_and_zooms_with_its_heading_in_view(cx: &mut TestAppContext) {
+    super::init(cx);
+    let prose = "The ship arrived on the evening tide. ".repeat(400);
+    let novel = super::manuscript::start(cx, &[("untitled-scene", &prose)]);
+    let cx = novel.cx;
+    for key in [None, Some("ctrl-="), Some("ctrl-0")] {
+        if let Some(key) = key {
+            keys(cx, key);
+        }
+        let sheet = cx.debug_bounds("sheet").unwrap();
+        let title = cx.debug_bounds("scene-title").unwrap();
+        let caret = novel.workspace.read_with(cx, |ws, cx| {
+            let editor = ws.scene_editor().unwrap().read(cx);
+            assert_eq!(editor.cursor(cx), 0);
+            editor.state().read(cx).range_to_bounds(&(0..0)).unwrap()
+        });
+        assert!(sheet.top() <= title.top() && title.bottom() < caret.top() && caret.bottom() < sheet.bottom(),
+            "{key:?} {title:?} {caret:?} {sheet:?}");
+    }
+}
+
+#[gpui::test]
 fn zooming_changes_the_size_drawn_and_nothing_written(cx: &mut TestAppContext) {
     let (_dir, _root, _workspace, cx) = setup(cx);
     let config = cx.update(|_, cx| cx.global::<Config>().clone());

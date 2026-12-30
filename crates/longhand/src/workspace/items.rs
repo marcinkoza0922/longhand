@@ -62,17 +62,23 @@ pub(super) struct NewSectionOf {
 
 impl Workspace {
     pub(super) fn on_new_document(&mut self, _: &NewDocument, window: &mut Window, cx: &mut Context<Self>) {
-        self.prompt_item(NewItem::Document, self.target_section(cx).as_ref(), None, window, cx);
+        self.create_at_focus(true, window, cx);
     }
 
     pub(super) fn on_new_folder(&mut self, _: &NewManuscriptFolder, window: &mut Window, cx: &mut Context<Self>) {
-        self.prompt_item(
-            NewItem::Folder(SectionRole::Plain),
-            self.target_section(cx).as_ref(),
-            None,
-            window,
-            cx,
-        );
+        self.create_at_focus(false, window, cx);
+    }
+
+    fn create_at_focus(&mut self, file: bool, window: &mut Window, cx: &mut Context<Self>) {
+        use super::import::{Destination, Scope};
+        self.focused_location(Scope::All, window, cx, move |ws, target, window, cx| match target {
+            Destination::Files(folder) => ws.new_page_item(&folder, file, window, cx),
+            Destination::Manuscript(pos) => {
+                let near = pos.beside.map(|(id, _)| id).or(pos.parent);
+                let item = if file { NewItem::Document } else { NewItem::Folder(SectionRole::Plain) };
+                ws.prompt_item(item, near.as_ref(), None, window, cx);
+            }
+        });
     }
 
     pub(super) fn on_new_section(&mut self, _: &NewSection, window: &mut Window, cx: &mut Context<Self>) {
@@ -286,21 +292,13 @@ impl Workspace {
         };
         let word = item.name().to_lowercase();
         if matches!(item, NewItem::Document | NewItem::Folder(SectionRole::Plain)) {
-            let initial_hint = hint_prompt::smart_hint(self, parent.as_ref(), file);
-            let title_label = if file { "Title (optional)" } else { "Title *" };
-            let heading = if file { "New document".to_owned() } else { "New folder".to_owned() };
             return self.prompt_with_hint(
-                heading,
-                title_label,
-                suggestion,
-                initial_hint,
-                "Create",
-                move |ws, title, hint, window, cx| {
+                file,
+                parent.clone(),
+                move |ws, title, destination, hint, window, cx| {
                     let title = title.trim();
-                    if !file && title.is_empty() {
-                        return Err("Give the folder a title.".to_owned());
-                    }
-                    let parent = parent.as_ref();
+                    let index = if destination == parent { index } else { None };
+                    let parent = destination.as_ref();
                     let pov = parent.and_then(|id| ws.project.initial_pov(id, choice.as_ref()));
                     if file {
                         let result = ws.project.new_document(

@@ -24,14 +24,18 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::import::ImportPlan;
-use longhand_core::levels::Levels;
 use longhand_core::import::split::{self, ChapterRule, SourceDoc, SplitRules};
+use longhand_core::levels::Levels;
 
 use super::heading;
 use crate::sheet::tab_moves_focus;
 use crate::workspace::format_count;
 
+mod batch;
 mod result;
+pub(crate) use batch::Source;
+use batch::{Batch, Split};
+use gpui_kit::prelude::FluentBuilder as _;
 
 pub const CONTEXT: &str = "ImportView";
 
@@ -97,7 +101,7 @@ pub struct ImportView {
     /// The manuscript's file name, "Draft.docx".
     name: String,
     pub(crate) destination: Option<String>,
-    doc: SourceDoc,
+    batch: Batch,
     chapter: ChapterKind,
     pattern: Entity<InputState>,
     scene_at_breaks: bool,
@@ -117,8 +121,27 @@ impl EventEmitter<ImportViewEvent> for ImportView {}
 
 impl ImportView {
     /// Without an open project's levels, preview a new novel with the defaults.
-    pub fn new(name: String, doc: SourceDoc, levels: Option<Levels>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let rules = split::guess_rules(&doc);
+    pub fn new(
+        name: String,
+        doc: SourceDoc,
+        levels: Option<Levels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::from_sources(name.clone(), vec![Source { name, result: Ok(doc) }], levels, true, window, cx)
+    }
+
+    pub(crate) fn from_sources(
+        name: String,
+        sources: Vec<Source>,
+        levels: Option<Levels>,
+        chapters: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let rules =
+            sources.iter().find_map(|source| source.result.as_ref().ok()).map(split::guess_rules).unwrap_or_default();
+        let batch = Batch::new(sources, if chapters { Split::Chapters } else { Split::Together }, window, cx);
         let pattern_text = match &rules.chapter {
             ChapterRule::Pattern(p) => p.clone(),
             ChapterRule::Heading(_) => DEFAULT_PATTERN.to_owned(),
@@ -136,10 +159,10 @@ impl ImportView {
         let mut this = Self {
             name,
             destination: None,
-            doc,
+            batch,
             chapter: ChapterKind::Heading1,
             pattern,
-            scene_at_breaks: rules.scene_at_breaks,
+            scene_at_breaks: rules.scene_at_breaks || !chapters,
             scene_at_headings: rules.scene_at_headings,
             scene_at_page_breaks: rules.scene_at_page_breaks,
             plan: ImportPlan::default(),
@@ -155,7 +178,7 @@ impl ImportView {
             ChapterRule::Heading(_) => ChapterKind::Heading1,
             ChapterRule::Pattern(_) => ChapterKind::Pattern,
         };
-        this.plan = split::split(&this.doc, &this.rules(cx));
+        this.plan = this.batch.plan(&this.rules(cx), cx);
         this
     }
 
@@ -205,7 +228,7 @@ impl ImportView {
 
     /// Split the manuscript again by the rules as they are now.
     fn resplit(&mut self, cx: &mut Context<Self>) {
-        self.plan = split::split(&self.doc, &self.rules(cx));
+        self.plan = self.batch.plan(&self.rules(cx), cx);
         cx.notify();
     }
 
@@ -216,7 +239,7 @@ impl ImportView {
     // ---- Actions --------------------------------------------------------
 
     fn on_import(&mut self, _: &Import, _: &mut Window, cx: &mut Context<Self>) {
-        if self.plan.scene_count() > 0 {
+        if self.ready() {
             cx.emit(ImportViewEvent::Import);
         }
     }
@@ -242,10 +265,12 @@ impl ImportView {
         cx.emit(ImportViewEvent::Cancel);
     }
 
-    /// The pattern field: the rules' one text field. Shift+Tab goes on to
-    /// the chapter rule's choices, Tab to the scenes'.
+    /// Focus a visible input without changing the selected split.
     fn on_focus_rules(&mut self, _: &FocusRules, window: &mut Window, cx: &mut Context<Self>) {
-        self.pattern.update(cx, |input, cx| input.focus(window, cx));
+        let input = if self.plan.flat { self.batch.title() } else { Some(&self.pattern) };
+        if let Some(input) = input {
+            input.update(cx, |input, cx| input.focus(window, cx));
+        }
     }
 
     fn on_leave_field(&mut self, _: &LeaveField, window: &mut Window, cx: &mut Context<Self>) {
@@ -322,10 +347,14 @@ impl ImportView {
             .gap_1()
             .child(Input::new(&self.pattern).small())
             .child(note("# stands for a number: “Chapter #” finds Chapter 12, Chapter XII and Chapter Twelve."));
-        let heading_rule = match self.chapter {
-            ChapterKind::Heading1 => "A level-2 heading",
-            ChapterKind::Heading2 => "A level-3 heading",
-            ChapterKind::Pattern => "A heading",
+        let heading_rule = if self.plan.flat {
+            "A heading"
+        } else {
+            match self.chapter {
+                ChapterKind::Heading1 => "A level-2 heading",
+                ChapterKind::Heading2 => "A level-3 heading",
+                ChapterKind::Pattern => "A heading",
+            }
         };
         let check = |id: &'static str, label: &'static str, checked: bool, set: fn(&mut Self, bool)| {
             Checkbox::new(id).label(label).checked(checked).on_click(cx.listener(move |this, checked: &bool, _, cx| {
@@ -349,6 +378,7 @@ impl ImportView {
         let scenes_count = self.plan.scene_count();
         let import_label = match scenes_count {
             _ if self.new_project => "Create project…".to_owned(),
+            _ if self.plan.flat => "Import".to_owned(),
             0 => "Import".to_owned(),
             1 => "Import 1 scene".to_owned(),
             n => format!("Import {} scenes", format_count(n)),
@@ -366,19 +396,25 @@ impl ImportView {
                 Button::new("import-ok")
                     .primary()
                     .label(import_label)
-                    .disabled(scenes_count == 0)
+                    .disabled(!self.ready())
                     .tooltip(match scenes_count {
+                        _ if !self.batch.valid() => "Remove unreadable files before importing".into(),
                         0 => "There are no scenes to import yet".into(),
-                        _ if self.new_project => crate::keys::tooltip("Choose a folder for the new project", &Import, cx),
-                        _ => crate::keys::tooltip("Add these after the project's last chapter", &Import, cx),
+                        _ if self.new_project => {
+                            crate::keys::tooltip("Choose a folder for the new project", &Import, cx)
+                        }
+                        _ => crate::keys::tooltip("Add the documents shown", &Import, cx),
                     })
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportViewEvent::Import))),
             );
         let rules = v_flex()
             .gap_4()
-            .child(v_flex().gap_2().child(heading("Chapters start at", cx)).child(chapters).child(pattern))
-            .child(v_flex().gap_2().child(heading("Scenes start at", cx)).child(scenes))
-            .child(note(if self.new_project {
+            .when(!self.new_project, |v| v.child(self.file_controls(cx)))
+            .when(!self.plan.flat, |v| v.child(v_flex().gap_2().child(heading("Chapters start at", cx)).child(chapters).child(pattern)))
+            .when(self.batch.split != Split::Together, |v| v.child(v_flex().gap_2().child(heading("Scenes start at", cx)).child(scenes)))
+            .child(note(if self.plan.flat {
+                "Your original files stay unchanged."
+            } else if self.new_project {
                 "Choose where to save the new project once the chapters look right. Your original file stays as it is."
             } else {
                 "Chapter titles come from the line that starts them. A scene without a heading is called after its chapter."
@@ -398,7 +434,7 @@ impl ImportView {
                     .min_h_0()
                     .overflow_y_scroll()
                     .track_scroll(&self.rules_scroll)
-                    .child(rules)
+                    .child(rules.pr_3())
                     .vertical_scrollbar(&self.rules_scroll),
             )
             .child(buttons.flex_none().debug_selector(|| "import-buttons".into()))

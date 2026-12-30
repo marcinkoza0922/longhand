@@ -88,6 +88,14 @@ pub(crate) fn text_preview(note: &longhand_core::annotation::Annotation, cx: &Ap
 }
 
 impl IssuesView {
+    pub(crate) fn resolvable_comment(&self) -> Option<&Rc<Row>> {
+        self.row().filter(|row| {
+            row.group == Group::Feedback && row.summary.kind == Kind::Comment
+                && row.summary.outcome == Outcome::Open && !self.model.readonly
+                && row.summary.availability != Availability::Unreadable
+        })
+    }
+
     pub(super) fn detail(&self, row: &Rc<Row>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let summary = &row.summary;
         let c = Colors::new(cx);
@@ -156,6 +164,7 @@ impl IssuesView {
             let decision = row.clone();
             actions = actions.child(
                 Button::new("resolve")
+                    .debug_selector(|| "issue-resolve".into())
                     .small()
                     .outline()
                     .label(if open { "Resolve" } else { "Reopen" })

@@ -6,11 +6,13 @@
 //! are underlined only while Alt is held or a menu opened from the keyboard
 //! is open.
 
-use gpui_kit::component::{ActiveTheme as _, GlobalState};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::{ActiveTheme as _, GlobalState, Sizable as _, h_flex};
 use gpui_kit::*;
 
 use super::{LonghandApp, Screen};
 use crate::menus::{self, FocusMenuBar, OpenMenu};
+use crate::picker::Commands;
 
 #[cfg(test)]
 mod tests;
@@ -108,14 +110,25 @@ impl LonghandApp {
         }
         IN_WINDOW.then(|| {
             let theme = cx.theme();
-            div()
+            h_flex()
                 .flex_none()
                 .h(HEIGHT)
                 .px_1()
                 .border_b_1()
                 .border_color(theme.border)
                 .bg(theme.title_bar)
-                .child(self.menu_bar.clone())
+                .child(div().flex_1().min_w_0().h_full().child(self.menu_bar.clone()))
+                .child(
+                    Button::new("menu-commands")
+                        .debug_selector(|| "menu-commands".into())
+                        .ghost()
+                        .small()
+                        .flex_none()
+                        .icon(assets::IconName::ChevronRight)
+                        .label("Commands")
+                        .tooltip(crate::keys::tooltip("Open command palette", &Commands, cx))
+                        .on_click(|_, window, cx| window.dispatch_action(Box::new(Commands), cx)),
+                )
         })
     }
 }

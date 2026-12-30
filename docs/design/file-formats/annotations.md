@@ -118,6 +118,9 @@ Kinds:
   step that changes no text. Undoing one puts the annotation's status and
   place back (an applied suggestion is open again on its original text);
   redo does it again. Adding, placing and deleting are not undo steps.
+  Undoing a prose deletion restores the exact locations of comments,
+  suggestions and issue passages it detached. Leave earlier orphans
+  and passages placed manually since the deletion alone.
 - **Deleting** a comment that has replies, or a note whose body someone
   else wrote (an agent, Harper), asks first, from every way of deleting
   (card, command, inspector). The writer's own notes go at once.

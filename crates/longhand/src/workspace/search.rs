@@ -16,7 +16,7 @@ use crate::ui_state::SearchUiState;
 actions!(
     workspace,
     [
-        /// Search in the current file using the bottom Search tab.
+        /// Search in the current file.
         Find,
         /// Search the whole novel: the Search tab, with the selection (or
         /// the word at the cursor) in its field.

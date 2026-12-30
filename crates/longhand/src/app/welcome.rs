@@ -43,7 +43,7 @@ impl LonghandApp {
             .flex()
             .gap_8()
             .when(!columns, |this| this.flex_col().w(RECENT_WIDTH).max_w_full())
-            .child(render_actions(cx).when(columns, |this| this.w(ACTIONS_WIDTH)))
+            .child(render_actions(&self.start_writing, cx).when(columns, |this| this.w(ACTIONS_WIDTH)))
             .child(render_recent(cx).when(columns, |this| this.w(RECENT_WIDTH)))
             .child(render_help(cx).when(columns, |this| this.w(HELP_WIDTH)));
         // Centred, and scrolled in a window too small for it.
@@ -126,7 +126,7 @@ fn render_heading(cx: &App) -> impl IntoElement + use<> {
 }
 
 /// Ways to start: buttons that run commands.
-fn render_actions(cx: &mut Context<LonghandApp>) -> Div {
+fn render_actions(start: &FocusHandle, cx: &mut Context<LonghandApp>) -> Div {
     let button = |id: &'static str, label: &'static str, tip: &str, action: &dyn Action| {
         let run = action.boxed_clone();
         Button::new(id)
@@ -146,6 +146,7 @@ fn render_actions(cx: &mut Context<LonghandApp>) -> Div {
                 "Create a blank novel and open the first scene",
                 &QuickStartProject,
             )
+            .track_focus(start)
             .primary(),
         )
         .child(button(

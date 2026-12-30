@@ -361,6 +361,18 @@ fn welcome_import_and_theme_open_their_choosers(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn enter_on_welcome_asks_before_creating_anything(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (_, cx) = welcome(&[], cx);
+    cx.update(|_, cx| cx.global_mut::<Config>().startup.projects_dir = Some(dir.path().into()));
+    cx.simulate_keystrokes("enter");
+    cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
+    cx.run_until_parked();
+    click("cancel-new-project", cx);
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[gpui::test]
 fn quick_start_and_open_use_the_configured_folder(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().to_path_buf();

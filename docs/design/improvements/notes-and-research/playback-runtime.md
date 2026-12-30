@@ -1,12 +1,20 @@
 # Phase 5 · Playback runtime
 
-Part of [Audio and video](playback.md). Start a session only on explicit
-open or **Load recording**. Verify the source before applying saved state.
+Part of [Audio and video](playback.md). Start a paused session on binder
+selection, explicit open or **Load recording**. Verify the source before
+applying saved state.
 
 ## Implementation status
 
-Build the optional helper with the [editor build instructions](../../../../README.md).
-The LH2 protocol carries PCM running times and audio clock feedback.
+On Linux, `cargo xtask build` and `cargo xtask run` build the matching
+helper beside the editor. Keep the ordinary editor build independent of
+the helper. See [build and run with playback](../../../../README.md#build-and-run-with-playback).
+The LH3 protocol carries PCM running times, audio clock feedback and an
+optional cover before the ready message. For audio-only recordings, read
+embedded JPEG or PNG tags inside the helper (including ID3 for MP3). Cap
+encoded art at 8 MiB and each axis at 4096 pixels. Send one BGRA thumbnail
+up to 512 × 512. Ignore unreadable art. Compute waveform peaks from decoded
+stereo samples over 62.5 ms windows.
 A trusted instance of the helper in `--output` mode accepts only validated
 PCM from the editor. It uses the PulseAudio simple API, including on
 PipeWire. The decoder stays isolated. The editor subtracts measured
@@ -94,7 +102,8 @@ constructing the graph. If isolation fails, keep file actions and text.
 Never retry outside isolation.
 
 Support seekable PCM WAV, MP3, FLAC, Ogg Vorbis, AAC in M4A, H.264
-in MP4 with optional AAC and VP9 in WebM with optional Opus. Check
+in MP4 with optional AAC, MP3 or Opus and VP9 in WebM with optional
+Opus or Vorbis. Check
 container and stream types before connecting explicit decoder elements.
 Use the first supported picture and audio tracks. Report unavailable
 sound before playing video silently. Send timestamped raw PCM through

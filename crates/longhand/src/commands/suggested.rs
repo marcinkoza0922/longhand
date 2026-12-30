@@ -5,12 +5,12 @@ use gpui_kit::KeyContext;
 
 /// Key contexts, most specific first, and the commands suggested in each.
 pub(super) const SUGGESTED: &[(&str, &[&str])] = &[
-    ("Binder", &["workspace::NewScene", "workspace::NewEntity", "workspace::NewNote", "workspace::RenameItem", "workspace::MoveTo"]),
+    ("Binder", &["workspace::NewDocument", "workspace::NewEntity", "workspace::NewNote", "workspace::RenameItem", "workspace::MoveTo"]),
     ("Inspector", &["workspace::OpenKnowledge", "workspace::OpenTimeline", "workspace::NewThread", "workspace::FocusEditor"]),
     ("Search", &["workspace::NextSearchResult", "workspace::ReplaceInProject", "workspace::FocusEditor"]),
     (
         "BottomPanel",
-        &["workspace::FindInProject", "workspace::ReplaceInProject", "workspace::FocusEditor"],
+        &["workspace::ReplaceInProject", "workspace::FocusEditor"],
     ),
     (
         "TimelineView",
@@ -27,29 +27,28 @@ pub(super) const SUGGESTED: &[(&str, &[&str])] = &[
     ("ReadingPage", &["manuscript_view::NextScene", "manuscript_view::PreviousScene", "workspace::OpenCorkboard", "workspace::OpenOutline"]),
     ("RecordSheet", &["workspace::RenameItem", "workspace::OpenTimeline", "workspace::OpenKnowledge", "workspace::OpenThreads"]),
     ("Progress", &["workspace::SetSessionGoal", "progress::FocusGoals", "workspace::ToggleRevisionProgress", "workspace::SetRevisionGoal", "workspace::FocusEditor"]),
-    ("Manual", &["picker::Manual", "workspace::KeyboardReference"]),
+    ("Manual", &["workspace::KeyboardReference"]),
     ("TypeEditor", &["workspace::NewEntity", "workspace::NewEntityType"]),
     // A note with a template's fields is drawn as an entry is.
     (
         "Note",
-        &["workspace::NewNote", "workspace::SetNoteTemplate", "workspace::MoveToCodex", "workspace::MoveNote", "workspace::FindInProject"],
+        &["workspace::NewNote", "workspace::SetNoteTemplate", "workspace::MoveToCodex", "workspace::MoveNote"],
     ),
     (
         "EntitySheet",
-        &["workspace::NewEntity", "workspace::MoveToGroup", "workspace::EditEntityType", "workspace::FindInProject"],
+        &["workspace::NewEntity", "workspace::MoveToGroup", "workspace::EditEntityType"],
     ),
     (
         "SceneEditor",
         &[
             "scene_editor::AddComment",
-            "workspace::NewScene",
-            "workspace::FindInProject",
+            "workspace::NewDocument",
             "workspace::ToggleFocusMode",
         ],
     ),
     (
         "Workspace",
-        &["workspace::NewScene", "workspace::NewEntity", "picker::Everything", "workspace::OpenTimeline", "workspace::OpenManual"],
+        &["workspace::NewDocument", "workspace::NewEntity", "picker::Everything", "workspace::OpenTimeline", "workspace::OpenManual"],
     ),
 ];
 
@@ -80,7 +79,7 @@ mod tests {
         assert_eq!(first(&["Longhand", "Workspace", "SceneEditor", "Input"]), Some("scene_editor::AddComment"));
         let in_an_entry = first(&["Longhand", "Workspace", "EntitySheet", "SceneEditor", "Input"]);
         assert_eq!(in_an_entry, Some("workspace::NewEntity"), "an entry's prose is an editor too");
-        assert_eq!(first(&["Longhand", "Workspace"]), Some("workspace::NewScene"));
+        assert_eq!(first(&["Longhand", "Workspace"]), Some("workspace::NewDocument"));
         assert_eq!(first(&["Longhand"]), None);
     }
 }

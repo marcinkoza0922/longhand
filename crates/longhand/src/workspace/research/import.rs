@@ -130,6 +130,9 @@ impl Workspace {
             return;
         }
         let workspace = cx.entity().downgrade();
+        if page.is_none() && paths.iter().any(|path| crate::import::ManuscriptKind::of(path).is_some()) {
+            return self.preview_pages(folder, paths, large, window, cx);
+        }
         let mut options = vec![
             PickerItem::new("Copy").detail("Keep the originals and add independent copies"),
             PickerItem::new("Link").detail("Keep the originals in place and open them from this computer"),
@@ -182,7 +185,7 @@ impl Workspace {
         });
     }
 
-    fn confirm_import(
+    pub(super) fn confirm_import(
         &mut self,
         folder: String,
         paths: Vec<PathBuf>,

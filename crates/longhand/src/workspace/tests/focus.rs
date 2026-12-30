@@ -58,6 +58,22 @@ fn focus_mode_hides_the_panels_and_leaving_restores_them(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn pointer_can_leave_focus_mode_at_the_top_edge(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.update(|_, cx| cx.global_mut::<crate::config::Config>().focus.word_count = false);
+    let before = panels(&workspace, cx);
+    keys(cx, "ctrl-alt-z");
+    assert!(cx.debug_bounds("focus-word-count").is_none());
+    cx.simulate_mouse_move(gpui::point(gpui::px(200.), gpui::px(2.)), None, gpui::Modifiers::none());
+    cx.run_until_parked();
+    let button = cx.debug_bounds("leave-focus-mode").unwrap();
+    cx.simulate_click(button.center(), gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert_eq!(panels(&workspace, cx), before);
+    assert!(cx.debug_bounds("leave-focus-mode").is_none());
+}
+
+#[gpui::test]
 fn a_window_already_fullscreen_stays_so(cx: &mut TestAppContext) {
     let (_dir, _root, _workspace, cx) = setup(cx);
     cx.update(|window, _| window.toggle_fullscreen());

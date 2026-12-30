@@ -4,6 +4,16 @@ use gpui::TestAppContext;
 
 use super::{LonghandApp, Screen, is_archive};
 
+#[cfg(target_os = "linux")]
+impl LonghandApp {
+    pub(crate) fn walkthrough_state(&self, dialog: bool, window: &gpui::Window, cx: &gpui::App) -> serde_json::Value {
+        match &self.screen {
+            Screen::Welcome => serde_json::json!({"welcome": true, "manual": self.manual.is_some()}),
+            Screen::Workspace(ws) => ws.read(cx).walkthrough_state(dialog, window, cx),
+        }
+    }
+}
+
 #[test]
 fn only_longhand_zip_files_are_archives() {
     let dir = tempfile::tempdir().unwrap();

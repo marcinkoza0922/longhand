@@ -102,7 +102,7 @@ pub enum Launch {
 pub struct KeymapConfig {
     pub preset: Preset,
     /// The key that `leader` stands for in keymap files. Used by the Helix
-    /// and Vim presets for pickers (`leader f` opens the scene picker).
+    /// and Vim presets for pickers (`leader f` opens the manuscript picker).
     pub leader: String,
 }
 

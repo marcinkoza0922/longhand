@@ -1,7 +1,7 @@
 //! Reading, marking and recognizing text on PDF pages.
 use super::*;
 /// Two physical pages, one outline destination and one searchable passage.
-fn reference_pdf() -> String {
+pub(in crate::workspace::tests) fn reference_pdf() -> String {
     use std::fmt::Write as _;
     let text = "BT /F1 18 Tf 20 80 Td (Ferry crossing) Tj ET";
     let objects = [
@@ -192,7 +192,7 @@ fn pdf_reader_ocr_reads_raster_when_tesseract_is_available(cx: &mut TestAppConte
 #[gpui::test]
 fn related_highlight_overrides_resume_on_cold_open(cx: &mut TestAppContext) {
     use crate::binder::BinderRef;
-    use crate::workspace::notes::{RelateBeside, RelatedItems};
+    use crate::workspace::notes::{Relate, RelatedItems};
     use longhand_core::related::Relations;
     if !crate::pdf_worker::supported() {
         return;
@@ -210,7 +210,11 @@ fn related_highlight_overrides_resume_on_cold_open(cx: &mut TestAppContext) {
     cx.run_until_parked();
     cx.simulate_keystrokes("l enter right down enter ctrl-enter");
     cx.run_until_parked();
-    cx.dispatch_action(RelateBeside);
+    cx.dispatch_action(Relate);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();

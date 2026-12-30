@@ -20,6 +20,15 @@ pub(super) enum Draft {
 }
 
 impl Inspector {
+    pub(crate) fn edit_details(&mut self, status: bool, window: &mut Window, cx: &mut Context<Self>) {
+        self.switch_tab(super::InspectorTab::Details, cx);
+        if status {
+            self.status.update(cx, |select, cx| select.open(window, cx));
+        } else {
+            self.synopsis.focus_handle(cx).focus(window, cx);
+        }
+    }
+
     /// A click can switch the inspector to another scene before GPUI reports
     /// the old input's blur. Navigation and explicit saves accept a valid
     /// value synchronously, while it still belongs to the original scene.

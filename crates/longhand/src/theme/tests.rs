@@ -216,6 +216,26 @@ fn the_picker_previews_and_escape_restores(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn reopening_keeps_theme_order_and_selects_the_current_row(cx: &mut TestAppContext) {
+    init(cx);
+    let cx = window(cx);
+    cx.update(open_picker);
+    cx.run_until_parked();
+    let initial = crate::picker::testing::rows(cx);
+    cx.simulate_keystrokes("down");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(cx.read(|cx| active(cx).name.clone()), LONGHAND_DARK_NAME);
+    cx.update(open_picker);
+    cx.run_until_parked();
+    assert_eq!(crate::picker::testing::rows(cx), initial);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(cx.read(|cx| active(cx).name.clone()), LONGHAND_DARK_NAME);
+}
+
+#[gpui::test]
 fn picking_a_theme_keeps_and_saves_it(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();

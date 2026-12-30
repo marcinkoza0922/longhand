@@ -1,17 +1,23 @@
 # Menus
 
-The menu bar (milestone 11) makes every command findable without knowing its
-key first: each item shows its binding in the active keymap, so the menus
-teach the keys.
+Each menu item shows the command’s shortcut in the active keymap
+(milestone 11).
 
 [Milestone 30](../improvements/binder-and-menus.md) covers panel focus and commands
 that require highlighted prose.
+
+[Adding documents to the project](../improvements/adding-documents.md#file-menu)
+proposes shared creation commands, a shorter File menu and import choices
+for Manuscript, Notes and Research.
 
 ## The menu bar
 
 - One definition, as GPUI menus (`cx.set_menus`). On Linux and Windows GPUI
   Kit's `AppMenuBar` draws it in the window, under the title; on macOS the
   same menus become the native ones.
+- A quiet **Commands** button with a right chevron sits at the right end of
+  the in-window menu bar. It opens the palette for the current focus and
+  shows the active shortcut in its tooltip. The menus scroll if space runs short.
 - **Items are commands.** An item runs a command (a GPUI action), the same
   one the palette lists and a keymap binds. Nothing is reachable only from a
   menu.
@@ -41,7 +47,7 @@ that require highlighted prose.
   Ctrl or the platform key) or while a menu opened from the keyboard is
   open; at rest the menu bar is plain.
 - **The welcome screen** has File (Customize New Project…, Open Project, Open Recent,
-  Open Archive, Import Manuscript or Scrivener Project, Settings, Quit), View
+  Open Archive, Import Document or Scrivener Project, Settings, Quit), View
   (Color Theme, Keymap) and Help.
 
 ## The menus
@@ -51,14 +57,12 @@ with no duplicate commands across menus. View-specific micro-toggles live in
 their views and the command palette rather than the global menu bar. Keys
 shown are Standard's.
 
-**File.** Customize New Project… (`Ctrl+Shift+N`), Open Project… (`Ctrl+O`), Open
-Recent ▸, Open Archive…, Close Project · New Scene (`Ctrl+N`), New Chapter
-(`Ctrl+Alt+N`; named after the novel's lowest level), New Section…, New in
-Notes ▸ Note…, Note from Template…, Folder… · Save (`Ctrl+S`), Version
+**File.** New Project…, Open Project… (`Ctrl+O`), Open
+Recent ▸, Open Project Archive… · New Document…, New Folder…, New Manuscript… · Save (`Ctrl+S`), Version
 Control ▸ Checkpoint… (`Ctrl+Alt+S`), History (`Ctrl+Shift+H`), Save
 Snapshot…, Snapshots and Backups…, Restore Version…, Check for Changes,
-Push, Large Files… · Import ▸ Manuscript…, Compare Returned Draft…,
-Scrivener Project…, Theme… · Add Research… · Export ▸ Manuscript…
+Push, Large Files… · Import ▸ Document…, Files…, Web Bookmark…,
+Scrivener Project…, Theme… · Collate… · Export ▸ Manuscript…
 (`Ctrl+Shift+X`), Project Archive… · Settings… (`Ctrl+,`), Project
 Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 
@@ -66,7 +70,7 @@ Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 Plain Text (`Ctrl+Shift+V`), Select All · Find (`Ctrl+F`), Find in Project
 (`Ctrl+Shift+F`), Replace in Project · Quick Note… (`Ctrl+Shift+J`), Next Time ▸
 Leave a Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send
-Selection to Notes · Split File, Merge with Previous File…, Merge with Next File…, Move Selection
+Selection to Notes · Split File at Cursor, Merge with Previous File…, Merge with Next File…, Move Selection
 to Cuts, Scene Cuts… (`Ctrl+K C`, enabled when the scene has cuts) · Rename
 (`F2`), Move to… (`Ctrl+Shift+M`), Delete….
 
@@ -76,7 +80,8 @@ Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Brea
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
 (`Ctrl+Alt+J`), Navigation Controls, Toolbars (Formatting Toolbar, Editorial Toolbar) · Split Pane…, Open Item in Other Pane, Close Pane
-(`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
+(`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`),
+Whole Manuscript as Cards, Whole Manuscript as Table, Threads
 (`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
 Mode (`Ctrl+Alt+Z`),
@@ -87,9 +92,9 @@ Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 (`Ctrl+0`) · Color Theme… (`Ctrl+K Ctrl+T`), Keymap ▸ Standard, Helix, Vim
 (checked: the active one).
 
-**Go.** Back (`Alt+Left`), Forward (`Alt+Right`), Previous Scene, Next Scene
+**Go.** Back (`Alt+Left`), Forward (`Alt+Right`), Previous Document, Next Document
 · Go to Top, Page Up, Page Down, Go to Bottom
-· Open Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
+· Open Command Palette (`Ctrl+Shift+P`), Manuscript Item… (`Ctrl+P`), Entry…
 (`Ctrl+Shift+E`), Anything… (`Ctrl+T`), Recent (`Ctrl+R`), Annotations…
 (`Ctrl+Shift+O`) · Go to Codex Entry (`F12`, enabled when the cursor is on a
 linked name), Next and Previous Review Item (`F7`, `Shift+F7`) · Focus Binder,
@@ -204,7 +209,7 @@ Settled while building it:
   the fixes for the diagnostic under the cursor, then annotations, followed by a separate Codex group with
   [Add to Codex and Another name for](../editor/entity-links.md#from-the-prose-to-the-codex)
   (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy,
-  Paste, and [Split File](../editor/split-and-merge.md) (milestone 21).
+  Paste, and [Split File at Cursor](../editor/split-and-merge.md) (milestone 21).
   Items that don't apply where the cursor is are left out.
   Built: `scene_editor::ShowContextMenu` (Menu and Shift+F10 in Standard)
   opens it below the cursor; a right-click goes through the text box's

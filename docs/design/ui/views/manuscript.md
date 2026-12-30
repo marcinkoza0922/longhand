@@ -18,6 +18,10 @@ or edit consecutive scenes in **Continuous draft**.
 - **Scope** stays on the same folder or manuscript root across Continuous
   draft, Corkboard and Outline. In Corkboard or Outline, use breadcrumbs
   or ↑ to go up. Choose → or double-click a section to see its children.
+  Show scoped and total document counts. **Table** expands the outline.
+  **Whole manuscript** opens the root and clears shared planning filters.
+  In the palette “table” expands all folders and “cards” groups documents
+  in columns by folder.
 
 ## Selection and editing
 
@@ -27,6 +31,8 @@ or edit consecutive scenes in **Continuous draft**.
   Blank entries delete immediately with Undo. Other deletions require confirmation.
 - Card synopses update while typing. Outline cells keep a local draft.
   The workspace saves edits after the same pause as inspector edits.
+  In a scene, **Edit scene synopsis** and **Change scene status…** take
+  the writer directly to the corresponding inspector field.
 - Views retain scroll, selection and sorting. UI state stores sorting.
 
 ## Filtering items

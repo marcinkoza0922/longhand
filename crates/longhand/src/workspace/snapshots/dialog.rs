@@ -11,6 +11,7 @@ use gpui_kit::*;
 use longhand_core::vcs::snapshot::{self, Snapshot};
 
 use super::backups::Report;
+use crate::workspace::returned::{is_word, RECORD_DOCX};
 use super::{SaveSnapshot, ShowSnapshots, Workspace};
 use crate::bottom_panel::full_time;
 
@@ -77,6 +78,12 @@ impl Workspace {
                 .child(div().pt_3().border_t_1().border_color(cx.theme().border).font_semibold().child("Named drafts"))
                 .child(div().text_xs().text_color(muted).child(
                     "An archive recovers this project. Open as a copy creates an independent project with new history and no remote."));
+            if !drafts.as_ref().is_ok_and(|list| list.iter().any(|(draft, _)| is_word(draft))) {
+                content = content.child(v_flex().gap_1()
+                    .child(h_flex().child(Button::new("return-unavailable").small().outline()
+                        .label("Compare returned draft…").disabled(true)))
+                    .child(div().text_xs().text_color(muted).child(RECORD_DOCX)));
+            }
             match &drafts {
                 Err(e) => content = content.child(div().text_color(danger).child(format!("Couldn't read snapshots. {e}"))),
                 Ok(drafts) if drafts.is_empty() => {
@@ -180,6 +187,25 @@ fn row(draft: &Snapshot, available: bool, ws: &WeakEntity<Workspace>, cx: &App) 
             let mut detail = v_flex().gap_1().text_xs()
                 .child(format!("{when} · {} · {} · {} words · {}", export.title, export.preset, export.words, export.format.to_uppercase()))
                 .child(div().text_color(muted).child(format!("{}{}", export.chapters.join(" · "), if export.partial { " (partial)" } else { "" })));
+            if is_word(draft) {
+                let (ws, draft) = (ws.clone(), draft.clone());
+                detail = detail.child(
+                    h_flex().child(
+                        Button::new(SharedString::from(format!("return-{id}")))
+                            .debug_selector(move || format!("return-{id}"))
+                            .small()
+                            .outline()
+                            .label("Compare returned draft…")
+                            .disabled(!available)
+                            .on_click(move |_, window, cx| {
+                                if available {
+                                    window.close_dialog(cx);
+                                    ws.update(cx, |ws, cx| ws.choose_return(draft.clone(), window, cx)).ok();
+                                }
+                            }),
+                    ),
+                );
+            }
             if export.sent_at.is_none() {
                 let (ws, draft) = (ws.clone(), draft.clone());
                 detail = detail.child(h_flex().child(div().debug_selector(|| "mark-export-sent".into()).child(

@@ -296,12 +296,34 @@ impl SceneEditor {
     /// character is explicit, and a forward selection includes its head.
     pub(crate) fn passage_range(&self, cx: &App) -> Range<usize> {
         let range = self.selection(cx);
+        if self.inclusive_selection(cx) { self.selected_span(cx) } else { range }
+    }
+
+    /// Keep the input's block cursor *on* the final character after a
+    /// formatting edit. Search matches and mouse selections are half-open.
+    pub(super) fn formatting_direction(&self, cx: &App) -> Option<bool> {
+        let reversed = self.state.read(cx).is_selection_reversed();
+        (self.inclusive_selection(cx) || reversed).then_some(reversed)
+    }
+
+    fn inclusive_selection(&self, cx: &App) -> bool {
         match self.modal.mode {
-            Mode::Select => self.selected_span(cx),
-            Mode::Normal if self.modal.forward_motion.as_ref() == Some(&range) && flavor(cx) == Some(Flavor::Helix) => {
-                self.selected_span(cx)
-            }
-            Mode::Normal | Mode::Insert => range,
+            Mode::Select => true,
+            Mode::Normal => flavor(cx) == Some(Flavor::Helix)
+                && self.modal.forward_motion.as_ref() == Some(&self.selection(cx)),
+            Mode::Insert => false,
+        }
+    }
+
+    pub(super) fn restore_formatting_direction(&mut self, reversed: Option<bool>, cx: &mut Context<Self>) {
+        let Some(reversed) = reversed else { return };
+        let range = self.selection(cx);
+        if reversed {
+            // A reversed input selection already includes the head, even
+            // for one character selected with Shift+Left in Insert mode.
+            self.state.update(cx, |state, cx| state.set_selected_range_with_direction(range, true, cx));
+        } else if !range.is_empty() {
+            self.select_ends(range.start, prev_char(&self.text, range.end), cx);
         }
     }
 

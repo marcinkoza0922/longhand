@@ -385,7 +385,7 @@ fn typewriter_paging_stays_at_the_last_line_until_typing(cx: &mut TestAppContext
 
 #[gpui::test]
 fn navigation_visibility_is_saved_and_focus_mode_hides_it_temporarily(cx: &mut TestAppContext) {
-    use crate::workspace::{ToggleNavigationControls, focus::ToggleFocusMode};
+    use crate::workspace::{ToggleNavigationControls, ToggleFocusMode};
     let (dir, _, workspace, cx) = setup(cx);
     let path = dir.path().join("ui.toml");
     workspace.update(cx, |ws, _| ws.ui_state = UiStateStore::at(path.clone()));

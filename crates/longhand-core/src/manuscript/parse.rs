@@ -45,6 +45,13 @@ use builder::Builder;
 use divs::find_divs;
 use spans::find_spans;
 
+/// Share the manuscript parser's bracket and attribute rules with the
+/// editor. The caller has blanked literal code and HTML in this copy.
+pub(crate) fn small_caps_markers(text: &mut [u8]) -> impl Iterator<Item = std::ops::Range<usize>> {
+    find_spans(text).into_iter().filter(|span| span.smallcaps)
+        .flat_map(|span| [span.open..span.open + 1, span.close])
+}
+
 /// Opens a bracketed span in the parsed copy (it replaces the `[`).
 const SPAN_OPEN: u8 = 0x0e;
 /// Starts a span's closing `]{…}`, followed by its index in digits.
