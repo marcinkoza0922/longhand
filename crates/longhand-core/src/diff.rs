@@ -255,7 +255,7 @@ impl Project {
                 }
                 changes
             },
-            Target::EntityType(_) | Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => lines(&current, &proposal.proposed),
+            Target::DeleteTravel(_) | Target::EntityType(_) | Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => lines(&current, &proposal.proposed),
             Target::Event(_) => {
                 if proposal.proposed.trim_start().starts_with("---") {
                     entity(&current, &proposal.proposed)

@@ -17,6 +17,10 @@ The status bar at the bottom of the window always shows:
 - **Manuscript** counts every chapter. In a series, a scene’s count follows its book. Progress shows the total for the whole project.
 
 The binder shows the count of each scene, chapter and part beside its title.
+When you [exclude a document or folder](structure.md#levels), chapter,
+book, project and Progress totals skip its words. The scene and selection
+counts still show what you’re editing. Your writing still counts toward
+your session goal.
 
 A word is anything between spaces that has a letter or a digit in it, so a
 dash or a scene break on its own doesn't count. Markdown markers such as
@@ -29,8 +33,8 @@ To give a scene a word goal, open the **Outline** and choose **Table**.
 Edit the scene’s **Goal** cell and enter the number of words. The goal is stored as `goal_words`.
 Leave it empty for no goal.
 
-<!-- m7: check against implementation -->
-A chapter's goal is the sum of its scenes' goals. It is shown, not stored.
+A chapter’s goal adds up the goals of its included scenes. Including a
+scene again restores its contribution to the chapter goal.
 
 <!-- m7: check against implementation -->
 ## Project goals

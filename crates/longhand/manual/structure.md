@@ -120,10 +120,12 @@ with no schema enforcement. Drag any folder or document anywhere in the tree
 
 **Exclude from draft.** Right-click any folder or document and choose
 **Exclude from draft** ({workspace::ToggleExcluded}) to set it aside without
-deleting it. Excluded items appear muted in the binder and stay out of word
-counts, Progress goals, Story continuity and the default collation, while
-remaining editable and linked to the Codex. Exclusion is inherited by a
-folder’s descendants and stored independently of hints, so dragging a
+deleting it. Excluded items appear muted in the binder and stay out of
+chapter, book, project and Progress totals, Story continuity and the default
+collation. You can still edit them and follow their Codex links. The editor
+shows the scene’s own word count and the session log includes your writing.
+Exclusion is inherited by a folder’s descendants and stored independently
+of hints, so dragging a
 chapter into an excluded `Set Aside` folder preserves its hint.
 
 **Collation hints.** Right-click any folder or document and choose
@@ -148,7 +150,8 @@ becomes `Part › Chapter › Scene`). Inside **Collate**, you can override
 inclusions, designations (including **Continue** for seamless no-break joins)
 and scope for that session, inspect the assembled outline, and click
 **Export collated draft…** — without saving brittle per-item overrides back
-to the binder.
+to the binder. Choosing an excluded folder leaves its contents unchecked.
+Choose **Include** for the items you want in this run.
 
 To draft a chapter in one document and split it later, choose **Convert to
 folder** ({workspace::MakeFolder}). The folder keeps its title, hint and

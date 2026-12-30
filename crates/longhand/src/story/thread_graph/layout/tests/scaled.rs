@@ -1,5 +1,4 @@
 //! Tests for the thread graph's layout to scale.
-use std::collections::BTreeMap;
 
 use longhand_core::story::Calendars;
 use longhand_core::story::time::TimeRef;
@@ -12,8 +11,7 @@ const DAY: f64 = 86_400.;
 
 /// The graph to scale, at `scale` pixels per second, and its timeline.
 fn scaled(threads: Vec<(Slug, Thread)>, events: Vec<(Slug, Event)>, scale: f64) -> (Graph, Timeline) {
-    let threads: BTreeMap<Slug, Thread> = threads.into_iter().collect();
-    let events: BTreeMap<Slug, Event> = events.into_iter().collect();
+    let (threads, events) = linked(threads, events);
     let timeline = Timeline::build(&Calendars::default(), &events, &[], &[]);
     (Inputs::new(&threads, &events, &timeline).layout(Spacing::Scale(scale)), timeline)
 }
@@ -197,13 +195,11 @@ fn moves_go_through_sub_rows() {
 fn the_sample_lays_out_at_any_zoom_without_crossings() {
     let scales = [axis::MIN_SCALE, 1e-7, 1e-5, 1e-3, 0.01, axis::MAX_SCALE];
     for scale in scales {
-        let threads: BTreeMap<Slug, Thread> = [
+        let threads = vec![
             thread("inheritance", "kind = \"main\"\nevents = [\"affair\", \"born\", \"arrives\", \"audience\"]"),
             thread("smuggling", "events = [\"borrows\"]"),
-        ]
-        .into_iter()
-        .collect();
-        let events: BTreeMap<Slug, Event> = [
+        ];
+        let events = vec![
             event("affair", "time = { at = \"1157-06\" }\nleads_to = [\"born\"]"),
             event("born", "time = { at = \"1158-11-02\" }"),
             event("arrives", "time = { at = \"1182-01-14\" }\nthreads = [\"smuggling\"]\nleads_to = [\"audience\"]"),
@@ -211,9 +207,8 @@ fn the_sample_lays_out_at_any_zoom_without_crossings() {
             event("borrows", "time = { at = \"1181\" }\nleads_to = [\"teeth\"]"),
             event("supper", "time = { at = \"1182-01-14T21:00\" }\nthreads = [\"smuggling\"]"),
             event("teeth", "threads = [\"smuggling\"]"),
-        ]
-        .into_iter()
-        .collect();
+        ];
+        let (threads, events) = linked(threads, events);
         let timeline = Timeline::build(&Calendars::default(), &events, &[], &[]);
         let inputs = Inputs::new(&threads, &events, &timeline);
         let scale = axis::clamp(&inputs.sorted_spans(), scale, PAD_X, NODE_W);

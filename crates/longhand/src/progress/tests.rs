@@ -150,3 +150,22 @@ fn data_from_a_project() {
     assert!(!data.sessions[0].1);
     assert_eq!(data.progress.today_words, 0);
 }
+
+#[test]
+fn progress_excludes_set_aside_words_and_goals_but_keeps_activity() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let first = Slug::new("untitled-scene").unwrap();
+    let chapter = project.chapters().next().unwrap().id.clone();
+    project.save_scene_prose(&first, &"draft ".repeat(1000)).unwrap();
+    let aside = project.new_document("Cut", Some(&chapter), None, None, &"cut ".repeat(400),
+        |meta| meta.goal_words = Some(600)).unwrap();
+    project.set_section_excluded(&aside, true).unwrap();
+    let running = session("2026-12-14T09:00:00Z", aside.as_str(), 400);
+    let data = Data::build(&project, Some(&running), at("2026-12-14T12:00:00Z"), TimeZone::UTC, Default::default());
+    assert_eq!(project.scene_word_count(&aside), 400);
+    assert_eq!(data.progress.today_words, 400);
+    assert_eq!((data.chapters[0].words, data.chapters[0].goal), (1000, None));
+    assert_eq!(data.progress.manuscript, 1000);
+    assert_eq!(data.scene_words, 1000);
+}

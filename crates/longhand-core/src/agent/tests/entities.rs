@@ -4,6 +4,27 @@
 use super::*;
 
 #[test]
+fn accepting_an_explicit_change_protects_an_unreviewed_entry() {
+    let (_dir, mut p) = project();
+    let id = slug("mara");
+    p.agent_upsert_entity(&claude(), input("character", None, Some("Mara"), json!({}))).unwrap();
+    let mut change = input("character", Some("mara"), Some("Mara Hall"), json!({}));
+    change.note = "Full name".into();
+    let (proposal, _) = p.agent_suggest_entry_change(&claude(), change, None).unwrap();
+    let update = || input("character", Some("mara"), None, json!({"role":"rival"}));
+    p.agent_upsert_entity(&claude(), update()).unwrap();
+    p.accept_proposal(&proposal).unwrap();
+    let mut reopened = Project::open(p.root()).unwrap();
+    let meta = reopened.entity(&id).unwrap().meta();
+    assert_eq!(meta.provenance, Provenance::Human);
+    assert_eq!(meta.name, "Mara Hall");
+    assert_eq!(meta.field("role"), Some(json!("rival")));
+    reopened.agent_upsert_entity(&claude(), input("character", Some("mara"), Some("Mary"), json!({}))).unwrap();
+    assert_eq!(reopened.entity(&id).unwrap().meta().name, "Mara Hall");
+    assert_eq!(reopened.proposals().0.len(), 1);
+}
+
+#[test]
 fn creates_an_entity_as_agent() {
     let (_dir, mut project) = project();
     let mut new = input("character", None, Some("  Mara Voss "), json!({ "role": "protagonist", "aliases": ["Mara"] }));

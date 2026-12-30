@@ -24,7 +24,8 @@ Editing ordinary scene prose, a note or an autosaved Story record
 MUST schedule a save after 800 ms of quiet. A further edit restarts the delay.
 Editing a Codex entry’s fields or body MUST mark it pending without scheduling
 autosave. Explicit **Save** on an edited entry MUST use the Codex save flow
-and return to viewing after success.
+and return to viewing after success. A pending entry MUST defer the
+[idle commit](history.md#history-003) in either pane.
 
 ### SAVE-003
 
@@ -63,7 +64,8 @@ syncing, rejecting links and other nonregular destinations.
 
 Before replacing changed scene prose through an ordinary save, the
 project MUST compare the existing file with the last loaded or written text.
-A mismatch MUST stop the write even if the watcher has yet to report it.
+A mismatch or missing file MUST stop the write even if the watcher has
+yet to report it.
 
 ### SAVE-008
 
@@ -94,7 +96,7 @@ subsequent repair. New and removed documents MUST update the affected views.
 ### SAVE-011
 
 When a typed suggestion is in progress, [SAVE-003](#save-003) takes
-precedence over the reload and conflict rules in SAVE-011 and SAVE-012.
+precedence over the reload and conflict rules in SAVE-011, SAVE-012 and SAVE-019.
 
 An externally edited open document with no unsaved changes MUST
 reopen in place, retaining the cursor where possible. A saved sheet MUST also
@@ -141,7 +143,8 @@ result back to the editor.
 ### SAVE-016
 
 Before switching documents the app MUST try to finish the current
-edits. Pending Codex edits MUST offer **Save**, **Discard** and **Cancel**.
+edits. For a missing file, [SAVE-019](#save-019) applies. Otherwise pending
+Codex edits MUST offer **Save**, **Discard** and **Cancel**.
 Unresolved conflicts and failed saves MUST require explicit discard to proceed
 without saving. Cancel MUST leave the writer with the current document.
 
@@ -160,26 +163,27 @@ UI state and commit. On reopening, a nonempty session left in local UI state
 after interruption MUST be submitted to the session log. These records contain
 writing statistics. They do not recover unflushed prose.
 
-## Observations
+### SAVE-019
 
-External deletion with unsaved edits is a data-loss risk. If
-[refresh](../../crates/longhand/src/workspace/external.rs) sees the disappearance
-first, it can close the document and report that edits were dropped. If an
-ordinary scene save runs first, its [file check](../../crates/longhand-core/src/project.rs)
-accepts absence and the save can recreate the file. The check and rename are
-separate operations.
+If an open file disappears with unsaved edits, Longhand MUST keep the
+editor open and pause ordinary saves whether refresh or save detects it
+first. **Recover edits…**, **Save** and attempts to leave MUST offer
+**Save a copy**, **Discard** and **Cancel**. Cancellation or a failed
+copy MUST keep the edits available. Discard MUST drop them. Neither
+choice may recreate the original.
 
-The [idle commit](../../crates/longhand/src/workspace/commit.rs) calls
-`save_now` on the active pane. A timer left by another edit may therefore
-write a pending Codex entry outside the explicit save flow. The Codex test
-below covers the shorter autosave delay.
+**Save a copy** MUST write the pane’s current edits in a uniquely named
+`Recovered-` folder at the project root, show the location and only then
+allow leaving. Include edited scenes in combined Draft, pending scene
+metadata and scene annotations. The folder MUST travel in project archives.
 
 ## Evidence
 
 | SAVE | Implementation | Representative tests |
 |---|---|---|
-| 001–005 | [Save](../../crates/longhand/src/workspace/save.rs), [combined Draft](../../crates/longhand/src/workspace/reading.rs), [inspector](../../crates/longhand/src/workspace/inspector.rs) | [typing_autosaves_after_a_pause](../../crates/longhand/src/workspace/tests.rs), [editing_a_sheet_autosaves_and_marks_it_human](../../crates/longhand/src/workspace/tests/codex.rs) asserts explicit save, [failed_save_keeps_the_input_and_blocks_navigation](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs) |
+| 001–005 | [Save](../../crates/longhand/src/workspace/save.rs), [combined Draft](../../crates/longhand/src/workspace/reading.rs), [inspector](../../crates/longhand/src/workspace/inspector.rs) | [typing_autosaves_after_a_pause](../../crates/longhand/src/workspace/tests.rs), [editing_a_sheet_requires_save_and_marks_it_human](../../crates/longhand/src/workspace/tests/codex.rs) asserts explicit save, [failed_save_keeps_the_input_and_blocks_navigation](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs) |
 | 006–008 | [File operations](../../crates/longhand-core/src/fsutil.rs), [scenes](../../crates/longhand-core/src/project/scenes.rs), [settings](../../crates/longhand-core/src/project/settings.rs) | [saving_again_after_a_failed_write_writes](../../crates/longhand-core/src/project/tests/scenes.rs), [settings_follow_fresh_text_and_refuse_conflicting_or_broken_edits](../../crates/longhand-core/src/project/tests/settings.rs) |
 | 009–013 | [Refresh](../../crates/longhand-core/src/project/refresh.rs), [watcher](../../crates/longhand/src/workspace/external.rs) | [broken_files_are_reported_and_the_old_version_kept](../../crates/longhand-core/src/project/refresh/tests/external.rs), [the_document_beside_can_be_in_conflict](../../crates/longhand/src/workspace/tests/panes.rs), [keep_mine_writes_the_inspectors_edits](../../crates/longhand/src/workspace/tests/leaving.rs) |
 | 014–015 | [Merge](../../crates/longhand-core/src/annotation/merge.rs), [save checks](../../crates/longhand-core/src/project/annotations.rs) | [moving_in_our_prose_is_not_a_change](../../crates/longhand-core/src/annotation/merge/tests.rs), [an_annotation_written_between_refreshes_merges_on_save](../../crates/longhand/src/workspace/tests/external.rs) |
 | 016–018 | [Leaving](../../crates/longhand/src/workspace/leave.rs), [window](../../crates/longhand/src/app/leave.rs), [sessions](../../crates/longhand/src/workspace/writing.rs) | [closing_with_unsaved_edits_asks_first](../../crates/longhand/src/app/tests.rs), [a_conflict_found_at_the_last_moment_stops_it](../../crates/longhand/src/workspace/tests/deleting.rs), [a_session_left_by_a_crash_is_written_on_open](../../crates/longhand/src/workspace/tests/writing.rs) |
+| 019 | [Recovery](../../crates/longhand/src/workspace/save/recovery.rs) | [deleted_scene_keeps_edits_until_recovered and autosave_before_refresh_also_requires_recovery](../../crates/longhand/src/workspace/tests/external.rs) |

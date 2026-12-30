@@ -52,7 +52,7 @@ impl<'a> Story<'a> {
         let stale = project.stale_records().into_iter().map(|s| (s.record, s.scenes)).collect();
         let events = project.records::<Event>();
         let members = (project.records::<Thread>().iter())
-            .map(|(id, thread)| (id.clone(), thread_members(thread, events, &timeline)))
+            .map(|(id, thread)| (id.clone(), thread_members(thread, events)))
             .collect();
         Self { project, timeline, stale, members }
     }
@@ -67,17 +67,9 @@ impl<'a> Story<'a> {
         self.members.iter().filter(|(_, members)| members.contains(event)).map(|(id, _)| id.clone()).collect()
     }
 
-    /// The threads a scene belongs to: its own, and its events'.
     fn threads_of_scene(&self, scene: &Slug) -> Vec<Slug> {
-        let mut out: Vec<Slug> = self.project.scene(scene).map(|s| s.meta().threads.clone()).unwrap_or_default();
-        for event in self.depicting(scene) {
-            for thread in self.threads_of_event(&event) {
-                if !out.contains(&thread) {
-                    out.push(thread);
-                }
-            }
-        }
-        out
+        let (direct, inherited, derived) = self.project.scene_effective_threads(scene);
+        direct.into_iter().chain(inherited).chain(derived).collect()
     }
 
     /// The events that list a scene in `depicted_in`.

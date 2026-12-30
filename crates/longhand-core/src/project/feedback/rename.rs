@@ -9,7 +9,7 @@ impl Project {
         self.record_suggestions().0.iter().any(|p| match &p.target {
             Target::Entity(target) | Target::Event(target) => entry && target == id,
             Target::Fact(target) | Target::Thread(target) => !entry && target == id,
-            Target::EntityType(_) | Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => false,
+            Target::DeleteTravel(_) | Target::EntityType(_) | Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => false,
         })
     }
 

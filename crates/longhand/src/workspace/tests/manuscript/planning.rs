@@ -21,6 +21,9 @@ fn novel(cx: &mut TestAppContext) -> Novel<'_> {
         arrival.depicted_in = vec![slug("untitled-scene")];
         arrival.threads = vec![thread.clone()];
         project.save_record(arrival).unwrap();
+        let mut smuggling = project.record::<Thread>(&thread).unwrap().clone();
+        smuggling.events = vec![event];
+        project.save_record(smuggling).unwrap();
         for id in ["untitled-scene", "storm"] {
             let mut meta = project.scene(&slug(id)).unwrap().meta().clone();
             meta.pov = Some(pov.clone());

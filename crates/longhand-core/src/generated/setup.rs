@@ -3,11 +3,11 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::fsutil::{checked_path, read_optional, write_checked};
-use crate::manifest::{MANIFEST_FILE, Manifest};
+use crate::fsutil::{checked_path, read_optional};
+use crate::manifest::MANIFEST_FILE;
 use crate::{Error, Result};
 
-use super::{AGENTS_FILE, AGENTS_SECTION, CLAUDE_FILE, MCP_FILE, update_section, updated_claude_md};
+use super::{AGENTS_FILE, Change, CLAUDE_FILE, MCP_FILE, update_section, updated_claude_md};
 
 pub(super) mod servers;
 #[cfg(test)]
@@ -35,13 +35,6 @@ const SKILLS: &[(&str, &str)] = &[
 ];
 
 #[derive(Debug, PartialEq, Eq)]
-struct Change {
-    name: String,
-    before: Option<String>,
-    after: String,
-}
-
-#[derive(Debug, PartialEq, Eq)]
 pub struct AgentSetup {
     root: PathBuf,
     project: uuid::Uuid,
@@ -54,17 +47,19 @@ impl AgentSetup {
     /// Validate all affected files before creating even the first directory.
     pub fn preview(root: &Path, client: Client) -> Result<Self> {
         let root = &root.canonicalize().map_err(|e| Error::io(root, e))?;
-        let text = crate::fsutil::read_to_string(&checked_path(root, MANIFEST_FILE)?)?;
-        let manifest: Manifest = toml::from_str(&text).map_err(|e| Error::parse(MANIFEST_FILE, e))?;
-        manifest.check_format()?;
+        checked_path(root, MANIFEST_FILE)?;
+        let project = crate::Project::saved_snapshot(root)?;
         let mut setup = Self {
             root: root.to_owned(),
-            project: manifest.id,
+            project: project.manifest.id,
             client,
             changes: Vec::new(),
             kept: Vec::new(),
         };
-        setup.plan(AGENTS_FILE, |text| update_section(text, AGENTS_SECTION))?;
+        // Use the same saved guidance as normal open, without writing during preview.
+        let body = super::plan_guidelines(&project, &mut setup.changes)?;
+        let block = super::guidance_block(&body);
+        setup.plan(AGENTS_FILE, |text| update_section(text, &block))?;
         if client == Client::Claude {
             setup.plan(CLAUDE_FILE, updated_claude_md)?;
         }
@@ -79,7 +74,7 @@ impl AgentSetup {
                 None => setup.changes.push(Change {
                     name,
                     before: None,
-                    after: (*text).into(),
+                    after: Some((*text).into()),
                 }),
             }
         }
@@ -114,13 +109,13 @@ impl AgentSetup {
             self.changes.push(Change {
                 name: name.to_owned(),
                 before,
-                after,
+                after: Some(after),
             });
         }
         Ok(())
     }
 
-    /// Project-relative paths that will be created or updated.
+    /// Project-relative paths to create, update or prune.
     pub fn changes(&self) -> impl Iterator<Item = &str> {
         self.changes.iter().map(|change| change.name.as_str())
     }
@@ -138,11 +133,7 @@ impl AgentSetup {
             ));
         }
         for change in &self.changes {
-            let path = self.root.join(&change.name);
-            if read_optional(&self.root, &change.name)? != change.before {
-                return Err(Error::ChangedOnDisk(path));
-            }
-            write_checked(&path, change.before.as_deref(), &change.after)?;
+            change.apply(&self.root)?;
         }
         Ok(())
     }

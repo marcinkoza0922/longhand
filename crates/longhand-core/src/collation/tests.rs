@@ -118,6 +118,14 @@ fn excluded_folder_drops_subtree_from_counts_reading_order_and_collation_while_k
     assert_eq!(plan.chapters.len(), 1);
     assert_eq!(p.structure.section(&cut).unwrap().hint, Some(CollationHint::Chapter));
 
+    let mut scoped = CollationOverrides::for_root(Some(aside.clone()));
+    let plan = CollationPlan::build(&p, &scoped);
+    assert!(plan.items.iter().all(|item| item.excluded));
+    assert_eq!((plan.total_words, plan.included_documents), (0, 0));
+    scoped.include.insert(cut.clone(), true);
+    assert_eq!(CollationPlan::build(&p, &scoped).total_words, 4);
+    assert!(p.structure.is_excluded(&cut));
+
     // Move the chapter back out of Set Aside: it regains inclusion automatically.
     p.move_section(&cut, None).unwrap();
     assert_eq!(p.manuscript_word_count(), 7);

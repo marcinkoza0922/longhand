@@ -125,10 +125,14 @@ impl Project {
     }
 
     /// Fail if a scene's annotations file no longer holds what Longhand
-    /// last read or wrote. A missing file is not a conflict.
+    /// last read or wrote. Absent annotation files are normal for untouched scenes.
     pub(super) fn check_annotations_unchanged_on_disk(&self, scene: &Slug) -> Result<()> {
         let expected = self.annotation_files.get(scene).map_or("", String::as_str);
-        check_file_unchanged(&self.annotations_path(scene), expected)
+        let path = self.annotations_path(scene);
+        if expected.is_empty() && !path.try_exists().map_err(|e| crate::Error::io(&path, e))? {
+            return Ok(());
+        }
+        check_file_unchanged(&path, expected)
     }
 
     /// Load every scene's annotations file and attach it to the prose. A

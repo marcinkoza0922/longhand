@@ -14,8 +14,10 @@ For example, `A twenty-one-gun salute — 21 guns` counts as five words.
 The status bar MUST incorporate live prose from the active
 scene or combined Draft into selection, scene, containing section and overall
 counts where applicable. An open scene in a series MUST use its own
-manuscript for the overall count. The saved manuscript total in **Progress**
-MUST follow the active draft defined in [PROJECT-013](project.md#project-013).
+manuscript for the overall count. Chapter, book, project and **Progress**
+word totals MUST follow the active draft defined in [PROJECT-013](project.md#project-013).
+An excluded scene MUST retain its own count and selection count. Writing
+activity in that scene MUST still count toward the session.
 
 ### PROGRESS-003
 
@@ -62,7 +64,7 @@ changes after midnight.
 
 The Outline **Goal** cell MUST write the optional
 `goal_words` on the scene. A chapter goal MUST equal the sum of its
-scenes’ specified goals and be absent when none has a goal.
+included scenes’ specified goals and be absent when none has a goal.
 
 ### PROGRESS-008
 
@@ -179,14 +181,6 @@ scope and filters. **Save snapshot** requires History and covers the project.
 | Editing | Accepted and rejected suggestions, open and resolved comments. Count decisions today only with a matching decision date |
 | Proofreading | Spelling and grammar results and check coverage |
 | Complete | Word count, open feedback and latest project snapshot if present |
-
-## Observations
-
-The [status bar](../../crates/longhand/src/workspace/status_bar.rs) and
-[section totals](../../crates/longhand-core/src/project/sections.rs) sum
-descendants without applying the exclusion mask. The
-[saved manuscript total](../../crates/longhand-core/src/project/scenes.rs)
-applies it. With excluded scenes these figures can disagree even after saving.
 
 ## Evidence
 

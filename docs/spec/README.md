@@ -29,7 +29,7 @@ disk independently.
 | Track work | [Progress](progress.md) defines writing sessions, word counts, goals and review credit. |
 | Recover or synchronize work | [History](history.md) defines commits, snapshots, remote updates, merge and recovery. |
 | Bring work in or send it out | [Interchange](interchange.md) covers imports, collation, reading, export, returned drafts and archives. |
-| Verify a change | [Conformance](conformance.md) gives reproducible checks, interpretation of results and open decisions. |
+| Verify a change | [Conformance](conformance.md) gives reproducible checks, interpretation of results and agreed regression checks. |
 
 ## Reading a requirement
 

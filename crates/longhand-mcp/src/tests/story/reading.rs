@@ -174,7 +174,7 @@ fn reads_threads() {
     );
     assert!(
         all.contains("4. **undated**: event `the-run-to-the-teeth`"),
-        "members not listed come after, in story order: {all}"
+        "undated members retain their listed position: {all}"
     );
     assert!(all.contains("; in scene `the-summer-house`; leads to `mara-is-born`"), "{all}");
     assert!(
@@ -184,6 +184,6 @@ fn reads_threads() {
 
     let one = h.ok("get_threads", json!({ "id": "smuggling-ring" }));
     assert!(one.starts_with("# Thread `smuggling-ring`: The Smuggling Ring\n"), "{one}");
-    assert!(one.contains("File: threads/smuggling-ring.toml") && one.contains("events = [\"tobin-borrows\"]"), "{one}");
+    assert!(one.contains("File: threads/smuggling-ring.toml") && one.contains("events = [\"tobin-borrows\", \"mara-arrives\", \"supper-at-the-lantern\", \"the-run-to-the-teeth\"]"), "{one}");
     assert!(h.err("get_threads", json!({ "id": "inheritance" })).contains("Did you mean `the-inheritance`?"));
 }

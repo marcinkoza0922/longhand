@@ -52,6 +52,7 @@ struct Scene {
     title: SharedString,
     prose: String,
     words: usize,
+    excluded: bool,
     blocks: Rc<Vec<Block>>,
     /// Subtle title/break shown above this child (omitted when its own section
     /// heading already printed its title, e.g. `Story` in `Anthology › Story`).
@@ -155,6 +156,10 @@ impl ReadingView {
 
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top();
+        // A refresh must not unmount the last copy of unsaved prose (docs/spec/persistence.md#save-019).
+        if self.scenes.iter().any(|s| s.dirty && project.scene(&s.id).is_none()) {
+            return;
+        }
         let was = self.rows.get(top.item_ix).cloned();
         let scene = was.as_ref().and_then(Row::scene).and_then(|ix| self.scenes.get(ix)).map(|scene| scene.id.clone());
         let before = std::mem::take(&mut self.rows);
@@ -257,7 +262,8 @@ impl ReadingView {
         let mut written = false;
         let mut active = self.section.as_ref().and_then(|id| structure.ancestors(id)
             .into_iter().rev().find(|s| s.is_chapter(levels))).map(|s| (0, s));
-        for (section, depth) in read {
+        let mask = structure.excluded_mask();
+        for ((section, depth), excluded) in read.into_iter().zip(mask.into_iter().skip(range.start)) {
             if active.is_some_and(|(d, _)| d >= depth) {
                 active = None;
                 written = false;
@@ -324,6 +330,7 @@ impl ReadingView {
                     title,
                     prose,
                     words,
+                    excluded,
                     blocks,
                     show_title: !leaf_prints_heading,
                     marker,
@@ -477,15 +484,6 @@ impl ReadingView {
             .on_action(cx.listener(|this, _: &NextScene, _, cx| this.step_scene(true, cx)))
             .on_action(cx.listener(|this, _: &PreviousScene, _, cx| this.step_scene(false, cx)))
             .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open_top(cx)))
-    }
-
-    pub(crate) fn words(&self) -> usize {
-        self.words
-    }
-
-    pub(crate) fn header_child(&self) -> Option<(Slug, String)> {
-        self.section.as_ref()?;
-        self.new_child.clone()
     }
 }
 

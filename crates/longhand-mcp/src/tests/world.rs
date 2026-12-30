@@ -6,6 +6,39 @@ use serde_json::json;
 use super::Harness;
 
 #[test]
+fn travel_deletions_wait_for_review_and_recheck_disk() {
+    let mut h = Harness::new();
+    h.ok("upsert_entry", json!({"type":"location","name":"Ashwatch"}));
+    let cases = [
+        ("upsert_unit", json!({"id":"league","dimension":"length","value":5.0,"in_unit":"km"})),
+        ("upsert_travel_mode", json!({"id":"raft","name":"Raft","max_speed":"5 km/h"})),
+        ("upsert_coordinate_frame", json!({"id":"map","name":"Map","unit":"km"})),
+        ("upsert_route", json!({"id":"road","from":"port-calder","to":"ashwatch","length":"5 km"})),
+    ];
+    for (tool, input) in cases {
+        h.ok(tool, input.clone());
+        let request = json!({"id":input["id"],"delete":true});
+        let response = h.ok(tool, request.clone());
+        let p = h.server.project.proposals().0.pop().unwrap();
+        assert!(response.contains(&format!("record:{}", p.id)));
+        let path = h.root.join(&p.path);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), p.base);
+        assert!(h.ok("list_suggestions", json!({})).contains(&p.id));
+        let changed = format!("{}\n# intervening edit\n", p.base);
+        std::fs::write(&path, &changed).unwrap();
+        assert!(h.server.project.accept_reviewed(&p).is_err());
+        h.server.project.reject_reviewed(&p).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), changed);
+        std::fs::write(&path, &p.base).unwrap();
+        h.ok(tool, request.clone());
+        let accepted = h.server.project.proposals().0.pop().unwrap();
+        h.server.project.accept_reviewed(&accepted).unwrap();
+        assert!(!path.exists());
+        h.err(tool, request);
+    }
+}
+
+#[test]
 fn world_units_routes_estimate_and_audit_travel() {
     let mut h = Harness::new();
 

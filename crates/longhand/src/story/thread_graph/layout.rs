@@ -263,7 +263,7 @@ pub fn lanes(threads: &BTreeMap<Slug, Thread>, events: &BTreeMap<Slug, Event>, t
     });
     let mut lanes: Vec<LaneSpec> = sorted
         .into_iter()
-        .map(|thread| LaneSpec { thread: Some(thread.id.clone()), members: thread_members(thread, events, timeline) })
+        .map(|thread| LaneSpec { thread: Some(thread.id.clone()), members: thread_members(thread, events) })
         .collect();
     let threaded: HashSet<&Slug> = lanes.iter().flat_map(|lane| &lane.members).collect();
     let unthreaded: Vec<Slug> =

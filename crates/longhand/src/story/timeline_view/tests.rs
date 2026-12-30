@@ -75,7 +75,7 @@ fn novel(root: &Path) {
     for (id, title, rest) in events {
         write(root, &format!("codex/events/{id}.md"), &format!("---\nid: {id}\ntype: event\nname: {title}\n{rest}---\n"));
     }
-    write(root, "threads/main.toml", "id = \"main\"\ntitle = \"Main\"\nkind = \"main\"\ncolor = \"thread-1\"\n");
+    write(root, "threads/main.toml", "id = \"main\"\ntitle = \"Main\"\nkind = \"main\"\ncolor = \"thread-1\"\nevents = [\"war\"]\n");
     for (id, name) in [("alice", "Alice Ames"), ("bob", "Bob Brand")] {
         write(
             root,

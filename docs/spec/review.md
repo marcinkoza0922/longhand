@@ -189,7 +189,9 @@ definitions and changed values against the current sheet. It MUST
 compare name, each affected field, timed changes and Notes independently.
 For each proposed difference the current value MUST equal either the
 base or the proposal. Any other value blocks the whole change.
-Unrelated fields and unknown metadata MUST survive.
+Unrelated fields and unknown metadata MUST survive. The writer MUST be
+able to accept an explicit suggestion on an unreviewed entry. A substantive
+edit from acceptance MUST make that entry `human`.
 
 ### REVIEW-021
 
@@ -198,6 +200,12 @@ base or the already applied proposal. Story edits MUST revalidate
 references and supporting scene hashes. Proposed [views](datasets.md)
 MUST have an unchanged base and pass a fresh preview against saved
 data before installation.
+
+For a route, custom unit, travel mode or coordinate frame deletion,
+acceptance MUST reread the saved file, verify the base and derive the
+removal again from the named target. Missing, changed or ambiguous targets
+and mismatched proposals MUST block acceptance. Other definitions MUST
+survive. Rejection MUST leave the travel data untouched.
 
 ### REVIEW-022
 
@@ -278,13 +286,6 @@ includes unplaced scenes last. A changed scene MUST keep credit on its
 latest completion day. Reopening MUST remove credit. Each closed issue
 MUST count once project-wide and once per book containing a referenced
 scene, with dismissals separate from resolutions.
-
-## Observations
-
-[Entry validation](../../crates/longhand-core/src/record_suggestion/entry.rs)
-blocks agent-authored record suggestions while the target still has
-`agent` provenance. [Explicit submission](../../crates/longhand-core/src/agent/entities.rs)
-allows that combination. The intended acceptance behavior needs clarification.
 
 ## Evidence
 

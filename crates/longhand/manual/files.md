@@ -143,6 +143,10 @@ You can edit any file in the project with another program while Longhand
 is open; it follows the change. See
 [When files change outside Longhand](agents.md#when-files-change-outside-longhand).
 
+If an edited file disappears, choose **Recover edits…** in the status bar.
+**Save a copy** writes your edits in a new `Recovered-` folder at the
+project root. Project archives include these folders.
+
 A file Longhand can't read (a typo in a TOML file, say) is left as it is
 and reported: the status bar counts "file problems"; click the count for
 the list of files and what is wrong with each (the terminal Longhand was
@@ -179,7 +183,8 @@ project works with all the usual tools. The commands for it are under **File
 ### When Longhand commits
 <!-- keywords: autosave, auto commit, snapshot, backup -->
 
-- after you stop writing for five minutes;
+- after you stop writing for five minutes. If either pane has an unsaved
+  Codex entry, the entire commit waits until you save or discard the edit.
 - when you quit, or open another project;
 - before deleting a scene, an entry, a type, an event, a fact, a thread or a
   calendar, and before replacing all, restoring a version or accepting an

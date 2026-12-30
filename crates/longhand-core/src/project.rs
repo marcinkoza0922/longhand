@@ -410,12 +410,12 @@ fn no_type(id: &Slug) -> Error {
 }
 
 /// Fail if `path` no longer holds `expected`, what Longhand last read or
-/// wrote. A missing file is not a conflict: saving recreates it.
+/// wrote. An ordinary save cannot recreate a file removed outside the app.
 fn check_file_unchanged(path: &Path, expected: &str) -> Result<()> {
     match fs::read_to_string(path) {
         Ok(on_disk) if on_disk != expected => Err(Error::ChangedOnDisk(path.to_path_buf())),
         Ok(_) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(Error::ChangedOnDisk(path.to_path_buf())),
         Err(e) => Err(Error::io(path, e)),
     }
 }

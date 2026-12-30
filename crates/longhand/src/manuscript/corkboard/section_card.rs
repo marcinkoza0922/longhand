@@ -69,7 +69,7 @@ impl Corkboard {
             kind: DragKind::Section(id.clone()),
             title: section.title.clone().into(),
             preview: section.child_summary.clone().into(),
-            meta: words(section.words).into(),
+            meta: words(section.draft_words).into(),
             stripe: None,
         };
         let this_drag = cx.entity().downgrade();

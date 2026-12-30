@@ -267,8 +267,17 @@ impl ReadingView {
         });
     }
 
+    pub(crate) fn words(&self) -> usize {
+        self.words
+    }
+
+    pub(crate) fn header_child(&self) -> Option<(Slug, String)> {
+        self.section.as_ref()?;
+        self.new_child.clone()
+    }
+
     pub(super) fn recompute_words(&mut self) {
-        self.words = self.scenes.iter().map(|s| s.words).sum();
+        self.words = self.scenes.iter().filter(|s| !s.excluded).map(|s| s.words).sum();
     }
 
     pub(super) fn row_of_editor(&self, scene: usize) -> Option<usize> {

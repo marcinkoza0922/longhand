@@ -102,6 +102,7 @@ impl Workspace {
             Target::Event(id) => self.record_target::<Event>(id),
             Target::Fact(id) => self.record_target::<Fact>(id),
             Target::Thread(id) => self.record_target::<Thread>(id),
+            Target::DeleteTravel(item) => (format!("Delete {}", item.label()), "Travel".into(), None),
             Target::View(id) => (id.to_string(),"Custom view".into(),None),
             Target::Field {target,key} => (format!("{target} · {key}"),"Planning field".into(),None),
             Target::FieldValue {target,item,key} => (format!("{target} · {item} · {key}"),"Assessment".into(),BinderRef::of_proposal(&p.target)),
@@ -181,10 +182,10 @@ impl Workspace {
             return self.review_changed(cx);
         }
         if proposal.planning() { return self.decide_plans(std::slice::from_ref(proposal),true,cx); }
-        let Some(target) = BinderRef::of_proposal(&proposal.target) else { return };
+        let target = BinderRef::of_proposal(&proposal.target);
         match self.project.proposal_state(proposal) {
             RecordSuggestionState::TargetMissing => self.report("The original was deleted. You can only reject this suggestion.".into(), cx),
-            RecordSuggestionState::Current => self.finish_accept(proposal, &target, window, cx),
+            RecordSuggestionState::Current => self.finish_accept(proposal, target.as_ref(), window, cx),
             RecordSuggestionState::TargetChanged => {
                 self.report("The suggestion conflicts with your edits. Review the differences and ask for a new suggestion.".into(), cx);
                 self.review_changed(cx);
@@ -192,9 +193,9 @@ impl Workspace {
         }
     }
 
-    fn finish_accept(&mut self, proposal: &RecordSuggestion, target: &BinderRef, window: &mut Window, cx: &mut Context<Self>) {
-        let open = self.is_open(target);
-        let name = self.title_of(target).unwrap_or_else(|| target.id().to_string());
+    fn finish_accept(&mut self, proposal: &RecordSuggestion, target: Option<&BinderRef>, window: &mut Window, cx: &mut Context<Self>) {
+        let open = target.is_some_and(|target| self.is_open(target));
+        let name = target.map_or_else(|| proposal.path.clone(), |t| self.title_of(t).unwrap_or_else(|| t.id().to_string()));
         if !self.commit_first(&format!("The change to “{name}” wasn't accepted"), cx) {
             return;
         }
@@ -205,6 +206,10 @@ impl Workspace {
                     // Keeps the cursor, and the keyboard where it was.
                     let focused = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
                     self.reopen(focused, window, cx);
+                }
+                if matches!(proposal.target, Target::DeleteTravel(_)) {
+                    self.refresh_sheet_knowledge(cx);
+                    self.novel_settings_reload(cx);
                 }
                 self.codex_changed(cx);
                 self.beside_dirty = true;

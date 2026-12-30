@@ -53,7 +53,8 @@ impl CollationPlan {
                 .copied()
                 .flatten()
                 .and_then(|p| excluded.get(p).copied())
-                .unwrap_or(false);
+                // Scoping skips the folder's heading, but keeps its exclusion (docs/spec/interchange.md#io-009).
+                .unwrap_or(root_binder_excluded);
             let own_eff = match overrides.include.get(&section.id) {
                 Some(&inc) => !inc,
                 None => section.excluded || parent_eff,

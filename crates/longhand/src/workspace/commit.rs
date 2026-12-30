@@ -21,15 +21,38 @@ impl Workspace {
         if self.vcs.is_none() {
             return;
         }
-        self.idle_commit = Some(cx.spawn(async move |this, cx| {
+        let timer = cx.spawn(async move |this, cx| {
             cx.background_executor().timer(IDLE_COMMIT_DELAY).await;
-            this.update(cx, |this, cx| this.commit(None, cx)).ok();
-        }));
+            this.update(cx, Self::idle_commit_due).ok();
+        });
+        self.idle_commit = Some(Subscription::new(move || drop(timer)));
+    }
+
+    pub(super) fn idle_commit_due(&mut self, cx: &mut Context<Self>) {
+        // Wait for explicit resolution in both panes (docs/spec/history.md#history-003).
+        // The next edit or manual commit cancels the wait just like the timer.
+        if self.has_unsaved_entry() {
+            self.idle_commit = Some(cx.observe_self(|this, cx| {
+                if !this.has_unsaved_entry() {
+                    this.commit_saved_in_background(None, cx);
+                }
+            }));
+        } else {
+            self.commit_saved_in_background(None, cx);
+        }
+    }
+
+    fn has_unsaved_entry(&self) -> bool {
+        self.panes().any(|pane| matches!(pane.target(), Some(BinderRef::Entity(_))) && !pane.is_saved())
     }
 
     /// Save, then commit everything in the background.
     pub(super) fn commit(&mut self, message: Option<String>, cx: &mut Context<Self>) {
         self.save_now(cx);
+        self.commit_saved_in_background(message, cx);
+    }
+
+    fn commit_saved_in_background(&mut self, message: Option<String>, cx: &mut Context<Self>) {
         self.idle_commit = None;
         let Some(vcs) = self.vcs.clone() else { return };
         let author_name = self.project.manifest.author.clone();

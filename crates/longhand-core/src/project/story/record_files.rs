@@ -246,7 +246,7 @@ impl Project {
 
     /// Fail with [`Error::ChangedOnDisk`] if a record's file no longer holds
     /// what was last read or written (compared by value, as `refresh`
-    /// does). A missing file is not a conflict.
+    /// does). A missing saved record is a conflict.
     pub(crate) fn check_record_on_disk<R: Stored>(&self, id: &Slug) -> Result<()> {
         if R::KIND == RecordKind::Event {
             if self.entities.contains_key(id) {
@@ -261,7 +261,7 @@ impl Project {
                 Ok(disk) if same_value(&disk, current) => Ok(()),
                 _ => Err(Error::ChangedOnDisk(path)),
             },
-            None => Ok(()),
+            None => Err(Error::ChangedOnDisk(path)),
         }
     }
 

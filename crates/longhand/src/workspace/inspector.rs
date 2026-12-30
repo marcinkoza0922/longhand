@@ -18,7 +18,7 @@ impl Workspace {
             return false;
         }
         let Some(meta) = self.inspector.update(cx, |inspector, _| inspector.accept_draft()) else { return false };
-        self.pending_meta.insert(meta.id.clone(), meta);
+        self.pane.pending_meta.insert(meta.id.clone(), meta);
         self.inspector_dirty = true;
         true
     }
@@ -140,7 +140,7 @@ impl Workspace {
     pub(super) fn scene_info(&self, id: &Slug, cx: &App) -> Option<SceneInfo> {
         let scene = self.project.scene(id)?;
         // Edits not written yet are what the writer sees.
-        let meta = self.pending_meta.get(id).unwrap_or(scene.meta()).clone();
+        let meta = self.pane.pending_meta.get(id).unwrap_or(scene.meta()).clone();
         let story = self.scene_story(id, &meta);
         // Ambiguous names, grouped by name, in the order they first occur.
         // Reuse the open editor's already-computed mentions when inspecting it.
@@ -251,7 +251,7 @@ impl Workspace {
     /// written stays pending, for the next save or Keep mine.
     pub(super) fn save_pending_meta(&mut self, cx: &mut Context<Self>) {
         let mut saved = false;
-        for (id, meta) in std::mem::take(&mut self.pending_meta) {
+        for (id, meta) in std::mem::take(&mut self.pane.pending_meta) {
             // Deleted since, or under another id.
             if self.project.scene(&id).is_none() {
                 continue;
@@ -264,7 +264,7 @@ impl Workspace {
                 Err(longhand_core::Error::ChangedOnDisk(_)) => self.pane.save_state = SaveState::Conflict,
                 Err(e) => self.pane.save_state = SaveState::Failed(e.to_string().into()),
             }
-            self.pending_meta.insert(id, meta);
+            self.pane.pending_meta.insert(id, meta);
         }
         if saved {
             self.story_changed(cx);

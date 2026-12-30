@@ -109,14 +109,11 @@ pub struct Workspace {
     checker: Option<Arc<longhand_core::language::Checker>>,
     /// The checker being built; replacing it drops an out-of-date build.
     building_checker: Option<Task<()>>,
-    /// Scene metadata edited in the inspector, by scene, written with the
-    /// next save and kept until that succeeds.
-    pending_meta: BTreeMap<Slug, longhand_core::scene::SceneMeta>,
     /// Version control, if the project's repository could be opened.
     vcs: Option<Arc<Mutex<Vcs>>>,
     commit_state: CommitState,
     held_back: Vec<HeldBack>,
-    idle_commit: Option<Task<()>>,
+    idle_commit: Option<Subscription>,
     /// Checks HEAD while History is shown (`history`).
     head_watch: Option<Task<()>>,
     /// The last push, and whether another is asked for (`remote`).
@@ -287,7 +284,6 @@ impl Workspace {
             shown_scene_words: std::cell::Cell::new(None),
             checker: None,
             building_checker: None,
-            pending_meta: BTreeMap::new(),
             vcs,
             commit_state,
             held_back: Vec::new(),

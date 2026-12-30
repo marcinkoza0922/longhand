@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::{Input, Link, Scope, rows::Place};
 use crate::story::knowledge::{Order, Step};
-use crate::story::{Event, Fact, Thread, time::TimeRef, timeline::thread_members};
+use crate::story::{Event, Fact, Thread, time::TimeRef};
 use crate::{Project, Slug};
 
 pub(super) fn events(p: &Project, selected: &BTreeSet<&Slug>, shared: bool, input: &mut Input) -> Result<(), String> {
@@ -25,31 +25,16 @@ pub(super) fn events(p: &Project, selected: &BTreeSet<&Slug>, shared: bool, inpu
 }
 
 pub(super) fn threads(p: &Project, places: &[Place], input: &mut Input) -> Result<(), String> {
-    let timeline = p.timeline();
-    let events = p.records::<Event>();
     let threads = p.records::<Thread>();
-    let mut membership = BTreeMap::<_, BTreeSet<_>>::new();
-    for (id, thread) in threads {
-        for event in thread_members(thread, events, &timeline).iter().filter_map(|id| events.get(id)) {
-            for scene in &event.depicted_in {
-                membership.entry(scene).or_default().insert(id);
-            }
-        }
-    }
     let mut previous = BTreeMap::<_, &Place>::new();
     for place in places {
         if p.scene(place.scene).is_none() {
             continue;
         }
-        let mut ids = membership.remove(place.scene).unwrap_or_default();
-        let (direct, inherited, _) = p.scene_effective_threads(place.scene);
-        for t in direct.iter().chain(inherited.iter()) {
-            if let Some(key) = threads.get_key_value(t).map(|(k, _)| k) {
-                ids.insert(key);
-            }
-        }
+        let (direct, inherited, derived) = p.scene_effective_threads(place.scene);
+        let ids: BTreeSet<_> = direct.iter().chain(&inherited).chain(&derived).collect();
         for id in ids {
-            let Some(thread) = threads.get(id) else { continue };
+            let Some((id, thread)) = threads.get_key_value(id) else { continue };
             let last = previous.insert((place.book, id), place);
             let words = last.and_then(Place::end).zip(place.start).map(|(a, b)| b.saturating_sub(a));
             let scenes = last.and_then(|s| s.position).zip(place.position).map(|(a, b)| b.saturating_sub(a + 1));

@@ -63,15 +63,15 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "upsert_route",
-        title: "Create, update or delete a raw distance or route",
-        description: "Create, update or delete one raw straight-line distance (`kind: \"raw\"`) or named/typed \
+        title: "Create, update or propose deleting a raw distance or route",
+        description: "Create, update or propose deleting one raw straight-line distance (`kind: \"raw\"`) or named/typed \
             travel route (`road`, `trail`, `rail`, `river`, `sea`, `air_corridor`, `hyperlane`, `portal`) stored in \
             codex/travel/routes/<id>.toml. Supports time-spanned `valid` windows.",
         read_only: false,
         properties: || {
             json!({
                 "id": { "type": "string", "description": "Route slug; omit to create a new route." },
-                "delete": { "type": "boolean", "description": "When true, delete the route named by `id`." },
+                "delete": { "type": "boolean", "description": "Queue deletion for writer review. The item stays in place until accepted." },
                 "from": { "type": "string", "description": "Origin location entity ID." },
                 "to": { "type": "string", "description": "Destination location entity ID." },
                 "kind": { "type": "string", "description": "raw, road, trail, rail, river, sea, air_corridor, hyperlane, or portal." },
@@ -93,13 +93,13 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "upsert_unit",
-        title: "Create, update or delete a custom unit or currency",
+        title: "Create, update or propose deleting a custom unit or currency",
         description: "Define a custom length, mass, currency, or non-Euclidean unit in codex/units.toml. Supports chainable conversions (such as 1 league = 3000 paces) and custom base dimensions (such as currencies or hyperspace jumps).",
         read_only: false,
         properties: || {
             json!({
                 "id": { "type": "string", "description": "Unit ID (for example, league, pace, gold, jump)." },
-                "delete": { "type": "boolean", "description": "When true, remove this custom unit." },
+                "delete": { "type": "boolean", "description": "Queue deletion for writer review. The item stays in place until accepted." },
                 "singular": { "type": "string", "description": "Singular name." },
                 "plural": { "type": "string", "description": "Plural name." },
                 "symbol": { "type": "string", "description": "Optional short symbol (for example, lg, gp)." },
@@ -116,13 +116,13 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "upsert_travel_mode",
-        title: "Create, update or delete a custom travel mode",
+        title: "Create, update or propose deleting a custom travel mode",
         description: "Define or override a travel mode in codex/travel/modes.toml. Supports constant_speed (max_speed floor, typical_speed, max_hours_per_day, fixed_overhead), brachistochrone constant-acceleration physics, and non_euclidean custom dimensions.",
         read_only: false,
         properties: || {
             json!({
                 "id": { "type": "string", "description": "Mode slug." },
-                "delete": { "type": "boolean", "description": "When true, remove this custom mode." },
+                "delete": { "type": "boolean", "description": "Queue deletion for writer review. The item stays in place until accepted." },
                 "name": { "type": "string", "description": "Display name." },
                 "medium": { "type": "string", "description": "land, sea, air, space, portal, or custom." },
                 "model": { "type": "string", "description": "constant_speed (default), brachistochrone, or non_euclidean." },
@@ -142,13 +142,13 @@ pub(super) const TOOLS: &[Tool] = &[
     },
     Tool {
         name: "upsert_coordinate_frame",
-        title: "Create, update or delete a coordinate frame",
+        title: "Create, update or propose deleting a coordinate frame",
         description: "Define a 2D map (planar_2d), spherical globe (spherical with optional planet radius), or 3D space (space_3d) coordinate frame in codex/travel/frames.toml for deriving raw straight-line distances between locations.",
         read_only: false,
         properties: || {
             json!({
                 "id": { "type": "string", "description": "Frame slug." },
-                "delete": { "type": "boolean", "description": "When true, remove this frame." },
+                "delete": { "type": "boolean", "description": "Queue deletion for writer review. The item stays in place until accepted." },
                 "name": { "type": "string", "description": "Display name." },
                 "kind": { "type": "string", "description": "planar_2d, spherical, or space_3d." },
                 "unit": { "type": "string", "description": "Axis length unit for planar_2d / space_3d (e.g. km, league, ly)." },

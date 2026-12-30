@@ -66,8 +66,9 @@ impl Project {
         if self.scene(id).is_some_and(|s| s.prose() == prose) {
             return Ok(());
         }
-        self.check_unchanged_on_disk(id)?;
-        self.overwrite_scene_prose(id, prose)
+        let mut updated = self.scene(id).ok_or_else(|| no_scene(id))?.clone();
+        updated.set_prose(prose);
+        self.write_scene_checked(id, updated, true)
     }
 
     /// Like [`Self::save_scene_prose`], but writes even if the file changed
@@ -88,12 +89,20 @@ impl Project {
     /// and re-attach what is anchored to the prose
     /// ([`Self::overwrite_scene_prose`]).
     pub(super) fn write_scene(&mut self, id: &Slug, updated: SceneFile) -> Result<()> {
+        self.write_scene_checked(id, updated, false)
+    }
+
+    fn write_scene_checked(&mut self, id: &Slug, updated: SceneFile, checked: bool) -> Result<()> {
         self.ensure_draft_format(updated.prose())?;
         let path = self.scene_path(id);
         let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
         // Memory changes only once the file has: after a failed write, the
         // next save must see that the prose still isn't on disk.
-        write_atomic(&path, updated.to_text().as_bytes())?;
+        if checked {
+            crate::fsutil::write_checked(&path, Some(&scene.file_text()), &updated.to_text())?;
+        } else {
+            write_atomic(&path, updated.to_text().as_bytes())?;
+        }
         let prose = updated.prose();
         if let Some(annotations) = self.annotations.get_mut(id) {
             annotations.reanchor(scene.prose());
@@ -127,7 +136,7 @@ impl Project {
     }
 
     /// Fail if the scene's file no longer holds what Longhand last read or
-    /// wrote. A missing file is not a conflict: saving recreates it.
+    /// wrote. Disappearance requires recovery (docs/spec/persistence.md#save-019).
     pub(super) fn check_unchanged_on_disk(&self, id: &Slug) -> Result<()> {
         let scene = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
         check_file_unchanged(&self.scene_path(id), &scene.file_text())
@@ -408,7 +417,7 @@ impl Project {
         let title = meta.title.clone();
         let mut updated = scene.clone();
         updated.set_meta(meta)?;
-        write_atomic(&path, updated.to_text().as_bytes())?;
+        crate::fsutil::write_checked(&path, Some(&scene.file_text()), &updated.to_text())?;
         *scene = updated;
         self.sync_leaf_title(&id, &title)?;
         Ok(())

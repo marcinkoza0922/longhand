@@ -26,7 +26,7 @@ fn lists_sections_scenes_and_the_unplaced() {
         .map(|line| match line {
             Line::Section(ix) => {
                 let s = &manuscript.sections[*ix];
-                format!("# {} ({})", s.title, s.words)
+                format!("# {} ({})", s.title, s.draft_words)
             }
             Line::Unplaced(h) => format!("# {} ({})", h.title, h.words),
             Line::Gap(_) => panic!("unfiltered"),

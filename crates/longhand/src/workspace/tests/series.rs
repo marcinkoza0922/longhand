@@ -300,3 +300,26 @@ fn creating_from_project_waits_for_a_destination(cx: &mut TestAppContext) {
     assert_eq!(saved.structure.scenes_in(&slug("harbour")).count(), 1);
     assert_eq!(saved.structure.scenes_in(&slug("open-water")).count(), 2);
 }
+
+#[gpui::test]
+fn editing_an_excluded_book_only_changes_scene_and_selection_counts(cx: &mut TestAppContext) {
+    let (_dir, _root, ws, cx) = series(cx);
+    ws.update_in(cx, |ws, window, cx| {
+        ws.project.set_section_excluded(&slug("open-water"), true).unwrap();
+        ws.structure_changed(cx);
+        ws.open_scene(slug("departure"), true, window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("end");
+    cx.simulate_input(" At dawn.");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, cx| {
+        let counts = ws.word_counts(cx);
+        assert_eq!(counts.scene, Some(4));
+        assert_eq!(counts.selection, 4);
+        assert_eq!(counts.chapter.unwrap().1, 0);
+        assert_eq!(counts.manuscript, 0);
+        assert_eq!(counts.by_item[&crate::binder::MANUSCRIPT.id()], 3);
+    });
+}

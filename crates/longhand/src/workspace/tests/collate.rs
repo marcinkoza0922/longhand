@@ -46,12 +46,15 @@ fn exclude_toggle_updates_word_counts_preserves_hints_and_undoes(cx: &mut TestAp
     assert!(saved.structure.is_excluded(&slug("draft-cut")));
     assert_eq!(saved.structure.section(&slug("draft-cut")).unwrap().hint, Some(CollationHint::Chapter));
     assert_eq!(saved.manuscript_word_count(), 3);
+    assert_eq!(saved.section_word_count(&slug("draft-cut")), 0);
+    ws.read_with(cx, |ws, cx| assert_eq!(ws.word_counts(cx).manuscript, 3));
 
     cx.dispatch_action(UndoBinder);
     cx.run_until_parked();
     let restored = Project::open(&root).unwrap();
     assert!(!restored.structure.is_excluded(&slug("draft-cut")));
     assert_eq!(restored.manuscript_word_count(), 7);
+    ws.read_with(cx, |ws, cx| assert_eq!(ws.word_counts(cx).manuscript, 7));
 }
 
 #[gpui::test]

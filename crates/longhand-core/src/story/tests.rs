@@ -170,7 +170,7 @@ fn the_sample_dates_as_shown() {
 #[test]
 fn the_sample_threads() {
     let s = load();
-    let members = |id: &str| thread_members(&s.threads[&slug(id)], &s.events, &s.timeline);
+    let members = |id: &str| thread_members(&s.threads[&slug(id)], &s.events);
     assert_eq!(
         members("the-inheritance"),
         ["the-affair", "mara-is-born", "mara-arrives", "the-audience-held", "mara-reads-the-letter"].map(slug)

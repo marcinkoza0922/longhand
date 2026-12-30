@@ -24,7 +24,10 @@ file list.
 The workspace MUST restart a five-minute idle commit timer
 when scheduling an autosave, attempt a commit on project shutdown and offer
 **Checkpoint** with an optional message. A commit failure MUST be visible
-separately from [local save status](persistence.md).
+separately from [local save status](persistence.md). If either pane has an
+unsaved Codex entry when the timer expires, the entire idle commit MUST
+wait until the writer saves or discards the edits. The timer MUST NOT
+save the entry.
 
 ### HISTORY-004
 
@@ -66,7 +69,8 @@ first while they fit. A NUL in the first 8,000 bytes identifies binary data.
 
 Held-back files MUST remain on disk and appear largest first
 with the reason. **Commit anyway** adds the path to `allow_large`.
-**Leave out** adds an ignore rule. **Shrink** MUST be offered only for
+**Leave out** adds an ignore rule. The dialog MUST explain that ignored
+files remain eligible for [project archives](interchange.md#io-026). **Shrink** MUST be offered only for
 supported images. Later shrinking cannot remove an earlier committed version.
 
 ## Inspection and recovery
@@ -243,13 +247,6 @@ advanced to the new revision, finish the index. Refuse an unexpected branch
 or revision and preserve intervening file edits during rollback. Clear the
 journal after index recovery. A successful live update MUST refresh both
 panes and the binder.
-
-## Observations
-
-The [Large files dialog](../../crates/longhand/src/large_files.rs) says
-excluded files stay out of archives. The [archive writer](../../crates/longhand-core/src/export/archive.rs)
-walks the working folder independently of Git ignore rules. Ordinary ignored
-files outside `exports/` can travel in an archive.
 
 ## Evidence
 

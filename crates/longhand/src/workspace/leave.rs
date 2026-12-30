@@ -34,6 +34,7 @@ impl Workspace {
     /// autosaved, so an edited Codex entry returns `false` and prompts first.
     pub(super) fn save_to_leave(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.flush_typing(cx) { return false; }
+        if self.check_missing(cx) { return false; }
         if matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(Doc::Entity(_))) {
             return self.pane.is_saved();
         }
@@ -52,7 +53,7 @@ impl Workspace {
         if self.save_to_leave(cx) {
             return true;
         }
-        let inspected = matches!(item, BinderRef::Scene(id) if self.pending_meta.contains_key(id));
+        let inspected = matches!(item, BinderRef::Scene(id) if self.pane.pending_meta.contains_key(id));
         !(self.is_open_in(item) || inspected)
     }
 
@@ -98,7 +99,9 @@ impl Workspace {
         if !self.flush_typing(cx) {
             return self.report("Save the suggestion or copy its text before leaving.".into(), cx);
         }
-        let name = self.pane.open.as_ref().and_then(|open| self.title_of(&open.target)).unwrap_or_default();
+        let missing = self.check_missing(cx);
+        let name = self.pane.missing.as_ref().map(|m| m.name.clone())
+            .or_else(|| self.pane.open.as_ref().and_then(|open| self.title_of(&open.target))).unwrap_or_default();
         let codex_pending = matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(Doc::Entity(_)))
             && matches!(self.pane.save_state, SaveState::Pending);
         let entity_info = match self.pane.open.as_ref().map(|o| &o.doc) {
@@ -108,7 +111,14 @@ impl Workspace {
         let this = cx.entity().downgrade();
         let then = Rc::new(Cell::new(Some(then)));
 
-        if codex_pending {
+        if missing || codex_pending {
+            let (title, description, action) = if missing {
+                (format!("Save a copy of “{name}”?"),
+                    "A file was moved or deleted outside Longhand. Save your edits in a new Recovered folder in the project. Discard permanently loses the unsaved edits in this pane.",
+                    "Save a copy")
+            } else {
+                (format!("Save changes to “{name}”?"), "Your edits to this Codex entry haven’t been saved yet.", "Save")
+            };
             // Once a prompt or picker that led here has closed: closing one
             // closes whichever dialog is on top.
             window.defer(cx, move |window, cx| {
@@ -117,13 +127,11 @@ impl Workspace {
                     let (this_discard, then_discard) = (this.clone(), then.clone());
                     let danger = cx.theme().danger;
                     dialog
-                        .title(format!("Save changes to “{name}”?"))
+                        .title(title.clone())
                         .child(
                             v_flex()
                                 .gap_4()
-                                .child(div().text_sm().text_color(cx.theme().muted_foreground).child(
-                                    "Your edits to this Codex entry haven’t been saved yet.",
-                                ))
+                                .child(div().text_sm().text_color(cx.theme().muted_foreground).child(description))
                                 .child(
                                     h_flex()
                                         .justify_end()
@@ -154,10 +162,16 @@ impl Workspace {
                                             Button::new("leave-save")
                                                 .debug_selector(|| "leave-save".into())
                                                 .primary()
-                                                .label("Save")
+                                                .label(action)
                                                 .on_click(move |_, window, cx| {
                                                     window.close_dialog(cx);
                                                     let Some(then) = then_save.take() else { return };
+                                                    if missing {
+                                                        if this_save.update(cx, |this, cx| this.save_recovery_copy(window, cx)).unwrap_or(false) {
+                                                            then(window, cx);
+                                                        }
+                                                        return;
+                                                    }
                                                     let Some((sheet, id)) = entity_save.clone() else { return };
                                                     let this_save = this_save.clone();
                                                     window.defer(cx, move |window, cx| {
@@ -215,11 +229,16 @@ impl Workspace {
 
     /// Show the open document as the project has it, without the edits that
     /// weren't saved.
-    fn discard_edits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn discard_edits(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc) {
             let id = sheet.read(cx).id().clone();
             self.edit_baselines.remove(&id);
         }
-        self.reopen(false, window, cx);
+        if self.pane.missing.is_some() {
+            self.close_open(cx);
+            self.refresh_from_disk(window, cx);
+        } else {
+            self.reopen(false, window, cx);
+        }
     }
 }

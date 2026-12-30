@@ -213,7 +213,7 @@ impl Model {
                     }
                 }
                 for event in shown.get(row.id()).into_iter().flatten() {
-                    if event.threads.contains(&mark.id) {
+                    if project.event_threads(event).any(|id| id == &mark.id) {
                         sources.push(format!("event “{}”", non_empty(&event.title, &event.id)));
                     }
                 }

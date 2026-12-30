@@ -262,7 +262,7 @@ impl BinderRef {
     /// The record a proposal changes.
     pub fn of_proposal(target: &Target) -> Option<Self> {
         Some(match target {
-            Target::Field { .. } | Target::View(_) => return None,
+            Target::Field { .. } | Target::View(_) | Target::DeleteTravel(_) => return None,
             Target::FieldValue { target, item, .. } => {
                 if target == "scene" {
                     Self::Scene(item.clone())

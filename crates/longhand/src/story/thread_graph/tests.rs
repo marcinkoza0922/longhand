@@ -9,7 +9,7 @@ use gpui::{
     VisualTestContext, point, px, size,
 };
 use gpui_kit::AppContext as _;
-use longhand_core::story::Event;
+use longhand_core::story::{Event, Thread};
 use longhand_core::{Project, Slug};
 
 // Not `use super::*`: that would import GPUI's `test` attribute through
@@ -41,15 +41,16 @@ fn project(dir: &Path, extra: usize) -> Project {
         "id = \"inheritance\"\ntitle = \"The Inheritance\"\nkind = \"main\"\n\
          events = [\"affair\", \"born\", \"arrives\", \"audience\"]\n",
     );
-    write("threads/smuggling.toml", "id = \"smuggling\"\ntitle = \"The Smuggling Ring\"\nevents = [\"borrows\"]\n");
+    let later = (0..extra).map(|i| format!(", \"later-{i:02}\"")).collect::<String>();
+    write("threads/smuggling.toml", &format!("id = \"smuggling\"\ntitle = \"The Smuggling Ring\"\nevents = [\"borrows\", \"arrives\"{later}, \"teeth\"]\n"));
     let event = |id: &str, body: &str| {
         write(&format!("codex/events/{id}.md"), &format!("---\nid: {id}\ntype: event\nname: {id}\n{body}\n---\n"));
     };
-    event("affair", "time: { at: \"1157-06\" }\nleads_to: [born]");
-    event("born", "time: { at: \"1158-11-02\" }");
-    event("arrives", "time: { at: \"1182-01-14\" }\nthreads: [smuggling]\nleads_to: [audience]");
-    event("audience", "time: { at: \"1182-01-16\" }");
-    event("borrows", "time: { at: \"1181\" }\nleads_to: [teeth]");
+    event("affair", "threads: [inheritance]\ntime: { at: \"1157-06\" }\nleads_to: [born]");
+    event("born", "threads: [inheritance]\ntime: { at: \"1158-11-02\" }");
+    event("arrives", "time: { at: \"1182-01-14\" }\nthreads: [inheritance, smuggling]\nleads_to: [audience]");
+    event("audience", "threads: [inheritance]\ntime: { at: \"1182-01-16\" }");
+    event("borrows", "threads: [smuggling]\ntime: { at: \"1181\" }\nleads_to: [teeth]");
     event("teeth", "threads: [smuggling]");
     for i in 0..extra {
         event(&format!("later-{i:02}"), &format!("time: {{ at: \"{}\" }}\nthreads: [smuggling]", 1200 + i));
@@ -362,6 +363,9 @@ fn the_view_follows_a_project_change(cx: &mut TestAppContext) {
     supper.time = Some(toml::from_str("at = \"1182-01-14T21:00\"").unwrap());
     supper.threads = vec![slug("smuggling")];
     project.save_record(supper.clone()).unwrap();
+    let mut thread = project.record::<Thread>(&slug("smuggling")).unwrap().clone();
+    thread.events.insert(2, id.clone());
+    project.save_record(thread).unwrap();
     graph.update(cx, |g, cx| g.project_changed(&project, cx));
     assert_eq!(selected(&graph, cx), event("teeth"));
     assert_eq!(events.borrow().len(), before, "nothing new to tell the inspector");

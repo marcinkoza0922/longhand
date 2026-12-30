@@ -47,6 +47,10 @@ pub(super) struct Pane {
     pub(super) reading: Option<BinderRef>,
     pub(super) save_state: SaveState,
     pub(super) pending_save: Option<Task<()>>,
+    /// Scene metadata edited in the inspector, by scene, written with the
+    /// next save and kept in this pane until that succeeds.
+    pub(super) pending_meta: std::collections::BTreeMap<longhand_core::Slug, longhand_core::scene::SceneMeta>,
+    pub(super) missing: Option<super::save::recovery::Missing>,
     /// What is selected in the open story view; the inspector shows it.
     pub(super) story_selection: Option<BinderRef>,
     pub(super) outline_expansion: crate::manuscript::outline::Expansion,
@@ -79,6 +83,8 @@ impl Pane {
             reading: None,
             save_state: SaveState::Saved,
             pending_save: None,
+            pending_meta: Default::default(),
+            missing: None,
             story_selection: None,
             outline_expansion: Default::default(),
             inspector_anyway: false,
@@ -200,13 +206,12 @@ impl Workspace {
             return None;
         }
         // These are about the document that leads.
-        let (meta, import) = (std::mem::take(&mut self.pending_meta), self.import.take());
+        let import = self.import.take();
         self.swap_panes();
         self.aside = true;
         let result = f(self, cx);
         self.aside = false;
         self.swap_panes();
-        self.pending_meta = meta;
         self.import = import;
         Some(result)
     }
@@ -237,6 +242,9 @@ impl Workspace {
             return;
         }
         if gone {
+            if self.beside_unsaved() {
+                return;
+            }
             self.beside = None;
             return;
         }
@@ -289,7 +297,9 @@ impl Workspace {
         if self.beside.is_some() {
             self.switch_pane(window, cx);
         } else {
-            self.save_now(cx);
+            if !matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(super::Doc::Entity(_))) {
+                self.save_now(cx);
+            }
             let left = std::mem::replace(&mut self.pane, Pane::new(window, cx));
             self.beside = Some(Box::new(left));
             self.lead_right = true;

@@ -210,3 +210,44 @@ fn binder_context_menus_scope_new_items_and_omit_change_id(cx: &mut TestAppConte
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
 }
+
+#[gpui::test]
+fn combined_draft_recovers_all_edited_children_together(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let chapter = project.chapters().next().unwrap().id.clone();
+    let first = project.structure.scenes().next().unwrap().clone();
+    project.save_scene_prose(&first, "First draft.").unwrap();
+    let second = project.create_scene_with(&chapter, 1, "Second", "Second draft.", |_| {}).unwrap();
+    let root = project.root();
+    let (ws, cx) = open_with_root(cx, root, UiStateStore::none());
+    cx.update(|window, _| window.activate_window());
+    cx.simulate_resize(size(px(1400.), px(960.)));
+    cx.run_until_parked();
+    click(cx, "binder-row-section:chapter-1");
+    click(cx, "reading-editor-untitled-scene");
+    cx.simulate_keystrokes("end");
+    cx.simulate_input(" One.");
+    cx.run_until_parked();
+    // Switching children normally saves the first one. Remove it before
+    // switching so both children really do have unsaved edits at recovery.
+    std::fs::remove_file(project.scene_path(&first)).unwrap();
+    ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, _| assert!(ws.pane.missing.is_some()));
+    click(cx, "reading-editor-second");
+    cx.simulate_keystrokes("end");
+    cx.simulate_input(" Two.");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-s");
+    super::toolbar::click("leave-save", cx);
+    let copy = std::fs::read_dir(root).unwrap().map(|e| e.unwrap().path())
+        .find(|p| p.file_name().unwrap().to_str().unwrap().starts_with("Recovered-")).unwrap();
+    for (id, text) in [(&first, "First draft. One."), (&second, "Second draft. Two.")] {
+        let file = std::fs::read_to_string(copy.join(format!("{id}.html"))).unwrap();
+        assert!(file.contains(text), "{file}");
+    }
+    assert!(!project.scene_path(&first).exists());
+    assert_eq!(Project::open(root).unwrap().scene(&second).unwrap().prose(), "Second draft.");
+}

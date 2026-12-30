@@ -226,6 +226,8 @@ fn rel_string(path: &Path) -> String {
     path.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
+mod travel;
+pub use travel::TravelDeletion;
 mod annotations;
 mod planning;
 pub use planning::{Assessment, Evidence, Reading, ReviewData};

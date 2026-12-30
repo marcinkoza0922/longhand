@@ -34,7 +34,7 @@ The [active draft](project.md#project-013), [editor counts](progress.md#progress
 [reading steps](story.md#story-005), [query scope](datasets.md#data-004)
 and [export sample](interchange.md#io-016) answer different questions.
 Test them with an excluded subtree, an unplaced scene and a second book.
-The [observed count discrepancy](progress.md#observations) remains open.
+Chapter and book counts must apply the same exclusion mask as the project.
 
 ## Knowing where a passage moved is insufficient to change it
 
@@ -65,8 +65,8 @@ Review also spans several independent decisions.
 | The book changes while the destination chooser is open | Recheck the proof and save state under [IO-021](interchange.md#io-021). |
 | Local work or the remote tip changes during merge review | Revalidate before touching live files under [HISTORY-025](history.md#history-025). |
 
-The file can also disappear. The [external deletion observation](persistence.md#observations)
-describes a separate case still needing a decision.
+If a file disappears, [retain unsaved edits](persistence.md#save-019)
+regardless of which detects it first, save or refresh.
 
 ## What a successful operation protects
 

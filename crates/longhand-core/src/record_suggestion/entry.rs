@@ -12,7 +12,7 @@ impl RecordSuggestion {
             Target::Entity(id) => Some(id),
             Target::Event(id) if self.proposed.trim_start().starts_with("---") => Some(id),
             Target::Event(_)
-            | Target::EntityType(_)
+            | Target::DeleteTravel(_) | Target::EntityType(_)
             | Target::Fact(_)
             | Target::Thread(_)
             | Target::Field { .. }
@@ -188,7 +188,12 @@ impl Project {
         values.source_hashes.clone_from(&current.meta().source_hashes);
         checked.set_meta(values)?;
         self.validate_entry_edit(&checked)?;
-        if proposal.author.starts_with("agent:") && current.meta().provenance == Provenance::Agent {
+        // An explicit request for review can start on an unreviewed entry.
+        // Automatic proposals still require a protected target (docs/spec/review.md#review-020).
+        if proposal.author.starts_with("agent:")
+            && current.meta().provenance == Provenance::Agent
+            && proposal.extra.get("explicit_review").and_then(toml::Value::as_bool) != Some(true)
+        {
             return Err(Error::Invalid("The agent now owns this entry. Review it again.".into()));
         }
         Ok(draft)

@@ -3,5 +3,5 @@ title = "The Smuggling Ring"
 kind = "subplot"
 color = "thread-2"
 summary = "Tobin's debt to the Tide Guild."
-events = ["tobin-borrows"]
+events = ["tobin-borrows", "mara-arrives", "supper-at-the-lantern", "the-run-to-the-teeth"]
 provenance = "agent"

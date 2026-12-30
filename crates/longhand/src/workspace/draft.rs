@@ -47,7 +47,7 @@ impl Workspace {
                 editor.update(cx, |e, cx| e.set_styles(&styles, cx));
             }
             if let super::Doc::Manuscript(doc) = &open.doc {
-                doc.project_changed(&self.project, &self.pending_meta, &self.planning, &open.target, cx);
+                doc.project_changed(&self.project, &self.pane.pending_meta, &self.planning, &open.target, cx);
             }
         }
     }

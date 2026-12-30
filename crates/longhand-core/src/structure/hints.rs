@@ -320,4 +320,13 @@ impl Structure {
             .flat_map(|(section, _)| section.scenes.iter())
             .collect()
     }
+
+    /// A section's share of the active draft, including inherited exclusions.
+    pub fn included_scenes_in(&self, id: &Slug) -> impl Iterator<Item = &Slug> {
+        let mask = self.excluded_mask();
+        self.subtree(id).unwrap_or_default()
+            .filter(move |&ix| mask.get(ix) == Some(&false))
+            .filter_map(|ix| self.sections.get(ix))
+            .flat_map(|section| &section.scenes)
+    }
 }

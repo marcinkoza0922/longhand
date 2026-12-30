@@ -44,6 +44,9 @@ Setup MUST preview project-local changes, keep customized
 skills and settings, and recheck the project identity, preferences and
 plan before applying. It MUST reject linked setup paths, malformed
 configuration, ambiguous OpenCode files and changes to planned inputs.
+Setup MUST regenerate the managed guidance from saved manuscript
+settings, stage and per-book links, just as on project open. It MUST preview
+affected files and preserve the writer’s text outside generated blocks.
 Setup MUST NOT alter profiles, install clients or enable trust.
 
 | Client | Additional server setup | Skills |
@@ -146,7 +149,7 @@ edits, reminders, cuts and versions. The following rules govern upserts.
 | Existing `human` or `confirmed` record | Queue substantive changes as suggestions |
 | New subtype under an existing type | Create directly |
 | Existing Codex schema | Queue changes for review |
-| Routes, custom units, travel modes and frames | Direct maintenance including deletion |
+| Routes, custom units, travel modes and frames | Create and update directly. Queue [deletion](review.md#review-021) for review. |
 
 ### AGENT-015
 
@@ -181,7 +184,7 @@ its ID. Reverting that change to the saved content MUST withdraw it.
 `suggest_entry_change` MUST require a reason and an actual change to
 an existing entry's name, fields or prose. It MUST reject source or
 timed updates and create an independent suggestion on success, even
-on an unreviewed record.
+on an unreviewed record. The writer MUST be able to [accept it](review.md#review-020).
 
 ### AGENT-019
 
@@ -245,14 +248,8 @@ tasks and log failures.
 
 ## Observations
 
-[Setup](../../crates/longhand-core/src/generated/setup.rs) applies the
-base guidance template. Generated manuscript details may disappear until
-the next [refresh](../../crates/longhand-core/src/generated.rs).
 [Path commits](../../crates/longhand-core/src/vcs.rs) take current file
 contents, so concurrent edits to the same path may share attribution.
-[Travel tools](../../crates/longhand-mcp/src/world.rs) accept deletions
-despite the shared [discovery hint](../../crates/longhand-mcp/src/tools.rs)
-that operations are nondestructive.
 The [view tool descriptions](../../crates/longhand-mcp/src/tools/views.rs)
 still advertise pending inputs. [Selection](../../crates/longhand-core/src/agent/planning.rs)
 admits only field and value proposals, both rejected during

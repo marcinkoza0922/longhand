@@ -61,21 +61,23 @@ For sequences that involve changing panes, moving files or accepting edits,
 use the [usability walkthroughs](../usability.md) or the linked workspace
 tests. A screenshot alone cannot establish a save or an undo.
 
-## Open decisions
+## Agreed regression checks
 
-These observations from the baseline need a decision or additional evidence
-before they can define new guarantees. The linked chapters identify the
-relevant implementation paths.
+The checks below cover the decisions from the original baseline. For
+recovery, try both orderings of refresh and autosave. For idle commits,
+edit a scene first to start the timer, then edit a Codex entry.
 
-| Situation | Decision to resolve |
+| Situation | Expected result |
 |---|---|
-| [An open file disappears with unsaved edits](persistence.md#observations) | Should Longhand retain a recoverable buffer, offer Save as a copy or ask before closing? The current outcome can depend on whether refresh or save runs first. |
-| [A pending Codex entry meets an idle commit](persistence.md#observations) | Should an earlier timer be able to save an entry outside explicit Save? |
-| [A folder is excluded, then chosen as the collation root](interchange.md#observations) | Should explicitly choosing that folder include its descendants by default? |
-| [Ignored files in archives](history.md#observations) | Should archive selection honor Git ignores, or should Large files explain their inclusion? |
-| [An agent suggests a change to an unreviewed entry](review.md#observations) | Should acceptance support this combination or should submission refuse it? |
-| [Travel tools and launch setup](agents.md#observations) | Should world-data deletions require review, and how should setup retain current manuscript guidance? |
-| [Count discrepancies](progress.md#observations) and [one-sided thread links](story.md#observations) | Which projections should agree across scope and membership changes? |
+| [Move an edited file outside Longhand](persistence.md#save-019) | Saving pauses. Cancel keeps the editor open. Save a copy writes to a fresh Recovered folder in the project. Discard drops the edits. No choice recreates the old path. [Window tests](../../crates/longhand/src/workspace/tests/external.rs) also exercise a failed copy. |
+| [Leave a Codex edit pending at the idle deadline](history.md#history-003) | The entire idle commit waits for Save or Discard in [either pane](../../crates/longhand/src/workspace/tests/codex.rs). |
+| [Collate an excluded folder](interchange.md#io-009) | Its contents [start unchecked](../../crates/longhand-core/src/collation/tests.rs). Check Include to use an item for this collation. |
+| [Choose Leave out for local research](history.md#history-008) | The file stays out of Git. An archive includes the ordinary file [with or without History](../../crates/longhand-core/src/export/archive/tests/packing.rs). |
+| [Accept an explicit suggestion on an unreviewed entry](review.md#review-020) | Applying the edit makes the entry human. The next substantive agent change [requires review](../../crates/longhand-core/src/agent/tests/entities.rs). |
+| [Ask an agent to delete a route, unit, mode or frame](review.md#review-021) | A [suggestion appears](../../crates/longhand/src/workspace/tests/review/travel.rs). Change the saved definition before accepting and verify the [suggestion stays pending](../../crates/longhand-mcp/src/tests/world.rs). |
+| [Run agent setup after changing manuscript settings](agents.md#agent-005) | [Preview](../../crates/longhand-core/src/generated/setup/tests.rs) lists affected files. Setup preserves writer text and regenerates current instructions, stage and book links. |
+| [Exclude 400 words in a 1,400-word chapter](progress.md#progress-002) | The chapter contributes 1,000 words to book, project and [Progress totals](../../crates/longhand/src/progress/tests.rs). The excluded scene still shows 400 words. |
+| [Link a thread and an event from just one record](story.md#story-007) | Neither direction alone supplies [event-derived membership](../../crates/longhand-core/src/story/timeline/tests.rs). Complete the other link and check planning, filters and Story views. |
 
 Other differences from older guidance are recorded with [search](editor.md#observations),
 [Codex actions](codex.md#observations), [query examples](datasets.md#observations),

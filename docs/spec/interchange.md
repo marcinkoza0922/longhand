@@ -40,7 +40,7 @@ Applying a plan MUST check destinations before writing, allocate distinct IDs an
 
 ### IO-009
 
-Collate MUST save both panes first, retain binder order and offer the whole binder or one top-level folder. Within scope, exclusions MUST propagate to descendants unless overridden. Unplaced scenes MUST stay out. A designation override takes precedence over a hint, then the selected rule applies to remaining items.
+Collate MUST save both panes first, retain binder order and offer the whole binder or one top-level folder. Exclusions MUST propagate to descendants even when the excluded folder is the chosen root. Checking **Include** MUST override exclusion for that collation without changing the binder. Unplaced scenes MUST stay out. A designation override takes precedence over a hint, then the selected rule applies to remaining items.
 
 ### IO-010
 
@@ -156,9 +156,5 @@ Extraction MUST require a new or empty destination, one project root and a manif
 | IO-026–028 | [Archives](../../crates/longhand-core/src/export/archive.rs), [linked sources](../../crates/longhand-core/src/export/archive/linked.rs), [`a_full_disk_at_sync_leaves_the_previous_archive_intact`](../../crates/longhand-core/src/export/archive/tests/packing.rs), [`git_hooks_are_never_unpacked`](../../crates/longhand-core/src/export/archive/tests/unpacking.rs) |
 
 ## Observations
-
-When a writer scopes Collate to an excluded folder, the [planner](../../crates/longhand-core/src/collation/plan.rs)
-skips the root and can include its children. Whether that choice should
-override the folder's exclusion needs a decision.
 
 The [manual](../../crates/longhand/manual/export.md#images-spreads-and-print-guides) describes copying Markdown media and a separate embedding switch. The [desktop writer](../../crates/longhand/src/export/proof.rs) writes Markdown bytes without invoking the [separately tested copy helper](../../crates/longhand-core/src/export/images_tests.rs). The [dialog](../../crates/longhand/src/export/dialog.rs) derives manuscript image inclusion from Draft formatting. A Markdown file moved on its own may therefore have unresolved image references.

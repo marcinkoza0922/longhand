@@ -262,7 +262,7 @@ causes), **Depicted in** (scenes that show it on the page), **Threads**,
 manuscript prose by default, though any explicit **Aliases** do.
 
 **Threads** and **Facts** open in their own form, saved after a pause like
-a Codex entry. At the top: its title, its kind and ID, and who wrote it; if it
+a scene. At the top: its title, its kind and ID, and who wrote it; if it
 is stale, the scenes that changed and **Mark up to date** (see
 [Staleness](#staleness)).
 
@@ -270,9 +270,11 @@ is stale, the scenes that changed and **Mark up to date** (see
 subplot); **Color** (Automatic, or one of eight colors); Summary; **Events**,
 numbered in the
 thread's order, each with its date, and with buttons to move it up or down
-or remove it; **Add event…**. Under **Also in it** are events that name the
-thread in their own **Threads** but aren't in its order yet; **+** puts one
-at the end.
+or remove it. Choose **Add event…** and add the thread to **Threads** on
+the event. An event appears in the thread once both links are in place.
+Under **Unlinked events**, choose **+** to finish linking an event that
+already names this thread. Removing either link ends membership. A scene
+can still belong through its own tags or a folder.
 
 **Fact**: the statement (auto-generated from live entry names for structured or
 field-backed facts, or custom phrasing); optional **Codex field** link when

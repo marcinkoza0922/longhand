@@ -179,7 +179,7 @@ fn upserts_threads() {
     let text = file(&h, &format!("threads/{id}.toml"));
     assert!(text.contains("kind = \"arc\"") && text.contains("color = \"thread-3\""), "the first free color: {text}");
     let threads = h.ok("get_threads", json!({ "id": id }));
-    assert!(threads.contains("1. **14 Thaw 1182 AC, 18:00**: event `mara-arrives`"), "{threads}");
+    assert!(threads.contains("No events yet."), "one-sided links are incomplete: {threads}");
 
     let updated = h.ok(
         "upsert_thread",

@@ -23,9 +23,24 @@ fn thread(id: &str, body: &str) -> (Slug, Thread) {
     (slug(id), toml::from_str(&text).unwrap())
 }
 
+/// Layout fixtures can specify each edge once. Complete the reciprocal
+/// references in fixture order before passing the records to the graph.
+fn linked(threads: Vec<(Slug, Thread)>, mut events: Vec<(Slug, Event)>) -> (BTreeMap<Slug, Thread>, BTreeMap<Slug, Event>) {
+    let mut threads: BTreeMap<_, _> = threads.into_iter().collect();
+    for (id, event) in &mut events {
+        for (thread_id, thread) in &mut threads {
+            if thread.events.contains(id) && !event.threads.contains(thread_id) {
+                event.threads.push(thread_id.clone());
+            } else if event.threads.contains(thread_id) && !thread.events.contains(id) {
+                thread.events.push(id.clone());
+            }
+        }
+    }
+    (threads, events.into_iter().collect())
+}
+
 fn graph(threads: Vec<(Slug, Thread)>, events: Vec<(Slug, Event)>) -> Graph {
-    let threads: BTreeMap<Slug, Thread> = threads.into_iter().collect();
-    let events: BTreeMap<Slug, Event> = events.into_iter().collect();
+    let (threads, events) = linked(threads, events);
     let timeline = Timeline::build(&Calendars::default(), &events, &[], &[]);
     build(&threads, &events, &timeline)
 }

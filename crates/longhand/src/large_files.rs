@@ -83,7 +83,7 @@ impl Render for LargeFilesDialog {
                 )
                 .children(shrink)
                 .child(button("large-commit", "Commit anyway", "Version it as it is (allow_large)", LargeFileAction::CommitAnyway, cx))
-                .child(button("large-leave", "Leave out", "Keep it in the folder, unversioned (.gitignore)", LargeFileAction::LeaveOut, cx))
+                .child(button("large-leave", "Leave out", "Keep in project archives and leave out of History", LargeFileAction::LeaveOut, cx))
                 .into_any_element()
         });
         v_flex()
@@ -91,8 +91,8 @@ impl Render for LargeFilesDialog {
             .track_focus(&self.focus)
             .gap_2()
             .child(div().text_sm().text_color(muted).child(
-                "These files are held back from commits: once committed, a file stays in the history for good, \
-                 however it changes later. Left out, a file stays in the folder but isn't versioned or archived.",
+                "Commit anyway keeps this version in History even if you shrink the file later. \
+                 Leave out keeps the file in the project folder and project archives. Commits, snapshots and pushes skip it.",
             ))
             .child(v_flex().children(rows.collect::<Vec<_>>()))
     }

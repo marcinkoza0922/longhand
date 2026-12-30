@@ -23,20 +23,13 @@ impl Data {
             timeline.unresolved.iter().map(|(item, why)| (item, why)).collect();
 
         // Thread membership: events through `thread_members`, scenes through
-        // their own `threads` and those of the events they depict.
+        // direct, inherited and event-derived membership.
         let mut event_threads: HashMap<&Slug, Vec<Slug>> = HashMap::new();
         for thread in threads.values() {
-            for member in thread_members(thread, events, &timeline) {
+            for member in thread_members(thread, events) {
                 if let Some((id, _)) = events.get_key_value(&member) {
                     event_threads.entry(id).or_default().push(thread.id.clone());
                 }
-            }
-        }
-        let mut depicted_threads: HashMap<&Slug, Vec<Slug>> = HashMap::new();
-        for (id, event) in events {
-            for scene in &event.depicted_in {
-                let list = depicted_threads.entry(scene).or_default();
-                list.extend(event_threads.get(id).into_iter().flatten().cloned());
             }
         }
         let thread_order: HashMap<&Slug, usize> = threads.keys().enumerate().map(|(i, id)| (id, i)).collect();
@@ -70,8 +63,9 @@ impl Data {
                 TimeRef::Scene(id) => {
                     let Some(scene) = project.scene(id) else { continue };
                     let meta = scene.meta();
-                    let mut threads = meta.threads.clone();
-                    threads.extend(depicted_threads.get(id).into_iter().flatten().cloned());
+                    let (mut threads, inherited, derived) = project.scene_effective_threads(id);
+                    threads.extend(inherited);
+                    threads.extend(derived);
                     threads.retain(|t| thread_order.contains_key(t));
                     (meta.title.clone(), meta.time.as_ref(), meta.pov.clone(), Vec::new(), threads, false)
                 }

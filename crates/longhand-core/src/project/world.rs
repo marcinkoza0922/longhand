@@ -332,7 +332,7 @@ impl Project {
 
     // ---- External refresh ----------------------------------------------
 
-    pub(super) fn refresh_world(&mut self, changes: &mut ExternalChanges) {
+    pub(crate) fn refresh_world(&mut self, changes: &mut ExternalChanges) {
         let before_units = self.world.units.custom().to_vec();
         let before_frames = self.world.frames.clone();
         let before_modes = self.world.modes.custom().to_vec();

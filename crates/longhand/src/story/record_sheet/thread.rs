@@ -133,13 +133,13 @@ pub(super) fn render(sheet: &mut RecordSheet, cx: &mut Context<RecordSheet>) -> 
                                 .ghost()
                                 .xsmall()
                                 .icon(IconName::Plus)
-                                .tooltip("Put it in the thread's order")
+                                .tooltip("Add this event to the thread")
                                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                     this.add_id(ListField::Events, pin.clone(), cx)
                                 })),
                         )
                 });
-            form_row("Also in it", cx).child(
+            form_row("Unlinked events", cx).child(
                 v_flex()
                     .flex_1()
                     .min_w_0()
@@ -148,7 +148,7 @@ pub(super) fn render(sheet: &mut RecordSheet, cx: &mut Context<RecordSheet>) -> 
                             .pt(px(5.))
                             .text_xs()
                             .text_color(muted)
-                            .child("These events name the thread; they follow the ordered ones, in story order."),
+                            .child("These events name this thread. Add them here to complete the link."),
                     )
                     .children(rows),
             )
@@ -175,7 +175,10 @@ fn render_events(sheet: &mut RecordSheet, cx: &mut Context<RecordSheet>) -> Div 
     let rows = ids.into_iter().zip(handles).enumerate().map(|(n, (id, handle))| {
         let named = sheet.lookup.get(Target::Event, id.as_str()).cloned();
         let found = named.is_some();
-        let (name, detail) = named.map_or((format!("{id} (missing)"), String::new()), |n| (n.name, n.detail));
+        let (name, detail) = named.map_or((format!("{id} (missing)"), String::new()), |n| {
+            let detail = if sheet.lookup.naming.contains(&id) { n.detail } else { "Add this thread on the event to link it".into() };
+            (n.name, detail)
+        });
         let (open, up, down, remove) = (id.clone(), id.clone(), id.clone(), id);
         h_flex()
             .gap_1()

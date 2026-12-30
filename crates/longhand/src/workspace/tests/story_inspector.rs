@@ -67,7 +67,7 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     );
     write(
         "codex/events/born.md",
-        "---\nid: born\ntype: event\nname: Mara is born\ntime:\n  at: \"1158\"\n---\n".into(),
+        "---\nid: born\ntype: event\nname: Mara is born\nthreads: [inheritance]\ntime:\n  at: \"1158\"\n---\n".into(),
     );
     write(
         "codex/events/leaves.md",
@@ -203,7 +203,7 @@ fn records_and_entities_show_what_refers_to_them(cx: &mut TestAppContext) {
         thread.details.iter().find(|(l, _)| *l == "Events").unwrap().1.iter().map(|l| l.label.clone()).collect();
     assert_eq!(events, ["Mara is born", "Mara arrives"]);
     let refs: Vec<_> = thread.referenced_by.iter().map(|(target, ..)| target.clone()).collect();
-    assert_eq!(refs, vec![BinderRef::Entity(slug("arrives"))]);
+    assert_eq!(refs, vec![BinderRef::Entity(slug("arrives")), BinderRef::Entity(slug("born"))]);
 
     open(&workspace, BinderRef::Fact(slug("owes")), cx);
     let Subject::Record(fact) = subject(&workspace, cx) else { panic!("a fact is open") };

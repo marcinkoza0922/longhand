@@ -252,7 +252,7 @@ impl Note {
 
     /// This with these fields and the prose under them, as edited; or,
     /// without fields, with `prose` as the whole file.
-    pub(crate) fn edited(&self, meta: Option<&NoteMeta>, prose: &str) -> Result<Self> {
+    pub fn edited(&self, meta: Option<&NoteMeta>, prose: &str) -> Result<Self> {
         let body = match (&self.body, meta) {
             (Body::Web(header, data, _), None) => Body::Web(header.clone(), data.clone(), prose.to_owned()),
             (Body::Web(..), Some(_)) => return Err(Error::Invalid("Web pages cannot use templates.".into())),

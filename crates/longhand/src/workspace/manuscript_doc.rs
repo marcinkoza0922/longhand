@@ -256,13 +256,13 @@ impl Workspace {
         let scope = if let BinderRef::Section(id) = &target { Some(id) } else { None };
         let (doc, subscription) = match view {
             ManuscriptView::Corkboard => {
-                let v = cx.new(|cx| Corkboard::new(&self.project, &self.pending_meta, scope, &state, cx));
+                let v = cx.new(|cx| Corkboard::new(&self.project, &self.pane.pending_meta, scope, &state, cx));
                 let s = events(&v, window, cx);
                 (ManuscriptDoc::Corkboard(v), s)
             }
             ManuscriptView::Outline => {
                 let v = cx.new(|cx| {
-                    let mut v = OutlineView::new(&self.project, &self.pending_meta, scope, self.pane.outline_expansion.clone(), cx);
+                    let mut v = OutlineView::new(&self.project, &self.pane.pending_meta, scope, self.pane.outline_expansion.clone(), cx);
                     v.restore_view_state(&state, cx);
                     v
                 });
@@ -272,7 +272,7 @@ impl Workspace {
             ManuscriptView::Threads => {
                 let filters = self.planning.filters.clone();
                 let v = cx.new(|cx| {
-                    ThreadGraph::new_scoped(&self.project, scope.cloned(), filters, &self.pending_meta, &state, cx)
+                    ThreadGraph::new_scoped(&self.project, scope.cloned(), filters, &self.pane.pending_meta, &state, cx)
                 });
                 let s = events(&v, window, cx);
                 (ManuscriptDoc::Threads(v), s)
@@ -305,7 +305,7 @@ impl Workspace {
             if let Doc::Manuscript(doc) = &open.doc
                 && (doc.has_scenes() || matches!(doc, ManuscriptDoc::Threads(_)))
             {
-                doc.project_changed(&self.project, &self.pending_meta, &self.planning, &open.target, cx);
+                doc.project_changed(&self.project, &self.pane.pending_meta, &self.planning, &open.target, cx);
             }
         }
     }
@@ -345,11 +345,11 @@ impl Workspace {
     /// A scene's details were edited in a view or in the inspector: they are
     /// written after a pause, like prose, and shown at once.
     pub(super) fn scene_meta_edited(&mut self, meta: &SceneMeta, window: &mut Window, cx: &mut Context<Self>) {
-        let before = self.pending_meta.get(&meta.id).or_else(|| self.project.scene(&meta.id).map(|s| s.meta()));
+        let before = self.pane.pending_meta.get(&meta.id).or_else(|| self.project.scene(&meta.id).map(|s| s.meta()));
         let Some(before) = before else { return };
         // A new time is resolved at once, beside the field.
         let continuity_changed = before.time != meta.time || before.pov != meta.pov;
-        self.pending_meta.insert(meta.id.clone(), meta.clone());
+        self.pane.pending_meta.insert(meta.id.clone(), meta.clone());
         if continuity_changed {
             self.inspector_dirty = true;
         }

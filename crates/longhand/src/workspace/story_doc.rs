@@ -136,7 +136,7 @@ impl Workspace {
                 if let (BinderRef::Section(id), ManuscriptDoc::Reading(v)) = (&open.target, doc) {
                     v.update(cx, |v, _| v.set_section(id.clone()));
                 }
-                doc.project_changed(&self.project, &self.pending_meta, &self.planning, &open.target, cx);
+                doc.project_changed(&self.project, &self.pane.pending_meta, &self.planning, &open.target, cx);
             }
             Doc::Scene(_)
             | Doc::Entity(_)

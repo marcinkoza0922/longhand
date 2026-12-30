@@ -133,7 +133,7 @@ impl Workspace {
             }
         }
         let mut event_threads: Vec<Slug> = Vec::new();
-        for t in depicting.iter().flat_map(|e| &e.threads) {
+        for t in depicting.iter().flat_map(|e| self.project.event_threads(e)) {
             if !meta.threads.contains(t) && !inherited_threads.contains(t) && !event_threads.contains(t) {
                 event_threads.push(t.clone());
             }
@@ -198,7 +198,7 @@ impl Workspace {
                     ("When", vec![when]),
                     ("Participants", e.participants.iter().map(|p| self.entity_link(p)).collect()),
                     ("Location", e.location.iter().map(|p| self.entity_link(p)).collect()),
-                    ("Threads", e.threads.iter().map(|t| self.record_link(RecordKind::Thread, t)).collect()),
+                    ("Threads", self.project.event_threads(e).map(|t| self.record_link(RecordKind::Thread, t)).collect()),
                     ("Shown in", e.depicted_in.iter().map(|s| self.scene_link(s)).collect()),
                     ("Leads to", e.leads_to.iter().map(|l| self.record_link(RecordKind::Event, l)).collect()),
                 ];
@@ -230,7 +230,7 @@ impl Workspace {
             }
             BinderRef::Thread(id) => {
                 let t = self.project.record::<Thread>(id)?;
-                let members = thread_members(t, self.project.records::<Event>(), timeline);
+                let members = thread_members(t, self.project.records::<Event>());
                 let details = vec![
                     ("Kind", vec![Link::text(t.kind.label())]),
                     ("Events", members.iter().map(|e| self.record_link(RecordKind::Event, e)).collect()),

@@ -107,9 +107,13 @@ impl Workspace {
         let sections = &self.project.structure.sections;
         let mut manuscript = 0;
         let mut totals = vec![0; sections.len()];
+        let excluded = self.project.structure.excluded_mask();
         // Children precede parents in this walk. Keep the totals by section
         // index so a redraw never needs a string key for every scene.
         for (ix, (section, parent)) in sections.iter().zip(self.project.structure.parents()).enumerate().rev() {
+            if excluded.get(ix) == Some(&true) {
+                continue;
+            }
             let sum = totals.get_mut(ix).expect("one total per section");
             *sum += section.scenes.iter().map(scene).sum::<usize>();
             let total = *sum;
@@ -181,6 +185,7 @@ impl Workspace {
         let save_status = match &self.pane.save_state {
             SaveState::Saved => None,
             SaveState::Pending => Some((SharedString::from("Unsaved changes"), theme.muted_foreground)),
+            SaveState::Conflict if self.pane.missing.is_some() => Some((SharedString::from("File missing"), theme.warning)),
             SaveState::Conflict => Some((SharedString::from("Changed on disk"), theme.warning)),
             SaveState::Failed(e) => Some((SharedString::from(format!("Error: {e}")), theme.danger)),
         };
@@ -298,7 +303,11 @@ impl Workspace {
             .children(self.render_push_status(cx))
             .children(self.render_zoom(cx))
             .children(self.agent_button(window, cx))
-            .when(matches!(self.pane.save_state, SaveState::Conflict), |this| {
+            .when(self.pane.missing.is_some(), |this| {
+                this.child(Button::new("recover-edits").ghost().xsmall().label("Recover edits…")
+                    .on_click(cx.listener(|this, _, window, cx| this.ask_to_leave(|_, _| {}, window, cx))))
+            })
+            .when(self.pane.missing.is_none() && matches!(self.pane.save_state, SaveState::Conflict), |this| {
                 this.child(
                     Button::new("conflict-reload")
                         .ghost()

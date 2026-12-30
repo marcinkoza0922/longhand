@@ -67,9 +67,10 @@ Changing lanes or order MUST retain selection where available.
 
 ### STORY-007
 
-Event membership in a thread MUST use the union of existing
-events explicitly listed on the thread and events naming it. Keep listed
-order first, append remaining members in story order and eliminate duplicates.
+An event MUST count toward a thread only when the thread lists the
+event and the event names the thread. Keep the thread’s listed order and
+eliminate duplicates. Planning, filters and Story views MUST agree. A
+one-sided reference MUST remain editable without supplying membership.
 The project's effective document membership MUST distinguish direct,
 inherited and event-derived threads, preferring earlier sources in that
 order for duplicate IDs.
@@ -192,10 +193,3 @@ and `hi = max(0, B.end − A.start)`. Use the fastest available travel floor
 Evidence for STORY-015 through STORY-017 includes the [solver](../../crates/longhand-core/src/world/solver.rs),
 [audit](../../crates/longhand-core/src/world/audit.rs)
 and [raw_vs_route_distances_time_spans_and_hierarchy_inheritance](../../crates/longhand-core/src/world/tests.rs).
-
-## Observations
-
-The [planning model](../../crates/longhand/src/manuscript/model/signals.rs)
-takes event-derived threads from the event's own list. The project lookup
-in STORY-007 also follows a thread listing an event. A one-sided link can
-therefore give different answers in these two contexts.
