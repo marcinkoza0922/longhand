@@ -120,6 +120,8 @@ Motions and text objects follow prose conventions rather than a programmer's:
 ## The command palette
 <!-- keywords: run command, all commands, actions -->
 
+On Linux and Windows, click **Commands** at the right end of the menu bar to open the palette.
+
 **Command palette** ({picker::Commands}) lists every command in Longhand by name. Type a few letters of the name to narrow the list; the letters you typed are highlighted in the names that match. `Up` and `Down` move, `Enter` runs the command and `Escape` closes the palette.
 
 - Each command shows its key, as it applies where you were when you opened the palette.

@@ -16,6 +16,9 @@ for Manuscript, Notes and Research.
 - One definition, as GPUI menus (`cx.set_menus`). On Linux and Windows GPUI
   Kit's `AppMenuBar` draws it in the window, under the title; on macOS the
   same menus become the native ones.
+- A quiet **Commands** button with a command icon sits at the right end of
+  the in-window menu bar. It opens the palette for the current focus and
+  shows the active shortcut in its tooltip. The menus scroll if space runs short.
 - **Items are commands.** An item runs a command (a GPUI action), the same
   one the palette lists and a keymap binds. Nothing is reachable only from a
   menu.

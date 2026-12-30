@@ -47,6 +47,26 @@ fn check_menus(app: &Entity<LonghandApp>, active: bool, insertion: bool, cx: &mu
 }
 
 #[gpui::test]
+fn commands_button_keeps_the_editors_palette_context(cx: &mut TestAppContext) {
+    if !super::super::IN_WINDOW {
+        return;
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let (_app, cx) = open(Preset::Standard, Some(&novel(dir.path())), cx);
+    cx.simulate_resize(size(px(800.), px(640.)));
+    cx.simulate_input("Blue water.");
+    cx.run_until_parked();
+    click("menu-commands", cx);
+    let clicked = crate::picker::testing::rows(cx);
+    assert!(!clicked.is_empty());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("ctrl-shift-p");
+    cx.run_until_parked();
+    assert_eq!(clicked, crate::picker::testing::rows(cx));
+}
+
+#[gpui::test]
 fn word_at_caret_enables_comments_and_selection_enables_cutting(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let (app, cx) = open(Preset::Standard, Some(&novel(dir.path())), cx);
