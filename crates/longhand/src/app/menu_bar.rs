@@ -124,7 +124,7 @@ impl LonghandApp {
                         .ghost()
                         .small()
                         .flex_none()
-                        .icon(assets::IconName::Command)
+                        .icon(assets::IconName::ChevronRight)
                         .label("Commands")
                         .tooltip(crate::keys::tooltip("Open command palette", &Commands, cx))
                         .on_click(|_, window, cx| window.dispatch_action(Box::new(Commands), cx)),

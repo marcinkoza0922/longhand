@@ -16,9 +16,12 @@ use crate::picker::{self, Picker, PickerItem, Section};
 /// How many recently used commands the palette starts with.
 const RECENT: usize = 5;
 
+/// Open a dedicated picker or the project's search panel from any view.
+const FIND_AND_GO_TO: &[&str] = &["picker::Scenes", "picker::Entities", "workspace::FindInProject", "picker::Manual"];
+
 impl Workspace {
     /// The palette. With nothing typed: the commands used last, a few that
-    /// fit where the keyboard was, then all of them. Commands that can't
+    /// for navigation, a few that fit where the keyboard was, then all of them. Commands that can't
     /// run there are dimmed and come last.
     pub(super) fn on_commands(&mut self, _: &picker::Commands, window: &mut Window, cx: &mut Context<Self>) {
         // Key hints as they apply where the writer was, not in the palette.
@@ -93,18 +96,20 @@ impl Workspace {
         });
     }
 
-    /// The parts of the palette with nothing typed. Recent and Suggested
-    /// have only what can run here.
+    /// Before typing, only All commands includes unavailable actions.
     fn palette_sections(&self, listed: &[(Command, Option<&'static str>)], stack: &[KeyContext]) -> Vec<Section> {
         let runs = |name: &str| listed.iter().position(|(command, lacks)| command.name == name && lacks.is_none());
         let recent: Vec<usize> = self.recent_commands.iter().filter_map(|name| runs(name)).take(RECENT).collect();
-        let suggested = commands::suggested(stack).iter().filter_map(|name| runs(name));
-        let suggested: Vec<usize> = suggested.filter(|ix| !recent.contains(ix)).collect();
+        let shortcuts = |names: &[&str]| {
+            names.iter().filter_map(|name| runs(name)).filter(|ix| !recent.contains(ix)).collect()
+        };
+        let find = shortcuts(FIND_AND_GO_TO);
+        let suggested = shortcuts(commands::suggested(stack));
         let mut all: Vec<(bool, &SharedString, usize)> =
             (listed.iter().enumerate()).map(|(ix, (command, lacks))| (lacks.is_some(), &command.title, ix)).collect();
         all.sort();
         let all = all.into_iter().map(|(_, _, ix)| ix).collect();
-        [("Recent", recent), ("Suggested", suggested), ("All commands", all)]
+        [("Recent", recent), ("Find and go to", find), ("Suggested", suggested), ("All commands", all)]
             .map(|(heading, items)| Section { heading: heading.into(), items })
             .into()
     }

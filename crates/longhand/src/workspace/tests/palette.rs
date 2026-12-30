@@ -34,6 +34,8 @@ fn notice(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<S
 fn familiar_searches_find_the_renamed_views(cx: &mut TestAppContext) {
     let (_dir, _root, _workspace, cx) = setup_with_root(cx);
     for (query, expected) in [
+        ("go to scene", "Go to manuscript item…"),
+        ("go to file", "Go to manuscript item…"),
         ("read", "Continuous draft"),
         ("Read the manuscript", "Continuous draft"),
         ("reading mode", "Reading mode"),
@@ -71,11 +73,12 @@ fn the_palette_starts_with_what_fits(cx: &mut TestAppContext) {
     cx.simulate_input("Gulls.");
     let first = listed(cx);
     let headings: Vec<_> = first.iter().filter_map(|(h, _)| h.as_deref()).collect();
-    assert_eq!(headings, ["Suggested", "All commands"], "nothing was used yet");
+    assert_eq!(headings, ["Find and go to", "Suggested", "All commands"], "nothing was used yet");
     assert_eq!(
-        section(&first, "Suggested"),
-        ["New scene…", "Find in project", "Toggle focus mode"]
+        section(&first, "Find and go to"),
+        ["Go to manuscript item…", "Go to entry…", "Find in project", "Search the manual…"]
     );
+    assert_eq!(section(&first, "Suggested"), ["New document…", "Toggle focus mode"]);
     cx.simulate_keystrokes("escape");
     select(&workspace, 1..2, cx);
     assert!(section(&listed(cx), "Suggested").contains(&"Add comment…".to_owned()));
@@ -91,6 +94,27 @@ fn the_palette_starts_with_what_fits(cx: &mut TestAppContext) {
         "five, the last used first"
     );
     assert!(!section(&then, "Suggested").contains(&"Toggle focus mode".to_owned()), "listed above already");
+}
+
+#[gpui::test]
+fn choosing_manuscript_search_opens_the_picker_and_moves_the_command_to_recent(cx: &mut TestAppContext) {
+    let (_dir, _root, _workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Gulls.");
+    cx.simulate_keystrokes("ctrl-p");
+    cx.run_until_parked();
+    let manuscript = crate::picker::testing::rows(cx);
+    assert!(!manuscript.is_empty());
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    listed(cx);
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(crate::picker::testing::rows(cx), manuscript);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    let next = listed(cx);
+    assert_eq!(section(&next, "Recent"), ["Go to manuscript item…"]);
+    assert!(!section(&next, "Find and go to").iter().any(|row| row == "Go to manuscript item…"));
 }
 
 #[gpui::test]

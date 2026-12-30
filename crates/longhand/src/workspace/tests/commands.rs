@@ -1,4 +1,4 @@
-//! The command palette, the scene and entity pickers, and command-line
+//! The command palette, the manuscript and entity pickers, and command-line
 //! aliases.
 
 use std::fs;
@@ -36,7 +36,31 @@ fn command_palette_runs_commands_and_remembers_them(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn scene_picker_opens_the_scene(cx: &mut TestAppContext) {
+fn manuscript_picker_opens_folders_and_documents_without_hints(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    let (folder, document) = workspace.update(cx, |ws, cx| {
+        let folder = ws.project.new_folder("Fragments", None, None, None).unwrap();
+        let document = ws.project.new_document("Postcard", Some(&folder), None, None, "", |_| {}).unwrap();
+        ws.refresh_binder(cx);
+        (folder, document)
+    });
+    for (query, target) in [
+        ("Fragments", crate::binder::BinderRef::Section(folder)),
+        ("Postcard", crate::binder::BinderRef::Scene(document)),
+    ] {
+        cx.simulate_keystrokes("ctrl-p");
+        cx.run_until_parked();
+        cx.simulate_input(query);
+        cx.run_until_parked();
+        assert_eq!(crate::picker::testing::rows(cx).first().map(String::as_str), Some(query));
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        workspace.read_with(cx, |ws, _| assert!(ws.is_open(&target), "{query}"));
+    }
+}
+
+#[gpui::test]
+fn manuscript_picker_opens_the_document(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     workspace.update(cx, |ws, cx| {
         let id = Slug::new("untitled-scene").unwrap();

@@ -1,8 +1,8 @@
 # Structure and the binder
 
-The manuscript is scenes in chapters, and chapters, if you like, in parts. You build and rearrange it in the binder, the panel on the left, and see the details of whatever is open in the inspector, the panel on the right. To plan with cards, a list of synopses or a table, open the [corkboard or the outline](planning.md).
+Organize your manuscript in the binder on the left. A **document** is a file you write in. A **folder** can hold documents and other folders. Arrange them however you like. Optional **collation hints** such as **Chapter** and **Scene** tell Longhand how to assemble the book without changing the binder. Use **Go to manuscript item…** ({picker::Scenes}) to open any folder or document.
 
-## Chapters and scenes
+## Folders and documents
 <!-- keywords: outline, reorder, sections, delete, restore, undo -->
 
 | To | Use |
@@ -11,20 +11,20 @@ The manuscript is scenes in chapters, and chapters, if you like, in parts. You b
 | Add a scene | {workspace::NewScene} adds one after the selected document or inside the selected folder |
 | Add a chapter | {workspace::NewSection}: after the selected chapter (or the selected scene's), with a first scene in it |
 | Add a part | **New section…** ({workspace::NewSectionOfLevel}) and choose **Part**, or use **New part…** in the binder's right-click menu. It starts empty |
-| Rename the selected scene, chapter or part | **Rename…** ({workspace::RenameItem}) |
+| Rename a folder or document | **Rename…** ({workspace::RenameItem}) |
 | Change its ID | **Change ID…** ({workspace::ChangeItemId}) |
 | Move it earlier or later | **Move item up** ({workspace::MoveItemUp}) and **Move item down** ({workspace::MoveItemDown}) |
-| Move a scene to another chapter, or a chapter to another part | Choose **Move to…** ({workspace::MoveTo}) and select a destination. The item goes at the end. |
-| Make two scenes of one, or one of two | **Split file** ({workspace::SplitScene}) and **Merge with previous file…** or **Merge with next file…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
-| Delete the selected scene, chapter or part | **Delete…** ({workspace::DeleteItem}) |
+| Move a document or folder | Choose **Move to…** ({workspace::MoveTo}) and select a destination. The item goes at the end. |
+| Split or merge documents | **Split file** ({workspace::SplitScene}) and **Merge with previous file…** or **Merge with next file…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
+| Delete a folder or document | **Delete…** ({workspace::DeleteItem}) |
 
-Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, and scenes, chapters and parts can be [dragged](#dragging).
+Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, and documents and folders can be [dragged](#dragging).
 
 If a move would change what a POV character or the reader knows, [check the preview](planning.md#checking-a-move) before deciding.
 
 In the tree these commands act on the highlighted row. A group such as **Manuscript** or **Codex** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
 
-In the binder, use **+** or right-click and choose **New document…** or **New folder…**. In the planning toolbar, choose **New scene…** to add a scene. The title prompt follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). In a chapter’s **Continuous draft**, **New scene** uses the chapter’s title. If you have several scene templates to choose from, **New scene…** asks which one to use. For a scene, you can leave the title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to scene…**. Giving the scene a title replaces that label. Clear the title to show the opening words again.
+In the binder, use **+** or right-click and choose **New document…** or **New folder…**. In the planning toolbar, choose **New scene…** to add a scene. The title prompt follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). In a chapter’s **Continuous draft**, **New scene** uses the chapter’s title. If you have several scene templates to choose from, **New scene…** asks which one to use. You can leave a document’s title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to manuscript item…**. Giving the document a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** In Corkboard and Outline, the move keys stop at the first and last sibling. In the binder, a scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
 

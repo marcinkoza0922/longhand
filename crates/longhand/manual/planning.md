@@ -128,7 +128,7 @@ Sort by **Status** to see what is still an idea, by **Words** for the longest sc
 
 Click a chapter or part in the binder to edit its scenes together on one page. Choose **View › Continuous Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
 
-Use the **Previous scene** and **Next scene** buttons to show the start
+Use the **Previous document** and **Next document** buttons to show the start
 of a neighbouring scene on the combined page. The buttons stop at the
 ends of the current manuscript. **Page down** and **Page up** move through
 the whole page, keeping two lines in view when there’s room. **Go to top**
@@ -153,7 +153,7 @@ Click a paragraph to edit it. Each scene keeps its own file, comments and undo h
 | Go to the next or the previous scene | {manuscript_view::NextScene} and {manuscript_view::PreviousScene} |
 | Open the top scene on its own | `Enter` |
 
-When you open a single scene from Continuous draft, the end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous scene in Continuous draft** ({workspace::EditPreviousScene}) and **Edit next scene in Continuous draft** ({workspace::EditNextScene}). Choose **Return to continuous draft** ({workspace::ContinueReading}) to return to the combined page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Continuous draft open alongside it.
+When you open a single scene from Continuous draft, the end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous document in Continuous draft** ({workspace::EditPreviousScene}) and **Edit next document in Continuous draft** ({workspace::EditNextScene}). Choose **Return to continuous draft** ({workspace::ContinueReading}) to return to the combined page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Continuous draft open alongside it.
 
 ## Reading mode
 <!-- keywords: compiled book, read through, reader mode, ebook, footnote, pages -->

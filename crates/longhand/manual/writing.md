@@ -1,15 +1,15 @@
 # Writing
 
-A novel in Longhand is made of **scenes**. Each scene is an HTML file. You can write directly on the formatted page. This chapter covers the scene editor; arranging scenes into chapters is in [Structure and the binder](structure.md), and planning them as cards in [Planning and reading](planning.md).
+Write on the formatted page of a manuscript **document**. Each document is an HTML file. Arrange documents and folders in the [binder](structure.md) or plan on the [corkboard](planning.md).
 
-## Scenes
+## Manuscript documents
 <!-- keywords: metadata, properties, document -->
 
-Open a scene by selecting it in the [binder](structure.md#the-binder) or with **Go to scene…** ({picker::Scenes}). Create one with {workspace::NewScene}: it goes after the selected scene, at the end of the selected chapter, or at the end of the manuscript. When a scene turns out to be two, put the cursor where the second begins and choose [**Split file**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
+Choose **Go to manuscript item…** ({picker::Scenes}) or select an item in the [binder](structure.md#the-binder). To start a file, choose **New document…**. Use **New scene…** ({workspace::NewScene}) to create a document with the **Scene** collation hint. To divide a document, put the cursor where the second file should begin and choose [**Split file**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
 
-The chapter and scene title scroll with the page. Click the title to edit
+The folder and document title scroll with the page. Click the title to edit
 it and press Enter to return to the prose. The title is optional. If you leave
-it blank or clear it, the binder, scene pickers, corkboard and outline show
+it blank or clear it, the binder, the manuscript picker, corkboard and outline show
 up to six opening words after a save. The heading stays out of the
 prose, word count and exports.
 
@@ -55,8 +55,8 @@ a Codex entry, look in the pane header. If space is tight, open **Document navig
   of the text, before the extra space for typewriter scrolling.
 - **Previous document** and **Next document** open the neighbouring scene
   at its beginning, across chapters and parts in the same manuscript.
-  Hover to see where you’ll go. The binder and the **Previous scene**
-  and **Next scene** commands resume where you left off. Once you’ve
+  Hover to see where you’ll go. The binder and the **Previous document**
+  and **Next document** commands resume where you left off. Once you’ve
   opened a scene at the beginning, Longhand remembers your new position.
 
 Use **View › Navigation Controls** to show or hide the buttons in both
@@ -302,7 +302,7 @@ The default is half a line. Change it in **Settings › Appearance**. See [prose
 
 **Toggle typewriter scrolling** ({workspace::ToggleTypewriterScrolling}) keeps the line you are writing in the middle of the editor as the cursor moves, gliding smoothly into place with room after the last line so the end of a scene can reach the middle too. Outside typewriter mode, a small vertical margin keeps the active line clear of the viewport's edge. Longhand remembers the setting (`typewriter` under `[editor]` in `config.toml`).
 
-Move directly between adjacent scenes in the current manuscript with **Previous scene** ({workspace::PreviousScene}) and **Next scene** ({workspace::NextScene}), or move between a scene's title and its first line with `Down` and `Up`. `Ctrl+click` an underlined Codex name in prose to open its entry right away (`Ctrl+Shift+click` opens it beside). Longhand remembers your window size and position, your cursor, and your exact scroll position across restarts.
+Move directly between adjacent documents in the current manuscript with **Previous document** ({workspace::PreviousScene}) and **Next document** ({workspace::NextScene}), or move between a scene's title and its first line with `Down` and `Up`. `Ctrl+click` an underlined Codex name in prose to open its entry right away (`Ctrl+Shift+click` opens it beside). Longhand remembers your window size and position, your cursor, and your exact scroll position across restarts.
 
 It works on its own or together with [focus mode](appearance.md#focus-mode), which hides everything but the page.
 

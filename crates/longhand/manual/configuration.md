@@ -37,7 +37,7 @@ bindings.
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
 | `preset` | `"standard"` | The keymap: `"standard"`, `"helix"` or `"vim"`. Also set by **Use the Standard keymap**, **Use the Helix keymap** and **Use the Vim keymap** in the command palette. | Settings › Keyboard › Keymap |
-| `leader` | `"space"` | The key that `leader` means in keymap files, used by the Helix and Vim keymaps (`leader f` opens the scene picker). | Settings › Keyboard › Leader key |
+| `leader` | `"space"` | The key that `leader` means in keymap files, used by the Helix and Vim keymaps (`leader f` opens the manuscript picker). | Settings › Keyboard › Leader key |
 
 See [Keyboard](keyboard.md#presets).
 

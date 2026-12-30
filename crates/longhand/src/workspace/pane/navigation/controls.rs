@@ -125,7 +125,6 @@ impl Workspace {
             Control { label, tooltip: format!("{label}\n{detail}"), icon, action: Action::Step(forward),
                 enabled: target.is_some(), selector }
         };
-        let combined = open.reading_view().is_some();
         Some(Controls {
             focus: pane.navigation.focus.clone(),
             id: open.doc.entity_id(), desk, compact,
@@ -134,8 +133,8 @@ impl Workspace {
                 scroll("Page up", IconName::ChevronUp, Scroll::Up, "nav-up"),
                 scroll("Page down", IconName::ChevronDown, Scroll::Down, "nav-down"),
                 scroll("Go to bottom", IconName::ArrowDownToLine, Scroll::Bottom, "nav-bottom"),
-                step(false, if combined { "Previous scene" } else { "Previous document" }, IconName::ChevronLeft, "nav-previous"),
-                step(true, if combined { "Next scene" } else { "Next document" }, IconName::ChevronRight, "nav-next"),
+                step(false, "Previous document", IconName::ChevronLeft, "nav-previous"),
+                step(true, "Next document", IconName::ChevronRight, "nav-next"),
             ],
         })
     }

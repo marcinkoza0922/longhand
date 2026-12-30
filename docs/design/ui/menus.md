@@ -16,7 +16,7 @@ for Manuscript, Notes and Research.
 - One definition, as GPUI menus (`cx.set_menus`). On Linux and Windows GPUI
   Kit's `AppMenuBar` draws it in the window, under the title; on macOS the
   same menus become the native ones.
-- A quiet **Commands** button with a command icon sits at the right end of
+- A quiet **Commands** button with a right chevron sits at the right end of
   the in-window menu bar. It opens the palette for the current focus and
   shows the active shortcut in its tooltip. The menus scroll if space runs short.
 - **Items are commands.** An item runs a command (a GPUI action), the same
@@ -92,9 +92,9 @@ Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 (`Ctrl+0`) · Color Theme… (`Ctrl+K Ctrl+T`), Keymap ▸ Standard, Helix, Vim
 (checked: the active one).
 
-**Go.** Back (`Alt+Left`), Forward (`Alt+Right`), Previous Scene, Next Scene
+**Go.** Back (`Alt+Left`), Forward (`Alt+Right`), Previous Document, Next Document
 · Go to Top, Page Up, Page Down, Go to Bottom
-· Open Command Palette (`Ctrl+Shift+P`), Scene… (`Ctrl+P`), Entry…
+· Open Command Palette (`Ctrl+Shift+P`), Manuscript Item… (`Ctrl+P`), Entry…
 (`Ctrl+Shift+E`), Anything… (`Ctrl+T`), Recent (`Ctrl+R`), Annotations…
 (`Ctrl+Shift+O`) · Go to Codex Entry (`F12`, enabled when the cursor is on a
 linked name), Next and Previous Review Item (`F7`, `Shift+F7`) · Focus Binder,

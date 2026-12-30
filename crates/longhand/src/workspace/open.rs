@@ -308,17 +308,17 @@ impl Workspace {
             return self.edit_adjacent(forward, window, cx);
         }
         let Some(current) = self.open_scene_id().cloned() else {
-            return self.report_info("Open a scene first.".into(), None, cx);
+            return self.report_info("Open a manuscript document first.".into(), None, cx);
         };
         if self.project.structure.section_of(&current).is_none() {
-            return self.report_info("This scene isn’t in the manuscript order.".into(), None, cx);
+            return self.report_info("This document isn’t in the manuscript order.".into(), None, cx);
         }
         let (before, after) = self.project.scene_neighbours(&current);
         let next = if forward { after } else { before };
         match next.cloned() {
             Some(id) => self.open_scene(id, true, window, cx),
             None => {
-                let msg = if forward { "This is the last scene." } else { "This is the first scene." };
+                let msg = if forward { "This is the last document." } else { "This is the first document." };
                 self.report_info(msg.into(), None, cx);
             }
         }

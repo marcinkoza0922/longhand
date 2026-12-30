@@ -15,8 +15,8 @@ const MAX_RECENT: usize = 30;
 
 impl Workspace {
     pub(super) fn on_pick_scene(&mut self, _: &picker::Scenes, window: &mut Window, cx: &mut Context<Self>) {
-        let (scenes, items) = self.scene_items();
-        self.open_go_to("Go to scene…", scenes.into_iter().map(BinderRef::Scene).collect(), items, window, cx);
+        let (targets, items) = self.manuscript_destinations().into_iter().unzip();
+        self.open_go_to("Go to manuscript item…", targets, items, window, cx);
     }
 
     /// Every scene with its enclosing section, in reading order, then the unplaced.
@@ -42,27 +42,31 @@ impl Workspace {
         self.open_go_to("Go to entry…", targets, items, window, cx);
     }
 
-    fn destinations(&self) -> Vec<(BinderRef, PickerItem)> {
+    /// Use binder kinds regardless of a folder's or document's collation hint.
+    fn manuscript_destinations(&self) -> Vec<(BinderRef, PickerItem)> {
         let mut entries = Vec::new();
         let levels = self.project.levels();
         for section in &self.project.structure.sections {
-            let is_single_leaf = section.is_file(levels) && section.scenes.len() == 1;
-            if !is_single_leaf {
-                let item = PickerItem::new(section.title.clone()).detail(self.project.level_name(section));
+            if !section.is_file(levels) {
+                let item = PickerItem::new(section.title.clone()).detail("Folder");
                 entries.push((BinderRef::Section(section.id.clone()), item));
             }
             for id in &section.scenes {
-                let level_name = self.project.scene_level(id).map_or_else(|| "Scene".to_owned(), |l| l.name.clone());
                 let detail = match self.project.scene_parent(id) {
-                    Some(parent) => format!("{level_name} in {}", parent.title),
-                    None => level_name,
+                    Some(parent) => format!("Document in {}", parent.title),
+                    None => "Document".to_owned(),
                 };
                 entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_label(id)).detail(detail)));
             }
         }
         for id in self.project.unplaced_scenes() {
-            entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_label(id)).detail("Unplaced scene")));
+            entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_label(id)).detail("Unplaced document")));
         }
+        entries
+    }
+
+    fn destinations(&self) -> Vec<(BinderRef, PickerItem)> {
+        let mut entries = self.manuscript_destinations();
         entries.extend(self.entity_items());
         entries.extend(self.project.pages().map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path))));
         for (path, entry) in self.project.research().iter().chain(self.project.note_files()) {
@@ -132,12 +136,11 @@ impl Workspace {
             .filter_map(|target| {
                 let item = match &target {
                     BinderRef::Scene(id) => {
-                        let detail = self.project.scene_level(id).map_or_else(|| "Scene".to_owned(), |l| l.name.clone());
-                        PickerItem::new(crate::scene_title::label(self.project.scene(id)?)).detail(detail)
+                        PickerItem::new(crate::scene_title::label(self.project.scene(id)?)).detail("Document")
                     }
                     BinderRef::Section(id) => {
                         let section = self.project.structure.section(id)?;
-                        PickerItem::new(section.title.clone()).detail(self.project.level_name(section))
+                        PickerItem::new(section.title.clone()).detail("Folder")
                     }
                     BinderRef::Entity(id) => {
                         let entity = self.project.entity(id)?.meta();
@@ -179,12 +182,12 @@ impl Workspace {
     /// Enter shows one in the editor.
     pub(super) fn on_pick_annotation(&mut self, _: &picker::Annotations, window: &mut Window, cx: &mut Context<Self>) {
         let Some(list) = self.annotation_list(cx) else {
-            return self.report("Open a scene to find its comments and suggestions.".into(), cx);
+            return self.report("Open a manuscript document to find its comments and suggestions.".into(), cx);
         };
         let marks = if self.marks.revisions() { list.revisions } else { Vec::new() };
         let rows: Vec<_> = list.open.into_iter().chain(list.closed).collect();
         if rows.is_empty() && marks.is_empty() {
-            return self.report("This scene has no comments or suggestions.".into(), cx);
+            return self.report("This document has no comments or suggestions.".into(), cx);
         }
         let (ids, items): (Vec<String>, Vec<PickerItem>) = rows
             .into_iter()

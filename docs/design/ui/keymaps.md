@@ -97,19 +97,17 @@ are unbound by default. They move the viewport without changing the
 selection. Page Up, Page Down, Home and End retain their existing bindings.
 Use Tab and Shift+Tab to reach the buttons and Enter or Space to activate one.
 
-With nothing typed, the list has three headed parts (milestone 20):
+Before typing, the palette skips empty sections and repeats commands only in All commands.
 
 - **Recent**: the last five commands run, the latest first.
-- **Suggested**, for where the keyboard was: a short table per key context
-  (`commands/suggested.rs`). In a scene: Add comment…, New scene…, Find in
-  project, Focus mode. One already under Recent isn't
-  repeated.
+- **Find and go to** opens manuscript, Codex entry, project or manual search.
+- **Suggested** follows the keyboard focus (`commands/suggested.rs`).
+  In a scene it offers Add comment…, New document… and Toggle focus mode.
 - **All commands**, by name.
 
-**Commands that can't run there are dimmed and come last**, also while
-typing, except that an exact short name still wins. Recent and Suggested
-leave them out. Picking one runs nothing and says in the status bar where it
-works. Two things decide it:
+**Unavailable commands appear dimmed and last** in All commands and search
+results, unless an exact short name wins. Picking one only shows where it
+works in the status bar. Availability depends on:
 
 - whether anything where the keyboard was handles the command;
 - for the commands the workspace or the editor handle only to say that

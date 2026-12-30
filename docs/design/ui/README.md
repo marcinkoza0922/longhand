@@ -103,7 +103,11 @@ The app, its messages and the manual say (milestone 19):
 | Start writing… | Quick start |
 | Customize project… | New project… |
 
-- **Continuous draft** lets the writer edit consecutive scenes on one page.
+- Use **folder** and **document** for manuscript items in navigation and
+  creation. A document is a prose file. A [collation hint](../sections/manuscript-levels.md#collation-hints)
+  such as **Scene** describes a possible use, not the item's kind.
+  **Go to manuscript item…** lists both kinds, including items without hints.
+- **Continuous draft** lets the writer edit consecutive documents on one page.
   **Reading mode** shows the collated book on its own, free of editorial marks.
 - **Review** follows the selected scene or entry. **Issues** gathers
   feedback, stale records and spelling and grammar in the selected scope.
@@ -124,7 +128,7 @@ The app, its messages and the manual say (milestone 19):
 | Action | Use | Notes |
 |---|---|---|
 | Move to a location or passage in text | **Jump to** | Cuts, reminders, rule results, passage previews. |
-| Open a picker or named destination | **Go to …** | `Go to scene…`, `Go to entry…`, `Go to anything…`. |
+| Open a picker or named destination | **Go to …** | `Go to manuscript item…`, `Go to entry…`, `Go to anything…`. |
 | Move keyboard focus to a panel or pane | **Focus** | `Focus binder`, `Focus editor`, `Focus other pane`. |
 | Un-hide a filtered item | **Reveal** | Clearing the binder filter to show an item. |
 | Open an item, document, or view | **Open** | Prefer `Open entry` to `Open sheet`. |
