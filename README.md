@@ -15,7 +15,7 @@ Longhand is a desktop application for drafting, organizing, and revising novels 
 
 Keep a character's notes beside your scene, trace a subplot across chapters, check what your reader knows before giving away a secret, and revisit an earlier draft without hunting through folders of copies. Everything lives in an ordinary folder on your computer, saved in open formats you can read and edit anywhere.
 
-> **Project status:** Longhand is under active development. Linux is the primary platform right now, and prebuilt downloads aren't published yet—you can [build it from source](#getting-started) and try the built-in sample novel, *Harbour*, in a few minutes.
+> **Project status:** Longhand is [preparing for its first public release](docs/design/roadmap.md). Linux is the primary platform right now, and prebuilt downloads aren't published yet—you can [build it from source](#getting-started) and try the built-in sample novel, *Harbour*, in a few minutes.
 
 ---
 

@@ -4,8 +4,7 @@ A desktop application for writing novels, with first-class support for
 delegating the upkeep of the Codex (the story bible) to AI agents.
 
 Status: **draft**, assembled from the design interview (2026-12-13).
-All interview questions are resolved. Known technical risks are listed under
-[Risks](risks.md).
+See also [Risks](risks.md).
 
 ## Parts
 
@@ -21,7 +20,8 @@ All interview questions are resolved. Known technical risks are listed under
 - [Improvements](improvements/README.md) includes [Unified review and manuscript stages](improvements/unified-review/README.md) and the [novelist’s review](improvements/novelist-review.md).
 - [The sample novel](sample-novel.md): a novel under way to look around in, shared with the development tools (milestone 20, done).
 - [Risks](risks.md): technical risks and how each turned out.
-- [Backlog](backlog.md): changes asked for that still need design.
+- [Roadmap](roadmap.md) covers release preparation and platform targets.
+- [Backlog](backlog.md) collects post-release ideas.
 
 ## Principles
 
@@ -42,7 +42,7 @@ All interview questions are resolved. Known technical risks are listed under
 ### Scope
 
 - One novel by default. [Milestone 32](improvements/multiple-manuscripts.md) adds an optional manuscript level for books that share a Codex.
-- Linux is the primary platform; macOS may follow.
+- Linux is primary. Windows and macOS are also desktop release targets.
 - English only for now, for spelling and grammar.
 
 ### Stack
@@ -56,7 +56,9 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Next: [Manuscript settings](improvements/manuscript-settings.md) and [Manuscript images](improvements/manuscript-images/README.md) (milestones 0–51 and [Reading mode](improvements/reading-mode.md) complete).
+Next comes [release preparation](roadmap.md).
+
+See also [Manuscript settings](improvements/manuscript-settings.md) and [Manuscript images](improvements/manuscript-images/README.md).
 
 ## Completed milestones
 
