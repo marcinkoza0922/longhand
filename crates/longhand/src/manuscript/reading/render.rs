@@ -196,7 +196,7 @@ impl Render for ReadingView {
             self.list.remeasure();
         }
         if became_typewriter {
-            self.schedule_typewriter_center(window, cx);
+            self.schedule_caret_reveal(window, cx);
         }
         let (size, line_height) = prose_size(cx);
         let prose_metrics = (line_height, paragraph_spacing(cx));

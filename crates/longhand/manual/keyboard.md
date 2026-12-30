@@ -24,6 +24,8 @@ Most Standard chords use `Ctrl+Alt` with a letter, because many plain `Ctrl` cho
 
 In the Helix and Vim presets many commands start with the **leader** key, `Space` unless you choose another: `Space` then `f` to find a manuscript item, `Space` then `c` then `c` to add a comment. Leader keys work in the editor's normal mode and in the panels (binder, bottom panel, story views), not while you type in insert mode. To use another key, set `leader` under `[keymap]` in `config.toml`, for example `leader = ","`.
 
+In Helix and Vim, press the first key of a sequence to see which keys can follow. Try `g` for navigation or `Space` then `v` for views. The list changes as you type and uses your own bindings. Press `Escape` to cancel.
+
 ## Modal editing
 <!-- keywords: vi, kakoune -->
 

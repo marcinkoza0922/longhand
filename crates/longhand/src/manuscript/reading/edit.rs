@@ -195,16 +195,16 @@ impl ReadingView {
             }
             SceneEditorEvent::Focused => {
                 self.activate_scene(scene_id, cx);
-                self.schedule_typewriter_center(window, cx);
+                self.schedule_caret_reveal(window, cx);
                 cx.notify();
             }
             SceneEditorEvent::HeightChanged => {
                 self.list.remeasure();
-                self.schedule_typewriter_center(window, cx);
+                self.schedule_caret_reveal(window, cx);
                 cx.notify();
             }
             SceneEditorEvent::SelectionChanged => {
-                self.schedule_typewriter_center(window, cx);
+                self.schedule_caret_reveal(window, cx);
                 cx.notify();
             }
             SceneEditorEvent::BoundaryUp => {
@@ -233,20 +233,17 @@ impl ReadingView {
         }
     }
 
-    /// Scroll the continuous draft list so the active inline editor's caret
-    /// sits at the vertical middle of the viewport when typewriter scrolling
-    /// is enabled (and not paused for a click/drag).
-    pub(super) fn schedule_typewriter_center(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if !crate::editor::typewriter::enabled(cx) {
-            return;
-        }
+    /// The list owns scrolling for inline editors. Follow the caret after layout,
+    /// centering only when typewriter scrolling is enabled.
+    pub(super) fn schedule_caret_reveal(&self, window: &mut Window, cx: &mut Context<Self>) {
         let this = cx.entity().downgrade();
         let visit = self.scroll_visit;
-        window.on_next_frame(move |_, cx| {
+        window.on_next_frame(move |window, cx| {
             this.update(cx, |view, cx| {
                 if view.scroll_visit != visit { return; }
                 let Some(editor) = view.active_editor() else { return };
-                if !editor.read(cx).centering(cx) {
+                let center = editor.read(cx).centering(cx);
+                if !editor.read(cx).is_focused(window, cx) || (!center && crate::editor::typewriter::enabled(cx)) {
                     return;
                 }
                 let Some(caret) = editor.read(cx).caret_bounds(cx) else { return };
@@ -254,7 +251,13 @@ impl ReadingView {
                 if viewport.size.height <= px(0.) {
                     return;
                 }
-                let delta = caret.center().y - viewport.center().y;
+                let delta = if center {
+                    caret.center().y - viewport.center().y
+                } else if caret.top() < viewport.top() {
+                    caret.top() - viewport.top()
+                } else {
+                    (caret.bottom() - viewport.bottom()).max(px(0.))
+                };
                 if delta.abs() > px(1.) {
                     view.list.scroll_by(delta);
                     cx.notify();

@@ -361,3 +361,18 @@ fn paging_leaves_the_caret_until_typing_resumes(cx: &mut TestAppContext) {
     assert!(scroll_y(&editor, cx) > bottom);
     assert_centered(&editor, cx);
 }
+
+#[gpui::test]
+fn modal_rows_follow_the_cursor(cx: &mut TestAppContext) {
+    let (editor, cx) = editor(cx, Preset::Helix, false);
+    editor.update(cx, |e, cx| e.set_smooth_scroll(Some(Duration::from_millis(100)), cx));
+    for key in ["j", "k"] {
+        for _ in 0..36 {
+            keys(cx, key);
+            cx.background_executor.advance_clock(Duration::from_millis(30));
+            draw(cx);
+            let at = caret_at(&editor, cx).0;
+            assert!((0.0..0.97).contains(&at), "{key}: {at}");
+        }
+    }
+}

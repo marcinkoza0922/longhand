@@ -363,7 +363,7 @@ impl Workspace {
     }
 
     /// The prose editor of whatever is open (a scene, an entity sheet).
-    fn prose_editor(&self, cx: &App) -> Option<Entity<SceneEditor>> {
+    pub(crate) fn prose_editor(&self, cx: &App) -> Option<Entity<SceneEditor>> {
         self.pane.open.as_ref().and_then(|open| open.prose(cx))
     }
 

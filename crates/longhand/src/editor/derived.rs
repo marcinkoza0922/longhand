@@ -99,7 +99,8 @@ impl SceneEditor {
             self.sync_dim(cx);
             self.autocorrect_selection_changed();
             self.typewriter_selection_changed(cx);
-            if self.selection_words != prev_words || self.selection.is_empty() != prev_empty {
+            // Inline editors rely on the parent viewport to follow even an empty caret.
+            if self.inline || self.selection_words != prev_words || self.selection.is_empty() != prev_empty {
                 cx.emit(SceneEditorEvent::SelectionChanged);
             }
         }

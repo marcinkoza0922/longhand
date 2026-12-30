@@ -156,7 +156,9 @@ Settled while building focus mode, typewriter scrolling and autocorrect:
   half the viewport, which centers it), and every selection change, also a
   programmatic one (search, a jump, a modal motion), reveals it that way.
   Outside typewriter mode, 3 surrounding lines keep the active line off
-  the bottom edge. The prose scrollbar fades away while typing.
+  the bottom edge. In normal and selection modes the viewport follows the
+  block cursor immediately so repeated motions cannot outrun it. The prose
+  scrollbar fades away while typing.
   `[editor] caret_blink` configures `"blink"`, `"slow"` or `"steady"`.
   The default room after the last line (half a viewport) lets the end
   reach the middle. While the mouse button is down it doesn't center, so a

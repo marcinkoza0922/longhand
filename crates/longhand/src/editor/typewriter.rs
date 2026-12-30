@@ -99,7 +99,9 @@ impl SceneEditor {
         };
         // Suspend smooth scroll while clicking/waiting so an in-flight glide
         // freezes immediately under the pointer and resumes on recenter.
-        let smooth = if waiting {
+        // Repeated modal steps can arrive faster than a glide completes.
+        // Keep the block cursor on screen on the very frame it moves.
+        let smooth = if waiting || (!centering && self.modal.mode != super::modal::Mode::Insert) {
             None
         } else {
             self.typewriter.smooth_scroll_override.unwrap_or_else(|| smooth_scroll_duration(cx))
@@ -127,11 +129,10 @@ impl SceneEditor {
     #[cfg(test)]
     pub(crate) fn set_smooth_scroll(&mut self, duration: Option<Duration>, cx: &mut Context<Self>) {
         self.typewriter.smooth_scroll_override = Some(duration);
-        self.typewriter.applied_smooth = Some(duration);
-        self.state.update(cx, |state, _| state.set_smooth_scroll(duration));
+        cx.notify();
     }
 
-    /// After a selection change: bring the cursor to the middle.
+    /// Follow the block cursor and center the active row in typewriter mode.
     /// If a click-wait is pending while the mouse button is up, any selection
     /// change came from the keyboard or a command, so end the wait at once.
     pub(super) fn typewriter_selection_changed(&mut self, cx: &mut Context<Self>) {
@@ -147,7 +148,8 @@ impl SceneEditor {
             }
             return;
         }
-        if self.typewriter.centered {
+        let block = self.modal.mode != super::modal::Mode::Insert;
+        if self.typewriter.centered || (block && !self.inline && !self.typewriter.pointer_down) {
             self.state.update(cx, |state, cx| state.reveal_cursor(cx));
         }
     }

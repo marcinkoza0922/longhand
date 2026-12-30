@@ -108,7 +108,7 @@ impl SceneEditor {
             (_, true) => "input::MoveDown",
             (_, false) => "input::MoveUp",
         };
-        if self.modal.mode != Mode::Select {
+        if self.modal.mode != Mode::Select && !self.selection(cx).is_empty() {
             // Move from the head, not from wherever a selection ends.
             self.select_ends(head, head, cx);
         }
