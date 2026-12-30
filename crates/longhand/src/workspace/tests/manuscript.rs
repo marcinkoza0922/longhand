@@ -246,7 +246,9 @@ fn edits_the_outlines_cells(cx: &mut TestAppContext) {
     // GPUI delivers the input's blur event only in an active window.
     novel.cx.update(|window, _| window.activate_window());
     novel.cx.run_until_parked();
-    novel.keys("ctrl-alt-v o v t a b l e enter down space");
+    novel.keys("ctrl-alt-v o v t a b l e enter");
+    novel.pick("c", "Show all columns");
+    novel.keys("down space");
     novel.type_text("The quay");
     let status = novel.meta("harbour").status;
     novel.keys("enter right space enter");

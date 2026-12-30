@@ -111,8 +111,7 @@ impl OutlineView {
                 }
             }
             Choice::Compact => {
-                let keep = [Column::Title, Column::Status, Column::Pov, Column::Words, Column::Threads];
-                self.hidden = self.order.iter().copied().filter(|c| !keep.contains(c)).collect();
+                self.hidden = self.order.iter().copied().filter(|c| !Column::COMPACT.contains(c)).collect();
             }
             Choice::All => self.hidden.clear(),
             Choice::Legend => {
@@ -152,6 +151,8 @@ impl OutlineView {
 }
 
 impl Column {
+    pub(super) const COMPACT: [Self; 5] = [Self::Title, Self::Status, Self::Pov, Self::Words, Self::Threads];
+
     pub const ALL: [Self; 10] = [
         Self::Title,
         Self::Status,

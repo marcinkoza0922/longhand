@@ -49,6 +49,7 @@ impl OutlineView {
                     .id(SharedString::from(key.to_owned()))
                     .relative()
                     .px_1()
+                    .pr(px(8.))
                     .debug_selector(move || format!("outline-sort-{key}"))
                     .gap_0p5()
                     .cursor_pointer()
@@ -85,6 +86,7 @@ impl OutlineView {
                                 this.show(Kind::Heading(column), window, cx);
                             })),
                     )
+                    .child(self.resize_handle(column, cx))
                     .children(
                         self.dropdown
                             .as_ref()

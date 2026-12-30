@@ -126,7 +126,9 @@ fn missing_synopses_stay_while_typing_even_over_a_save(cx: &mut TestAppContext) 
     assert_eq!(book.meta("untitled-scene").synopsis, "She comes home.");
     assert!(!book.drawn("card-untitled-scene"));
     assert_eq!(book.selected(), Some(scene("harbour")));
-    book.keys("ctrl-alt-v o c escape right right right space");
+    book.keys("ctrl-alt-v o");
+    book.pick("c", "Show all columns");
+    book.keys("right right right space");
     book.type_text("A ship");
     assert_eq!(book.meta("harbour").synopsis, "", "the draft is local until accepted");
     book.type_text(" sails.");
@@ -457,7 +459,8 @@ fn column_menu_stays_under_its_button_and_preserves_order(cx: &mut TestAppContex
 #[gpui::test]
 fn moving_right_and_sorting_keeps_the_scene_and_active_column_in_view(cx: &mut TestAppContext) {
     let mut book = novel(cx);
-    book.keys("ctrl-alt-v o c escape");
+    book.keys("ctrl-alt-v o");
+    book.pick("c", "Show all columns");
     let title = book.cx.debug_bounds("outline-untitled-scene-title").unwrap();
     book.keys("right right right right right right right s");
     let viewport = book.cx.debug_bounds("outline").unwrap();

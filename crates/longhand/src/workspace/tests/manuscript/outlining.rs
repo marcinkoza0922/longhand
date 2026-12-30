@@ -255,6 +255,7 @@ fn outline_vertical_and_horizontal_scrolling_keep_columns_anchored(cx: &mut Test
         ws.structure_changed(cx);
     });
     novel.keys("ctrl-alt-v o backspace backspace alt-z c escape");
+    novel.pick("c", "Show all columns");
 
     let wheel = |novel: &mut Novel<'_>, delta: ScrollDelta| {
         let pos = novel.cx.debug_bounds("outline").unwrap().center();
@@ -340,4 +341,40 @@ fn outline_vertical_and_horizontal_scrolling_keep_columns_anchored(cx: &mut Test
     assert_eq!(novel.cx.debug_bounds("outline-sort-title").unwrap().left(), title_left);
     assert_eq!(novel.cx.debug_bounds("outline-sort-status").unwrap().left(), status_left);
     assert_eq!(novel.cx.debug_bounds("outline-scene-1-status").unwrap().left(), status_left);
+}
+
+#[gpui::test]
+fn compact_table_resizes_without_sorting(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let store = UiStateStore::at(dir.path().join("ui.toml"));
+    let (workspace, cx) = open(cx, project.root(), store.clone());
+    cx.simulate_resize(size(px(1400.), px(900.)));
+    cx.run_until_parked();
+    let mut novel = Novel { _dir: dir, workspace, cx };
+    novel.keys("ctrl-alt-v c");
+    let display = novel.cx.debug_bounds("corkboard-display").unwrap();
+    assert!(display.left() >= novel.cx.debug_bounds("filter-missing").unwrap().right());
+    novel.keys("ctrl-alt-v o c escape");
+    assert!(!novel.drawn("outline-sort-synopsis"));
+    let before = novel.cx.debug_bounds("outline-sort-status").unwrap();
+    let from = novel.cx.debug_bounds("outline-resize-status").unwrap().center();
+    let to = from + point(px(42.), px(0.));
+    novel.cx.simulate_mouse_move(from, None, Modifiers::none());
+    novel.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    for at in [from + point(px(8.), px(0.)), to] {
+        novel.cx.simulate_mouse_move(at, MouseButton::Left, Modifiers::none());
+        novel.cx.run_until_parked();
+    }
+    novel.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    novel.cx.run_until_parked();
+    let after = novel.cx.debug_bounds("outline-sort-status").unwrap();
+    assert_eq!(after.right(), before.right() + px(42.));
+    assert_eq!(store.load().views["outline"]["widths"]["status"].as_integer(), Some(162));
+    assert!(!novel.drawn("restore-order"));
+    novel.keys("ctrl-alt-v c ctrl-alt-v o");
+    assert_eq!(novel.cx.debug_bounds("outline-sort-status").unwrap().size.width, after.size.width);
 }

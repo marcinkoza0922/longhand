@@ -16,12 +16,12 @@ or edit consecutive scenes in **Continuous draft**.
   `O`, `G` or `R`. Also available from View, the palette and Go to anything….
 - **Startup**: `corkboard` and `outline` are among [what opens with a
   project](../README.md#startup).
-- Each opens at the scene the writer comes from.
-- **Scope** stays on the same folder or manuscript root across Continuous
-  draft, Corkboard and Outline. In Corkboard or Outline, use breadcrumbs
-  or ↑ to go up. Choose → or double-click a section to see its children.
-  Show scoped and total document counts. **Table** expands the outline.
-  **Whole manuscript** opens the root and clears shared planning filters.
+- Each opens at the current scene.
+- **Scope** carries across Continuous
+  draft, Corkboard and Outline. Use breadcrumbs
+  or **↑ Up to** with the parent name. Choose → or double-click to enter a section.
+  **Table** expands the outline.
+  **Manuscript Corkboard** or **Manuscript Outline** opens the root and clears shared planning filters.
   In the palette “table” expands all folders and “cards” groups documents
   in columns by folder.
 
@@ -107,7 +107,7 @@ and spacing. Cards show title, chosen text and word count. Blank scene synopses
 can show the opening in italics. **Show scene metadata** adds health cues,
 clickable POV, status and threads, and goal progress. Empty folders retain the parent link and **+**.
 
-- **Display** scrolls only when its single column exceeds the window. Use radio buttons for size (**Compact**, Medium, Large),
+- **Display** sits to the right of the filters. It scrolls only if taller than the window. Use radio buttons for size (**Compact**, Medium, Large),
   stripe color (None, Status, POV, Thread), grouping (Structure, Status, POV,
   Thread). **Use columns** switches between rows and columns. Checkboxes control opening prose,
   metadata, numbers and legend. **Card details…** selects fields. All persist.
@@ -139,8 +139,8 @@ peer. **Titles only** drops the paragraph and bar. Left and right select the
 title or synopsis. **Table** in the content menu restores the columns.
 Column controls and sort shortcuts also enter the table.
 
-The table shows editable folders and indented documents with Title, Status,
-POV, Synopsis, Goal, Words, Time and Threads.
+The table shows editable folders and indented documents with columns for
+metadata and text.
 
 - **Navigation** — use a chevron or `Z` to expand or collapse a folder in
   place. Folding an ancestor selects it if it hides the active row and
@@ -154,10 +154,11 @@ POV, Synopsis, Goal, Words, Time and Threads.
 - **Columns** (`C`) opens a checkbox dropdown at its button. Each choice
   updates the table and leaves the list open. Type to search or use arrows
   and Space. Escape or a click outside dismisses it. **Compact
-  outline** keeps Title, Status, POV, Words and Threads. **Show all columns**
+  outline** (default) shows Title, Status, POV, Words and Threads. **Show all columns**
   restores the full table, and **Show thread legend** toggles the thread key
   below the header. The arrow keys skip hidden columns. Hiding the
   sorted column restores manuscript order. Scene fields start hidden.
+  Drag a heading’s right edge to resize.
   The heading arrow (`Shift+C`) opens move, resize and wrap commands.
   The Title column stays pinned when scrolling horizontally. The table
   scrolls to the active cell. Choices stay on the device for this project,

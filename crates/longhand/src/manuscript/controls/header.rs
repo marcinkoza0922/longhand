@@ -169,9 +169,9 @@ impl Header {
                     },
                 )
             });
-            h_flex().flex_none().gap_1p5().children(view_menu).children(more).into_any_element()
+            h_flex().flex_none().gap_1p5().children(more).into_any_element()
         } else {
-            h_flex().flex_none().gap_1p5().children(expand_controls).children(view_menu).into_any_element()
+            h_flex().flex_none().gap_1p5().children(expand_controls).into_any_element()
         };
         let tools = add_button("planning-add".into(), book.scope_id.clone(), cx);
         let (table_tools, reading_tools) = if has_columns { (Some(tools), None) } else { (None, Some(tools)) };
@@ -208,7 +208,7 @@ impl Header {
                     )
                     .children(reading_tools)
                     .child(extras)
-                    .child(h_flex().ml_auto().max_w_full().flex_wrap().justify_end().gap_1p5().children(filters)),
+                    .child(h_flex().ml_auto().max_w_full().flex_wrap().justify_end().gap_1p5().children(filters).children(view_menu)),
             )
             .children(book.filter_bar(super::FilterScope::planning(unplaced), focus, cx))
             .when(legend, |this| this.child(book.legend(cx)))
@@ -224,22 +224,21 @@ fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
 ) -> Option<AnyElement> {
     let parent = book.parent_crumb()?;
     let whole = if outline {
-        button("whole-manuscript", "Whole manuscript", "Show all documents in a table and clear filters",
+        button("whole-manuscript", "Manuscript Outline", "Show all documents in a table and clear filters",
             crate::workspace::OpenTable, false, focus, cx)
     } else {
-        button("whole-manuscript", "Whole manuscript", "Show all documents as cards and clear filters",
+        button("whole-manuscript", "Manuscript Corkboard", "Show all documents as cards and clear filters",
             crate::workspace::OpenProjectCards, false, focus, cx)
     };
     let theme = cx.theme();
     let (muted, hover, link) = (theme.muted_foreground, theme.list_hover, theme.primary);
     let up_focus = focus.clone();
-    let scope = format!("{} of {} documents", book.scenes.len(), book.word_positions.len());
     let up_label = format!("Up to {}", parent.title);
     let up = Button::new("planning-up-parent")
-        .xsmall()
-        .ghost()
+        .small()
+        .outline()
         .icon(IconName::ArrowUp)
-        .label(parent.title.clone())
+        .label(up_label.clone())
         .tooltip(crate::keys::tooltip(&up_label, &GoToParent, cx))
         .on_click(move |_, window, cx| {
             up_focus.focus(window, cx);
@@ -290,7 +289,6 @@ fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
             .child(div().debug_selector(|| "planning-up-parent".into()).flex_none().child(up))
             .child(div().h(px(12.)).w(px(1.)).bg(theme.border))
             .child(h_flex().flex_1().min_w_0().overflow_hidden().items_center().gap_1().children(trail))
-            .child(div().text_color(muted).child(scope))
             .child(whole)
             .into_any_element(),
     )

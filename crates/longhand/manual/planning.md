@@ -5,9 +5,9 @@ Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Thre
 ## Manuscript views
 <!-- keywords: manuscript, overview, views, whole novel, plan, bird's-eye view, levels, drill down, breadcrumbs -->
 
-Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, choose **Corkboard**, **Outline** or **Threads** in the pane header to see its parent folder. In a narrow pane, open **Views** first. Top-level documents open at the project root. Use the parent link (**↑**) or breadcrumbs to go back up. **Project** returns to the manuscript root.
+Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, choose **Corkboard**, **Outline** or **Threads** in the pane header to see its parent folder. In a narrow pane, open **Views** first. Top-level documents open at the project root. Choose **↑ Up to** followed by the parent name to go up one level. Choose a breadcrumb to jump to any folder in the path.
 
-The count beside the folder path shows how many documents are in scope. Choose **Whole manuscript** there to see all cards or the full table. In Outline, **Table** expands the rows in the current view. Choose **View › Manuscript Corkboard** to see documents in columns by folder, or **View › Manuscript Outline** to expand all folders. Both clear the shared planning filters.
+Choose **Manuscript Corkboard** or **Manuscript Outline** beside the folder path to see all cards or the full table and clear the shared filters. In Outline, **Table** expands the rows in the current view. Choose **View › Manuscript Corkboard** to see documents in columns by folder, or **View › Manuscript Outline** to expand all folders. Both clear the shared planning filters.
 
 From a scene, run **Edit scene synopsis** or **Change scene status…** in the command palette to edit that field in the inspector.
 
@@ -66,7 +66,7 @@ Choose **Display › Show scene metadata** for clickable POV, status, [thread](s
 
 With **Display › Group by Structure** and **Use columns**, each folder heads a column with its documents underneath. Drag the folder card to reorder it among siblings, or double-click it or press `Enter` to open it. Documents directly in the current folder appear side by side. Only folders with children get an outer frame.
 
-Open **Display** and pick one option in each group of radio buttons. Use the up and down arrows to move through the list. Use the checkboxes to show or hide details independently. Choose card size (**Compact**, **Medium** or **Large** — or press {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}), a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Use columns** ({manuscript_view::ToggleColumnsMode}), opening-prose previews, scene numbers, the thread legend ({manuscript_view::ToggleThreadLegend}), and **Card details…**. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves step through all siblings, including hidden ones.
+Open **Display** to the right of the filters and pick one option in each group of radio buttons. Use the up and down arrows to move through the list. Use the checkboxes to show or hide details independently. Choose card size (**Compact**, **Medium** or **Large** — or press {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}), a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Use columns** ({manuscript_view::ToggleColumnsMode}), opening-prose previews, scene numbers, the thread legend ({manuscript_view::ToggleThreadLegend}), and **Card details…**. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves step through all siblings, including hidden ones.
 
 Open **Display › Card details…** ({manuscript_view::ChooseCardDetails}). If you have no
 scene fields yet, choose **Open project settings** and add one under **Schemas › Scene**.
@@ -110,13 +110,14 @@ Read down the page to follow the story. The bar beside each word count compares 
 Choose **Table** from **Synopses** to compare several details at once. The table shows the expanded tree with Title, Status, POV, Synopsis, Goal, Words, Time and Threads. Choose **Synopses** from **Table** to return to the reading layout.
 
 - **Expand and collapse** individual sections with their chevron (**▸** / **▾**), or use **Expand all** and **Collapse all** in the header (under **More** in a narrow pane) to show the full subtree or just the immediate children. Press {manuscript_view::ToggleSectionCollapse} on a folder to toggle it.
-- **Drill down and step up** with a section's **→** button (or double-click / `Enter`) to make that section the highest level shown, and click the parent link (**↑**) or any breadcrumb above the table to return upward.
+- **Drill down and step up** with a section's **→** button (or double-click / `Enter`) to make that section the highest level shown, and click **↑ Up to** or any breadcrumb above the table to return upward.
 - **Add and delete** directly in Outline: use the **+** button in the header or on any section row to add a child item, and the trash icon on any row (or {workspace::DeleteItem}) to delete it. Blank entries remove immediately with **Undo** available in the status bar; non-blank entries ask first.
 
 Open **Columns** in the table or press {manuscript_view::ChooseColumns} from either outline layout. Check the columns to show, including any scene fields. Each change updates the outline immediately. Use the arrows and `Space` or type a name and press `Enter`. Press `Escape` or click outside when you’re done. **Title** stays in view as you scroll across. Longhand remembers the order, width and wrapping of hidden columns for this project.
 
-**Compact outline** keeps Title, Status, POV, Words and Threads. **Show all columns** restores the full table. **Show thread legend** ({manuscript_view::ToggleThreadLegend}) toggles the thread color key below the header. Hiding the column you sorted by puts the outline back in manuscript order.
+The table starts with **Compact outline**, which shows Title, Status, POV, Words and Threads. **Show all columns** restores the full table. **Show thread legend** ({manuscript_view::ToggleThreadLegend}) toggles the thread color key below the header. Hiding the column you sorted by puts the outline back in manuscript order.
 
+Drag the right edge of a column heading to resize it.
 Click the arrow on a column heading or press {manuscript_view::ColumnOptions}
 in that column to move it left or right, widen or narrow it, or wrap long
 answers. Click the heading itself to sort by its values. Choices use
