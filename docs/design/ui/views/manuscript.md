@@ -39,11 +39,7 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Filtering items
 
-Corkboard, Outline and Threads (Scenes mode) share **Filter** (`F`).
-Search all choices or open **Hint**, **POV**, **Thread** or **Status**.
-Show predicted counts beside each option. Radio groups include **Any**
-to clear that filter. Use toggles for lone values and **Missing synopsis**.
-Selecting a value or pressing Escape returns to the main menu.
+Corkboard has separate **Hint**, **POV**, **Thread**, **Status** menus and a **Missing synopsis** toggle. `F` focuses **Hint**. Each menu searches one field and closes on selection. Outline and Threads share these criteria through **Filter** (`F`). Show predicted counts, **Any** to clear radio groups and toggles for lone values.
 
 The summary shows matches, removable filters (**×**) and **Clear**
 (`Shift+F`) even with zero matches. **Legend** (`T`) pairs thread dots
@@ -92,25 +88,25 @@ toggles synopsis text on folder and document cards.
 
 ## The corkboard
 
-Cards grow slightly and glow as you point to them. Outline rows glow in
+Cards grow and glow on hover. Outline rows glow in
 place. In both views, the preview shrinks slightly under the pointer as
 you drag. With reduced motion, the glow still shows and the preview
 changes size immediately.
 
 Folders show their own synopsis, child count and draft words. Documents
 can show opening prose. Both show their kind and exclusion status.
-Structural columns start with interactive folder cards above their documents. Direct documents sit side by side. Titles wrap above counts.
+Structural columns start with interactive folder cards above their documents. Frame only populated folders. Direct documents sit side by side. Titles wrap above counts.
 
 Metadata groups separate folders. Lane drops
 update document metadata. **Structure** with **Use columns** off restores the board
 or the current search results.
 
-Each row takes the height of its tallest card. Size changes minimum width
+The tallest card sets row height. Size changes minimum width
 and spacing. Cards show title, chosen text and word count. Blank scene synopses
 can show the opening in italics. **Show scene metadata** adds health cues,
-clickable POV, status and threads, and goal progress. Empty folders retain the parent link and **+** for creating a document or folder.
+clickable POV, status and threads, and goal progress. Empty folders retain the parent link and **+**.
 
-- **Display** uses radio buttons for size (**Compact**, Medium, Large),
+- **Display** scrolls only when its single column exceeds the window. Use radio buttons for size (**Compact**, Medium, Large),
   stripe color (None, Status, POV, Thread), grouping (Structure, Status, POV,
   Thread). **Use columns** switches between rows and columns. Checkboxes control opening prose,
   metadata, numbers and legend. **Card details…** selects fields. All persist.

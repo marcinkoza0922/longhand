@@ -64,6 +64,7 @@ enum Row {
 
 pub struct Corkboard {
     focus: FocusHandle,
+    first_filter: FocusHandle,
     dropdown: Option<Dropdown>,
     manuscript: Manuscript,
     unplaced: bool,
@@ -112,6 +113,7 @@ impl Corkboard {
         let manuscript = Manuscript::in_section(project, pending, scope);
         let mut this = Self {
             focus: cx.focus_handle(),
+            first_filter: cx.focus_handle(),
             dropdown: None,
             selected: None,
             selected_scenes: HashSet::new(),

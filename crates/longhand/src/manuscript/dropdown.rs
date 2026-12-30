@@ -15,6 +15,7 @@ use super::outline::Column;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
     Filters,
+    Field(&'static str),
     Details,
     Options,
     Columns,
@@ -25,6 +26,7 @@ pub(crate) enum Kind {
 pub(crate) struct Dropdown {
     pub kind: Kind,
     pub filter_group: Option<&'static str>,
+    pub(super) viewport: Size<Pixels>,
     focus: FocusHandle,
     search: Entity<InputState>,
     _subscription: Subscription,
@@ -69,6 +71,7 @@ pub(crate) trait Host: Focusable + Sized + 'static {
     fn show(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         let placeholder = match kind {
             Kind::Filters => "Find a filter…",
+            Kind::Field(_) => "Find a value…",
             Kind::Content | Kind::Details => "Find a field…",
             Kind::Options => "Find an option…",
             Kind::Columns => "Find a column…",
@@ -95,6 +98,7 @@ pub(crate) trait Host: Focusable + Sized + 'static {
         *self.dropdown() = Some(Dropdown {
             kind,
             filter_group: None,
+            viewport: window.viewport_size(),
             focus,
             search,
             _subscription: subscription,
@@ -180,6 +184,7 @@ impl Dropdown {
     }
 
     fn row<V: Host, T: Clone + 'static>(
+        &self,
         ix: usize,
         row: &Row<T>,
         active: bool,
@@ -220,7 +225,9 @@ impl Dropdown {
                     .checked(selected)
                     .disabled(row.disabled)
                     .accessibility_label(format!("{} {}", row.detail, row.name).trim().to_owned())
-                    .tooltip(format!("{}  {}  {}", row.name, row.detail, row.key))
+                    .when(self.kind != Kind::Options, |control| {
+                        control.tooltip(format!("{}  {}  {}", row.name, row.detail, row.key))
+                    })
                     .small()
                     .w_full()
                     .h(px(28.))
@@ -234,7 +241,9 @@ impl Dropdown {
                     .checked(checked)
                     .disabled(row.disabled)
                     .accessibility_label(row.name.clone())
-                    .tooltip(format!("{}  {}  {}", row.name, row.detail, row.key))
+                    .when(self.kind != Kind::Options, |control| {
+                        control.tooltip(format!("{}  {}  {}", row.name, row.detail, row.key))
+                    })
                     .small()
                     .w_full()
                     .h(px(28.))
@@ -275,12 +284,19 @@ impl Dropdown {
             }
         };
         let confirm = activate.clone();
+        let room = self.viewport.width - px(16.);
+        let width = match self.kind {
+            Kind::Options => px(312.),
+            Kind::Filters | Kind::Field(_) => px(348.),
+            Kind::Content | Kind::Details | Kind::Columns | Kind::Heading(_) => px(238.),
+        }.min(room);
         let children: Vec<_> =
-            rows.iter().enumerate().map(|(ix, row)| Self::row(ix, row, ix == selected, pick, cx)).collect();
+            rows.iter().enumerate().map(|(ix, row)| self.row(ix, row, ix == selected, pick, cx)).collect();
         let list = v_flex()
             .id("planning-choices")
             .w_full()
-            .max_h(px(326.))
+            .min_h_0()
+            .when(self.kind != Kind::Options, |list| list.max_h(px(326.)))
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .when(rows.is_empty(), |this| {
@@ -291,11 +307,8 @@ impl Dropdown {
             .id("planning-dropdown")
             .track_focus(&self.focus)
             .debug_selector(|| "planning-dropdown".into())
-            .w(px(match self.kind {
-                Kind::Filters => 348.,
-                Kind::Options => 290.,
-                Kind::Content | Kind::Details | Kind::Columns | Kind::Heading(_) => 238.,
-            }))
+            .w(width)
+            .max_h(self.viewport.height - px(16.))
             .p_1()
             .gap_1()
             .bg(cx.theme().popover)
@@ -309,6 +322,7 @@ impl Dropdown {
             .when_some(title, |this, title| {
                 this.child(
                     h_flex()
+                        .flex_none()
                         .gap_2()
                         .px_2()
                         .text_xs()
@@ -326,8 +340,8 @@ impl Dropdown {
                         .child(div().truncate().child(title)),
                 )
             })
-            .child(Input::new(&self.search).small().aria_label("Search choices"))
-            .child(div().relative().w_full().child(list).vertical_scrollbar(&self.scroll))
+            .child(div().flex_none().child(Input::new(&self.search).small().aria_label("Search choices")))
+            .child(list.relative().vertical_scrollbar(&self.scroll))
             .on_mouse_down_out(cx.listener(|this, _, window, cx| this.dismiss(window, cx)))
             // A dataset browser has its own dialog bindings. Enter and Escape
             // belong to the open dropdown until the writer dismisses it.

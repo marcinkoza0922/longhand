@@ -187,14 +187,17 @@ impl Manuscript {
         cx: &mut Context<V>,
     ) -> AnyElement {
         let n = scope.count(self, &self.planning.filters);
-        let title = format!("{} · {}", menu.filter_group.unwrap_or("Filter"), scope.label(n));
+        let group = if let super::dropdown::Kind::Field(field) = menu.kind { Some(field) } else { menu.filter_group };
+        let title = format!("{} · {}", group.unwrap_or("Filter"), scope.label(n));
         menu.render(
             Some(title),
-            self.choices(scope, menu.filter_group, menu.searching(cx)),
+            self.choices(scope, group, menu.searching(cx)),
             |view, choice, window, cx| match choice {
                 Filter::Open(group) => view.filter_group(Some(group), window, cx),
                 Filter::Apply(filters) => {
-                    if view.dropdown().as_ref().is_some_and(|menu| menu.filter_group.is_some()) {
+                    if view.dropdown().as_ref().is_some_and(|menu| matches!(menu.kind, super::dropdown::Kind::Field(_))) {
+                        view.dismiss(window, cx);
+                    } else if view.dropdown().as_ref().is_some_and(|menu| menu.filter_group.is_some()) {
                         view.filter_group(None, window, cx);
                     }
                     cx.emit(StoryEvent::FilterScenes(filters));

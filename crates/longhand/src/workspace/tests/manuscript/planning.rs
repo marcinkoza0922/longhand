@@ -37,6 +37,13 @@ fn novel(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 impl Novel<'_> {
+    pub(super) fn filter_cards(&mut self, field: &'static str, label: &str) {
+        self.click(field);
+        self.type_text(label);
+        self.keys("enter");
+        assert!(!self.drawn("planning-dropdown"));
+    }
+
     pub(super) fn pick(&mut self, key: &str, label: &str) {
         self.keys(key);
         self.type_text(label);
@@ -53,7 +60,7 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
     let mut book = novel(cx);
     let order = book.order();
     book.keys("ctrl-alt-v c backspace");
-    book.pick("f", "Mara");
+    book.filter_cards("filter-pov", "Mara");
     assert!(book.drawn("planning-matches-2"));
     assert!(book.drawn("planning-gap-1-3"));
     assert!(!book.drawn("card-harbour"));
@@ -76,11 +83,11 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
     book.keys("ctrl-alt-v c");
     assert!(book.drawn("planning-matches-1"));
     assert!(!book.drawn("card-untitled-scene"));
-    book.pick("f", "Revised");
+    book.filter_cards("filter-status", "Revised");
     assert!(book.drawn("planning-matches-1"), "reselecting a status keeps it active");
-    book.pick("f", "Any Status");
+    book.filter_cards("filter-status", "Any Status");
     assert!(book.drawn("planning-matches-2"), "clearing status keeps POV and thread");
-    book.pick("f", "Final");
+    book.filter_cards("filter-status", "Final");
     assert!(book.drawn("planning-matches-0"));
     assert_eq!(book.at().1, None);
     book.keys("home end right enter");
@@ -89,7 +96,7 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
     assert!(book.drawn("card-section-chapter-1"));
     assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-1"))));
     assert!(!book.drawn("card-harbour"));
-    book.pick("f", "Mara");
+    book.filter_cards("filter-pov", "Mara");
     book.keys("ctrl-alt-v r");
     assert!(book.drawn("reading-scene-harbour"));
     book.keys("ctrl-alt-v o shift-f alt-z");
@@ -101,9 +108,8 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
 fn missing_synopses_stay_while_typing_even_over_a_save(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     book.keys("ctrl-alt-v c backspace c");
-    book.click("filter-scenes");
-    book.type_text("missing");
-    book.keys("enter escape home right space");
+    book.click("filter-missing");
+    book.keys("home right space");
     book.type_text("She comes");
     assert_eq!(book.meta("untitled-scene").synopsis, "She comes");
     assert!(book.drawn("card-untitled-scene"));
@@ -173,7 +179,7 @@ fn the_selection_stays_in_sight_in_a_long_book(cx: &mut TestAppContext) {
     };
     book.keys("ctrl-alt-v c backspace end enter end");
     visible(&mut book, "corkboard", "card-scene-120");
-    book.pick("f", "Revised");
+    book.filter_cards("filter-status", "Revised");
     visible(&mut book, "corkboard", "card-scene-120");
     book.keys("ctrl-alt-v o shift-f");
     visible(&mut book, "outline", "outline-scene-120");
@@ -217,7 +223,7 @@ fn a_gap_is_not_a_drop_target(cx: &mut TestAppContext) {
     book.cx.run_until_parked();
     let before = book.order();
     book.keys("ctrl-alt-v c");
-    book.pick("f", "Mara");
+    book.filter_cards("filter-pov", "Mara");
     let from = book.cx.debug_bounds("card-storm").unwrap().center();
     let over = book.cx.debug_bounds("card-untitled-scene").unwrap();
     let gap = book.cx.debug_bounds("planning-gap-1-3").unwrap().center();
@@ -252,7 +258,7 @@ fn dragging_uses_the_real_position_among_hidden_scenes(cx: &mut TestAppContext) 
         ws.structure_changed(cx);
     });
     book.keys("ctrl-alt-v c");
-    book.pick("f", "Mara");
+    book.filter_cards("filter-pov", "Mara");
     let from = book.cx.debug_bounds("card-last").unwrap().center();
     let over = book.cx.debug_bounds("card-harbour").unwrap();
     let to = point(over.left() + px(10.), over.center().y);

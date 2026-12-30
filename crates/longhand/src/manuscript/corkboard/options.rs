@@ -231,7 +231,7 @@ impl Corkboard {
         let mut rows = Vec::new();
         for size in [CardSize::Compact, CardSize::Medium, CardSize::Large] {
             let mut row = Row::new(format!("{} cards", size.label()), OptionAction::Size(size)).radio(self.size == size);
-            row.detail = "Size".into();
+            row.key = "Size".into();
             rows.push(row);
         }
         let columns = self.layout == LayoutMode::Columns;
@@ -243,14 +243,14 @@ impl Corkboard {
         for (ix, group) in GroupBy::ALL.into_iter().enumerate() {
             let mut row =
                 Row::new(format!("Group by {}", group.label()), OptionAction::Group(group)).radio(self.group_by == group);
-            row.detail = "Group".into();
+            row.key = "Group".into();
             row.separator = ix == 0;
             rows.push(row);
         }
         for (ix, mode) in ColorBy::ALL.into_iter().enumerate() {
             let mut row =
                 Row::new(format!("Color by {}", mode.label()), OptionAction::Color(mode)).radio(self.color_by == mode);
-            row.detail = "Stripe".into();
+            row.key = "Stripe".into();
             row.separator = ix == 0;
             rows.push(row);
         }

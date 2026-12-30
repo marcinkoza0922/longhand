@@ -319,7 +319,7 @@ impl Render for OutlineView {
             Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
             Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(controls::FilterScope::planning(self.unplaced), menu, cx))),
             Kind::Columns => Some((menu.kind, self.column_menu(menu, cx))),
-            Kind::Heading(_) | Kind::Details | Kind::Options => None,
+            Kind::Field(_) | Kind::Heading(_) | Kind::Details | Kind::Options => None,
         });
         let foldable = self.foldable();
         let has_sections = !foldable.is_empty();

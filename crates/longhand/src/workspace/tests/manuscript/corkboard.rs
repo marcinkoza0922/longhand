@@ -1,6 +1,6 @@
 //! Corkboard interactions with folder cards, editing, display options and grouped lanes.
 
-use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
+use gpui::{Modifiers, MouseButton, TestAppContext, point, px, size};
 use std::time::Duration;
 use longhand_core::scene::SceneStatus;
 
@@ -199,6 +199,9 @@ fn structure_columns_open_folders_and_reorder_siblings(cx: &mut TestAppContext) 
     book.keys("up enter");
     assert!(book.drawn("planning-up-parent"));
     assert!(book.drawn("corkboard-columns"));
+    let column = book.cx.debug_bounds("board-col-doc-harbour").unwrap();
+    let card = book.cx.debug_bounds("card-harbour").unwrap();
+    assert_eq!(column.size.width, card.size.width);
     drag_before(&mut book, "card-harbour", "card-untitled-scene");
     book.keys("home");
     assert_eq!(book.selected(), Some(scene("harbour")));
@@ -209,4 +212,53 @@ fn structure_columns_open_folders_and_reorder_siblings(cx: &mut TestAppContext) 
     book.double_click("card-section-chapter-1");
     assert!(book.drawn("planning-up-parent"));
     assert!(!book.drawn("card-storm"));
+}
+
+#[gpui::test]
+fn display_fits_all_choices_in_one_column(cx: &mut TestAppContext) {
+    let mut book = board_novel(cx);
+    book.keys("ctrl-alt-v c");
+    book.click("corkboard-display");
+    let menu = book.cx.debug_bounds("planning-dropdown").unwrap();
+    let first = book.cx.debug_bounds("planning-choice-Compact cards").unwrap();
+    let last = book.cx.debug_bounds("planning-choice-Card details…").unwrap();
+    assert_eq!(last.left(), first.left());
+    assert!(last.top() > first.bottom());
+    assert!(last.bottom() <= menu.bottom());
+    book.cx.simulate_resize(size(px(900.), px(420.)));
+    book.cx.run_until_parked();
+    let short = book.cx.debug_bounds("planning-dropdown").unwrap();
+    assert!(short.top() >= px(0.) && short.bottom() <= px(420.));
+    assert!(short.size.height < menu.size.height);
+    book.cx.simulate_resize(size(px(900.), px(640.)));
+    book.cx.run_until_parked();
+    let restored = book.cx.debug_bounds("planning-dropdown").unwrap();
+    assert_eq!(restored.size.height, menu.size.height);
+}
+
+#[gpui::test]
+fn corkboard_filters_open_independently(cx: &mut TestAppContext) {
+    let mut book = board_novel(cx);
+    book.keys("ctrl-alt-v c");
+    assert!(!book.drawn("filter-scenes"));
+    book.keys("f");
+    book.cx.update(|window, cx| window.draw(cx).clear(cx));
+    book.keys("enter");
+    book.cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
+    book.cx.run_until_parked();
+    assert!(book.drawn("planning-choice-Any Hint"));
+    assert!(!book.drawn("planning-choice-Draft"));
+    book.keys("escape");
+    book.click("filter-status");
+    assert!(book.drawn("planning-choice-Any Status"));
+    assert!(!book.drawn("planning-choice-Scene"));
+    book.click("planning-choice-Draft");
+    assert!(!book.drawn("planning-dropdown"));
+    book.click("filter-missing");
+    book.workspace.read_with(book.cx, |ws, _| {
+        assert_eq!(ws.planning.filters.status, Some(SceneStatus::Draft));
+        assert!(ws.planning.filters.missing_synopsis);
+    });
+    book.keys("shift-f");
+    assert!(!book.drawn("clear-filters"));
 }

@@ -4,7 +4,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -67,6 +67,37 @@ impl Corkboard {
             }
             None => div().into_any_element(),
         }
+    }
+
+    fn filters(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let book = &self.manuscript;
+        let filters = &book.planning.filters;
+        let mut fields = Vec::new();
+        for (id, field, active, available) in [
+            ("filter-hint", "Hint", filters.hint.is_some(), true),
+            ("filter-pov", "POV", filters.pov.is_some(), book.scenes.iter().any(|s| s.pov.is_some())),
+            ("filter-thread", "Thread", filters.thread.is_some(), book.scenes.iter().any(|s| !s.threads.is_empty())),
+            ("filter-status", "Status", filters.status.is_some(), true),
+        ] {
+            let kind = Kind::Field(field);
+            let popup = self.dropdown.as_ref().filter(|menu| menu.kind == kind)
+                .map(|menu| book.filter_menu(controls::FilterScope::planning(self.unplaced), menu, cx));
+            let button = Button::new(id).small().outline().label(field).dropdown_caret(true)
+                .selected(active).disabled(!available && !active)
+                .when(field == "Hint", |button| button.track_focus(&self.first_filter))
+                .on_click(cx.listener(move |this, _, window, cx| this.show(kind, window, cx)));
+            fields.push(div().relative().flex_none().debug_selector(move || id.into())
+                .child(button).children(popup).into_any_element());
+        }
+        fields.push(crate::choice_button::toolbar_toggle("filter-missing", "Missing synopsis", filters.missing_synopsis)
+            .debug_selector(|| "filter-missing".into())
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.focus.focus(window, cx);
+                let mut next = this.manuscript.planning.filters.clone();
+                next.missing_synopsis = !next.missing_synopsis;
+                cx.emit(StoryEvent::FilterScenes(next));
+            })).into_any_element());
+        fields
     }
 
     fn view_options_button(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -134,7 +165,7 @@ impl Corkboard {
                 this.choose(Choice::Text(field.into()), cx);
             }),
         )
-        .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
+        .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.first_filter.focus(window, cx)))
         .on_action(cx.listener(|this, _: &crate::manuscript::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))
         .on_action(cx.listener(|this, _: &ChooseCardDetails, window, cx| this.show(Kind::Details, window, cx)))
         .on_action(cx.listener(|_, _: &ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))))
@@ -170,6 +201,9 @@ impl Corkboard {
 
 impl Render for Corkboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(menu) = &mut self.dropdown {
+            menu.viewport = window.viewport_size();
+        }
         let (this, drawn) = (cx.entity().downgrade(), self.width.clone());
         let measure = canvas(
             move |bounds, _, cx| {
@@ -228,7 +262,7 @@ impl Render for Corkboard {
             .child(board_body);
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => None,
-            Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(controls::FilterScope::planning(self.unplaced), menu, cx))),
+            Kind::Filters | Kind::Field(_) => None,
             Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
             Kind::Options => Some((menu.kind, self.options_menu(menu, cx))),
             Kind::Heading(_) | Kind::Columns => None,
@@ -244,7 +278,7 @@ impl Render for Corkboard {
             any_expanded: false,
             popup,
             view_options: Some(self.view_options_button(cx)),
-            content: controls::Content::Synopses(!self.overview.titles_only()),
+            content: controls::Content::Synopses { shown: !self.overview.titles_only(), filters: self.filters(cx) },
         };
         let theme = cx.theme();
         v_flex()

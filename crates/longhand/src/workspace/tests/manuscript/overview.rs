@@ -125,9 +125,9 @@ fn creating_inside_a_card_changes_scope_only_after_success(cx: &mut TestAppConte
 #[gpui::test]
 fn show_in_folder_clears_the_filter_and_selects_the_actual_document(cx: &mut TestAppContext) {
     let mut book = planned(cx);
-    book.keys("ctrl-alt-v c backspace backspace f");
-    book.type_text("Missing synopsis");
-    book.keys("enter escape end");
+    book.keys("ctrl-alt-v c backspace backspace");
+    book.click("filter-missing");
+    book.keys("end");
     assert_eq!(book.selected(), Some(scene("storm")));
     book.cx.dispatch_action(crate::manuscript::ShowInFolder);
     book.cx.run_until_parked();

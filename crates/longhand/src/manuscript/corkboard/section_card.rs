@@ -74,6 +74,8 @@ impl Corkboard {
         };
         let this_drag = cx.entity().downgrade();
 
+        // Standalone columns clip at the card edge.
+        let inset = if self.layout == super::LayoutMode::Columns { px(0.) } else { px(-GAP / 2. - 1.5) };
         let drop_bar = || {
             div()
                 .absolute()
@@ -230,9 +232,9 @@ impl Corkboard {
             .relative()
             .flex_1()
             .min_w_0()
-            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(px(-GAP / 2. - 1.5))))
-            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(px(-GAP / 2. - 1.5))))
             .child(card)
+            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(inset)))
+            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(inset)))
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
                 let pointer = event.event.position;
                 if event.bounds.contains(&pointer) {

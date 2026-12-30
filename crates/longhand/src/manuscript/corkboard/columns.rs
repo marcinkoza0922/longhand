@@ -234,6 +234,8 @@ impl Corkboard {
             .items_start()
             .overflow_x_scrollbar()
             .children(lanes.into_iter().map(|lane| {
+                let framed = self.group_by != GroupBy::Structure || lane.folders.iter()
+                    .any(|ix| self.manuscript.sections.get(*ix).is_some_and(|folder| folder.child_count > 0));
                 let marked = lane.target.as_ref().is_some_and(|t| self.dragging.drop.as_ref().is_some_and(|d| d.mark == Mark::Lane(t.clone())));
                 let count = lane.scenes.len() + lane.folders.len();
                 let count_label = if count == 1 { "1 item".to_owned() } else { format!("{count} items") };
@@ -251,10 +253,9 @@ impl Corkboard {
                     .flex_none()
                     .w(px(col_w))
                     .max_h_full()
-                    .rounded(radius)
-                    .border_1()
-                    .border_color(if marked { primary } else { border })
-                    .bg(if marked { drop_target } else { desk.blend(bg.opacity(0.35)) })
+                    .when(framed, |col| col.rounded(radius).border_1()
+                        .border_color(if marked { primary } else { border })
+                        .bg(if marked { drop_target } else { desk.blend(bg.opacity(0.35)) }))
                     .when_some(lane_for_drop, |col, target| {
                         col.on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
                             if event.bounds.contains(&event.event.position) {
@@ -286,7 +287,7 @@ impl Corkboard {
                             .flex_1()
                             .min_h_0()
                             .w_full()
-                            .p_2()
+                            .when(framed, |list| list.p_2())
                             .gap_2()
                             .overflow_y_scrollbar()
                             .when(cards.is_empty() && lane.target.is_some(), |col| {

@@ -18,7 +18,7 @@ use crate::manuscript::{CollapseAll, ExpandAll, FilterScenes, GoToParent};
 use crate::story::StoryEvent;
 
 pub(in crate::manuscript) enum Content {
-    Synopses(bool),
+    Synopses { shown: bool, filters: Vec<AnyElement> },
     Outline(String),
 }
 
@@ -63,8 +63,10 @@ impl Header {
             let menu = popup.take_if(|(k, _)| kinds.contains(k));
             div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
         };
+        let mut fields = Vec::new();
         let content = match content {
-            Content::Synopses(shown) => {
+            Content::Synopses { shown, filters } => {
+                fields = filters;
                 let focus = focus.clone();
                 let action = crate::manuscript::ChooseContent;
                 crate::choice_button::toolbar_toggle("planning-content", "Synopses", shown)
@@ -94,10 +96,10 @@ impl Header {
                 &[Kind::Content],
             ),
         };
-        let filter = attach(
+        let filter = fields.is_empty().then(|| attach(
             button("filter-scenes", "Filter", "Filter items", FilterScenes, book.planning.filters.active(), focus, cx),
             &[Kind::Filters],
-        );
+        ));
         let columns = has_columns.then(|| {
             attach(
                 button("columns", "Columns", "Outline columns", crate::manuscript::ChooseColumns, false, focus, cx),
@@ -136,7 +138,7 @@ impl Header {
             .flex_none()
             .gap_1p5()
             .child(add_button("planning-add".into(), book.scope_id.clone(), cx))
-            .child(filter);
+            .children(filter);
         let (table_tools, reading_tools) = if has_columns { (Some(tools), None) } else { (None, Some(tools)) };
         v_flex()
             .flex_none()
@@ -170,6 +172,7 @@ impl Header {
                             .when(!narrow && !book.planning.filters.active(), |d| d.child(book.summary.clone())),
                     )
                     .children(reading_tools)
+                    .children(fields)
                     .child(extras),
             )
             .children(book.filter_bar(super::FilterScope::planning(unplaced), focus, cx))

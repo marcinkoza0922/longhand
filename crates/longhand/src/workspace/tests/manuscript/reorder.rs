@@ -218,7 +218,7 @@ fn boundaries_and_cancel(cx: &mut TestAppContext) {
 fn filtered_moves_cannot_cross_parents(cx: &mut TestAppContext) {
     let mut book = mixed(cx);
     let before = persisted(&mut book);
-    book.pick("f", "Missing synopsis");
+    book.click("filter-missing");
     select_pair(&mut book, "card-p", "card-d");
     drag(&mut book, "card-p", "card-q", true, false);
     book.keys("escape");
@@ -289,7 +289,7 @@ fn filtered_root_uses_hidden_siblings(cx: &mut TestAppContext) {
     });
     book.cx.run_until_parked();
     let before = persisted(&mut book);
-    book.pick("f", "Revised");
+    book.filter_cards("filter-status", "Revised");
     assert!(!book.drawn("card-q"));
     drag(&mut book, "card-r", "card-p", true, false);
     verify(&mut book, "prAaBbcdqCefE", &before);
@@ -329,7 +329,7 @@ fn rejects_stale_target_and_scope(cx: &mut TestAppContext) {
 fn invalid_hover_clears_a_valid_mark(cx: &mut TestAppContext) {
     let mut book = mixed(cx);
     let before = persisted(&mut book);
-    book.pick("f", "Missing synopsis");
+    book.click("filter-missing");
     let from = book.cx.debug_bounds("card-p").unwrap().center();
     let over = book.cx.debug_bounds("card-q").unwrap();
     let to = point(over.right() - px(10.), over.center().y);

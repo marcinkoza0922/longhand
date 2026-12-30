@@ -137,9 +137,9 @@ fn project_and_book_planning_keep_different_scopes(cx: &mut TestAppContext) {
         cx.simulate_keystrokes(key);
         cx.run_until_parked();
         if key == "ctrl-alt-v c" {
-            cx.simulate_keystrokes("f");
-            cx.simulate_input("Missing synopsis");
-            cx.simulate_keystrokes("enter escape");
+            let toggle = cx.debug_bounds("filter-missing").unwrap().center();
+            cx.simulate_mouse_down(toggle, gpui::MouseButton::Left, gpui::Modifiers::none());
+            cx.simulate_mouse_up(toggle, gpui::MouseButton::Left, gpui::Modifiers::none());
             cx.run_until_parked();
         }
         ws.read_with(cx, |ws, cx| {

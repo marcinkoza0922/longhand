@@ -34,7 +34,7 @@ fn three_level_novel(cx: &mut TestAppContext) -> Novel<'_> {
 fn whole_manuscript_cards_show_documents_across_folders_and_clear_filters(cx: &mut TestAppContext) {
     let mut novel = three_level_novel(cx);
     novel.keys("ctrl-alt-v c");
-    novel.pick("f", "Final");
+    novel.filter_cards("filter-status", "Final");
     novel.click("whole-manuscript");
     assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
     novel.workspace.read_with(novel.cx, |ws, cx| {

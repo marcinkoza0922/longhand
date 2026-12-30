@@ -37,7 +37,11 @@ On the corkboard, toggle **Synopses** ({manuscript_view::ChooseContent}) to hide
 ## Filtering items
 <!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
 
-To see how long a subplot disappears for, choose **Filter** ({manuscript_view::FilterScenes}) on the corkboard or outline. Open **Thread** and choose a name, or type the name directly in **Filter** and press `Enter`. The first menu stays open so you can add another filter. Press `Escape` or click outside to return to your plan. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too.
+On the corkboard, use **Hint**, **POV**, **Thread** and **Status** directly in the toolbar. Toggle **Missing synopsis** to find cards that need a summary. Press {manuscript_view::FilterScenes} to focus **Hint**, move between filters with `Tab`, and press `Enter` to open one. Type to search its values. Choosing one returns you to the board.
+
+In Outline, open **Filter** ({manuscript_view::FilterScenes}) first. Choose a field or type a value directly. Press `Escape` or click outside to return to the outline.
+
+To see how long a subplot disappears for, choose its name under **Thread**. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too.
 
 Between matches you’ll see how many scenes and words you skipped. The counts cross chapter boundaries. The words beside a chapter title still count the whole chapter. Unplaced scenes have no distance from the rest of the book. If the outline is sorted by a column, return to manuscript order to see gaps.
 
@@ -60,9 +64,9 @@ draft word count. Click **Add a synopsis…** to write one. Turn off **Synopses*
 
 Choose **Display › Show scene metadata** for clickable POV, status, [thread](story.md#events-facts-and-threads) dots, [goals](goals.md#scene-goals) and indicators for issues, notes and stale details.
 
-With **Display › Group by Structure** and **Use columns**, each folder heads a column with its documents underneath. Drag the folder card to reorder it among siblings, or double-click it or press `Enter` to open it. Documents directly in the current folder appear side by side, each in its own column.
+With **Display › Group by Structure** and **Use columns**, each folder heads a column with its documents underneath. Drag the folder card to reorder it among siblings, or double-click it or press `Enter` to open it. Documents directly in the current folder appear side by side. Only folders with children get an outer frame.
 
-Open **Display** and pick one option in each group of radio buttons. Use the checkboxes to show or hide details independently. Choose card size (**Compact**, **Medium** or **Large** — or press {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}), a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Use columns** ({manuscript_view::ToggleColumnsMode}), opening-prose previews, scene numbers, the thread legend ({manuscript_view::ToggleThreadLegend}), and **Card details…**. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves step through all siblings, including hidden ones.
+Open **Display** and pick one option in each group of radio buttons. Use the up and down arrows to move through the list. Use the checkboxes to show or hide details independently. Choose card size (**Compact**, **Medium** or **Large** — or press {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}), a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Use columns** ({manuscript_view::ToggleColumnsMode}), opening-prose previews, scene numbers, the thread legend ({manuscript_view::ToggleThreadLegend}), and **Card details…**. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves step through all siblings, including hidden ones.
 
 Open **Display › Card details…** ({manuscript_view::ChooseCardDetails}). If you have no
 scene fields yet, choose **Open project settings** and add one under **Schemas › Scene**.
