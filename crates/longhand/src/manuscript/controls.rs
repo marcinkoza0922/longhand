@@ -152,7 +152,7 @@ impl Manuscript {
         for row in &mut choices.0 {
             let Filter::Apply(filters) = &row.action;
             let count = scope.count(self, filters);
-            row.hint = if row.checked == Some(true) { format!("{count} if cleared") } else { scope.label(count) };
+            row.hint = if row.is_checked() { format!("{count} if cleared") } else { scope.label(count) };
         }
         choices
     }

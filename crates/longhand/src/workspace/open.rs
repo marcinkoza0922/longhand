@@ -21,6 +21,18 @@ pub(super) enum Arrival {
 }
 
 impl Workspace {
+    /// Open a scene with the cursor at a place in it.
+    pub(super) fn open_scene_at(&mut self, scene: &Slug, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.leave_place(cx);
+        self.open_scene(scene.clone(), true, window, cx);
+        // Not if the open document couldn't be left.
+        if self.open_scene_id() == Some(scene)
+            && let Some(editor) = self.prose_editor(cx)
+        {
+            editor.update(cx, |editor, cx| editor.set_cursor(at, window, cx));
+        }
+    }
+
     pub(super) fn open_beginning(&mut self, target: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
         let arrival = Arrival::Beginning(self.pane.reading.clone());
         match target {

@@ -39,20 +39,24 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_manuscript_at(BinderRef::Manuscript(view), focus, false, window, cx);
+        self.open_manuscript_at(BinderRef::Manuscript(view), focus, None, window, cx);
     }
 
     /// Open a part or a chapter to read.
     pub(super) fn open_section(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_manuscript_at(BinderRef::Section(id), focus, false, window, cx);
+        self.open_manuscript_at(BinderRef::Section(id), focus, None, window, cx);
     }
 
     /// Open a view of the manuscript, or a section of it.
-    fn open_manuscript_at(&mut self, target: BinderRef, focus: bool, from_prose: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.show_open(&target, window, cx) {
+    fn open_manuscript_at(&mut self, target: BinderRef, focus: bool, requested: Option<ManuscriptView>, window: &mut Window, cx: &mut Context<Self>) {
+        if self.show_open(&target, window, cx) {
+            if let Some(view) = requested {
+                return self.switch_manuscript(view, window, cx);
+            }
+        } else {
             let again = target.clone();
             let again = move |this: &mut Self, window: &mut Window, cx: &mut Context<Self>| {
-                this.open_manuscript_at(again, focus, from_prose, window, cx);
+                this.open_manuscript_at(again, focus, requested, window, cx);
             };
             if !self.may_open(again, window, cx) {
                 return;
@@ -65,10 +69,17 @@ impl Workspace {
             } else {
                 self.kept.take(&target)
             };
+            let kept = kept.filter(|open| {
+                requested.is_none_or(|view| matches!(&open.doc, Doc::Manuscript(doc) if doc.view() == view))
+            });
             let open = match kept {
                 Some(open) => open,
                 None => {
-                    let view = if let BinderRef::Manuscript(view) = &target { *view } else { ManuscriptView::Reading };
+                    let view = if let BinderRef::Manuscript(view) = &target {
+                        *view
+                    } else {
+                        requested.unwrap_or(ManuscriptView::Reading)
+                    };
                     self.new_manuscript_view(target, view, window, cx)
                 }
             };
@@ -80,12 +91,6 @@ impl Workspace {
             self.refresh_open_view(cx);
             if let Some(ManuscriptDoc::Reading(view)) = self.manuscript().cloned() {
                 self.mount_reading_editors(&view, window, cx);
-            }
-            if from_prose && let Some(scene) = &from
-                && self.manuscript().is_some_and(|doc| doc.has_scenes() && !doc.shows(scene, cx))
-                && let Some(section) = self.project.structure.section_of(scene)
-            {
-                self.scope_manuscript(section.parent.clone(), window, cx);
             }
             self.follow_manuscript(previous.as_ref(), from.as_ref(), cx);
             self.pane.story_selection = self.view_selection(cx);
@@ -126,8 +131,12 @@ impl Workspace {
     /// document. The Manuscript tab can open the unscoped views.
     pub(super) fn switch_manuscript(&mut self, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) {
         let Some(BinderRef::Section(id)) = self.pane.target() else {
-            let from_prose = self.open_scene_id().is_some();
-            return self.open_manuscript_at(BinderRef::Manuscript(view), true, from_prose, window, cx);
+            if view != ManuscriptView::Reading
+                && let Some(parent) = self.open_scene_id().and_then(|id| self.project.scene_parent(id))
+            {
+                return self.open_manuscript_at(BinderRef::Section(parent.id.clone()), true, Some(view), window, cx);
+            }
+            return self.open_manuscript(view, true, window, cx);
         };
         let is_container = self
             .project
@@ -274,18 +283,6 @@ impl Workspace {
             }
         };
         OpenDoc { target, doc: Doc::Manuscript(doc), _subscription: subscription }
-    }
-
-    /// Open a scene with the cursor at a place in it.
-    pub(super) fn open_scene_at(&mut self, scene: &Slug, at: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.leave_place(cx);
-        self.open_scene(scene.clone(), true, window, cx);
-        // Not if the open document couldn't be left.
-        if self.open_scene_id() == Some(scene)
-            && let Some(editor) = self.prose_editor(cx)
-        {
-            editor.update(cx, |editor, cx| editor.set_cursor(at, window, cx));
-        }
     }
 
     pub(super) fn manuscript(&self) -> Option<&ManuscriptDoc> {

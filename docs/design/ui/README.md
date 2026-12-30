@@ -34,7 +34,8 @@ bottom panel closed, and Clean page on.
   side](side-by-side.md). [History](../version-control/milestone-9.md#history)
   opens here to compare versions of a document or browse the whole project.
   The Corkboard / Outline / Threads / Continuous draft switcher
-  appears in the pane header only when viewing the Manuscript.
+  appears in the manuscript pane header. A single document shows the first
+  three views, scoped to its parent folder.
 - **Right: Inspector.** Context for the current item, toggled with
   `Ctrl+Alt+I`, focused with `Ctrl+3`, and [out of the
   way](page-and-panels.md#where-there-is-nothing-to-inspect) where there is

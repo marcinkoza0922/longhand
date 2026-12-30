@@ -203,6 +203,21 @@ impl Render for Corkboard {
             .id("corkboard")
             .debug_selector(|| "corkboard".into())
             .track_focus(&self.focus)
+            // The first click can open a field and resize its card. Catch the second
+            // anywhere on the board before the new field or another card takes it.
+            .when(self.editing.is_some(), |board| {
+                board.capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    if let Some(edit) = &mut this.editing
+                        && std::mem::take(&mut edit.first_pointer_down)
+                        && event.button == MouseButton::Left && event.click_count == 2
+                        && let ItemRef::Section(id) = edit.target.clone()
+                    {
+                        cx.stop_propagation();
+                        this.focus.focus(window, cx);
+                        this.drill_into(&id, cx);
+                    }
+                }))
+            })
             .when(self.editing.is_none(), |this| this.key_context(CONTEXT))
             .relative()
             .flex_1()

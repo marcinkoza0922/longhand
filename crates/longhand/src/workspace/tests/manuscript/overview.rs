@@ -174,3 +174,13 @@ fn planning_has_its_own_inspector_preference(cx: &mut TestAppContext) {
     book.keys("ctrl-alt-i ctrl-alt-v c");
     assert!(book.drawn("inspector-rail"));
 }
+
+#[gpui::test]
+fn double_click_through_a_selected_folder_synopsis_opens_its_children(cx: &mut TestAppContext) {
+    let mut book = planned(cx);
+    book.keys("ctrl-alt-v c backspace");
+    assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-1"))));
+    book.double_click("card-synopsis-section-chapter-1");
+    assert_eq!(book.at().0, Some(BinderRef::Section(slug("chapter-1"))));
+    assert!(book.drawn("card-harbour"));
+}

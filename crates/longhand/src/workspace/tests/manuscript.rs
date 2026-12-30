@@ -61,6 +61,7 @@ impl Novel<'_> {
         for click_count in [1, 2] {
             self.cx.simulate_event(gpui::MouseDownEvent { position, click_count, ..Default::default() });
             self.cx.simulate_event(gpui::MouseUpEvent { position, click_count, ..Default::default() });
+            self.cx.run_until_parked();
         }
         self.cx.run_until_parked();
     }

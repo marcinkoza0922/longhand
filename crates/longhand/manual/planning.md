@@ -5,7 +5,7 @@ Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Thre
 ## Manuscript views
 <!-- keywords: manuscript, overview, views, whole novel, plan, bird's-eye view, levels, drill down, breadcrumbs -->
 
-Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, switching to either view selects it in its parent. Use the parent link (**↑**) or breadcrumbs to go back up. **Project** returns to the manuscript root.
+Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, choose **Corkboard**, **Outline** or **Threads** in the pane header to see its parent folder. In a narrow pane, open **Views** first. Top-level documents open at the project root. Use the parent link (**↑**) or breadcrumbs to go back up. **Project** returns to the manuscript root.
 
 The count beside the folder path shows how many documents are in scope. Choose **Whole manuscript** there to see all cards or the full table. In Outline, **Table** expands the rows in the current view. Choose **View › Manuscript Corkboard** to see documents in columns by folder, or **View › Manuscript Outline** to expand all folders. Both clear the shared planning filters.
 
@@ -29,7 +29,7 @@ They are in the **View** menu too. If you plan before you write, Longhand can op
 
 Corkboard shows one card for each folder and document directly inside the current folder, in binder order. Outline starts with the same items. Click a folder’s chevron to see its children in place. Longhand remembers which folders you expanded in each scope while the project is open.
 
-Double-click a folder or press `Enter` to work inside it. Press
+Double-click a folder card or outline row, or press `Enter` to work inside it. Press
 {manuscript_view::GoToParent} or use the breadcrumbs to return. When you switch from a nested row to Corkboard, Longhand selects the folder containing it. Switch back to return to the row, or select a different card to change your place.
 
 Open **Synopses** ({manuscript_view::ChooseContent}) and choose **Titles only**
@@ -59,7 +59,7 @@ draft word count. Click **Add a synopsis…** to write one. **Titles only** hide
 
 Choose **Display › Show scene metadata** for clickable POV, status, [thread](story.md#events-facts-and-threads) dots, [goals](goals.md#scene-goals) and indicators for issues, notes and stale details.
 
-Open **Display** to choose card size (**Compact**, **Medium** or **Large** — or press {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}), a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Rows** or **Columns** layout ({manuscript_view::ToggleColumnsMode}), opening-prose previews, scene numbers, the thread legend ({manuscript_view::ToggleThreadLegend}), and **Card details…**. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves step through all siblings, including hidden ones.
+Open **Display** and pick one option in each group of radio buttons. Use the checkboxes to show or hide details independently. Choose card size (**Compact**, **Medium** or **Large** — or press {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}), a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Rows** or **Columns** layout ({manuscript_view::ToggleColumnsMode}), opening-prose previews, scene numbers, the thread legend ({manuscript_view::ToggleThreadLegend}), and **Card details…**. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves step through all siblings, including hidden ones.
 
 Open **Display › Card details…** ({manuscript_view::ChooseCardDetails}). If you have no
 scene fields yet, choose **Open project settings** and add one under **Schemas › Scene**.

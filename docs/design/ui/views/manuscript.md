@@ -5,7 +5,9 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Ways in
 
-- **Pane header.** Narrow panes group views under **Views** or the current
+- **Pane header.** From a single document, Corkboard, Outline and Threads
+  open in its immediate parent folder or at the root for a top-level document.
+  Narrow panes group views under **Views** or the current
   view's name. [Split pane](../side-by-side.md) keeps the original open.
 - **Binder.** **Manuscript** returns to the last view (initially Corkboard).
   Click the selected **Manuscript** tab for the combined view. Folders open
@@ -105,12 +107,11 @@ and spacing. Cards show title, chosen text and word count. Blank scene synopses
 can show the opening in italics. **Show scene metadata** adds health cues,
 clickable POV, status and threads, and goal progress. Empty folders retain the parent link and **+** for creating a document or folder.
 
-- **Sizes and Display** — press `C` for **Compact**, `=`
-  and `-` to step **Compact / Medium / Large**, and open **Display** for
-  card size, **Color cards by** (`S`: None, Status, POV, Thread — a 3 px left
-  stripe), **Group by** (Structure, Status, POV, Thread), **Layout** (`M`:
-  Rows or swimlane Columns), opening-prose fallback, scene numbers,
-  **Show thread legend**, and **Card details…** (all saved in UI state).
+- **Display** uses radio buttons for size (**Compact**, Medium, Large),
+  stripe color (None, Status, POV, Thread), grouping (Structure, Status, POV,
+  Thread) and layout (Rows, Columns). Checkboxes control opening prose,
+  metadata, numbers and legend. **Card details…** selects fields. All persist.
+  Press `C` for Compact, `=` or `-` to resize, `S` to cycle colors and `M` to switch layouts.
 - **Inline editing and menus**: click a selected title or press `E` to rename
   inline (`Tab` moves into the synopsis). Click a selected synopsis or press
   `Space` (`i` in Helix and Vim) to edit, then `Ctrl+Enter` or `Escape` to finish. Click Status, POV or thread dots on a card footer to change them

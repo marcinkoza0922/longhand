@@ -237,27 +237,27 @@ impl Corkboard {
     pub(super) fn options_menu(&self, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
         let mut rows = Vec::new();
         for size in [CardSize::Compact, CardSize::Medium, CardSize::Large] {
-            let mut row = Row::new(format!("{} cards", size.label()), OptionAction::Size(size)).checked(self.size == size);
+            let mut row = Row::new(format!("{} cards", size.label()), OptionAction::Size(size)).radio(self.size == size);
             row.detail = "Size".into();
             rows.push(row);
         }
         for (ix, layout) in [LayoutMode::Grid, LayoutMode::Columns].into_iter().enumerate() {
             let mut row =
-                Row::new(format!("Layout: {}", layout.label()), OptionAction::Layout(layout)).checked(self.layout == layout);
+                Row::new(format!("Layout: {}", layout.label()), OptionAction::Layout(layout)).radio(self.layout == layout);
             row.detail = "Layout".into();
             row.separator = ix == 0;
             rows.push(row);
         }
         for (ix, group) in GroupBy::ALL.into_iter().enumerate() {
             let mut row =
-                Row::new(format!("Group by {}", group.label()), OptionAction::Group(group)).checked(self.group_by == group);
+                Row::new(format!("Group by {}", group.label()), OptionAction::Group(group)).radio(self.group_by == group);
             row.detail = "Group".into();
             row.separator = ix == 0;
             rows.push(row);
         }
         for (ix, mode) in ColorBy::ALL.into_iter().enumerate() {
             let mut row =
-                Row::new(format!("Color by {}", mode.label()), OptionAction::Color(mode)).checked(self.color_by == mode);
+                Row::new(format!("Color by {}", mode.label()), OptionAction::Color(mode)).radio(self.color_by == mode);
             row.detail = "Stripe".into();
             row.separator = ix == 0;
             rows.push(row);

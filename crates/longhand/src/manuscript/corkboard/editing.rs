@@ -23,6 +23,7 @@ pub(super) enum EditField {
 pub(super) struct Editing {
     pub(super) target: ItemRef,
     pub(super) field: EditField,
+    pub(super) first_pointer_down: bool,
     _subscription: Subscription,
 }
 
@@ -124,7 +125,7 @@ impl Corkboard {
             input.focus(window, cx);
             input.select_all(window, cx);
         });
-        self.editing = Some(Editing { target, field: EditField::Title(input), _subscription: subscription });
+        self.editing = Some(Editing { target, first_pointer_down: true, field: EditField::Title(input), _subscription: subscription });
         cx.notify();
     }
 
@@ -157,7 +158,7 @@ impl Corkboard {
             let end = input.value().len();
             input.set_selected_range(end..end, cx);
         });
-        self.editing = Some(Editing { target, field: EditField::Synopsis(input), _subscription: subscription });
+        self.editing = Some(Editing { target, first_pointer_down: true, field: EditField::Synopsis(input), _subscription: subscription });
         cx.notify();
     }
 

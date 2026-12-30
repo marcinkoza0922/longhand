@@ -3,6 +3,7 @@
 
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::radio::Radio;
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -81,12 +82,18 @@ pub(crate) trait Host: Focusable + Sized + 'static {
     }
 }
 
+enum Choice {
+    Action,
+    Check(bool),
+    Radio(bool),
+}
+
 pub(crate) struct Row<T> {
     pub name: String,
     pub detail: String,
     pub key: String,
     pub hint: String,
-    pub checked: Option<bool>,
+    choice: Choice,
     pub disabled: bool,
     pub separator: bool,
     pub action: T,
@@ -100,14 +107,23 @@ impl<T> Row<T> {
             detail: String::new(),
             key: String::new(),
             hint: String::new(),
-            checked: None,
+            choice: Choice::Action,
             disabled: false,
             separator: false,
         }
     }
 
+    pub fn is_checked(&self) -> bool {
+        matches!(self.choice, Choice::Check(true))
+    }
+
     pub fn checked(mut self, checked: bool) -> Self {
-        self.checked = Some(checked);
+        self.choice = Choice::Check(checked);
+        self
+    }
+
+    pub fn radio(mut self, selected: bool) -> Self {
+        self.choice = Choice::Radio(selected);
         self
     }
 }
@@ -169,8 +185,21 @@ impl Dropdown {
         let choose = move |this: &mut V, window: &mut Window, cx: &mut Context<V>| {
             Self::activate(this, action.clone(), ix, pick, window, cx);
         };
-        match row.checked {
-            Some(checked) => element.child(
+        match row.choice {
+            Choice::Radio(selected) => element.child(
+                Radio::new(("planning-radio", ix))
+                    .checked(selected)
+                    .disabled(row.disabled)
+                    .accessibility_label(row.name.clone())
+                    .small()
+                    .w_full()
+                    .h(px(28.))
+                    .px_2()
+                    .items_center()
+                    .child(label)
+                    .on_change(cx.listener(move |this, _, window, cx| choose(this, window, cx))),
+            ),
+            Choice::Check(checked) => element.child(
                 Checkbox::new(("planning-check", ix))
                     .checked(checked)
                     .disabled(row.disabled)
@@ -184,7 +213,7 @@ impl Dropdown {
                     .child(label)
                     .on_click(cx.listener(move |this, _, window, cx| choose(this, window, cx))),
             ),
-            None => element
+            Choice::Action => element
                 .h(px(28.))
                 .px_2()
                 .child(label)

@@ -18,6 +18,8 @@ fn sample(cx: &mut TestAppContext) -> Novel<'_> {
     let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
     cx.simulate_resize(gpui::size(gpui::px(1450.), gpui::px(780.)));
     let mut book = Novel { _dir: dir, workspace, cx };
+    // These graph tests use scenes across chapters. Enter from the project root.
+    book.click("binder-group:manuscript");
     book.keys("ctrl-alt-v g");
     book
 }
