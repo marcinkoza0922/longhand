@@ -2,6 +2,13 @@
 
 use super::{entity, scene, select, setup};
 use gpui::TestAppContext;
+#[gpui::test]
+fn draft_keeps_the_current_document(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.click("pane-view-reading");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), None, false));
+}
+
 
 #[gpui::test]
 fn leaving_focus_with_the_pointer_restores_both_panes_and_the_caret(cx: &mut TestAppContext) {
@@ -53,7 +60,7 @@ fn continuous_draft_pages_through_unmounted_paragraphs_and_reaches_the_last_scen
     let click = super::super::toolbar::click;
     click("nav-next", novel.cx);
     let screen = |novel: &mut super::Novel<'_>| novel.workspace.read_with(novel.cx, |ws, cx| {
-        let Some(ManuscriptDoc::Reading(view)) = ws.manuscript() else { panic!("expected Continuous draft") };
+        let Some(ManuscriptDoc::Reading(view)) = ws.manuscript() else { panic!("expected Draft") };
         let view = view.read(cx);
         (view.screen(cx), view.top_scene().cloned())
     });

@@ -42,7 +42,7 @@ events, facts and threads are all on a page. The timeline and the other story
 views fill the whole area.
 
 By default the page widens when you maximize the window, go fullscreen
-or enter [focus mode](#focus-mode). Continuous draft uses the same page width as the
+or enter [focus mode](#focus-mode). Draft uses the same page width as the
 editor. You can also [set a fixed line length](#prose-typography).
 When there's no room for the desk, the page fills the editor area.
 
@@ -57,8 +57,7 @@ Choose **View › Page Appearance** or **Settings › Appearance › Page appear
 **Dark** keep your writing page the same when you change themes. For
 example, you can write on white paper with dark toolbars.
 
-The choice applies to your prose across projects, including Continuous
-draft and focus mode. The caret, selection, editorial marks and
+The choice applies to your prose across projects, including Draft and focus mode. The caret, selection, editorial marks and
 [Longhand colors](writing.md#draft-formatting) follow the page.
 Your project colors and custom shades stay fixed. Page appearance
 leaves your files, exports and Reading mode preferences alone.

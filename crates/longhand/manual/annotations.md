@@ -12,8 +12,7 @@ but no annotations.
 ## Highlights
 <!-- keywords: highlighter, color, marker, private, highlight color -->
 
-Click **Highlighter** on the editorial toolbar in a scene or Continuous
-draft.
+Click **Highlighter** on the editorial toolbar in a scene or Draft.
 The pointer becomes a marker over the text. Drag across the words you
 want to mark and release to save the highlight. Drag again to mark
 another passage. Right-click, press `Escape` or click **Highlighter** again to stop.
@@ -69,7 +68,7 @@ gutter to the left of the line. Hover over the icon to preview the comment.
 
 Choose **Story › Suggesting** or click the **Editing** switch in
 the editorial toolbar. The choice belongs to the current editor. You can
-use it in a scene, the active scene in Continuous draft or an entry’s
+use it in a scene, the active scene in Draft or an entry’s
 editable **Notes**. Each new editor opens in **Editing**.
 
 In **Suggesting**, the editorial toolbar shows **Suggest change…**,
@@ -108,7 +107,7 @@ underlined until the suggestion is applied or rejected.
 For a comment, select at least one character. To suggest an insertion,
 place the cursor where the new text belongs. To suggest a deletion, clear
 the proposed text. Add a reason or choose a related issue if useful.
-In Continuous draft, keep the selection in one scene.
+In Draft, keep the selection in one scene.
 In Helix or Vim, press `v` to select the character under the cursor.
 The dialog quotes the passage as it appears in your current view. The
 replacement field includes any Markdown formatting in the selection.

@@ -48,7 +48,7 @@ impl ReadingView {
     }
 
     /// The inline editor whose formatting toolbar should be shown above the
-    /// continuous draft: the active editor if one has been focused, otherwise
+    /// Draft: the active editor if one has been focused, otherwise
     /// the top visible mounted editor (or the first mounted editor).
     pub(crate) fn toolbar_editor(&self) -> Option<Entity<SceneEditor>> {
         if let Some(editor) = self.active_editor() {

@@ -34,7 +34,7 @@
 `[prose] page` is `"theme"` by default. The other choices are `"white"`,
 `"sepia"` and `"dark"`. Each fixed page brings its own ink, selection,
 caret, marks and document palette. The desk and controls keep the app
-theme. Page changes restyle open prose, including Continuous draft,
+theme. Page changes restyle open prose, including Draft,
 without editing the manuscript. Reading mode keeps its separate preferences.
 
 The [picker](../improvements/custom-colors/README.md) saves eight permanent

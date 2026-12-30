@@ -175,9 +175,17 @@ impl Workspace {
         }
     }
 
-    /// Whether the inspector is shown: as the writer chose, but where there
-    /// is nothing to inspect only if they opened it there.
+    pub(super) fn inherit_threads_inspector(&mut self, shown: bool) {
+        if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_))) {
+            self.pane.inspector_anyway = shown;
+        }
+    }
+
+    /// Whether the inspector is shown according to the current view and the writer’s choice.
     pub(super) fn inspector_shown(&self) -> bool {
+        if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_))) {
+            return self.pane.inspector_anyway;
+        }
         if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
             return self
                 .view_states
@@ -193,7 +201,9 @@ impl Workspace {
     /// is nothing to inspect, that is for this page only, not a choice to keep.
     pub(super) fn set_inspector_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.panels.prefer_panes = false;
-        if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
+        if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_))) {
+            self.pane.inspector_anyway = shown;
+        } else if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
             self.view_states.entry("planning".into()).or_default().insert("inspector".into(), shown.into());
         } else if self.has_details() {
             self.show_inspector = shown;

@@ -1,11 +1,11 @@
 # Planning and reading
 
-Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Threads](story.md#the-thread-graph) to follow a storyline or **Continuous draft** to edit several scenes on one page. Changes carry across all four views.
+Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Threads](story.md#the-thread-graph) to follow a storyline or **Draft** to edit several scenes on one page. Changes carry across all four views.
 
 ## Manuscript views
 <!-- keywords: manuscript, overview, views, whole novel, plan, bird's-eye view, levels, drill down, breadcrumbs -->
 
-Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, choose **Corkboard**, **Outline** or **Threads** in the pane header to see its parent folder. In a narrow pane, open **Views** first. Top-level documents open at the project root. Choose **↑ Up to** followed by the parent name to go up one level. Choose a breadcrumb to jump to any folder in the path.
+Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, choose **Corkboard**, **Outline** or **Threads** in the pane header to see its parent folder. In a narrow pane, open the view menu first. Top-level documents open at the project root. Choose **↑ Up to** followed by the parent name to go up one level. Choose a breadcrumb to jump to any folder in the path.
 
 Choose **Manuscript Corkboard** or **Manuscript Outline** beside the folder path to see all cards or the full table and clear the shared filters. In Outline, **Table** expands the rows in the current view. Choose **View › Manuscript Corkboard** to see documents in columns by folder, or **View › Manuscript Outline** to expand all folders. Both clear the shared planning filters.
 
@@ -20,7 +20,7 @@ Click **Manuscript** in the binder to return to the last view you used. The firs
 | **Corkboard** | {workspace::OpenCorkboard} |
 | **Outline** | {workspace::OpenOutline} |
 | **Threads** | {workspace::OpenThreads} |
-| **Continuous draft** | {workspace::OpenReading} |
+| **Draft** | {workspace::OpenReading} |
 
 They are in the **View** menu too. If you plan before you write, Longhand can open your novels [at the corkboard or the outline](settings.md#startup).
 
@@ -37,7 +37,7 @@ On the corkboard, toggle **Synopses** ({manuscript_view::ChooseContent}) to hide
 ## Filtering items
 <!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
 
-On the right of the Corkboard and Outline toolbars, use **Hint**, **POV**, **Thread** and **Status**. Toggle **Missing synopsis** to find items that need a summary. Press {manuscript_view::FilterScenes} to focus the first available filter, move between filters with `Tab`, and press `Enter` to open one. Type to search its values. The Hint menu stays open so you can choose several values.
+On the right of the Corkboard, Outline and Threads toolbars (Scenes mode in Threads), use **Hint**, **POV**, **Thread** and **Status**. Toggle **Missing synopsis** to find items that need a summary. Press {manuscript_view::FilterScenes} to focus the first available filter, move between filters with `Tab`, and press `Enter` to open one. Type to search its values. The Hint menu stays open so you can choose several values.
 
 To see how long a subplot disappears for, choose its name under **Thread**. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too.
 
@@ -49,7 +49,7 @@ Open **Hint**, **POV**, **Thread** or **Status** to search within that list. Pre
 
 **Missing synopsis** checks each item’s own synopsis. Combine these with a thread, POV or status to narrow the results to documents. Outline shows the path to each match. Only matching items count. The number next to each choice shows how many items you’d see after clicking it. Choose Mara and then Draft to see only her scenes still in draft. Choose another POV to replace her. Click **×** beside an active filter to remove it. **Clear** ({manuscript_view::ClearFilters}) restores your previous scope and expansion. If you fill in a missing synopsis, the item stays until you leave the field.
 
-Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even side by side. In Threads, filtered scenes keep their place so you can see the distance between appearances. The binder, Continuous draft and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
+Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even side by side. In Threads, filtered scenes keep their place so you can see the distance between appearances. The binder, Draft and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
 
 ## The corkboard
 <!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet, kanban, columns -->
@@ -135,10 +135,10 @@ Choose **Restore manuscript order** above the table to stop sorting.
 
 Sort by **Status** to see what is still an idea, by **Words** for the longest scenes, or by **Time** for the order things happen in.
 
-## Continuous draft
+## Draft
 <!-- keywords: read the manuscript, reading a chapter or the whole novel, continue reading, read through, continuous, full manuscript, combined view -->
 
-Click a chapter or part in the binder to edit its scenes together on one page. Choose **View › Continuous Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
+Open a document to edit it on its own in **Draft**. Open a folder to edit its documents together on one page. From a document, choose **Outline** or **Corkboard** to open its parent folder, then choose **Draft**. Choose **View › Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
 
 Use the **Previous document** and **Next document** buttons to show the start
 of a neighbouring scene on the combined page. The buttons stop at the
@@ -148,13 +148,13 @@ and **Go to bottom** take you to the ends of the combined page.
 
 When editing with excerpts above or below the scene, **Previous document**
 and **Next document** open the adjacent scene at its beginning and keep
-**Return to continuous draft** available.
+**Return to Draft** available.
 
 After editing a scene in the whole novel, click **Manuscript** in the binder to return to scrolling the draft with the keyboard.
 
 The pane header shows the current scene and its enclosing chapters, parts or books. As you scroll, it follows the scene at the top of the page. When you edit inline, it follows the scene you’re editing. Hover over the title to see the full path when space is tight.
 
-The live word count appears beside the title. It covers the whole Continuous draft in a folder and just the open scene when you open it on its own.
+The live word count appears beside the title. It covers all documents in the folder and just the open scene when you open it on its own.
 
 Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Choose **New scene** in a chapter header (or press {workspace::NewScene}) to add a scene with the chapter’s title. If the header shows **New scene…**, choose a template first. In a narrow pane, click **+**.
 
@@ -165,12 +165,12 @@ Click a paragraph to edit it. Each scene keeps its own file, comments and undo h
 | Go to the next or the previous scene | {manuscript_view::NextScene} and {manuscript_view::PreviousScene} |
 | Open the top scene on its own | `Enter` |
 
-When you open a single scene from Continuous draft, the end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous document in Continuous draft** ({workspace::EditPreviousScene}) and **Edit next document in Continuous draft** ({workspace::EditNextScene}). Choose **Return to continuous draft** ({workspace::ContinueReading}) to return to the combined page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Continuous draft open alongside it.
+When you open a single scene from Draft, the end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous document in Draft** ({workspace::EditPreviousScene}) and **Edit next document in Draft** ({workspace::EditNextScene}). Choose **Return to Draft** ({workspace::ContinueReading}) to return to the combined page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Draft open alongside it.
 
 ## Reading mode
 <!-- keywords: compiled book, read through, reader mode, ebook, footnote, pages -->
 
-Click the glasses icon in the pane header. In Continuous draft, it sits just
+Click the glasses icon in the pane header. In Draft, it sits just
 left of the view switcher. In a scene, it sits beside **Split pane**.
 You can also choose **View › Reading Mode** or run **Reading mode** from
 the command palette. Longhand saves both panes and opens the book for reading.

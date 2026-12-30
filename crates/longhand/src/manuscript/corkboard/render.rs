@@ -231,7 +231,7 @@ impl Render for Corkboard {
             .child(board_body);
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => None,
-            Kind::Filters | Kind::Field(_) => None,
+            Kind::Field(_) => None,
             Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
             Kind::Options => Some((menu.kind, self.options_menu(menu, cx))),
             Kind::Heading(_) | Kind::Columns => None,
@@ -248,7 +248,7 @@ impl Render for Corkboard {
             popup,
             view_options: Some(self.view_options_button(cx)),
             content: controls::Content::Synopses(!self.overview.titles_only()),
-            filters: self.manuscript.filter_controls(self.unplaced, &self.first_filter, self.dropdown.as_ref(), cx),
+            filters: self.manuscript.filter_controls(controls::FilterScope::planning(self.unplaced), &self.first_filter, self.dropdown.as_ref(), cx),
         };
         let theme = cx.theme();
         v_flex()

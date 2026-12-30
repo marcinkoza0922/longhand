@@ -151,7 +151,7 @@ impl SceneEditor {
         if settings.hide_formatting && settings.hide_editorial {
             return bars;
         }
-        // Each pane owns its measured width, including the shared header in Continuous draft.
+        // Each pane owns its measured width, including the shared header in Draft.
         let width = window.use_keyed_state("draft-toolbar-width", cx, |_, _| Pixels::ZERO);
         let available = *width.read(cx) / window.rem_size();
         bars.child(canvas(move |bounds, _, cx| {

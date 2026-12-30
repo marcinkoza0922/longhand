@@ -17,7 +17,7 @@ do their work.
   in sight already stays where it is, until Enter.
 - Every pane has a header with its title and the three manuscript views.
   Show the enclosing sections, folders or Codex types before the title,
-  omitting the binder root. In Continuous draft, use the active inline
+  omitting the binder root. In Draft, use the active inline
   scene or the first scene at the top of the page. Shorten the path when
   it exceeds 24 rem or the available space. Drop it before truncating the
   title and keep the full path in the tooltip.
@@ -27,7 +27,7 @@ do their work.
 
 In a single scene, **Previous scene** and **Next scene** stop at the
 ends of the current manuscript. When editing with neighbouring excerpts,
-the current Continuous draft scope also limits the available scenes.
+the current Draft scope also limits the available scenes.
 
 Each document pane has [navigation controls](../improvements/document-navigation.md)
 on the desk or in its header. In a narrow header, **Document navigation**

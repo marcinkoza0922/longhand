@@ -152,7 +152,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         page: EDITOR,
         group: "Writing",
         name: "Word count in pane header",
-        description: "Show the word count beside the title in scenes and Continuous draft.",
+        description: "Show the word count beside the title in scenes and Draft.",
         keywords: &["words", "title", "scene", "draft"],
         control: Control::Switch,
         default: Lit::Bool(true),

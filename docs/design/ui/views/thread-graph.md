@@ -1,6 +1,8 @@
 # Thread graph
 
 Threads is a manuscript view. The first visit opens **Scenes** at **Compact**.
+Opening Threads keeps both sidebars as they are. In Scenes mode the shared
+planning filters sit at the right end of the toolbar.
 **Show** (`M`) switches between manuscript scenes and story events. Follow
 the selected scene to an event it depicts or an event to its scene. Prefer
 the same lane, then the first visible counterpart. If there is none, select

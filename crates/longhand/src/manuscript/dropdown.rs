@@ -1,7 +1,6 @@
 //! Searchable, non-modal planning menus. Keep the search and keyboard position
 //! across changes while deriving the checks and counts from the live view.
 
-use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::radio::Radio;
@@ -14,7 +13,6 @@ use super::outline::Column;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
-    Filters,
     Field(&'static str),
     Details,
     Options,
@@ -25,7 +23,6 @@ pub(crate) enum Kind {
 
 pub(crate) struct Dropdown {
     pub kind: Kind,
-    filter_group: Option<&'static str>,
     pub(super) viewport: Size<Pixels>,
     focus: FocusHandle,
     search: Entity<InputState>,
@@ -46,31 +43,9 @@ pub(crate) trait Host: Focusable + Sized + 'static {
         self.focus_handle(cx).focus(window, cx);
     }
 
-    fn filter_group(&mut self, group: Option<&'static str>, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(menu) = self.dropdown() {
-            menu.filter_group = group;
-            menu.selected = 0;
-            menu.navigating = false;
-            menu.scroll.set_offset(point(px(0.), px(0.)));
-            menu.search.update(cx, |input, cx| {
-                input.set_value("", window, cx);
-                input.focus(window, cx);
-            });
-            cx.notify();
-        }
-    }
-
-    fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.dropdown().as_ref().is_some_and(|menu| menu.filter_group.is_some()) {
-            self.filter_group(None, window, cx);
-        } else {
-            self.dismiss(window, cx);
-        }
-    }
 
     fn show(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         let placeholder = match kind {
-            Kind::Filters => "Find a filter…",
             Kind::Field(_) => "Find a value…",
             Kind::Content | Kind::Details => "Find a field…",
             Kind::Options => "Find an option…",
@@ -97,7 +72,6 @@ pub(crate) trait Host: Focusable + Sized + 'static {
         search.read(cx).focus_handle(cx).focus(window, cx);
         *self.dropdown() = Some(Dropdown {
             kind,
-            filter_group: None,
             viewport: window.viewport_size(),
             focus,
             search,
@@ -160,13 +134,6 @@ impl<T> Row<T> {
 type Pick<V, T> = fn(&mut V, T, &mut Window, &mut Context<V>);
 
 impl Dropdown {
-    pub fn field(&self) -> Option<&'static str> {
-        if let Kind::Field(field) = self.kind { Some(field) } else { self.filter_group }
-    }
-
-    pub fn searching(&self, cx: &App) -> bool {
-        !self.search.read(cx).value().trim().is_empty()
-    }
 
     fn activate<V: Host, T>(
         view: &mut V,
@@ -292,7 +259,7 @@ impl Dropdown {
         let room = self.viewport.width - px(16.);
         let width = match self.kind {
             Kind::Options => px(312.),
-            Kind::Filters | Kind::Field(_) => px(348.),
+            Kind::Field(_) => px(348.),
             Kind::Content | Kind::Details | Kind::Columns | Kind::Heading(_) => px(238.),
         }.min(room);
         let children: Vec<_> =
@@ -331,17 +298,6 @@ impl Dropdown {
                         .gap_2()
                         .px_2()
                         .text_xs()
-                        .when(self.filter_group.is_some(), |bar| {
-                            bar.child(
-                                Button::new("all-filters")
-                                    .xsmall()
-                                    .outline()
-                                    .label("‹ All filters")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.filter_group(None, window, cx);
-                                    })),
-                            )
-                        })
                         .child(div().truncate().child(title)),
                 )
             })
@@ -356,12 +312,12 @@ impl Dropdown {
             }))
             .capture_action(cx.listener(|this, _: &gpui_base::actions::Cancel, window, cx| {
                 cx.stop_propagation();
-                this.back(window, cx);
+                this.dismiss(window, cx);
             }))
             .capture_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                 let Some(menu) = this.dropdown() else { return };
                 match event.keystroke.key.as_str() {
-                    "escape" => this.back(window, cx),
+                    "escape" => this.dismiss(window, cx),
                     "tab" => this.dismiss(window, cx),
                     "up" | "down" => {
                         menu.navigating = true;

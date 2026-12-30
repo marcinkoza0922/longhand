@@ -188,10 +188,10 @@ impl Workspace {
                 "in a scene with cuts or alternate versions",
             ),
             "workspace::ContinueReading" | "workspace::EditNextScene" | "workspace::EditPreviousScene" => {
-                (self.pane.reading.is_some(), "while editing a scene from Continuous draft")
+                (self.pane.reading.is_some(), "while editing a scene from Draft")
             }
             "workspace::ScrollToTop" | "workspace::ScrollPageUp" | "workspace::ScrollPageDown" | "workspace::ScrollToBottom" => {
-                (self.can_scroll(cx), "in a document or Continuous draft")
+                (self.can_scroll(cx), "in a document or Draft")
             }
             "workspace::NextScene" | "workspace::PreviousScene" => {
                 (self.open_scene_id().is_some() || self.pane.reading.is_some(), "in a scene")

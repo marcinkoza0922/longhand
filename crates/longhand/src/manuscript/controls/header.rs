@@ -3,7 +3,7 @@
 //! layout controls, and section custom details.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -39,9 +39,9 @@ pub(in crate::manuscript) struct Header {
 }
 
 impl Manuscript {
-    pub(in crate::manuscript) fn filter_controls<V: Host + EventEmitter<StoryEvent>>(
+    pub(crate) fn filter_controls<V: Host + EventEmitter<StoryEvent>>(
         &self,
-        unplaced: bool,
+        scope: super::FilterScope,
         first_filter: &FocusHandle,
         dropdown: Option<&Dropdown>,
         cx: &mut Context<V>,
@@ -49,7 +49,6 @@ impl Manuscript {
         let book = self;
         let filters = &book.planning.filters;
         let mut fields = Vec::new();
-        let scope = super::FilterScope::planning(unplaced);
         let mut first = true;
         for (id, field, active, available) in [
             ("filter-hint", "Hint", !filters.hints.is_empty(), scope.has_hints(book)),
@@ -330,6 +329,12 @@ pub(in crate::manuscript) fn section_add_button<V: EventEmitter<StoryEvent>>(
     add_button(format!("add-in-{section_id}"), Some(section_id.clone()), cx)
 }
 
+// Let the row background show through the icon, including on hover.
+pub(in crate::manuscript) fn row_action(cx: &App) -> ButtonCustomVariant {
+    ButtonCustomVariant::new(cx).foreground(cx.theme().muted_foreground)
+        .hover_foreground(cx.theme().foreground).active(cx.theme().list_active)
+}
+
 /// Compact delete icon button for a scene or section item on Outline / Corkboard.
 pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
     id: &str,
@@ -345,7 +350,7 @@ pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             Button::new(SharedString::from(format!("del-btn-{id}")))
-                .ghost()
+                .custom(row_action(cx))
                 .xsmall()
                 .icon(IconName::Trash)
                 .tooltip(tip)
@@ -373,7 +378,7 @@ pub(in crate::manuscript) fn drill_button<V: EventEmitter<StoryEvent>>(
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             Button::new(SharedString::from(format!("drill-btn-{section_id}")))
-                .ghost()
+                .custom(row_action(cx))
                 .xsmall()
                 .icon(IconName::ArrowRight)
                 .tooltip(tip)

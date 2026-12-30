@@ -8,7 +8,7 @@ use gpui_kit::*;
 
 use super::preferences::Detail;
 use super::{Colors, LaneActions, ThreadGraph, ThreadMode, ToggleMode, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
-use crate::manuscript::{FilterScenes, controls::button, dropdown::Kind};
+use crate::manuscript::controls::{FilterScope, button};
 use crate::story::toolbar::{ChipColors, Controls, chip, header, new_threads_button};
 
 impl ThreadGraph {
@@ -120,29 +120,10 @@ impl ThreadGraph {
         }
         let controls = controls.summary(self.summary(), c.muted, IconName::Info);
 
-        let filter = if events_mode {
-            None
+        let filters = if events_mode {
+            Vec::new()
         } else {
-            let menu = self
-                .dropdown
-                .as_ref()
-                .filter(|d| d.kind == Kind::Filters)
-                .map(|menu| self.model.book.filter_menu(crate::manuscript::controls::FilterScope::Threads, menu, cx));
-            Some(
-                div()
-                    .relative()
-                    .flex_none()
-                    .child(button(
-                        "filter-scenes",
-                        "Filter",
-                        "Filter scenes",
-                        FilterScenes,
-                        menu.is_some() || self.filters.active(),
-                        &self.focus,
-                        cx,
-                    ))
-                    .children(menu),
-            )
+            self.model.book.filter_controls(FilterScope::Threads, &self.first_filter, self.dropdown.as_ref(), cx)
         };
         let menu = self.lane_menu(cx);
         let changed = self.prefs.only.is_some() || !self.prefs.collapsed.is_empty() || !self.prefs.pins.is_empty();
@@ -164,9 +145,9 @@ impl ThreadGraph {
                 el.child(div().flex_none().text_xs().text_color(c.muted).child(title))
             })
             .child(new_threads_button(&self.focus, cx))
-            .children(filter)
             .child(lanes)
             .child(controls)
+            .child(h_flex().ml_auto().flex_none().gap_1p5().children(filters))
             .into_any_element()
     }
 

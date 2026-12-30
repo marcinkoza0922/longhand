@@ -240,7 +240,7 @@ impl Workspace {
             })
             .when(prose_header && view.is_some(), |row| row.child(self.reading_button(cx)))
             .when(view.is_some() || prose_header, |this| {
-                this.child(self.planning_buttons(pane, view, compact, icons_only, cx))
+                this.child(self.planning_buttons(pane, view.unwrap_or(ManuscriptView::Reading), compact, icons_only, cx))
             });
         if self.beside.is_none() {
             return header.when(pane.open.is_some(), |this| {
@@ -293,32 +293,30 @@ impl Workspace {
     fn planning_buttons(
         &self,
         pane: &Pane,
-        current: Option<ManuscriptView>,
+        current: ManuscriptView,
         compact: bool,
         icons_only: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let views = move || ManuscriptView::ALL.into_iter()
-            .filter(move |view| current.is_some() || *view != ManuscriptView::Reading);
         if compact {
             let focus = pane.focus.clone();
             return Button::new("pane-views")
                 .outline()
                 .small()
-                .icon(current.map_or(IconName::LayoutGrid, ManuscriptView::icon))
-                .tooltip(current.map_or("Views", ManuscriptView::label))
+                .icon(current.icon())
+                .tooltip(current.label())
                 .when(icons_only, |button| button.w(px(40.)))
-                .when(!icons_only, |button| button.label(current.map_or("Views", ManuscriptView::label)))
+                .when(!icons_only, |button| button.label(current.label()))
                 .dropdown_caret(true)
                 .dropdown_menu(move |menu, _, _| {
-                    views().fold(
+                    ManuscriptView::ALL.into_iter().fold(
                         menu.action_context(focus.clone()),
                         |menu, view| {
                             menu.item(
                                 PopupMenuItem::new(view.label())
                                     .icon(view.icon())
-                                    .checked(current == Some(view))
-                                    .action(view.open()),
+                                    .checked(current == view)
+                                    .when(current != view, |item| item.action(view.open())),
                             )
                         },
                     )
@@ -336,9 +334,9 @@ impl Workspace {
             .rounded_md()
             .border_1()
             .border_color(border)
-            .children(views().map(|view| {
+            .children(ManuscriptView::ALL.into_iter().map(|view| {
                 let tip = crate::keys::tooltip(view.label(), view.open().as_ref(), cx);
-                let active = current == Some(view);
+                let active = current == view;
                 let button = Button::new(view.key())
                     .xsmall()
                     .ghost()
@@ -350,7 +348,11 @@ impl Workspace {
                     .when(active, |b| b.bg(active_bg).text_color(fg).font_semibold())
                     .when(!active, |b| b.text_color(muted))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.switch_manuscript(view, window, cx)
+                        if active {
+                            this.focus_open(window, cx);
+                        } else {
+                            this.switch_manuscript(view, window, cx);
+                        }
                     }));
                 div()
                     .debug_selector(move || format!("pane-view-{}", view.key()))

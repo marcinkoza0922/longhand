@@ -1,4 +1,4 @@
-//! Continuous draft layout and scene navigation tests.
+//! Draft layout and scene navigation tests.
 use super::{Project, ReadingView, Row, Slug};
 use gpui::{AppContext as _, TestAppContext};
 use longhand_core::templates::{Heading, Kind, Template};

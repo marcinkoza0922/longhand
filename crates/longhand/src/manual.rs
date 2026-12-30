@@ -61,7 +61,7 @@ pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("IssuesView", "story.md#issues"),
     ("Corkboard", "planning.md#the-corkboard"),
     ("Outline", "planning.md#the-outline"),
-    ("ReadingPage", "planning.md#continuous-draft"),
+    ("ReadingPage", "planning.md#draft"),
     ("TypeEditor", "codex.md#types"),
     // Around a note's sheet or editor.
     ("Note", "notes.md"),

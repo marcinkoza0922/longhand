@@ -226,7 +226,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Manuscript Corkboard", "workspace::OpenProjectCards"),
             cmd("Manuscript Outline", "workspace::OpenTable"),
             cmd("Threads", "workspace::OpenThreads"),
-            cmd("Continuous Draft", "workspace::OpenReading"),
+            cmd("Draft", "workspace::OpenReading"),
             SEP,
             cmd("Timeline", "workspace::OpenTimeline"),
             cmd("Knowledge Matrix", "workspace::OpenKnowledge"),

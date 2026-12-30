@@ -25,12 +25,24 @@ fn sample(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 #[gpui::test]
+fn entering_threads_keeps_inspector_visibility(cx: &mut TestAppContext) {
+    let mut book = sample(cx);
+    book.keys("ctrl-alt-v o");
+    for shown in [true, false] {
+        book.workspace.update_in(book.cx, |ws, window, cx| ws.set_inspector_shown(shown, window, cx));
+        book.keys("ctrl-alt-v g");
+        assert_eq!(book.drawn("inspector-hide"), shown);
+        book.keys("ctrl-alt-v o");
+    }
+}
+
+#[gpui::test]
 fn filters_leave_the_full_space_and_can_be_cleared_in_threads(cx: &mut TestAppContext) {
     let mut book = sample(cx);
     book.keys("=");
     let before = book.cx.debug_bounds(SUMMER).unwrap();
     assert!(book.drawn(LANTERN));
-    book.keys("f");
+    book.click("filter-thread");
     book.type_text("inheritance");
     book.keys("enter escape");
     assert!(book.drawn("planning-matches-4"));
@@ -41,9 +53,9 @@ fn filters_leave_the_full_space_and_can_be_cleared_in_threads(cx: &mut TestAppCo
     book.keys("ctrl-alt-v g");
     book.click("clear-filters");
     assert!(book.drawn(LANTERN));
-    book.keys("f");
-    book.type_text("missing synopsis");
-    book.keys("enter escape");
+    book.open_first_filter();
+    book.keys("escape");
+    book.click("filter-missing");
     assert!(book.drawn("planning-matches-0"));
     book.keys("shift-f");
     assert!(book.drawn(LANTERN));

@@ -67,8 +67,7 @@ them temporarily.
 <!-- keywords: wysiwyg, toolbar, rich text, formatting -->
 
 Write directly on the formatted page. Longhand saves scenes as HTML and
-keeps the formatting marks hidden while you edit. Scenes and Continuous
-draft have two toolbars. Use the [formatting toolbar](#draft-formatting)
+keeps the formatting marks hidden while you edit. Scenes and Draft have two toolbars. Use the [formatting toolbar](#draft-formatting)
 to style the manuscript and the [editorial toolbar](annotations.md#highlights)
 to comment, flag unfinished text or highlight a passage. Hover over a button
 for its command and shortcut.
@@ -191,7 +190,7 @@ choice takes effect immediately and undoes in one step.
   highlights and recent colors alone.
 - To mark a passage for yourself, click **Highlighter** on the editorial
   toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
-  appear in scenes and Continuous draft.
+  appear in scenes and Draft.
 - The spacing dropdown beside alignment offers common line spacings.
   Choose **Indents…** for left, right and first-line indents, or
   **Paragraph spacing…** for space above and below. These are in points.
@@ -260,7 +259,7 @@ Only what applies is listed: a Codex entry's prose takes no comments, and a word
 ## Word counts
 <!-- keywords: statistics, stats, length, how long, character count -->
 
-The pane header shows the live word count beside the title in scenes and Continuous draft. To hide it, turn off **Word count in pane header** under **Settings › Editor**.
+The pane header shows the live word count beside the title in scenes and Draft. To hide it, turn off **Word count in pane header** under **Settings › Editor**.
 
 The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene, chapter and part. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
 

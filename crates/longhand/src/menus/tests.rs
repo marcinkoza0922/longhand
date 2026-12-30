@@ -200,7 +200,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         let view = labels(find(&menus, "View"));
         assert!(view.contains(&"Open Item in Other Pane".to_owned()));
         assert!(!view.contains(&"Open Selection in Other Pane".to_owned()));
-        assert!(view.contains(&"Continuous Draft".to_owned()));
+        assert!(view.contains(&"Draft".to_owned()));
         assert!(view.contains(&"Reading Mode".to_owned()));
         assert!(view.contains(&"History".to_owned()));
         let close_pane_disabled = |menu: &Menu| {

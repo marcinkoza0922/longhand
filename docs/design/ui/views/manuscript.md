@@ -1,24 +1,24 @@
 # The Manuscript document
 
 Plan in **Corkboard** and **Outline**, follow a storyline in [Threads](thread-graph.md)
-or edit consecutive scenes in **Continuous draft**.
+or edit consecutive scenes in **Draft**.
 
 ## Ways in
 
 - **Pane header.** From a single document, Corkboard, Outline and Threads
   open in its immediate parent folder or at the root for a top-level document.
+  Draft stays on the current document.
   Narrow panes group views under **Views** or the current
   view's name. [Split pane](../side-by-side.md) keeps the original open.
 - **Binder.** **Manuscript** returns to the last view (initially Corkboard).
   Click the selected **Manuscript** tab for the combined view. Folders open
-  in Continuous draft. Filter by view name, “cards” or “read”.
+  in Draft. Filter by view name, “cards” or “read”.
 - **Keys**. Press `Ctrl+Alt+V` (`leader v` in Helix and Vim), then `C`,
   `O`, `G` or `R`. Also available from View, the palette and Go to anything….
 - **Startup**: `corkboard` and `outline` are among [what opens with a
   project](../README.md#startup).
 - Each opens at the current scene.
-- **Scope** carries across Continuous
-  draft, Corkboard and Outline. Use breadcrumbs
+- **Scope** carries across Draft, Corkboard and Outline. Use breadcrumbs
   or **↑ Up to** with the parent name. Choose → or double-click to enter a section.
   **Table** expands the outline.
   **Manuscript Corkboard** or **Manuscript Outline** opens the root and clears shared planning filters.
@@ -39,7 +39,7 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Filtering items
 
-Corkboard and Outline share a right-aligned group of searchable **Hint**, **POV**, **Thread**, **Status** menus and a **Missing synopsis** toggle. `F` focuses the first enabled filter. Only Hint stays open after selection. Threads uses **Filter** (`F`). Show predicted counts, **Any** for radio groups and toggles for lone values.
+Corkboard, Outline and Threads in Scenes mode share a right-aligned group of searchable **Hint**, **POV**, **Thread**, **Status** menus and a **Missing synopsis** toggle. `F` focuses the first enabled filter. Only Hint stays open after selection. Show predicted counts, **Any** for radio groups and toggles for lone values.
 
 The summary shows matches, removable filters (**×**) and **Clear**
 (`Shift+F`) even with zero matches. **Legend** (`T`) pairs thread dots
@@ -61,7 +61,7 @@ ancestors for context and counts only matches.
 **Show in folder** clears the shared filters and selects the item in its parent.
 
 Both views share the filters while the project is open, including when
-they are side by side. Continuous draft and the binder keep the whole book. Headings
+they are side by side. Draft and the binder keep the whole book. Headings
 above a match keep their full word count. In manuscript order, between
 two matching scenes, a line gives the number of scenes skipped and their
 total words. Unplaced scenes have no distances. Sorting hides the gaps.
@@ -182,7 +182,7 @@ metadata and text.
 
 ## Reading
 
-**Continuous draft** shows a section or the whole novel on one editable page.
+**Draft** shows a single document, a section or the whole novel on one editable page.
 Printed levels show headings. Other files have quiet titles.
 [Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
 control headings and scene breaks. Empty files stay editable.
@@ -195,12 +195,12 @@ control headings and scene breaks. Empty files stay editable.
 - Double-clicking a scene title opens it standalone; `Enter` opens the top
   scene. Arrows and `Space` scroll; `[` and `]` go from scene to scene. The
   pane header shows the live word count beside the title in scenes and
-  Continuous draft. Writers can hide it in Settings › Editor. Narrow panes collapse the view switcher
+  Draft. Writers can hide it in Settings › Editor. Narrow panes collapse the view switcher
   and show **New scene** as **+**.
 - A parent folder's page is a document of its own, so two can be [side by
   side](../side-by-side.md), and it is in Go to recent….
 - An empty parent folder offers a button to create its first direct child item,
-  and a chapter's Continuous draft header offers **New scene**. Adding a scene from the
+  and a chapter's Draft header offers **New scene**. Adding a scene from the
   chapter text editor inherits the chapter's title. The button and palette
   say **New scene…** if a template needs choosing. Planning actions that
   ask for a title also take the ellipsis.
@@ -209,12 +209,12 @@ control headings and scene breaks. Empty files stay editable.
 The scene takes the middle of the page. Up to two lines each of the
 previous scene's last paragraph and the next one's first paragraph stay
 visible. Clicking either switches the editor to that end of the adjoining
-scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Return to continuous draft** (`Ctrl+K R`)
+scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Return to Draft** (`Ctrl+K R`)
 returns to the same page, bringing the edited paragraph into view if
 needed. Back still works.
 
 **[Reading mode](../../improvements/reading-mode.md)** opens from the glasses
-icon just left of the Continuous draft view switcher, View or the palette.
+icon just left of the Draft view switcher, View or the palette.
 It displays the compiled book
 on its own. Escape returns to the previous layout.
 

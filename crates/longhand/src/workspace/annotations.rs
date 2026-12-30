@@ -91,7 +91,7 @@ impl Workspace {
     }
 
     /// The scene currently taking annotations — either a single open scene or
-    /// the active inline scene in Continuous draft — together with its editor.
+    /// the active inline scene in Draft — together with its editor.
     pub(super) fn annotated_scene(&self, cx: &App) -> Option<(Slug, Entity<SceneEditor>)> {
         let open = self.pane.open.as_ref()?;
         match &open.doc {

@@ -145,10 +145,10 @@ impl OutlineView {
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .child(
                                 Button::new(SharedString::from(format!("read-btn-{id}")))
-                                    .ghost()
+                                    .custom(controls::row_action(cx))
                                     .xsmall()
                                     .icon(IconName::BookOpen)
-                                    .tooltip("Open in Continuous draft")
+                                    .tooltip("Open in Draft")
                                     .on_click(cx.listener(move |_, _, _, cx| {
                                         cx.stop_propagation();
                                         cx.emit(StoryEvent::Open(BinderRef::Section(read_id.clone())));

@@ -20,7 +20,7 @@ On the welcome screen, choose how to start your project.
 - **Import…** opens a list of formats. Choose **Scrivener project (.scriv)** to [import a project](export.md#importing-a-scrivener-project), or choose Word, OpenDocument, Rich Text, Markdown or plain text to [preview a manuscript](export.md#importing-a-manuscript).
 - **Choose theme…** previews colors as you move through the list. Press `Enter` to keep a theme or `Escape` to cancel.
 
-Inside the project, start typing. Click **Manuscript** in the binder to open **Corkboard**, **Outline**, **Threads** or [Continuous draft](planning.md#continuous-draft). To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, toggle [Hide all marks](writing.md#hide-all-marks) with {workspace::ToggleCleanPage}. You can edit your Codex types and fields at any time in **Project settings › Schemas**.
+Inside the project, start typing. Click **Manuscript** in the binder to open **Corkboard**, **Outline**, **Threads** or [Draft](planning.md#draft). To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, toggle [Hide all marks](writing.md#hide-all-marks) with {workspace::ToggleCleanPage}. You can edit your Codex types and fields at any time in **Project settings › Schemas**.
 
 Under **Open** you can return to an existing novel or try the sample.
 

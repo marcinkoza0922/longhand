@@ -342,7 +342,7 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     cx.update(|w, cx| w.draw(cx).clear(cx));
 
     // Toolbar is visible right away with the full scene controls.
-    assert!(cx.debug_bounds("format-toolbar").is_some(), "toolbar visible in continuous draft");
+    assert!(cx.debug_bounds("format-toolbar").is_some(), "toolbar visible in Draft");
     for id in ["fmt-style", "fmt-font", "fmt-size", "fmt-bold", "fmt-underline", "fmt-clear", "fmt-center"] {
         assert!(cx.debug_bounds(id).is_some(), "missing control {id}");
     }
@@ -369,7 +369,7 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     click("swatch-Ink", cx);
     assert!(active_text(&workspace, cx).contains("color=palette-0"));
 
-    // Focus mode hides the toolbar in continuous draft too.
+    // Focus mode hides the toolbar in Draft too.
     cx.dispatch_action(ToggleFocusMode);
     cx.run_until_parked();
     cx.update(|w, cx| w.draw(cx).clear(cx));

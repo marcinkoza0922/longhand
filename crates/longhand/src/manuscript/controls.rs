@@ -1,7 +1,7 @@
 //! Shared planning controls, the filter dropdown and the gaps between matches.
 
 mod header;
-pub(super) use header::{Content, Header, delete_button, details, drill_button, section_add_button};
+pub(super) use header::{Content, Header, row_action, delete_button, details, drill_button, section_add_button};
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -106,58 +106,27 @@ impl FilterScope {
 }
 
 /// What a choice will show, with the other filters left in place.
-#[derive(Clone)]
-enum Filter {
-    Apply(Filters),
-    Open(&'static str),
-}
-
 struct Choices {
-    rows: Vec<Row<Filter>>,
-    group: Option<&'static str>,
-    searching: bool,
+    rows: Vec<Row<Filters>>,
+    group: &'static str,
 }
 
 impl Choices {
-    fn unavailable(&mut self, section: &'static str) {
-        if self.group.is_none() && !self.searching {
-            let mut row = Row::new(section, Filter::Open(section));
-            row.disabled = true;
-            row.detail = "None assigned in this scope".into();
-            self.rows.push(row);
-        }
-    }
-
     fn hints(&mut self, scope: FilterScope, book: &Manuscript) {
-        if self.group.is_some_and(|group| group != "Hint") {
+        if self.group != "Hint" {
             return;
         }
         let used: BTreeSet<_> = scope.hints(book).collect();
         if used.iter().all(|hint| *hint == HintFilter::Unassigned) {
-            self.unavailable("Hint");
             return;
         }
         let current = &book.planning.filters;
-        if self.group.is_none() && !self.searching {
-            let mut row = Row::new("Hint", Filter::Open("Hint"));
-            row.hint = "›".into();
-            row.detail = match current.hints.len() {
-                0 => "Any".into(),
-                1 => current.hints.first().expect("one selected hint").label().into(),
-                n => format!("{n} selected"),
-            };
-            self.rows.push(row);
-            return;
-        }
         let mut cleared = current.clone();
         cleared.hints.clear();
-        self.rows.push(Row::new("Any Hint", Filter::Apply(cleared)));
+        self.rows.push(Row::new("Any Hint", cleared));
         for hint in used {
-            let mut row = Row::new(hint.label(), Filter::Apply(current.toggled_hint(hint)))
+            let row = Row::new(hint.label(), current.toggled_hint(hint))
                 .checked(current.hints.contains(&hint));
-            if self.group.is_none() {
-                row.detail = "Hint".into();
-            }
             self.rows.push(row);
         }
     }
@@ -169,7 +138,7 @@ impl Choices {
         field: fn(&mut Filters) -> &mut Option<T>,
         items: impl IntoIterator<Item = (T, String, String)>,
     ) {
-        if self.group.is_some_and(|group| group != section) {
+        if self.group != section {
             return;
         }
         let mut items = items.into_iter().peekable();
@@ -177,17 +146,8 @@ impl Choices {
         let mut cleared = current.clone();
         let selected = field(&mut cleared).take();
         let multiple = items.peek().is_some();
-        if self.group.is_none() && !self.searching {
-            let mut row = Row::new(section, Filter::Open(section));
-            row.hint = "›".into();
-            row.detail = std::iter::once((value, name, key)).chain(items)
-                .find(|(v, _, _)| selected.as_ref() == Some(v))
-                .map_or_else(|| "Any".into(), |(_, name, _)| name);
-            self.rows.push(row);
-            return;
-        }
         if multiple {
-            let any = Row::new(format!("Any {section}"), Filter::Apply(cleared.clone()))
+            let any = Row::new(format!("Any {section}"), cleared.clone())
                 .radio(selected.is_none());
             self.rows.push(any);
         }
@@ -197,9 +157,9 @@ impl Choices {
             if multiple || !active {
                 *field(&mut next) = Some(value);
             }
-            let row = Row::new(name, Filter::Apply(next));
+            let row = Row::new(name, next);
             let mut row = if multiple { row.radio(active) } else { row.checked(active) };
-            if self.group.is_none() || !multiple {
+            if !multiple {
                 row.detail = section.into();
             }
             row.key = key;
@@ -210,18 +170,11 @@ impl Choices {
 
 impl Manuscript {
     /// Include all used POVs and threads, even those with no matches left.
-    fn choices(&self, scope: FilterScope, group: Option<&'static str>, searching: bool) -> Vec<Row<Filter>> {
-        let mut choices = Choices { rows: Vec::new(), group, searching };
+    fn choices(&self, scope: FilterScope, group: &'static str) -> Vec<Row<Filters>> {
+        let mut choices = Choices { rows: Vec::new(), group };
         let current = &self.planning.filters;
-        if group.is_none() {
-            let next = Filters { missing_synopsis: !current.missing_synopsis, ..current.clone() };
-            choices.rows.push(Row::new("Missing synopsis", Filter::Apply(next)).checked(current.missing_synopsis));
-        }
         choices.hints(scope, self);
         let povs = scope.povs(self);
-        if povs.is_empty() {
-            choices.unavailable("POV");
-        }
         choices.group("POV", current, |f| &mut f.pov,
             povs.into_iter().map(|(id, name)| (id.clone(), name.into(), id.to_string())));
         let threads = self.threads();
@@ -233,7 +186,7 @@ impl Manuscript {
             STATUSES.into_iter().map(|s| (s, s.label().into(), String::new())));
         // Show the result of adding or replacing a filter before it's picked.
         for row in &mut choices.rows {
-            let Filter::Apply(filters) = &row.action else { continue };
+            let filters = &row.action;
             let count = scope.count(self, filters);
             row.hint = if row.is_checked() { format!("{count} if cleared") } else { scope.label(count) };
         }
@@ -247,22 +200,16 @@ impl Manuscript {
         cx: &mut Context<V>,
     ) -> AnyElement {
         let n = scope.count(self, &self.planning.filters);
-        let group = menu.field();
-        let title = format!("{} · {}", group.unwrap_or("Filter"), scope.label(n));
+        let super::dropdown::Kind::Field(group) = menu.kind else { return div().into_any_element() };
+        let title = format!("{group} · {}", scope.label(n));
         menu.render(
             Some(title),
-            self.choices(scope, group, menu.searching(cx)),
-            |view, choice, window, cx| match choice {
-                Filter::Open(group) => view.filter_group(Some(group), window, cx),
-                Filter::Apply(filters) => {
-                    // Leave the Hint checklist and top-level search open.
-                    if let Some(menu) = view.dropdown()
-                        && menu.field().is_some_and(|field| field != "Hint")
-                    {
-                        view.back(window, cx);
-                    }
-                    cx.emit(StoryEvent::FilterScenes(filters));
+            self.choices(scope, group),
+            |view, filters, window, cx| {
+                if view.dropdown().as_ref().is_some_and(|menu| menu.kind != super::dropdown::Kind::Field("Hint")) {
+                    view.dismiss(window, cx);
                 }
+                cx.emit(StoryEvent::FilterScenes(filters));
             },
             cx,
         )
@@ -434,7 +381,7 @@ pub(crate) fn button(
         .xsmall()
         .outline()
         .selected(selected)
-        .dropdown_caret(matches!(id, "filter-scenes" | "columns" | "thread-lanes"))
+        .dropdown_caret(matches!(id, "columns" | "thread-lanes"))
         .label(label)
         .tooltip(crate::keys::tooltip(tip, &action, cx))
         .on_click(move |_, window, cx| {

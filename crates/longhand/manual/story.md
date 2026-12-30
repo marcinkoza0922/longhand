@@ -21,7 +21,7 @@ under **Codex** (sorted in story order). Below a **World** divider sit
 **Timeline**, **Knowledge Matrix**, and **Calendars**; **Timeline** and
 **Knowledge Matrix** are always visible even when empty. **Issues** sits under
 **Editorial**, and **Threads** is a manuscript view alongside **Corkboard**,
-**Outline**, and **Continuous draft**. Items written from scenes that have changed since
+**Outline**, and **Draft**. Items written from scenes that have changed since
 are marked "● stale".
 
 ## Switching views

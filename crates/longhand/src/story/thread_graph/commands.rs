@@ -241,7 +241,7 @@ impl ThreadGraph {
         }))
         .on_action(cx.listener(|this, _: &FilterScenes, w, cx| {
             if this.mode == ThreadMode::Manuscript {
-                this.show(Kind::Filters, w, cx)
+                this.first_filter.focus(w, cx)
             }
         }))
         .on_action(cx.listener(|this, _: &ClearFilters, _, cx| {

@@ -422,7 +422,7 @@ fn annotates_a_scene_directly_in_continuous_draft(cx: &mut TestAppContext) {
     use crate::editor::annotations::{AddComment, MarkAsTodo, ReplyToComment};
 
     let (_dir, root, workspace, cx) = setup(cx);
-    // Add a second scene in the same chapter so Continuous draft mounts two inline editors.
+    // Add a second scene in the same chapter so Draft mounts two inline editors.
     let chapter = workspace.read_with(cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
     let second = workspace.update(cx, |ws, _| {
         let id = ws.project.create_scene(&chapter, "Harbour").unwrap();
@@ -430,7 +430,7 @@ fn annotates_a_scene_directly_in_continuous_draft(cx: &mut TestAppContext) {
         id
     });
 
-    // Open the chapter in Continuous draft and focus the second scene's inline editor.
+    // Open the chapter in Draft and focus the second scene's inline editor.
     workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Section(chapter), true, window, cx));
     cx.run_until_parked();
     assert_eq!(second.as_str(), "harbour");

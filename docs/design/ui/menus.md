@@ -82,7 +82,7 @@ Clear formatting · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
 (`Ctrl+Alt+J`), Navigation Controls, Toolbars (Formatting Toolbar, Editorial Toolbar) · Split Pane…, Open Item in Other Pane, Close Pane
 (`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`),
 Manuscript Corkboard, Manuscript Outline, Threads
-(`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
+(`Ctrl+Alt+V G`), Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
 Mode (`Ctrl+Alt+Z`),
 Reading Mode, Page Appearance ▸ Follow Theme, White, Sepia, Dark · Typewriter Scrolling (panels, modes and typewriter scrolling

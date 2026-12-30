@@ -128,6 +128,7 @@ struct Drag {
 
 pub struct ThreadGraph {
     focus: FocusHandle,
+    first_filter: FocusHandle,
     mode: ThreadMode,
     scope: Option<Slug>,
     filters: Filters,
@@ -178,6 +179,7 @@ impl ThreadGraph {
         let selected = model.graph.first_selection();
         let mut view = Self {
             focus: cx.focus_handle().tab_stop(true),
+            first_filter: cx.focus_handle(),
             prefs,
             dropdown: None,
             unit: 1.,

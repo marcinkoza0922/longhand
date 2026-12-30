@@ -117,7 +117,7 @@ impl SceneEditor {
     }
 }
 
-/// The mounted scenes of one Continuous draft share the switch. Each
+/// The mounted scenes of one Draft share the switch. Each
 /// stroke belongs to the editor where the press landed.
 pub(super) struct Tool {
     quick: Option<Entity<Picker>>,
