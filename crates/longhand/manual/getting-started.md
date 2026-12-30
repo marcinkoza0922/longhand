@@ -100,7 +100,9 @@ A document is open in one pane at a time, so opening it again takes you to its p
 ### Back and forward
 <!-- keywords: go back, return, previous, history, navigation, mouse buttons, where was I -->
 
-After following a name, a search result or an issue, {workspace::Back} takes you back to where you were, with the cursor at the same place, and {workspace::Forward} returns. So do the side buttons of a mouse, and **Back** and **Forward** in the **Go** menu. Each pane has its own.
+After following a name, a search result or an issue, use the left arrow above the page to go back to where you were, with the cursor at the same place. Use the right arrow to go forward again. Hover over either arrow to see its shortcut.
+
+You can also use {workspace::Back} and {workspace::Forward}, the side buttons of a mouse, or **Back** and **Forward** in the **Go** menu. Each pane has its own history.
 
 On the welcome screen, use the mouse’s side buttons to go back and forward through the manual. If you opened the manual from Settings, Back goes through the pages you visited before returning to Settings.
 

@@ -217,8 +217,8 @@ impl Workspace {
             .text_sm()
             .text_color(color)
             .when(leads, |this| {
-                this.child(self.travel_button(true, !compact, cx))
-                    .child(self.travel_button(false, false, cx))
+                this.child(self.travel_button(true, cx))
+                    .child(self.travel_button(false, cx))
             })
             .child(title)
             .children(prose)
@@ -266,26 +266,18 @@ impl Workspace {
         )
     }
 
-    fn travel_button(&self, back: bool, show_key: bool, cx: &mut Context<Self>) -> Button {
-        let (id, icon, tip) = if back {
-            (
-                "pane-back",
-                IconName::ArrowLeft,
-                crate::keys::tooltip("Back", &Back, cx),
-            )
+    fn travel_button(&self, back: bool, cx: &mut Context<Self>) -> Button {
+        let (id, icon, label, action): (_, _, _, &dyn Action) = if back {
+            ("pane-back", IconName::ArrowLeft, "Back", &Back)
         } else {
-            (
-                "pane-forward",
-                IconName::ArrowRight,
-                crate::keys::tooltip("Forward", &Forward, cx),
-            )
+            ("pane-forward", IconName::ArrowRight, "Forward", &Forward)
         };
         Button::new(id)
             .ghost()
             .xsmall()
             .icon(icon)
-            .when(show_key, |b| b.when_some(crate::keys::keys(&Back, cx), |b, key| b.label(key)))
-            .tooltip(tip)
+            .accessibility_label(label)
+            .tooltip(crate::keys::tooltip(label, action, cx))
             .disabled(!self.can_travel(back, cx))
             .on_click(cx.listener(move |this, _, window, cx| this.on_side_button(back, window, cx)))
     }

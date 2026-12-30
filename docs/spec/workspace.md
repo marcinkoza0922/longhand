@@ -100,6 +100,9 @@ target.
 
 ### UI-011
 
+The active pane's Back and Forward buttons MUST show only arrows. Their
+tooltips MUST show the command name and its shortcut when bound.
+
 Back and Forward MUST restore the visited document and caret when
 available. A new destination after Back MUST clear Forward. Browsing binder
 previews MUST NOT fill this history. Previous and next document buttons MUST
