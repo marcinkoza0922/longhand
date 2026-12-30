@@ -3,8 +3,8 @@
 A desktop application for writing novels, with first-class support for
 delegating the upkeep of the Codex (the story bible) to AI agents.
 
-Status: **draft**, assembled from the design interview (2026-12-13).
-See also [Risks](risks.md).
+Design history since the 2026-12-13 interview. See [current requirements](../spec/README.md)
+and [risks](risks.md).
 
 ## Parts
 

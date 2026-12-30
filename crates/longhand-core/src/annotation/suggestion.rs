@@ -32,6 +32,8 @@ impl Anchor {
 
 impl SceneAnnotations {
     /// Check the original target against the current selection before applying.
+    /// Successful reattachment alone cannot authorize a replacement
+    /// (`docs/spec/review.md#review-017`).
     pub fn suggestion_edit(&self, id: &str, prose: &str) -> Result<(Range<usize>, String), ApplyError> {
         let a = self.get(id).ok_or(ApplyError::NotASuggestion)?;
         let (Kind::Suggestion, Some(replacement)) = (&a.kind, &a.replacement) else {

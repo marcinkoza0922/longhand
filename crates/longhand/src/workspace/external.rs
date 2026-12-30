@@ -335,7 +335,9 @@ impl Workspace {
             self.reopen(focus, window, cx);
         } else {
             if changed || inspected {
-                // Unsaved edits: stop autosave and ask (the status bar).
+                // Refresh already accepted the disk version into the project.
+                // Only the pane still knows there is a conflict. Stop autosave
+                // until the writer decides (`docs/spec/persistence.md#save-012`).
                 self.pane.pending_save = None;
                 self.pane.save_state = SaveState::Conflict;
                 self.record_local_save();

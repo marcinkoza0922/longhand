@@ -88,6 +88,9 @@ impl Project {
             }
             let theirs = attached(disk);
             let base = attached(last_read);
+            // A competing edit first seen during save must stop the write
+            // before the editor's merge policy can pick a winner
+            // (`docs/spec/persistence.md#save-015`).
             if annotations.conflicts(&base, &theirs) {
                 return Err(crate::Error::ChangedOnDisk(path));
             }

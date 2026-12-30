@@ -47,6 +47,8 @@ pub struct Filters {
     pub missing_synopsis: bool,
 }
 
+// Combine hints by union, then intersect with the other filters. Folder
+// context in Outline is separate from matching (`docs/spec/planning.md#plan-007`).
 impl Filters {
     fn matches_hint(&self, hint: Option<CollationHint>) -> bool {
         self.hints.is_empty() || self.hints.contains(&HintFilter::from_hint(hint))

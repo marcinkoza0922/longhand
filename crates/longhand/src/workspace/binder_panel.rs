@@ -271,6 +271,7 @@ impl Workspace {
 
     /// A group, disabled row or empty result is never a proxy for a document.
     /// A focused editor or planning view can work outside a binder filter.
+    /// See `docs/spec/workspace.md#ui-006` for Delete with no valid target.
     pub(super) fn target(&self, cx: &App) -> Option<BinderRef> {
         if let Some(row) = self.command_row(cx) {
             return BinderRef::parse(&row);

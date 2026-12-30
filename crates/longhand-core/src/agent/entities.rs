@@ -56,6 +56,8 @@ impl Project {
                 input.kind
             )));
         }
+        // Provenance gates content changes. A source-only refresh can still
+        // pass through propose_entity directly (`docs/spec/agents.md#agent-017`).
         if current.meta().provenance != Provenance::Agent {
             return self.propose_entity(agent, &ty, &current, &input);
         }

@@ -210,7 +210,7 @@ MyNovel.longhand/
 
 ## Developing and contributing
 
-If you'd like to explore the codebase or contribute, start with [AGENTS.md](AGENTS.md) and the [design docs](docs/design/README.md).
+If you'd like to explore the codebase or contribute, start with [AGENTS.md](AGENTS.md) and the [behavioral specification](docs/spec/README.md).
 
 ### Useful commands
 
@@ -232,7 +232,8 @@ cargo xtask help                    # List development tools (screenshots, fuzzi
 | `crates/longhand-theme` | Theme format, semantic palette, and bundled theme conversion. |
 | `crates/longhand-fuzz` | Fuzz targets for parsers, writers, and text commands. |
 | `crates/xtask` | Workspace developer tools (`lint`, `shot`, `fuzz`, `themes`, etc.). |
-| `docs/design/` | Product design documents and milestone history ([start here](docs/design/README.md)). |
+| `docs/spec/` | Intended behavior, test cases and unresolved questions ([start here](docs/spec/README.md)). |
+| `docs/design/` | Product rationale, plans and milestone history ([index](docs/design/README.md)). |
 | `docs/spikes/` | Technical investigations ([index](docs/spikes/README.md)). |
 
 ---

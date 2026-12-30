@@ -144,7 +144,7 @@ fn rank(text: &str, anchor: &Anchor, range: &Range<usize>) -> Rank {
 }
 
 /// Whether `range` is a confident place for `anchor` away from its hint:
-/// see the module docs.
+/// see the module docs and `docs/spec/editor.md#edit-015`.
 fn confident(text: &str, anchor: &Anchor, range: &Range<usize>) -> bool {
     let (before, after) = context(text, anchor, range);
     let whole = |matched: usize, side: &str| !side.is_empty() && matched == side.len();

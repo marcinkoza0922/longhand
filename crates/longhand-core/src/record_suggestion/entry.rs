@@ -32,6 +32,8 @@ fn changed_keys<'a>(base: &'a EntityMeta, proposed: &'a EntityMeta) -> BTreeSet<
         .collect()
 }
 
+// Check each changed field independently so unrelated edits survive and
+// retrying a partially saved decision is safe (`docs/spec/review.md#review-020`).
 fn apply_change<T: PartialEq + Clone>(current: &mut T, base: &T, proposed: &T) -> Result<()> {
     if proposed != base {
         if current != base && current != proposed {

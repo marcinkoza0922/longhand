@@ -36,6 +36,8 @@ pub(crate) fn covers(manifest: &Manifest) -> BTreeSet<&str> {
         .collect()
 }
 
+// Excluding reference bytes from History still leaves them eligible for
+// project archives (`docs/spec/research.md#research-009`, `docs/spec/interchange.md#io-026`).
 pub(crate) fn excluded_paths(index: &Index, manifest: &Manifest) -> BTreeSet<String> {
     let covers = covers(manifest);
     index.iter()
