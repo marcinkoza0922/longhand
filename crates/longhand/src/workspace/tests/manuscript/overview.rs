@@ -165,6 +165,32 @@ fn full_text_drives_card_and_outline_height_even_in_compact_size(cx: &mut TestAp
 }
 
 #[gpui::test]
+fn returning_to_draft_shows_scene_fields_before_a_click(cx: &mut TestAppContext) {
+    let mut book = planned(cx);
+    book.cx.update(|window, _| window.activate_window());
+    book.keys("ctrl-alt-i");
+    for view in ["c right", "o down", "g"] {
+        book.keys(&format!("ctrl-alt-v {view}"));
+        let expected = book.selected().unwrap();
+        book.keys("ctrl-alt-v r");
+        assert!(book.drawn("inspector-location"), "{view}");
+        assert!(book.drawn("inspector-time"), "{view}");
+        let inspected = book.workspace.read_with(book.cx, |ws, cx| {
+            ws.inspector.read(cx).scene_meta().map(|meta| BinderRef::Scene(meta.id.clone()))
+        });
+        assert_eq!(inspected, Some(expected), "{view}");
+    }
+    book.keys("ctrl-alt-v c backspace");
+    assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-1"))));
+    book.click("pane-view-reading");
+    assert_eq!(book.selected(), Some(scene("untitled-scene")));
+    assert!(book.drawn("inspector-location"));
+    book.click("reading-scene-harbour");
+    assert_eq!(book.selected(), Some(scene("harbour")));
+    assert_eq!(book.workspace.read_with(book.cx, |ws, _| ws.inspected_scene()), Some(slug("harbour")));
+}
+
+#[gpui::test]
 fn manuscript_views_keep_the_writers_inspector_choice(cx: &mut TestAppContext) {
     let mut book = planned(cx);
     for shown in [true, false] {

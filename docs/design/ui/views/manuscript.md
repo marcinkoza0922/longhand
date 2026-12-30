@@ -182,12 +182,14 @@ metadata and text.
 
 ## Reading
 
-**Draft** shows a single document, a section or the whole novel on one editable page.
+**Draft** shows a document, section or novel on one editable page.
 Printed levels show headings. Other files have quiet titles.
 [Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
 control headings and scene breaks. Empty files stay editable.
 
 - Click **Manuscript** to clear scene selection and focus the whole draft.
+- From planning views, Draft selects the chosen scene or the top scene
+  for the inspector and keeps scrolling focus.
 - Views of up to 20 children mount all editors on open.
   Larger views mount them on click. Each child keeps its own file, undo
   history, annotations and inspector details. `Up` on the first line or
@@ -197,13 +199,11 @@ control headings and scene breaks. Empty files stay editable.
   pane header shows the live word count beside the title in scenes and
   Draft. Writers can hide it in Settings › Editor. Narrow panes collapse the view switcher
   and show **New scene** as **+**.
-- A parent folder's page is a document of its own, so two can be [side by
-  side](../side-by-side.md), and it is in Go to recent….
-- An empty parent folder offers a button to create its first direct child item,
-  and a chapter's Draft header offers **New scene**. Adding a scene from the
-  chapter text editor inherits the chapter's title. The button and palette
-  say **New scene…** if a template needs choosing. Planning actions that
-  ask for a title also take the ellipsis.
+- Folder pages open [side by side](../side-by-side.md) and appear in Go to recent….
+- Empty folders offer to create their first child. A chapter's Draft header
+  offers **New scene**. Scenes added from the chapter editor inherit its title.
+  The button and palette say **New scene…** when choosing a template.
+  Planning actions that ask for a title also take the ellipsis.
 
 **Editing a transition** ([milestone 26](../../improvements/coming-back-tomorrow.md)).
 The scene takes the middle of the page. Up to two lines each of the

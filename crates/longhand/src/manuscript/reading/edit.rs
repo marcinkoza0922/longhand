@@ -15,7 +15,23 @@ use crate::story::StoryEvent;
 /// Larger views mount inline editors lazily on click.
 pub const EAGER_EDITOR_LIMIT: usize = 20;
 
+/// A view switch selects the scene for the inspector without taking keyboard
+/// focus from the page (docs/spec/planning.md#plan-005).
+pub(super) enum Selection {
+    Revealed(Slug),
+    Editing(Slug),
+}
+
 impl ReadingView {
+    pub(crate) fn follow_plan(&mut self, scene: Option<&Slug>, cx: &mut Context<Self>) {
+        let scene = scene.filter(|id| self.scenes.iter().any(|s| &s.id == *id));
+        if let Some(id) = scene {
+            self.reveal(id, cx);
+        }
+        // A folder or a thread has no single scene to carry over.
+        self.selection = scene.or_else(|| self.top_scene()).cloned().map(Selection::Revealed);
+    }
+
     pub(super) fn new_highlighter(cx: &mut Context<Self>) -> Entity<bool> {
         let highlighter = cx.new(|_| false);
         cx.observe(&highlighter, |_, _, cx| cx.notify()).detach();
@@ -43,18 +59,13 @@ impl ReadingView {
 
     /// The currently active (focused or last-focused) inline editor, if any.
     pub fn active_editor(&self) -> Option<Entity<SceneEditor>> {
-        let active = self.active.as_ref()?;
-        self.mounted_editor(active)
+        self.mounted_editor(self.active_scene()?)
     }
 
-    /// The inline editor whose formatting toolbar should be shown above the
-    /// Draft: the active editor if one has been focused, otherwise
-    /// the top visible mounted editor (or the first mounted editor).
+    /// Show the toolbar for the selected scene, the top scene or the first
+    /// mounted editor.
     pub(crate) fn toolbar_editor(&self) -> Option<Entity<SceneEditor>> {
-        if let Some(editor) = self.active_editor() {
-            return Some(editor);
-        }
-        let top = self.top_scene()?;
+        let top = self.selected_scene().or_else(|| self.top_scene())?;
         self.scenes
             .iter()
             .find(|s| &s.id == top)
@@ -62,9 +73,18 @@ impl ReadingView {
             .or_else(|| self.scenes.iter().find_map(|s| s.editor.clone()))
     }
 
+    pub(crate) fn selected_scene(&self) -> Option<&Slug> {
+        match self.selection.as_ref()? {
+            Selection::Revealed(id) | Selection::Editing(id) => Some(id),
+        }
+    }
+
     /// The scene ID of the currently active inline editor, if any.
     pub fn active_scene(&self) -> Option<&Slug> {
-        self.active.as_ref()
+        match self.selection.as_ref()? {
+            Selection::Editing(id) => Some(id),
+            Selection::Revealed(_) => None,
+        }
     }
 
     /// Live word counts for every mounted inline child editor.
@@ -120,7 +140,7 @@ impl ReadingView {
         self.recompute_words();
         self.rebuild_rows_keeping_scroll();
         if let Some(offset) = focus_at {
-            self.active = Some(scene_id.clone());
+            self.selection = Some(Selection::Editing(scene_id.clone()));
             editor.update(cx, |ed, cx| {
                 if offset == usize::MAX {
                     ed.focus_at_end(window, cx);
@@ -141,7 +161,7 @@ impl ReadingView {
         let Some(scene) = self.scenes.get(scene_ix) else { return };
         let id = scene.id.clone();
         if let Some(editor) = scene.editor.clone() {
-            self.active = Some(id.clone());
+            self.selection = Some(Selection::Editing(id.clone()));
             editor.update(cx, |ed, cx| {
                 if at == usize::MAX {
                     ed.focus_at_end(window, cx);
@@ -160,15 +180,15 @@ impl ReadingView {
     }
 
     pub(crate) fn clear_active_scene(&mut self, cx: &mut Context<Self>) {
-        if self.active.take().is_some() {
+        if self.selection.take().is_some() {
             cx.emit(StoryEvent::Selected(None));
             cx.notify();
         }
     }
 
     pub(crate) fn activate_scene(&mut self, scene_id: &Slug, cx: &mut Context<Self>) {
-        if self.active.as_ref() != Some(scene_id) {
-            self.active = Some(scene_id.clone());
+        if self.active_scene() != Some(scene_id) {
+            self.selection = Some(Selection::Editing(scene_id.clone()));
             cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(scene_id.clone()))));
             cx.notify();
         }

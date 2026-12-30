@@ -46,12 +46,18 @@ the writer's choice to show or hide the inspector. These views MUST
 share the same visibility preference as a single document.
 Selection in a planning view MUST update the inspector's subject without
 opening the selected document for editing.
+On switching from a planning view to Draft, the inspector MUST show
+the selected scene's fields immediately. If the selection is a folder,
+thread or event, or there is no selection, use the scene at the top of
+the Draft page when available. The page MUST remain ready for keyboard
+scrolling.
 
 Evidence for PLAN-001 through PLAN-005 includes [view switching](../../crates/longhand/src/workspace/manuscript_doc.rs),
 [draft_keeps_the_current_document](../../crates/longhand/src/workspace/tests/panes/navigation_tests.rs),
 [whole-manuscript tests](../../crates/longhand/src/workspace/tests/manuscript/outlining.rs),
 [outline_expansion_and_nested_selection_follow_the_writer](../../crates/longhand/src/workspace/tests/manuscript/hierarchy.rs),
-[manuscript_views_keep_the_writers_inspector_choice](../../crates/longhand/src/workspace/tests/manuscript/overview.rs)
+[manuscript_views_keep_the_writers_inspector_choice](../../crates/longhand/src/workspace/tests/manuscript/overview.rs),
+[returning_to_draft_shows_scene_fields_before_a_click](../../crates/longhand/src/workspace/tests/manuscript/overview.rs)
 and [entering_threads_keeps_inspector_visibility](../../crates/longhand/src/workspace/tests/manuscript/threads.rs).
 
 ## Shared filters

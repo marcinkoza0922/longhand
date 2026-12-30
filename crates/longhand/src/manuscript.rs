@@ -168,7 +168,7 @@ impl ManuscriptDoc {
             Self::Corkboard(v) => v.read(cx).selected_item(),
             Self::Outline(v) => v.read(cx).selected_item(),
             Self::Threads(v) => v.read(cx).selected(),
-            Self::Reading(v) => v.read(cx).active_scene().cloned().map(BinderRef::Scene),
+            Self::Reading(v) => v.read(cx).selected_scene().cloned().map(BinderRef::Scene),
         }
     }
 

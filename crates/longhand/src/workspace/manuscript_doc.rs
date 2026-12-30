@@ -119,8 +119,11 @@ impl Workspace {
             doc.follow(previous, cx);
             return;
         }
-        let Some(scene) = from else { return };
-        doc.reveal(scene, cx);
+        if let ManuscriptDoc::Reading(draft) = &doc && previous.is_some() {
+            draft.update(cx, |draft, cx| draft.follow_plan(from, cx));
+        } else if let Some(scene) = from {
+            doc.reveal(scene, cx);
+        }
     }
 
     pub(super) fn scene_at(&self, cx: &App) -> Option<Slug> {

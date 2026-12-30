@@ -76,8 +76,7 @@ pub struct ReadingView {
     trailing_headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
     /// Direct child offered in the header or empty view.
     new_child: Option<(Slug, String)>,
-    /// Currently focused / active child scene ID.
-    active: Option<Slug>,
+    selection: Option<edit::Selection>,
     styles: longhand_core::draft::Styles,
     rows: Vec<Row>,
     starts: Vec<(usize, usize)>,
@@ -103,7 +102,7 @@ impl ReadingView {
             scenes: Vec::new(),
             trailing_headings: Vec::new(),
             new_child: None,
-            active: None,
+            selection: None,
             styles: Default::default(),
             rows: Vec::new(),
             starts: Vec::new(),
@@ -144,7 +143,7 @@ impl ReadingView {
 
     /// The scene at the top of the page, or the currently active inline editor.
     pub fn top_scene(&self) -> Option<&Slug> {
-        if let Some(active) = &self.active
+        if let Some(active) = self.active_scene()
             && self.scenes.iter().any(|s| &s.id == active)
         {
             return Some(active);
@@ -449,7 +448,7 @@ impl ReadingView {
             Row::Editor { scene } => {
                 let at = self.scenes.get(*scene).map_or(0, |s| {
                     if let Some(editor) = &s.editor
-                        && self.active.as_ref() == Some(&s.id)
+                        && self.active_scene() == Some(&s.id)
                     {
                         return editor.read(cx).cursor(cx);
                     }
