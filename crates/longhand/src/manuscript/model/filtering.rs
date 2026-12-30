@@ -1,6 +1,6 @@
 //! Shared criteria and projections for the planning views and thread graph.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use longhand_core::structure::CollationHint;
 use longhand_core::Slug;
@@ -14,12 +14,12 @@ use super::{Line, Manuscript, SceneRow, SectionRow, ThreadMark};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Planning {
     pub filters: Filters,
-    pub highlighted: std::collections::BTreeSet<Slug>,
+    pub highlighted: BTreeSet<Slug>,
     /// Keep the item until the writer leaves the inspector's synopsis field.
     pub editing_synopsis: Option<ItemRef>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum HintFilter {
     Unassigned,
     Assigned(CollationHint),
@@ -33,17 +33,14 @@ impl HintFilter {
         }
     }
 
-    fn matches(self, hint: Option<CollationHint>) -> bool {
-        match self {
-            Self::Unassigned => hint.is_none(),
-            Self::Assigned(assigned) => hint == Some(assigned),
-        }
+    pub fn from_hint(hint: Option<CollationHint>) -> Self {
+        hint.map_or(Self::Unassigned, Self::Assigned)
     }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Filters {
-    pub hint: Option<HintFilter>,
+    pub hints: BTreeSet<HintFilter>,
     pub pov: Option<Slug>,
     pub thread: Option<Slug>,
     pub status: Option<SceneStatus>,
@@ -51,12 +48,24 @@ pub struct Filters {
 }
 
 impl Filters {
+    fn matches_hint(&self, hint: Option<CollationHint>) -> bool {
+        self.hints.is_empty() || self.hints.contains(&HintFilter::from_hint(hint))
+    }
+
+    pub fn toggled_hint(&self, hint: HintFilter) -> Self {
+        let mut next = self.clone();
+        if !next.hints.remove(&hint) {
+            next.hints.insert(hint);
+        }
+        next
+    }
+
     pub fn active(&self) -> bool {
         self != &Self::default()
     }
 
     pub fn matches(&self, scene: &SceneRow) -> bool {
-        self.hint.is_none_or(|hint| hint.matches(scene.hint))
+        self.matches_hint(scene.hint)
             && self.pov.as_ref().is_none_or(|id| Some(id) == scene.meta.pov.as_ref())
             && self.thread.as_ref().is_none_or(|id| scene.threads.iter().any(|t| t.id == *id))
             && self.status.is_none_or(|status| scene.meta.status == status)
@@ -65,7 +74,7 @@ impl Filters {
 
     pub(in crate::manuscript) fn matches_folder(&self, folder: &SectionRow) -> bool {
         self.pov.is_none() && self.thread.is_none() && self.status.is_none()
-            && self.hint.is_none_or(|hint| hint.matches(folder.hint))
+            && self.matches_hint(folder.hint)
             && (!self.missing_synopsis || folder.synopsis.trim().is_empty())
     }
 
@@ -82,10 +91,6 @@ pub struct Gap {
 }
 
 impl Manuscript {
-    pub fn povs(&self) -> BTreeMap<&Slug, &str> {
-        self.scenes.iter().filter_map(|s| Some((s.meta.pov.as_ref()?, s.pov.as_deref()?))).collect()
-    }
-
     pub fn threads(&self) -> BTreeMap<&Slug, &ThreadMark> {
         self.scenes.iter().flat_map(|s| &s.threads).map(|thread| (&thread.id, thread)).collect()
     }
@@ -199,7 +204,7 @@ mod tests {
         project.set_section_synopsis(&slug("b"), "A turn").unwrap();
         let mut book = Manuscript::of(&project, &Pending::new());
         let filters = &mut book.planning.filters;
-        filters.hint = Some(HintFilter::Assigned(CollationHint::Scene));
+        filters.hints.insert(HintFilter::Assigned(CollationHint::Scene));
         filters.missing_synopsis = true;
         let editing = ItemRef::Section(slug("b"));
         let items = |lines: Vec<Line>| lines.iter().filter_map(|line| book.line_item(line)).collect::<Vec<_>>();

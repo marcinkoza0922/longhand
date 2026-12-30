@@ -10,8 +10,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use super::cards::words;
 use super::dropdown::{Dropdown, Host, Row};
-use super::model::{Filters, Gap, HintFilter, Manuscript};
-use longhand_core::structure::CollationHint;
+use super::model::{Filters, Gap, HintFilter, Manuscript, SceneRow};
+use std::collections::{BTreeMap, BTreeSet};
+use longhand_core::Slug;
 use super::ClearFilters;
 use crate::inspector::STATUSES;
 use crate::story::StoryEvent;
@@ -63,6 +64,27 @@ pub(crate) enum FilterScope {
 }
 
 impl FilterScope {
+    pub(super) fn scenes(self, book: &Manuscript) -> impl Iterator<Item = &SceneRow> {
+        book.scenes.iter().filter(move |scene| match self {
+            Self::Tree => scene.document.is_some(),
+            Self::Unplaced => scene.document.is_none(),
+            Self::Threads => true,
+        })
+    }
+
+    fn hints(self, book: &Manuscript) -> impl Iterator<Item = HintFilter> {
+        let folders = book.sections.iter().filter(move |_| matches!(self, Self::Tree)).map(|s| s.hint);
+        folders.chain(self.scenes(book).map(|s| s.hint)).map(HintFilter::from_hint)
+    }
+
+    pub(super) fn has_hints(self, book: &Manuscript) -> bool {
+        self.hints(book).any(|hint| hint != HintFilter::Unassigned)
+    }
+
+    fn povs(self, book: &Manuscript) -> BTreeMap<&Slug, &str> {
+        self.scenes(book).filter_map(|s| Some((s.meta.pov.as_ref()?, s.pov.as_deref()?))).collect()
+    }
+
     pub fn planning(unplaced: bool) -> Self {
         if unplaced { Self::Unplaced } else { Self::Tree }
     }
@@ -70,8 +92,7 @@ impl FilterScope {
     fn count(self, book: &Manuscript, filters: &Filters) -> usize {
         match self {
             Self::Tree => book.match_count(filters),
-            Self::Unplaced => book.scenes.iter().filter(|scene| scene.document.is_none() && filters.matches(scene)).count(),
-            Self::Threads => book.scenes.iter().filter(|scene| filters.matches(scene)).count(),
+            Self::Unplaced | Self::Threads => self.scenes(book).filter(|scene| filters.matches(scene)).count(),
         }
     }
 
@@ -98,6 +119,49 @@ struct Choices {
 }
 
 impl Choices {
+    fn unavailable(&mut self, section: &'static str) {
+        if self.group.is_none() && !self.searching {
+            let mut row = Row::new(section, Filter::Open(section));
+            row.disabled = true;
+            row.detail = "None assigned in this scope".into();
+            self.rows.push(row);
+        }
+    }
+
+    fn hints(&mut self, scope: FilterScope, book: &Manuscript) {
+        if self.group.is_some_and(|group| group != "Hint") {
+            return;
+        }
+        let used: BTreeSet<_> = scope.hints(book).collect();
+        if used.iter().all(|hint| *hint == HintFilter::Unassigned) {
+            self.unavailable("Hint");
+            return;
+        }
+        let current = &book.planning.filters;
+        if self.group.is_none() && !self.searching {
+            let mut row = Row::new("Hint", Filter::Open("Hint"));
+            row.hint = "›".into();
+            row.detail = match current.hints.len() {
+                0 => "Any".into(),
+                1 => current.hints.first().expect("one selected hint").label().into(),
+                n => format!("{n} selected"),
+            };
+            self.rows.push(row);
+            return;
+        }
+        let mut cleared = current.clone();
+        cleared.hints.clear();
+        self.rows.push(Row::new("Any Hint", Filter::Apply(cleared)));
+        for hint in used {
+            let mut row = Row::new(hint.label(), Filter::Apply(current.toggled_hint(hint)))
+                .checked(current.hints.contains(&hint));
+            if self.group.is_none() {
+                row.detail = "Hint".into();
+            }
+            self.rows.push(row);
+        }
+    }
+
     fn group<T: PartialEq>(
         &mut self,
         section: &'static str,
@@ -153,14 +217,10 @@ impl Manuscript {
             let next = Filters { missing_synopsis: !current.missing_synopsis, ..current.clone() };
             choices.rows.push(Row::new("Missing synopsis", Filter::Apply(next)).checked(current.missing_synopsis));
         }
-        let hints = std::iter::once(HintFilter::Unassigned)
-            .chain(CollationHint::ALL.into_iter().map(HintFilter::Assigned));
-        choices.group("Hint", current, |f| &mut f.hint, hints.map(|h| (h, h.label().into(), String::new())));
-        let mut povs = self.povs();
-        // After the last scene using this POV or thread changes, the writer
-        // can still remove just that filter.
-        if let Some(id) = &current.pov {
-            povs.entry(id).or_insert(id.as_str());
+        choices.hints(scope, self);
+        let povs = scope.povs(self);
+        if povs.is_empty() {
+            choices.unavailable("POV");
         }
         choices.group("POV", current, |f| &mut f.pov,
             povs.into_iter().map(|(id, name)| (id.clone(), name.into(), id.to_string())));
@@ -187,7 +247,7 @@ impl Manuscript {
         cx: &mut Context<V>,
     ) -> AnyElement {
         let n = scope.count(self, &self.planning.filters);
-        let group = if let super::dropdown::Kind::Field(field) = menu.kind { Some(field) } else { menu.filter_group };
+        let group = menu.field();
         let title = format!("{} · {}", group.unwrap_or("Filter"), scope.label(n));
         menu.render(
             Some(title),
@@ -195,10 +255,11 @@ impl Manuscript {
             |view, choice, window, cx| match choice {
                 Filter::Open(group) => view.filter_group(Some(group), window, cx),
                 Filter::Apply(filters) => {
-                    if view.dropdown().as_ref().is_some_and(|menu| matches!(menu.kind, super::dropdown::Kind::Field(_))) {
-                        view.dismiss(window, cx);
-                    } else if view.dropdown().as_ref().is_some_and(|menu| menu.filter_group.is_some()) {
-                        view.filter_group(None, window, cx);
+                    // Leave the Hint checklist and top-level search open.
+                    if let Some(menu) = view.dropdown()
+                        && menu.field().is_some_and(|field| field != "Hint")
+                    {
+                        view.back(window, cx);
                     }
                     cx.emit(StoryEvent::FilterScenes(filters));
                 }
@@ -210,11 +271,12 @@ impl Manuscript {
     fn active_filters(&self) -> Vec<(String, Filters)> {
         let filters = &self.planning.filters;
         let mut names = Vec::new();
-        if let Some(hint) = filters.hint {
-            names.push((format!("Hint {}", hint.label()), Filters { hint: None, ..filters.clone() }));
+        for &hint in &filters.hints {
+            names.push((format!("Hint {}", hint.label()), filters.toggled_hint(hint)));
         }
         if let Some(id) = &filters.pov {
-            let name = self.povs().get(id).copied().unwrap_or(id.as_str());
+            let name = self.pov_choices.iter().find(|(pov, _)| pov == id)
+                .map_or(id.as_str(), |(_, name)| name.as_str());
             names.push((format!("POV {name}"), Filters { pov: None, ..filters.clone() }));
         }
         if let Some(id) = &filters.thread {

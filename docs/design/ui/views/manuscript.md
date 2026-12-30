@@ -39,7 +39,7 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Filtering items
 
-Corkboard has separate **Hint**, **POV**, **Thread**, **Status** menus and a **Missing synopsis** toggle. `F` focuses **Hint**. Each menu searches one field and closes on selection. Outline and Threads share these criteria through **Filter** (`F`). Show predicted counts, **Any** to clear radio groups and toggles for lone values.
+Corkboard has searchable **Hint**, **POV**, **Thread**, **Status** menus and a **Missing synopsis** toggle. `F` focuses the first enabled filter. Only Hint stays open after selection. Outline and Threads use **Filter** (`F`). Show predicted counts, **Any** for radio groups and toggles for lone values.
 
 The summary shows matches, removable filters (**×**) and **Clear**
 (`Shift+F`) even with zero matches. **Legend** (`T`) pairs thread dots
@@ -53,10 +53,11 @@ contains for text, inclusive bounds for dates and numbers, and distinguish
 No and empty lists from Missing. If a definition disappears, name the
 field so its filter can be cleared.
 
-**Hint** matches the assigned hint on a folder or document, including Scene
-or no hint. **Missing synopsis** checks the item's own synopsis. POV, status
-and thread require document data. Search visits the entire subtree in binder
-order. Outline includes ancestor rows for context and counts only matches.
+**Hint** matches any checked value, including **No hint**. List only values
+used in scope before filtering. Disable unused **Hint** and **POV** filters.
+**Missing synopsis** checks each item's synopsis. POV, status and thread
+require document data. Search the subtree in binder order. Outline shows
+ancestors for context and counts only matches.
 **Show in folder** clears the shared filters and selects the item in its parent.
 
 Both views share the filters while the project is open, including when

@@ -324,7 +324,10 @@ fn layout_survives_reopening_but_filters_start_clear(cx: &mut TestAppContext) {
 fn hint_filters_match_items_and_keep_only_context_in_outline(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
-    let project = crate::manuscript::model::tests::mixed_tree(&dir.path().join("novel"));
+    let mut project = crate::manuscript::model::tests::mixed_tree(&dir.path().join("novel"));
+    let mut meta = project.scene(&slug("q")).unwrap().meta().clone();
+    meta.pov = Some(project.create_entity(&slug("character"), "Mara").unwrap());
+    project.set_scene_meta(meta).unwrap();
     let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
     let mut book = Novel { _dir: dir, workspace, cx };
     book.keys("ctrl-alt-v o home down z");
@@ -337,11 +340,17 @@ fn hint_filters_match_items_and_keep_only_context_in_outline(cx: &mut TestAppCon
     book.keys("escape");
     book.click("planning-choice-Hint");
     assert!(!book.drawn("planning-choice-Draft"));
+    assert!(!book.drawn("planning-choice-Prologue"));
     book.click("planning-choice-Scene");
+    book.click("planning-choice-Chapter");
+    assert!(book.drawn("planning-matches-3"));
+    assert!(book.drawn("outline-p"));
+    book.click("planning-choice-Chapter");
+    book.keys("escape");
     assert!(book.drawn("planning-choice-Status"));
     book.keys("escape");
     let filters = book.workspace.read_with(book.cx, |ws, _| ws.planning.filters.clone());
-    assert_eq!(filters.hint, Some(crate::manuscript::model::HintFilter::Assigned(longhand_core::structure::CollationHint::Scene)));
+    assert_eq!(filters.hints.len(), 1);
     assert!(book.drawn("planning-matches-2"));
     assert!(book.drawn("outline-section-a"));
     assert!(book.drawn("outline-section-b"));
@@ -365,6 +374,17 @@ fn hint_filters_match_items_and_keep_only_context_in_outline(cx: &mut TestAppCon
     book.cx.run_until_parked();
     assert!(book.drawn("card-untitled-scene"));
     assert!(!book.drawn("card-section-a"));
+    for field in ["filter-hint", "filter-pov"] {
+        book.click(field);
+        assert!(!book.drawn("planning-dropdown"));
+    }
+    book.keys("f");
+    book.cx.update(|window, cx| window.draw(cx).clear(cx));
+    book.keys("enter");
+    book.cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
+    book.cx.run_until_parked();
+    assert!(book.drawn("planning-choice-Any Status"));
+    book.keys("escape");
     book.keys("alt-up alt-down");
     assert_eq!(book.selected(), Some(scene("untitled-scene")));
     assert!(!book.drawn("planning-unplaced"));
@@ -377,6 +397,11 @@ fn hint_filters_match_items_and_keep_only_context_in_outline(cx: &mut TestAppCon
     book.cx.run_until_parked();
     assert!(book.drawn("outline-untitled-scene"));
     assert!(!book.drawn("outline-section-a"));
+    book.keys("f");
+    for field in ["planning-choice-Hint", "planning-choice-POV"] {
+        book.click(field);
+        assert!(book.drawn("planning-choice-Status"));
+    }
 }
 
 #[gpui::test]

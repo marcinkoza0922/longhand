@@ -25,7 +25,7 @@ pub(crate) enum Kind {
 
 pub(crate) struct Dropdown {
     pub kind: Kind,
-    pub filter_group: Option<&'static str>,
+    filter_group: Option<&'static str>,
     pub(super) viewport: Size<Pixels>,
     focus: FocusHandle,
     search: Entity<InputState>,
@@ -160,6 +160,10 @@ impl<T> Row<T> {
 type Pick<V, T> = fn(&mut V, T, &mut Window, &mut Context<V>);
 
 impl Dropdown {
+    pub fn field(&self) -> Option<&'static str> {
+        if let Kind::Field(field) = self.kind { Some(field) } else { self.filter_group }
+    }
+
     pub fn searching(&self, cx: &App) -> bool {
         !self.search.read(cx).value().trim().is_empty()
     }
@@ -255,8 +259,9 @@ impl Dropdown {
             Choice::Action => element
                 .h(px(28.))
                 .px_2()
+                .when(row.disabled, |this| this.text_color(muted))
                 .child(label)
-                .on_click(cx.listener(move |this, _, window, cx| choose(this, window, cx))),
+                .when(!row.disabled, |row| row.on_click(cx.listener(move |this, _, window, cx| choose(this, window, cx)))),
         }
         .into_any_element()
     }
@@ -361,9 +366,9 @@ impl Dropdown {
                     "up" | "down" => {
                         menu.navigating = true;
                         menu.selected = if event.keystroke.key == "up" {
-                            selected.saturating_sub(1)
+                            (0..selected).rev().find(|&ix| rows.get(ix).is_some_and(|r| !r.disabled)).unwrap_or(selected)
                         } else {
-                            (selected + 1).min(rows.len().saturating_sub(1))
+                            (selected + 1..rows.len()).find(|&ix| rows.get(ix).is_some_and(|r| !r.disabled)).unwrap_or(selected)
                         };
                         menu.scroll.scroll_to_item(menu.selected);
                         cx.notify();

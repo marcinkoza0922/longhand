@@ -239,7 +239,13 @@ fn display_fits_all_choices_in_one_column(cx: &mut TestAppContext) {
 #[gpui::test]
 fn corkboard_filters_open_independently(cx: &mut TestAppContext) {
     let mut book = board_novel(cx);
-    book.keys("ctrl-alt-v c");
+    book.workspace.update(book.cx, |ws, cx| {
+        let chapter = ws.project.structure.sections[0].id.clone();
+        ws.project.set_section_hint(&chapter, Some(longhand_core::structure::CollationHint::Chapter)).unwrap();
+        ws.story_changed(cx);
+    });
+    book.cx.run_until_parked();
+    book.keys("ctrl-alt-v c backspace");
     assert!(!book.drawn("filter-scenes"));
     book.keys("f");
     book.cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -247,7 +253,12 @@ fn corkboard_filters_open_independently(cx: &mut TestAppContext) {
     book.cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
     book.cx.run_until_parked();
     assert!(book.drawn("planning-choice-Any Hint"));
+    assert!(!book.drawn("planning-choice-Prologue"));
     assert!(!book.drawn("planning-choice-Draft"));
+    book.click("planning-choice-Chapter");
+    assert!(book.drawn("planning-matches-1"));
+    book.click("planning-choice-Any Hint");
+    assert!(!book.drawn("clear-filters"));
     book.keys("escape");
     book.click("filter-status");
     assert!(book.drawn("planning-choice-Any Status"));

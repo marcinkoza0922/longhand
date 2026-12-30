@@ -33,7 +33,7 @@ impl HintCategory {
 }
 
 /// Optional collation hint on a binder folder or document.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CollationHint {
     Volume,

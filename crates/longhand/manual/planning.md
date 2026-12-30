@@ -37,7 +37,7 @@ On the corkboard, toggle **Synopses** ({manuscript_view::ChooseContent}) to hide
 ## Filtering items
 <!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
 
-On the corkboard, use **Hint**, **POV**, **Thread** and **Status** directly in the toolbar. Toggle **Missing synopsis** to find cards that need a summary. Press {manuscript_view::FilterScenes} to focus **Hint**, move between filters with `Tab`, and press `Enter` to open one. Type to search its values. Choosing one returns you to the board.
+On the corkboard, use **Hint**, **POV**, **Thread** and **Status** directly in the toolbar. Toggle **Missing synopsis** to find cards that need a summary. Press {manuscript_view::FilterScenes} to focus the first available filter, move between filters with `Tab`, and press `Enter` to open one. Type to search its values. The Hint menu stays open so you can choose several values.
 
 In Outline, open **Filter** ({manuscript_view::FilterScenes}) first. Choose a field or type a value directly. Press `Escape` or click outside to return to the outline.
 
@@ -45,9 +45,11 @@ To see how long a subplot disappears for, choose its name under **Thread**. Scen
 
 Between matches you’ll see how many scenes and words you skipped. The counts cross chapter boundaries. The words beside a chapter title still count the whole chapter. Unplaced scenes have no distance from the rest of the book. If the outline is sorted by a column, return to manuscript order to see gaps.
 
-Open **Hint**, **POV**, **Thread** or **Status** to search within that list. Choose one value or press `Escape` to go back. Choose **Any Status**, for example, to clear just the status. If there’s only one POV or thread, toggle it on or off.
+Open **Hint**, **POV**, **Thread** or **Status** to search within that list. Press `Escape` to go back. Choose **Any Status**, for example, to clear just the status. If there’s only one POV or thread, toggle it on or off.
 
-Choose **Hint** to match folders and documents by their assigned hint, including **Scene** or no hint. **Missing synopsis** checks each item’s own synopsis. Combine these with a thread, POV or status to narrow the results to documents. Outline shows the path to each match. Only matching items count. The number next to each choice shows how many items you’d see after clicking it. Choose Mara and then Draft to see only her scenes still in draft. Choose another POV to replace her. Click **×** beside an active filter to remove it. **Clear** ({manuscript_view::ClearFilters}) restores your previous scope and expansion. If you fill in a missing synopsis, the item stays until you leave the field.
+**Hint** lists only the hints used in the current scope. Select several to see items matching any of them, such as **Prologue**, **Chapter** and **Epilogue**. Choose **No hint** to include items without a hint. **Any Hint** clears all hint selections. **Hint** and **POV** are greyed out when nothing in scope has that field set.
+
+**Missing synopsis** checks each item’s own synopsis. Combine these with a thread, POV or status to narrow the results to documents. Outline shows the path to each match. Only matching items count. The number next to each choice shows how many items you’d see after clicking it. Choose Mara and then Draft to see only her scenes still in draft. Choose another POV to replace her. Click **×** beside an active filter to remove it. **Clear** ({manuscript_view::ClearFilters}) restores your previous scope and expansion. If you fill in a missing synopsis, the item stays until you leave the field.
 
 Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even side by side. In Threads, filtered scenes keep their place so you can see the distance between appearances. The binder, Continuous draft and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
 
