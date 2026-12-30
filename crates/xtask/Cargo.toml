@@ -11,6 +11,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+base64 = "0.23"
+serde.workspace = true
+serde_json.workspace = true
 longhand-core.workspace = true
 # `cargo xtask fuzz`: the targets, their seeds and their words.
 longhand-fuzz.workspace = true

@@ -17,10 +17,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui::{AppContext as _, HeadlessAppContext, px, size};
+use gpui::{AnyWindowHandle, AppContext as _, HeadlessAppContext, px, size};
 use gpui_wgpu::CosmicTextSystem;
 
 use crate::app::{LonghandApp, WatchFiles};
+
+mod walkthrough;
 
 /// The PNG to write.
 const PNG: &str = "LONGHAND_SHOT";
@@ -47,6 +49,13 @@ fn number(name: &str, default: f32) -> f32 {
 #[ignore = "takes a screenshot for `cargo xtask shot`, which sets the environment it reads"]
 fn shoot() {
     let png = PathBuf::from(env::var_os(PNG).expect("`cargo xtask shot` sets LONGHAND_SHOT"));
+    let (mut cx, window) = launch();
+    let wait = Duration::from_secs_f32(number(WAIT, 4.));
+    advance(&mut cx, window, wait, env::var_os(WATCH).is_some()).expect("the window is open");
+    capture(&mut cx, window, &png).expect("save the screenshot");
+}
+
+fn launch() -> (HeadlessAppContext, AnyWindowHandle) {
     // Match the desktop launch path so a shot also exercises loading
     // concurrently with platform and renderer initialization.
     let requested = env::var_os(PROJECT).map(PathBuf::from).map(crate::app::Startup::for_path);
@@ -77,11 +86,14 @@ fn shoot() {
     cx.simulate_window_scale_factor_change(window, number(SCALE, 1.));
     cx.update_window(window, |_, window, _| window.activate_window()).expect("the window is open");
 
-    let wait = Duration::from_secs_f32(number(WAIT, 4.));
+    (cx, window)
+}
+
+fn advance(cx: &mut HeadlessAppContext, window: AnyWindowHandle, wait: Duration, watch: bool) -> anyhow::Result<()> {
     let mut passed = Duration::ZERO;
     while passed < wait {
         cx.run_until_parked();
-        cx.update_window(window, |_, window, cx| window.simulate_next_frame(cx)).expect("the window is open");
+        cx.update_window(window, |_, window, cx| window.simulate_next_frame(cx))?;
         if watch {
             std::thread::sleep(TICK);
         }
@@ -89,7 +101,11 @@ fn shoot() {
         passed += TICK;
     }
     cx.run_until_parked();
-    cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx)).expect("the window is open");
-    let image = cx.capture_screenshot(window).expect("the frame, as an image");
-    image.save(&png).expect("a PNG file");
+    Ok(())
+}
+
+fn capture(cx: &mut HeadlessAppContext, window: AnyWindowHandle, png: &std::path::Path) -> anyhow::Result<()> {
+    cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))?;
+    cx.capture_screenshot(window)?.save(png)?;
+    Ok(())
 }

@@ -156,6 +156,14 @@ impl IssuesView {
 
     pub fn scope(&self) -> &Scope { &self.filters.scope }
 
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) fn shows_open_project_issues(&self, cx: &App) -> bool {
+        let f = &self.filters;
+        f.scope == Scope::Project && f.status == Status::Open && f.kind.is_none()
+            && f.issue.is_none() && f.group.is_none() && f.author.is_none() && f.import.is_none()
+            && !f.checks && !f.feedback_only && self.search.read(cx).value().is_empty()
+    }
+
     #[cfg(test)]
     pub fn first_kind(&self) -> Option<longhand_core::review::Kind> {
         self.rows.first().map(|row| row.summary.kind)
