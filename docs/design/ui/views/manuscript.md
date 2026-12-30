@@ -19,7 +19,7 @@ or edit consecutive scenes in **Draft**.
   project](../README.md#startup).
 - Each opens at the current scene.
 - **Scope** carries across Draft, Corkboard and Outline. Use breadcrumbs
-  or **↑ Up to** with the parent name. Choose → or double-click to enter a section.
+  or **↑** followed by the parent name. Choose → or double-click to enter a section.
   **Table** expands the outline.
   **Manuscript Corkboard** or **Manuscript Outline** opens the root and clears shared planning filters.
   In the palette “table” expands all folders and “cards” groups documents
@@ -84,7 +84,7 @@ order. Access unplaced documents through the command palette at root.
 
 Switching from an expanded Outline row to Corkboard selects the direct child
 containing it. Returning restores the row unless the writer changed selection.
-The inspector starts closed independently of the editor. **Synopses** (`V`)
+The inspector stays open or closed as the writer switches views. **Synopses** (`V`)
 toggles synopsis text on folder and document cards.
 
 ## The corkboard

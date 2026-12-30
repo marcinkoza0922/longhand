@@ -273,7 +273,7 @@ Press `Enter` to reach the results and again to open one, or press `Ctrl+Enter` 
 ## The inspector
 <!-- keywords: properties, metadata, details panel, right panel, scene review, scene details, more fields, word goal, hidden inspector -->
 
-The inspector shows the details of what is open. It starts closed in the corkboard and outline. Those two views remember your choice together, separately from the editor. With a story view, the corkboard or the outline open, it shows what is selected there. Its sections can be collapsed by clicking their headers, and your choices are remembered.
+The inspector shows the details of what is open. It stays open or closed as you switch between Corkboard, Outline, Threads and Draft. With a story view, the corkboard or the outline open, it shows what is selected there. Click a section header to collapse it. Longhand remembers your choices.
 
 **For a scene**, three tabs keep the panel tidy ({inspector::PreviousTab} and {inspector::NextTab} switch between them, and Longhand remembers your active tab):
 

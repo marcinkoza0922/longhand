@@ -9,7 +9,6 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Doc, FocusEditor, ToggleBinder, ToggleInspector, Workspace};
-use crate::binder::BinderRef;
 use crate::ui_state::UiState;
 
 /// The width of the strip left where a panel is hidden.
@@ -152,11 +151,11 @@ impl Workspace {
     fn has_details(&self) -> bool {
         if self.has_related() { return true; }
         match self.pane.open.as_ref().map(|open| &open.doc) {
-            Some(Doc::Manuscript(doc)) => {
-                doc.has_scenes() || matches!(self.pane.target(), Some(BinderRef::Section(_)))
-            }
+            // All manuscript views share the writer's choice, even when the
+            // current selection has no details (docs/spec/planning.md#plan-005).
             Some(
-                Doc::Scene(_)
+                Doc::Manuscript(_)
+                | Doc::Scene(_)
                 | Doc::Entity(_)
                 | Doc::Record(_)
                 | Doc::Timeline(_)
@@ -175,25 +174,8 @@ impl Workspace {
         }
     }
 
-    pub(super) fn inherit_threads_inspector(&mut self, shown: bool) {
-        if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_))) {
-            self.pane.inspector_anyway = shown;
-        }
-    }
-
     /// Whether the inspector is shown according to the current view and the writer’s choice.
     pub(super) fn inspector_shown(&self) -> bool {
-        if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_))) {
-            return self.pane.inspector_anyway;
-        }
-        if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
-            return self
-                .view_states
-                .get("planning")
-                .and_then(|s| s.get("inspector"))
-                .and_then(toml::Value::as_bool)
-                .unwrap_or(false);
-        }
         if self.has_details() { self.show_inspector } else { self.pane.inspector_anyway }
     }
 
@@ -201,11 +183,7 @@ impl Workspace {
     /// is nothing to inspect, that is for this page only, not a choice to keep.
     pub(super) fn set_inspector_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.panels.prefer_panes = false;
-        if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_))) {
-            self.pane.inspector_anyway = shown;
-        } else if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
-            self.view_states.entry("planning".into()).or_default().insert("inspector".into(), shown.into());
-        } else if self.has_details() {
+        if self.has_details() {
             self.show_inspector = shown;
         } else {
             self.pane.inspector_anyway = shown;

@@ -83,9 +83,7 @@ impl Workspace {
                     self.new_manuscript_view(target, view, window, cx)
                 }
             };
-            let inspector = self.inspector_shown();
             self.set_open(open, cx);
-            self.inherit_threads_inspector(inspector);
             // A kept view missed what changed since.
             if let Some(ManuscriptDoc::Corkboard(board)) = self.manuscript() {
                 board.update(cx, |board, _| board.reset_selection());
@@ -159,9 +157,7 @@ impl Workspace {
         let from = self.scene_at(cx);
         self.view_states = self.current_view_states(cx);
         let open = self.new_manuscript_view(target, view, window, cx);
-        let inspector = self.inspector_shown();
         self.pane.open = Some(open);
-        self.inherit_threads_inspector(inspector);
         self.refresh_open_view(cx);
         self.follow_manuscript(previous.as_ref(), from.as_ref(), cx);
         self.pane.story_selection = self.view_selection(cx);

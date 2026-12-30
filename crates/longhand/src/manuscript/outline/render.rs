@@ -20,6 +20,32 @@ const ROW_H: f32 = 30.;
 const INDENT: f32 = 16.;
 
 impl OutlineView {
+    // Layout and paint must agree when keyboard navigation ends hover without
+    // moving the pointer. Keep hover local to the visible row.
+    pub(super) fn table_row(
+        key: String, selected: bool, window: &mut Window, cx: &mut Context<Self>,
+    ) -> (Stateful<Div>, bool) {
+        let hovered = window.use_keyed_state(SharedString::from(format!("hover-{key}")), cx, |_, _| false);
+        let show_actions = selected || *hovered.read(cx);
+        let row = h_flex()
+            .id(SharedString::from(key.clone()))
+            .debug_selector(|| key)
+            .w_full()
+            .on_hover(move |over, _, cx| hovered.write(cx, *over));
+        (row, show_actions)
+    }
+
+    // Leave the row's fill visible behind the buttons (docs/spec/planning.md#plan-012).
+    // Only wrapped titles always reserve space, to keep the row height steady.
+    pub(super) fn table_title(content: Div, actions: Div, show: bool, wrap: bool) -> Div {
+        h_flex()
+            .w_full()
+            .min_w_0()
+            .justify_end()
+            .child(content.flex_1().min_w_0().overflow_hidden())
+            .when(show || wrap, |row| row.child(actions.flex_none().pl_1().when(!show, |a| a.invisible())))
+    }
+
     pub(super) fn cell(&self, column: Column) -> Div {
         h_flex()
             .flex_none()
@@ -122,7 +148,7 @@ impl OutlineView {
             Some(Line::Section(sec_ix)) => match self.manuscript.sections.get(sec_ix).cloned() {
                 Some(section) => v_flex()
                     .w_full()
-                    .child(self.render_section(&section, focused, cx))
+                    .child(self.render_section(&section, focused, window, cx))
                     .children(controls::details(&section, cx))
                     .into_any_element(),
                 None => div().into_any_element(),
@@ -130,27 +156,21 @@ impl OutlineView {
             Some(Line::Unplaced(heading)) => render_unplaced(&heading, cx),
             Some(Line::Gap(gap)) => controls::gap(gap, cx).into_any_element(),
             Some(Line::Scene(scene)) => match self.manuscript.scenes.get(scene).cloned() {
-                Some(scene) => self.render_scene(&scene, focused, cx),
+                Some(scene) => self.render_scene(&scene, focused, window, cx),
                 None => div().into_any_element(),
             },
             None => div().into_any_element(),
         }
     }
 
-    fn render_scene(&self, scene: &SceneRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn render_scene(&self, scene: &SceneRow, focused: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let target = ItemRef::Scene(scene.id().clone());
         let selected = self.selected.as_ref() == Some(&target);
         let divider = theme.muted_foreground.opacity(0.35);
         let (border, hover, active, ring) = (theme.border, theme.list_hover, theme.list_active, theme.primary);
-        let id = scene.id().clone();
-        let group_name = SharedString::from(format!("outline-scene-{id}"));
-        h_flex()
-            .id(SharedString::from(format!("outline-{id}")))
-            .debug_selector(|| format!("outline-{id}"))
-            .group(group_name.clone())
-            .w_full()
-            .min_h(px(ROW_H))
+        let (row, show_actions) = Self::table_row(format!("outline-{}", scene.id()), selected, window, cx);
+        row.min_h(px(ROW_H))
             .border_b_1()
             .border_color(border.opacity(0.5))
             .text_sm()
@@ -175,7 +195,7 @@ impl OutlineView {
                     .cursor_pointer()
                     .child(match editing {
                         Some(editing) => editing.render(column.label(&self.manuscript), cx),
-                        None => self.render_cell(scene, column, selected, &group_name, cx),
+                        None => self.render_cell(scene, column, show_actions, cx),
                     })
                     .when(editing.is_none(), |this| {
                         this.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
@@ -212,8 +232,7 @@ impl OutlineView {
         &self,
         scene: &SceneRow,
         column: Column,
-        selected: bool,
-        group_name: &SharedString,
+        show_actions: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = cx.theme();
@@ -224,29 +243,14 @@ impl OutlineView {
         match column {
             Column::Title => {
                 let indent = px(f32::lossy_from(scene.depth) * INDENT).min(self.width(Column::Title) / 3.) + px(18.);
-                let row_bg = if selected { theme.list_active } else { theme.background };
-                let del = div()
-                    .absolute()
-                    .right_0()
-                    .top_0()
-                    .bottom_0()
-                    .pl_1()
-                    .bg(row_bg)
-                    .flex()
-                    .items_center()
-                    .when(!selected, |d| d.invisible().group_hover(group_name.clone(), |s| s.visible()))
-                    .child(controls::delete_button(
-                        &format!("scene-{}", scene.id()),
-                        format!("Delete {}", scene.label),
-                        BinderRef::Scene(scene.id().clone()),
-                        cx,
-                    ));
-                h_flex()
-                    .relative()
-                    .w_full()
-                    .min_w_0()
+                let del = h_flex().child(controls::delete_button(
+                    &format!("scene-{}", scene.id()),
+                    format!("Delete {}", scene.label),
+                    BinderRef::Scene(scene.id().clone()),
+                    cx,
+                ));
+                let content = h_flex()
                     .pl(indent)
-                    .items_center()
                     .children(self.grip(&ItemRef::Scene(scene.id().clone()), cx))
                     .child(Icon::new(IconName::FileText).xsmall().text_color(muted))
                     .gap_1()
@@ -274,9 +278,8 @@ impl OutlineView {
                                         }),
                                 )
                             }),
-                    )
-                    .child(del)
-                    .into_any_element()
+                    );
+                Self::table_title(content, del, show_actions, wrap).into_any_element()
             }
             Column::Status => text(scene.meta.status.label().to_owned()).into_any_element(),
             Column::Pov => text(scene.pov.clone().unwrap_or_default()).into_any_element(),

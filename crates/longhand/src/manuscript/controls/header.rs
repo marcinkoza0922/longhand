@@ -232,13 +232,13 @@ fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
     let theme = cx.theme();
     let (muted, hover, link) = (theme.muted_foreground, theme.list_hover, theme.primary);
     let up_focus = focus.clone();
-    let up_label = format!("Up to {}", parent.title);
+    let up_tip = format!("Up to {}", parent.title);
     let up = Button::new("planning-up-parent")
         .small()
         .outline()
         .icon(IconName::ArrowUp)
-        .label(up_label.clone())
-        .tooltip(crate::keys::tooltip(&up_label, &GoToParent, cx))
+        .label(parent.title.clone())
+        .tooltip(crate::keys::tooltip(&up_tip, &GoToParent, cx))
         .on_click(move |_, window, cx| {
             up_focus.focus(window, cx);
             up_focus.dispatch_action(&GoToParent, window, cx);
@@ -329,7 +329,7 @@ pub(in crate::manuscript) fn section_add_button<V: EventEmitter<StoryEvent>>(
     add_button(format!("add-in-{section_id}"), Some(section_id.clone()), cx)
 }
 
-// Let the row background show through the icon, including on hover.
+// Let the row background show through until the pointer reaches the delete button.
 pub(in crate::manuscript) fn row_action(cx: &App) -> ButtonCustomVariant {
     ButtonCustomVariant::new(cx).foreground(cx.theme().muted_foreground)
         .hover_foreground(cx.theme().foreground).active(cx.theme().list_active)
@@ -343,6 +343,11 @@ pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
     cx: &mut Context<V>,
 ) -> AnyElement {
     let selector = format!("delete-{id}");
+    let theme = cx.theme();
+    let delete = row_action(cx)
+        .hover(theme.danger)
+        .hover_foreground(theme.danger_foreground)
+        .active(theme.danger_active);
     div()
         .id(SharedString::from(selector.clone()))
         .debug_selector(move || selector.clone())
@@ -350,7 +355,8 @@ pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             Button::new(SharedString::from(format!("del-btn-{id}")))
-                .custom(row_action(cx))
+                .custom(delete)
+                .active(|style| style.text_color(cx.theme().danger_foreground))
                 .xsmall()
                 .icon(IconName::Trash)
                 .tooltip(tip)

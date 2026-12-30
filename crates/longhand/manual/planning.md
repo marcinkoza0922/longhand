@@ -5,7 +5,7 @@ Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Thre
 ## Manuscript views
 <!-- keywords: manuscript, overview, views, whole novel, plan, bird's-eye view, levels, drill down, breadcrumbs -->
 
-Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, choose **Corkboard**, **Outline** or **Threads** in the pane header to see its parent folder. In a narrow pane, open the view menu first. Top-level documents open at the project root. Choose **↑ Up to** followed by the parent name to go up one level. Choose a breadcrumb to jump to any folder in the path.
+Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, choose **Corkboard**, **Outline** or **Threads** in the pane header to see its parent folder. In a narrow pane, open the view menu first. Top-level documents open at the project root. Choose the button with the up arrow and the parent name, such as **↑ Project**, to go up one level. Choose a breadcrumb to jump to any folder in the path.
 
 Choose **Manuscript Corkboard** or **Manuscript Outline** beside the folder path to see all cards or the full table and clear the shared filters. In Outline, **Table** expands the rows in the current view. Choose **View › Manuscript Corkboard** to see documents in columns by folder, or **View › Manuscript Outline** to expand all folders. Both clear the shared planning filters.
 
@@ -110,8 +110,8 @@ Read down the page to follow the story. The bar beside each word count compares 
 Choose **Table** from **Synopses** to compare several details at once. The table shows the expanded tree with Title, Status, POV, Synopsis, Goal, Words, Time and Threads. Choose **Synopses** from **Table** to return to the reading layout.
 
 - **Expand and collapse** individual sections with their chevron (**▸** / **▾**), or use **Expand all** and **Collapse all** in the header (under **More** in a narrow pane) to show the full subtree or just the immediate children. Press {manuscript_view::ToggleSectionCollapse} on a folder to toggle it.
-- **Drill down and step up** with a section's **→** button (or double-click / `Enter`) to make that section the highest level shown, and click **↑ Up to** or any breadcrumb above the table to return upward.
-- **Add and delete** directly in Outline: use the **+** button in the header or on any section row to add a child item, and the trash icon on any row (or {workspace::DeleteItem}) to delete it. Blank entries remove immediately with **Undo** available in the status bar; non-blank entries ask first.
+- **Drill down and step up** with a section's **→** button (or double-click / `Enter`) to make that section the highest level shown. Click the parent name beside **↑** or any breadcrumb above the table to return upward.
+- **Add and delete** directly in Outline. Point to a row or select it to show its buttons. Use **+** in the header or on a section row to add a child item. Click a row’s trash icon to delete that item, or press {workspace::DeleteItem} to delete the selected item. Longhand removes blank entries immediately with **Undo** in the status bar and asks before deleting anything else.
 
 Open **Columns** in the table or press {manuscript_view::ChooseColumns} from either outline layout. Check the columns to show, including any scene fields. Each change updates the outline immediately. Use the arrows and `Space` or type a name and press `Enter`. Press `Escape` or click outside when you’re done. **Title** stays in view as you scroll across. Longhand remembers the order, width and wrapping of hidden columns for this project.
 

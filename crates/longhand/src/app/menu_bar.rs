@@ -6,8 +6,8 @@
 //! are underlined only while Alt is held or a menu opened from the keyboard
 //! is open.
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, GlobalState, Sizable as _, h_flex};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::{ActiveTheme as _, Colorize as _, GlobalState, Sizable as _, h_flex};
 use gpui_kit::*;
 
 use super::{LonghandApp, Screen};
@@ -110,18 +110,29 @@ impl LonghandApp {
         }
         IN_WINDOW.then(|| {
             let theme = cx.theme();
+            let surface = theme.title_bar;
+            let highlight = surface.lighten(0.5);
+            let shade = surface.darken(0.35);
             h_flex()
                 .flex_none()
                 .h(HEIGHT)
                 .px_1()
                 .border_b_1()
                 .border_color(theme.border)
-                .bg(theme.title_bar)
+                .bg(surface)
                 .child(div().flex_1().min_w_0().h_full().child(self.menu_bar.clone()))
                 .child(
                     Button::new("menu-commands")
                         .debug_selector(|| "menu-commands".into())
-                        .ghost()
+                        .bg(surface)
+                        .shadow(vec![
+                            BoxShadow::new(px(0.), px(1.), shade.opacity(0.6)).blur_radius(px(1.)),
+                            BoxShadow::new(px(0.), px(1.), highlight).inset(),
+                            BoxShadow::new(px(0.), px(-1.), shade.opacity(0.6)).inset(),
+                        ])
+                        .active(|style| style.shadow(vec![
+                            BoxShadow::new(px(0.), px(1.), shade).inset(),
+                        ]))
                         .small()
                         .flex_none()
                         .icon(assets::IconName::ChevronRight)

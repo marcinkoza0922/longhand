@@ -27,6 +27,8 @@ structural columns or an expanded table, respectively.
 On first entry, an unfiltered folder in the ordinary card or
 outline layout MUST show its immediate children in binder order. Entering
 a folder and stepping back up MUST select that folder in its parent.
+In a folder, the Outline and Corkboard parent button MUST show an up
+arrow followed by the parent's name.
 Expansion in Outline MUST be independent per scope and pane. Folding a
 branch that contains the selected row MUST select the folded ancestor.
 
@@ -39,8 +41,9 @@ MUST clear filters and reveal the actual item in its parent.
 
 ### PLAN-005
 
-Planning MUST have an inspector visibility preference separate
-from prose. Entering Threads MUST retain the current inspector visibility.
+Switching among Corkboard, Outline, Threads and Draft MUST preserve
+the writer's choice to show or hide the inspector. These views MUST
+share the same visibility preference as a single document.
 Selection in a planning view MUST update the inspector's subject without
 opening the selected document for editing.
 
@@ -48,7 +51,7 @@ Evidence for PLAN-001 through PLAN-005 includes [view switching](../../crates/lo
 [draft_keeps_the_current_document](../../crates/longhand/src/workspace/tests/panes/navigation_tests.rs),
 [whole-manuscript tests](../../crates/longhand/src/workspace/tests/manuscript/outlining.rs),
 [outline_expansion_and_nested_selection_follow_the_writer](../../crates/longhand/src/workspace/tests/manuscript/hierarchy.rs),
-[planning_has_its_own_inspector_preference](../../crates/longhand/src/workspace/tests/manuscript/overview.rs)
+[manuscript_views_keep_the_writers_inspector_choice](../../crates/longhand/src/workspace/tests/manuscript/overview.rs)
 and [entering_threads_keeps_inspector_visibility](../../crates/longhand/src/workspace/tests/manuscript/threads.rs).
 
 ## Shared filters
@@ -125,7 +128,10 @@ Outline MUST support a synopsis layout, titles only and a
 table. Table sort MUST keep descendants with their parents, place blank
 values last in either direction and leave the underlying manuscript
 untouched. Hiding the sort column MUST restore manuscript order. Resizing
-a column, including in the compact table, MUST NOT sort it.
+a column, including in the compact table, MUST NOT sort it. On selected
+and hovered rows, the table MUST keep the row background visible behind
+inline actions. Hovering directly over the delete button MUST highlight
+the button with the danger color.
 
 ### PLAN-013
 
@@ -152,6 +158,7 @@ order and the undo stack unchanged. Confirmation MUST revalidate the
 preview. One successful move MUST be undoable as one binder action.
 
 Evidence for PLAN-011 through PLAN-015 includes [hover_keeps_card_paint_at_native_size](../../crates/longhand/src/workspace/tests/manuscript/corkboard.rs),
+[table_actions_share_the_selected_and_hovered_row_backgrounds](../../crates/longhand/src/workspace/tests/manuscript/outlining.rs),
 [sorting and columns](../../crates/longhand/src/manuscript/outline/columns.rs),
 [edits_the_outlines_cells](../../crates/longhand/src/workspace/tests/manuscript.rs),
 [reorder tests](../../crates/longhand/src/workspace/tests/manuscript/reorder.rs)

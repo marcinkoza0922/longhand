@@ -165,14 +165,16 @@ fn full_text_drives_card_and_outline_height_even_in_compact_size(cx: &mut TestAp
 }
 
 #[gpui::test]
-fn planning_has_its_own_inspector_preference(cx: &mut TestAppContext) {
+fn manuscript_views_keep_the_writers_inspector_choice(cx: &mut TestAppContext) {
     let mut book = planned(cx);
-    book.keys("ctrl-alt-v c backspace");
-    assert!(book.drawn("inspector-rail"));
-    book.keys("ctrl-alt-i ctrl-alt-v o");
-    assert!(!book.drawn("inspector-rail"));
-    book.keys("ctrl-alt-i ctrl-alt-v c");
-    assert!(book.drawn("inspector-rail"));
+    for shown in [true, false] {
+        book.keys("ctrl-alt-i");
+        for view in ["c", "o", "g", "r"] {
+            book.keys(&format!("ctrl-alt-v {view}"));
+            assert_eq!(book.drawn("inspector-hide"), shown, "{view}");
+            assert_eq!(book.drawn("inspector-rail"), !shown, "{view}");
+        }
+    }
 }
 
 #[gpui::test]
