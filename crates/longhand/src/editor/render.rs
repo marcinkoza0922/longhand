@@ -176,7 +176,9 @@ impl Render for SceneEditor {
                 }
             }));
         let prose = self.highlighter_actions(prose, cx);
-        let stroke = self.stroke_color(cx);
+        let page = crate::theme::document::theme(cx);
+        let (paper, ink, selection, caret) = (page.background, page.foreground, page.selection, page.caret);
+        let stroke = self.stroke_color(cx).or(Some(selection));
         let pointer = self.highlighting(cx).then(|| super::highlight::marker(Some(self.state.clone())));
         let mode = (self.suggesting() && (self.embedded || self.focus_mode)).then(|| {
             div().absolute().right_2().top_1().child(self.suggesting_button(cx))
@@ -198,6 +200,7 @@ impl Render for SceneEditor {
                 .child(
                     div()
                         .id("inline-scene-text")
+                        .bg(paper)
                         .relative()
                         .size_full()
                         .when(self.ctrl_link_hover(), |this| this.cursor_pointer())
@@ -215,6 +218,8 @@ impl Render for SceneEditor {
                                 Editor::new(&self.state)
                                     .readonly(self.read_only)
                                     .selection_color(stroke)
+                                    .caret_color(Some(caret))
+                                    .text_color(ink)
                                     .appearance(false)
                                     .bordered(false)
                                     .h_full()
@@ -266,13 +271,15 @@ impl Render for SceneEditor {
                     .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
                     .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_typewriter_mouse_up))
-                    .when(!self.embedded, |this| this.child(crate::page::backdrop(column, cx)))
+                    .when(!self.embedded, |this| this.child(crate::page::writing_page(column, cx)))
                     .child(self.desk_side("desk-left", cx))
                     .child(
-                    div().debug_selector(|| "sheet".into()).relative().h_full().w_full().max_w(column).child(
+                    div().debug_selector(|| "sheet".into()).when(self.embedded, |d| d.bg(paper)).relative().h_full().w_full().max_w(column).child(
                         prose.child(Editor::new(&self.state)
                             .readonly(self.read_only)
                             .selection_color(stroke)
+                            .caret_color(Some(caret))
+                            .text_color(ink)
                             .appearance(false)
                             .bordered(false)
                             .h_full()

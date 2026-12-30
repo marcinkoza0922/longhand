@@ -89,7 +89,7 @@ Both places, their search and the reset buttons are built from it.
 
 - **Appearance**: Theme (one theme, or follow the system with a Light and a
   Dark theme; drop-downs list installed themes, previewing as the theme
-  picker does) · Prose font (Source Serif 4 by default, then The system's
+  picker does) · Page appearance (Follow theme, White, Sepia, Dark) · Prose font (Source Serif 4 by default, then The system's
   serif and installed families), Size, Line height, Line length (`measure`), Paragraph spacing.
 - **Editor**: Autocorrect, Typewriter scrolling · Focus mode: Fullscreen,
   Hide all marks in focus mode (`clean_page`), Undimmed text (`dim` controls paragraph, sentence or all text), Line length in

@@ -36,9 +36,8 @@ Longhand remembers which panels were shown and their sizes for each project.
 ## The page
 <!-- keywords: sheet, paper, desk, margins, background -->
 
-What you write is on a page: a sheet in the middle of the editor area, in
-the theme's background color, with the darker desk around it. (In some
-themes the desk is lighter than the page.) Scenes, Codex entries,
+The page sits in the middle of the editor, with a desk on either side.
+By default its color follows the theme. Scenes, Codex entries,
 events, facts and threads are all on a page. The timeline and the other story
 views fill the whole area.
 
@@ -51,6 +50,19 @@ Clicking on the desk puts the keyboard back in the text, with the cursor
 where it was. The mouse wheel scrolls the page from there too.
 
 <!-- m7: check against implementation -->
+## Page appearance
+
+Choose **View › Page Appearance** or **Settings › Appearance › Page appearance**.
+**Follow theme** uses the theme’s page color. **White**, **Sepia** and
+**Dark** keep your writing page the same when you change themes. For
+example, you can write on white paper with dark toolbars.
+
+The choice applies to your prose across projects, including Continuous
+draft and focus mode. The caret, selection, editorial marks and
+[Longhand colors](writing.md#draft-formatting) follow the page.
+Your project colors and custom shades stay fixed. Page appearance
+leaves your files, exports and Reading mode preferences alone.
+
 ## Themes
 <!-- keywords: colors, colour scheme, color scheme, dark mode, light mode, skin -->
 
@@ -120,6 +132,12 @@ panel = "#edeae4"        # the binder, the inspector and the bars
 All of them are optional. Without them, the page has the theme's
 `background`, the panels are a little darker, and the desk is the panels'
 color. A `panel` or `desk` too close to the page to tell apart isn't used.
+
+With **Follow theme**, a theme can also supply its own **Longhand colors**.
+Add a `[document]` table with `text` and `background` arrays, each with
+eight hex colors in this order — Ink, Wine, Violet, Forest, Gold, Mint,
+Sky and Rose. Without these arrays Longhand uses a palette for the page
+color, generating shades for unfamiliar backgrounds.
 
 <!-- m7: check against implementation -->
 ### Thread colors and other signals

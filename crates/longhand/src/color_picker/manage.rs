@@ -34,12 +34,7 @@ impl Manager {
         }
     }
 
-    fn resume(&mut self) {
-        if self.working.colors.is_empty() {
-            self.working.colors = ColorPalette::defaults();
-        }
-        self.working.use_project = true;
-    }
+
 }
 
 fn button(id: &'static str, label: &'static str) -> Button {
@@ -105,7 +100,7 @@ impl Picker {
 
     fn edit_row(&mut self, id: Option<Slug>, seed: bool, w: &mut Window, cx: &mut Context<Self>) {
         let Some(m) = &mut self.manager else { return };
-        m.resume();
+
         m.error.clear();
         let row = m.working.colors.iter().find(|r| Some(&r.id) == id.as_ref());
         let mut color = self.state.last;
@@ -208,6 +203,8 @@ impl Picker {
         let Some(workspace) = self.palette.read(cx).workspace.upgrade() else {
             return;
         };
+        // Keep older Longhand versions able to find the custom list.
+        m.working.use_project = !m.working.colors.is_empty();
         let result = workspace.update(cx, |ws, cx| {
             ws.project
                 .set_color_palette(&m.original, m.working.clone())?;
@@ -242,7 +239,7 @@ impl Picker {
 
     fn move_row(&mut self, id: &Slug, up: bool, w: &mut Window, cx: &mut Context<Self>) {
         let Some(m) = &mut self.manager else { return };
-        m.resume();
+
         let rows = &mut m.working.colors;
         let Some(index) = rows.iter().position(|r| &r.id == id) else {
             return;
@@ -282,7 +279,7 @@ impl Picker {
                     "edit" => p.edit_row(Some(id.clone()), false, w, cx),
                     "remove" => {
                         if let Some(m) = &mut p.manager {
-                            m.resume();
+
                             m.working.colors.retain(|r| r.id != id);
                             m.moved = None;
                             cx.notify();
@@ -296,9 +293,7 @@ impl Picker {
 
     pub(super) fn management(&self, w: &Window, cx: &mut Context<Self>) -> Div {
         let Some(m) = &self.manager else { return div() };
-        let active = m.working.use_project;
-        let editable = active || m.working.colors.is_empty();
-        let rows = m.working.active();
+        let rows = &m.working.colors;
         let mut list = v_flex()
             .id("palette-list")
             .max_h((w.viewport_size().height - px(330.)).max(px(120.)))
@@ -326,62 +321,32 @@ impl Picker {
                             .child(div().truncate().child(row.name.clone()))
                             .child(row.hex.clone()),
                     )
-                    .child(self.row_button(row, "edit", "Edit…", !editable, cx))
-                    .child(self.row_button(row, "up", "Move up", !editable || index == 0, cx))
+                    .child(self.row_button(row, "edit", "Edit…", false, cx))
+                    .child(self.row_button(row, "up", "Move up", index == 0, cx))
                     .child(self.row_button(
                         row,
                         "down",
                         "Move down",
-                        !editable || index + 1 == rows.len(),
+                        index + 1 == rows.len(),
                         cx,
                     ))
                     .child(self.row_button(
                         row,
                         "remove",
                         "Remove",
-                        !editable || rows.len() == 1,
+                        false,
                         cx,
                     )),
             );
         }
         let add = button("add-color", "Add color…")
-            .disabled(!editable)
             .when(m.moved.is_none(), |b| b.track_focus(&m.focus))
             .on_click(cx.listener(|p, _, w, cx| p.edit_row(None, false, w, cx)));
         v_flex()
             .gap_2()
             .text_sm()
-            .child(
-                h_flex()
-                    .gap_2()
-                    .child(control("add-color", add))
-                    .child(control(
-                        "restore-palette",
-                        button("restore-palette", "Restore default palette")
-                            .disabled(!active)
-                            .on_click(cx.listener(|p, _, _, cx| {
-                                if let Some(m) = &mut p.manager {
-                                    m.working.use_project = false;
-                                    m.moved = None;
-                                    cx.notify();
-                                }
-                            })),
-                    ))
-                    .children((!active && !m.working.colors.is_empty()).then(|| {
-                        control(
-                            "use-project",
-                            button("use-project", "Use project palette").on_click(cx.listener(
-                                |p, _, _, cx| {
-                                    if let Some(m) = &mut p.manager {
-                                        m.resume();
-                                        m.moved = None;
-                                        cx.notify();
-                                    }
-                                },
-                            )),
-                        )
-                    })),
-            )
+            .child(h_flex().gap_2().child("Project colors").child(control("add-color", add)))
+            .children(rows.is_empty().then_some("Choose Add color… to save a custom shade for this project."))
             .child(list)
             .child(div().text_color(cx.theme().danger).child(m.error.clone()))
             .child(

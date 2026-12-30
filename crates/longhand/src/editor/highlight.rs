@@ -9,7 +9,7 @@ pub(crate) use palette::{chosen, dialog, label, picker, recent};
 pub(crate) use cursor::marker;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, Theme, h_flex};
+use gpui_kit::component::{Disableable as _, Selectable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::annotation::{HighlightChange, HighlightColor};
@@ -28,12 +28,11 @@ pub(crate) fn pen(cx: &App) -> HighlightColor {
     cx.try_global::<Pen>().map(|p| p.0).unwrap_or_default()
 }
 
-pub(crate) fn ink(color: HighlightColor, theme: &Theme) -> Hsla {
+pub(crate) fn ink(color: HighlightColor, cx: &App) -> Hsla {
+    let theme = crate::theme::document::theme(cx);
     match color {
-        HighlightColor::Gold => ink(
-            HighlightColor::from_hex(super::draft::GOLD).expect("Gold is a six-digit hex swatch"),
-            theme,
-        ),
+        HighlightColor::Gold => ink(HighlightColor::Palette(longhand_core::color_palette::Slot::GOLD), cx),
+        HighlightColor::Palette(slot) => crate::theme::hsla(crate::theme::document::marker(slot, cx)),
         HighlightColor::Green => theme.green,
         HighlightColor::Blue => theme.blue,
         HighlightColor::Pink => theme.magenta,
@@ -97,7 +96,7 @@ impl SceneEditor {
                             .disabled(!enabled)
                             .accessibility_label(format!("Highlight color · {name}"))
                             .tooltip(format!("Highlight color · {name}"))
-                            .child(div().size_3().rounded_sm().bg(ink(color, cx.theme())))
+                            .child(div().size_3().rounded_sm().bg(ink(color, cx)))
                             .dropdown_caret(true),
                         self.highlighter.quick.clone(),
                         move |open, w, cx| {
@@ -225,7 +224,7 @@ impl SceneEditor {
     }
 
     pub(super) fn stroke_color(&self, cx: &App) -> Option<Hsla> {
-        self.highlighter.start.map(|_| ink(pen(cx), cx.theme()).opacity(0.42))
+        self.highlighter.start.map(|_| ink(pen(cx), cx).opacity(0.42))
     }
 
     pub(super) fn highlight_target(&self, cx: &App) -> (bool, Option<HighlightColor>) {

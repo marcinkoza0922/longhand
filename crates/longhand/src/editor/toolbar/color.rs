@@ -34,9 +34,11 @@ impl SceneEditor {
 
     fn open_colors(&mut self, w: &mut Window, cx: &mut Context<Self>) {
         let Some(palette) = self.palette.as_ref() else { return };
-        let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+        let theme = crate::theme::document::current(cx);
         let (ink, paper) = self.first_colors(cx);
         let sample = Sample {
+            automatic_ink: ink.is_none(),
+            automatic_paper: paper.is_none(),
             ink: ink.unwrap_or(theme.foreground),
             paper: paper.unwrap_or(theme.page),
             words: String::new(),

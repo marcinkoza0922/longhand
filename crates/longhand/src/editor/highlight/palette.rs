@@ -2,13 +2,14 @@
 
 use super::*;
 use crate::color_picker::{Choice, Custom, Picker, Sample, Target};
-use crate::editor::draft::{GOLD, Screen};
+use crate::editor::draft::Screen;
 use gpui_kit::component::WindowExt as _;
+use longhand_core::color_palette::Slot;
 use longhand_theme::Color;
 
 fn value(color: HighlightColor) -> String {
     if color == HighlightColor::Gold {
-        GOLD.to_owned()
+        Slot::GOLD.key().to_owned()
     } else {
         color.name()
     }
@@ -19,7 +20,7 @@ pub(crate) fn label(color: HighlightColor, palette: &longhand_core::color_palett
 }
 
 pub(crate) fn recent(color: HighlightColor, cx: &mut App) {
-    if matches!(color, HighlightColor::Gold | HighlightColor::Rgb(_)) {
+    if matches!(color, HighlightColor::Rgb(_)) {
         Screen::remember_highlight(&value(color), cx);
     }
 }
@@ -28,12 +29,11 @@ pub(crate) fn chosen(choice: Choice, original: HighlightColor, unchanged: bool) 
     if unchanged {
         return original;
     }
-    let Choice::Rgb(color) = choice else { return original };
-    let hex = color.to_hex();
-    if hex.eq_ignore_ascii_case(GOLD) {
-        HighlightColor::Gold
-    } else {
-        HighlightColor::from_hex(&hex).expect("picker emits six RGB digits")
+    match choice {
+        Choice::Slot(Slot::GOLD) => HighlightColor::Gold,
+        Choice::Slot(slot) => HighlightColor::Palette(slot),
+        Choice::Rgb(color) => HighlightColor::from_hex(&color.to_hex()).expect("picker emits six RGB digits"),
+        Choice::Automatic | Choice::Mixed | Choice::Inherit => original,
     }
 }
 
@@ -45,8 +45,8 @@ pub(crate) fn picker(
     w: &mut Window,
     cx: &mut Context<Picker>,
 ) -> Picker {
-    let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
-    let tint = ink(current, cx.theme()).to_rgb();
+    let theme = crate::theme::document::current(cx);
+    let tint = ink(current, cx).to_rgb();
     let seed = Color {
         r: tint.r,
         g: tint.g,
@@ -54,12 +54,15 @@ pub(crate) fn picker(
         a: 1.,
     };
     let sample = Sample {
+        automatic_ink: colors.0.is_none(),
+        automatic_paper: colors.1.is_none(),
         words,
         ink: colors.0.unwrap_or(theme.foreground),
         paper: colors.1.unwrap_or(theme.page),
         target: Target::Highlight,
     };
-    Picker::new(Choice::Rgb(seed), seed, sample, palette, w, cx)
+    let choice = Slot::parse(&value(current)).map_or(Choice::Rgb(seed), Choice::Slot);
+    Picker::new(choice, seed, sample, palette, w, cx)
 }
 
 pub(crate) fn dialog(picker: Entity<Picker>, w: &mut Window, cx: &mut App) {
@@ -129,11 +132,7 @@ impl SceneEditor {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let colors = if Screen::current(cx).theme {
-            (None, None)
-        } else {
-            self.first_colors(cx)
-        };
+        let colors = self.first_colors(cx);
         let picker = cx.new(|cx| {
             let picker = picker(target.current, words.clone(), colors, &palette, w, cx)
                 .apply_seed(!target.paint && target.mark.is_none());
@@ -195,11 +194,11 @@ impl SceneEditor {
 
 #[cfg(test)]
 mod tests {
-    use super::{Choice, Color, GOLD, HighlightColor, chosen};
+    use super::{Choice, HighlightColor, Slot, chosen};
 
     #[test]
     fn gold_and_legacy_colors_keep_their_identity_on_unchanged_submission() {
-        let gold = Choice::Rgb(Color::parse(GOLD).unwrap());
+        let gold = Choice::Slot(Slot::GOLD);
         let stored = HighlightColor::Rgb(0xffdf75);
         assert_eq!(chosen(gold, stored, true), stored);
         assert_eq!(chosen(gold, HighlightColor::Blue, true), HighlightColor::Blue);

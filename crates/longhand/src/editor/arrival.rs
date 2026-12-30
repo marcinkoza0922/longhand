@@ -5,7 +5,6 @@
 use std::ops::Range;
 use std::time::Duration;
 
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::TextDecoration;
 use gpui_kit::*;
 use longhand_core::motion::{self, Object};
@@ -26,7 +25,7 @@ impl SceneEditor {
             self.clear_arrival(cx);
             return;
         };
-        let color = cx.theme().primary;
+        let color = crate::theme::document::theme(cx).primary;
         let style = HighlightStyle { background_color: Some(color.opacity(PEAK_OPACITY)), ..Default::default() };
         self.arrival.set(vec![TextDecoration::new(range.clone(), style)], cx);
         self.arrival_active = true;
@@ -54,7 +53,7 @@ impl SceneEditor {
                             return false;
                         }
                         let style = HighlightStyle {
-                            background_color: Some(cx.theme().primary.opacity(opacity)),
+                            background_color: Some(crate::theme::document::theme(cx).primary.opacity(opacity)),
                             ..Default::default()
                         };
                         this.arrival.set(vec![TextDecoration::new(range.clone(), style)], cx);

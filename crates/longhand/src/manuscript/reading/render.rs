@@ -3,7 +3,7 @@
 
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Sizable as _, button::Button};
-use gpui_kit::component::{ActiveTheme as _, StyledExt as _, v_flex};
+use gpui_kit::component::{StyledExt as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -84,7 +84,7 @@ impl ReadingView {
 
     /// A scene's title, small and quiet: it isn't in the book.
     fn render_scene_title(&self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
+        let theme = crate::theme::document::theme(cx);
         let Some(scene) = self.scenes.get(ix) else { return div().into_any_element() };
         let id = scene.id.clone();
         div()
@@ -114,7 +114,7 @@ impl ReadingView {
     }
 
     fn render_text(&self, row: usize, scene: usize, block: &Block, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
+        let theme = crate::theme::document::theme(cx);
         let (size, line_height) = prose_size(cx);
         let gap = if block.tight { px(0.) } else { size * line_height * paragraph_spacing(cx) };
         if block.kind == BlockKind::SceneBreak {
@@ -159,7 +159,7 @@ impl Block {
             .draft
             .iter()
             .map(|(r, p)| (r.clone(), crate::editor::draft::highlight(p, cx)))
-            .chain(self.styles.iter().filter_map(|(range, kind)| Some((range.clone(), style_for(*kind, cx.theme())?))))
+            .chain(self.styles.iter().filter_map(|(range, kind)| Some((range.clone(), style_for(*kind, crate::theme::document::theme(cx))?))))
             .collect();
         StyledText::new(self.text.clone()).with_highlights(combine(highlights))
     }
@@ -206,7 +206,7 @@ impl Render for ReadingView {
             self.column = column;
             self.list.remeasure();
         }
-        let (empty, muted) = (self.scenes.is_empty(), cx.theme().muted_foreground);
+        let (empty, muted) = (self.scenes.is_empty(), crate::theme::document::theme(cx).muted_foreground);
         let page = div()
             .id("reading")
             .debug_selector(|| "reading".into())
@@ -216,7 +216,8 @@ impl Render for ReadingView {
             .flex_1()
             .min_h_0()
             .w_full()
-            .child(crate::page::backdrop(column, cx))
+            .child(crate::page::writing_page(column, cx))
+            .text_color(crate::theme::document::theme(cx).foreground)
             .font_family(prose_font(cx))
             .text_size(size)
             .line_height(relative(line_height))
@@ -247,7 +248,7 @@ impl Render for ReadingView {
             .then(|| self.toolbar_editor())
             .flatten()
             .map(|editor| editor.update(cx, |ed, cx| ed.toolbar(window, cx)));
-        let theme = cx.theme();
+        let theme = crate::theme::document::theme(cx);
         v_flex()
             .size_full()
             .bg(theme.background)

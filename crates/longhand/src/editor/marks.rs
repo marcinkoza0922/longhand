@@ -27,7 +27,7 @@ use std::rc::Rc;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::input::{EditorState, RangeDecorationCollection};
 use gpui_kit::component::theme::Theme;
-use gpui_kit::component::{ActiveTheme as _, Icon};
+use gpui_kit::component::Icon;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -435,7 +435,7 @@ impl MarkGutter {
     }
 
     fn icon(&self, row: &Row, cx: &App) -> (AnyElement, usize) {
-        let theme = cx.theme();
+        let theme = crate::theme::document::theme(cx);
         let marks = self.marks.get(row.group.clone()).expect("row was grouped from these marks");
         let kind = leading_mark(marks.iter())
             .expect("each gutter row has at least one mark")

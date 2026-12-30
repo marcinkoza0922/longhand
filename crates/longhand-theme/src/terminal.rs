@@ -198,6 +198,7 @@ impl Palette {
             colors,
             overrides: Default::default(),
             semantic: Default::default(),
+            document: None,
         };
         if let Some(url) = self.url.filter(|c| c.contrast(background) >= 3.) {
             theme.overrides.insert("link".into(), url);

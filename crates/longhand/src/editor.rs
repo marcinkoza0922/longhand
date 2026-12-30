@@ -298,7 +298,7 @@ impl SceneEditor {
         // only fades.
         let dim = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         let subscriptions = vec![
-            cx.observe_global::<draft::Screen>(|this, cx| this.restyle(cx)),
+            cx.observe_global::<crate::theme::document::Page>(|this, cx| this.restyle(cx)),
             // Emitted before the `Change` that follows it.
             cx.subscribe(&state, |this, _, event: &InputEditsEvent, cx| this.text_edited(event, cx)),
             cx.subscribe_in(&state, window, |this, _, event: &InputEvent, window, cx| match event {

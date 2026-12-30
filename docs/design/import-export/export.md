@@ -12,7 +12,7 @@ to the Book PDF and page navigation to both PDF layouts.
 ## Draft formatting
 
 Resolve [draft styles](../file-formats/scenes.md#draft-formatting)
-before export. Text backgrounds require opt-in. Omit [highlights](../file-formats/annotations.md#highlights).
+and use white-page RGB for built-in colors. Text backgrounds require opt-in. Omit [highlights](../file-formats/annotations.md#highlights).
 Standard manuscripts keep
 emphasis and small caps. Draft copies use native Office properties, CSS
 in EPUB, bracketed Markdown spans or bundled PDF fonts.

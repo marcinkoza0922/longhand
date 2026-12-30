@@ -51,11 +51,11 @@ still require a selection.
 
 Give writers a short list of recent fonts and colors, searchable font
 names, color swatches with readable labels, custom colors and **Automatic**
-for the theme’s text color. On the formatting toolbar, show an **A** above
+for the page’s text color. On the formatting toolbar, show an **A** above
 a bar in the current text color. Dash the bar for mixed colors.
 The [project palette](custom-colors/README.md) supplies names and choices
-for draft formatting and private highlights. Runs and styles store RGB
-values independently of palette edits. Keep eight recent colors locally.
+for draft formatting and private highlights. Runs and styles store permanent
+slots or literal RGB independently of palette edits. Keep eight recent colors locally.
 Show missing fonts and the fallback actually
 used. Preserve the requested face on disk. Never silently copy installed
 font files into projects or exports.
@@ -72,9 +72,8 @@ font files into projects or exports.
   A project may set Body once for the whole draft.
 - Keep [private highlights](../file-formats/annotations.md#highlights) in annotations.
   The existing `highlight` style property is **Text background** and keeps
-  its opt-in export behavior. In dark and high-contrast themes give the writer
-  a way to use theme colors on screen without changing the saved colors.
-  A screen preview must identify any substitutions. Keep story links,
+  its opt-in export behavior. Resolve built-in colors against
+  the writing page and preserve custom shades. Keep story links,
   findings and editor marks distinguishable from author formatting.
 - [Templates](chapter-and-scene-templates.md) can draw on named styles.
   [Publishing](book-layout.md) handles page size, margins, page breaks,

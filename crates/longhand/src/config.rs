@@ -144,10 +144,21 @@ pub struct ThemeConfig {
     pub dark: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PageAppearance {
+    #[default]
+    Theme,
+    White,
+    Sepia,
+    Dark,
+}
+
 /// `[prose]`: typography of the prose editor, separate from the theme.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ProseConfig {
+    pub page: PageAppearance,
     /// A font family or `system-serif`. Defaults to the bundled book face.
     pub font: Option<String>,
     /// In px.
@@ -163,7 +174,7 @@ pub struct ProseConfig {
 
 impl Default for ProseConfig {
     fn default() -> Self {
-        Self { font: None, size: 17., line_height: 1.6, measure: None, paragraph_spacing: 0.5 }
+        Self { page: PageAppearance::Theme, font: None, size: 17., line_height: 1.6, measure: None, paragraph_spacing: 0.5 }
     }
 }
 

@@ -24,7 +24,14 @@ fn sheet_bounds(pane: Bounds<Pixels>, width: Pixels) -> (Bounds<Pixels>, bool) {
 /// The desk and, on it, a sheet `width` wide, filling the (relative) parent.
 /// The parent's first child, so the document is drawn over it.
 pub(crate) fn backdrop(width: Pixels, cx: &App) -> impl IntoElement + use<> {
-    let page = cx.theme().background;
+    colored_backdrop(width, cx.theme().background, cx)
+}
+
+pub(crate) fn writing_page(width: Pixels, cx: &App) -> impl IntoElement + use<> {
+    colored_backdrop(width, crate::theme::document::theme(cx).background, cx)
+}
+
+fn colored_backdrop(width: Pixels, page: Hsla, cx: &App) -> impl IntoElement + use<> {
     let crate::theme::PageColors { desk, border } = crate::theme::page_colors(cx);
     canvas(
         |_, _, _| {},

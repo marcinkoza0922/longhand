@@ -76,7 +76,7 @@ to Cuts, Scene Cuts… (`Ctrl+K C`, enabled when the scene has cuts) · Rename
 
 **Format.** Text formatting only: Bold (`Ctrl+B`), Italic (`Ctrl+I`),
 Underline, Strikethrough, Small caps, Style…, Characters ▸, Paragraph ▸,
-Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
+Clear formatting · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
 (`Ctrl+Alt+J`), Navigation Controls, Toolbars (Formatting Toolbar, Editorial Toolbar) · Split Pane…, Open Item in Other Pane, Close Pane
@@ -85,7 +85,7 @@ Whole Manuscript as Cards, Whole Manuscript as Table, Threads
 (`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
 Mode (`Ctrl+Alt+Z`),
-Reading Mode, Typewriter Scrolling (panels, modes and typewriter scrolling
+Reading Mode, Page Appearance ▸ Follow Theme, White, Sepia, Dark · Typewriter Scrolling (panels, modes and typewriter scrolling
 are checked while active), Marks ▸ Hide All Marks (`Ctrl+Alt+H`),
 Entry Links, Comments, Suggestions, Issues, Previous Edits, Spelling and
 Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom

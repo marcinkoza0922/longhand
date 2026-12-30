@@ -1,7 +1,6 @@
 //! How prose looks: the hidden markers' inline tokens and highlight styles,
 //! and the prose font, size, paragraph spacing and column width from `[prose]`.
 
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::InlineTokenContext;
 use gpui_kit::component::theme::Theme;
 use gpui_kit::*;
@@ -24,7 +23,7 @@ pub(super) const TOKEN_BLOCK_IMAGE: &str = "md-block-image";
 
 /// How a hidden marker is drawn in place of its text.
 pub(super) fn render_token(token: &InlineTokenContext, _: &mut Window, cx: &mut App) -> AnyElement {
-    let theme = cx.theme();
+    let theme = crate::theme::document::theme(cx);
     match token.token().id().as_ref() {
         TOKEN_BREAK => div()
             .w(token.available_width())

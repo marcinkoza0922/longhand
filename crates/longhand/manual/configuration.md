@@ -59,6 +59,7 @@ See [Themes](appearance.md#themes).
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
+| `page` | `"theme"` | Writing page color. Choose `"theme"`, `"white"`, `"sepia"` or `"dark"`. | Settings › Appearance › Page appearance |
 | `font` | `"Source Serif 4"` | A font family or `"system-serif"` for the system's serif. | Settings › Appearance › Prose font |
 | `size` | `17` | Font size, in pixels. | Settings › Appearance › Size |
 | `line_height` | `1.6` | Line height, as a multiple of the size. | Settings › Appearance › Line height |
@@ -238,8 +239,8 @@ author = "Mara Voss"
 ### [color_palette]
 
 **Manage palette…** saves the ordered project colors in `longhand.toml`.
-Set `use_project = false` to show Longhand’s colors while retaining your
-list. Each `[[color_palette.colors]]` row has a stable `id`, a unique
+Longhand shows these alongside its built-in colors. Older versions
+use `use_project` to choose between the two lists. Each `[[color_palette.colors]]` row has a stable `id`, a unique
 single-line `name` and a unique six-digit `hex` value including `#`.
 Keep at least one row when `use_project = true`.
 

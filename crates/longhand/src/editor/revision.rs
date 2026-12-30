@@ -73,7 +73,7 @@ impl SceneEditor {
             .filter(|(a, _)| a.is_revision())
             .filter_map(|(_, r)| {
                 let range = r.filter(|r| !r.is_empty())?.clone();
-                let color = cx.theme().muted_foreground;
+                let color = crate::theme::document::theme(cx).muted_foreground;
                 let underline =
                     UnderlineStyle { thickness: px(UNDERLINE), color: Some(color.opacity(0.9)), wavy: false };
                 Some(TextDecoration::new(range, HighlightStyle { underline: Some(underline), ..Default::default() }))
@@ -88,7 +88,7 @@ impl SceneEditor {
         }
         (self.annotations.annotations.iter())
             .filter(|(a, _)| a.is_revision())
-            .filter_map(|(_, r)| Some(Mark { range: r?.clone(), kind: MarkKind::Revision(cx.theme().muted_foreground) }))
+            .filter_map(|(_, r)| Some(Mark { range: r?.clone(), kind: MarkKind::Revision(crate::theme::document::theme(cx).muted_foreground) }))
             .collect()
     }
 

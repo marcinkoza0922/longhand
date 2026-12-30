@@ -157,12 +157,17 @@ choice takes effect immediately and undoes in one step.
   a custom color such as `#244989` or choose **Automatic**. Hover over a
   swatch to see its name and hex value. A checkmark shows the selected
   swatch or **Automatic**. The swatch and
-  hex value beside **Automatic** show the current theme’s color. When you
-  switch themes, automatic text and background colors change with the theme.
-  A dashed bar
-  means the selection contains several colors. For a background that belongs to the
-  text, choose **Format › Characters › Text Background…**. **Format › Use
-  Theme Colors on Screen** hides both colors until you choose it again.
+  hex value beside **Automatic** show the default for your
+  [page appearance](appearance.md#page-appearance). A dashed bar means
+  the selection contains several colors. For a background that belongs
+  to the text, choose **Format › Characters › Text Background…**.
+
+  **Longhand colors** adapt to the page. For example, Ink becomes
+  lighter on a dark page. Exports use the shades for white paper.
+  Older versions may not recognize these adaptive colors. When sharing
+  a project with someone using an older version, choose a custom shade.
+  **Project colors** and colors you enter by hand keep their exact
+  shades on every page. Check how they look against the page you use.
 
   For a custom shade, choose **Text Color…** or **Text Background…**
   under **Format › Characters**. Drag the strip to choose a hue, then
@@ -173,7 +178,7 @@ choice takes effect immediately and undoes in one step.
   this device. In **Character formatting**, open **Colors** to choose
   text and background together. **Use color** returns to the form.
   Choose **Apply** to commit both. When editing a style, **Inherit**
-  removes the style’s own choice and **Automatic** uses the theme.
+  removes the style’s own choice and **Automatic** uses the page default.
 
   Choose **Manage palette…** to edit the colors shared by all manuscripts
   in this project. Use **Add color…** or **Edit…**, enter a unique name
@@ -181,10 +186,9 @@ choice takes effect immediately and undoes in one step.
   already in the picker, choose **Add to palette…**. Saving the palette
   leaves the passage pending until you choose **Apply**.
 
-  **Restore default palette** brings back Longhand’s eight colors.
-  **Use project palette** brings back your saved list. Click **Save**
-  to keep the switch. Existing formatting, highlights and recent colors
-  keep their values.
+  You can edit, reorder or remove project colors. Longhand’s eight
+  colors are always available. Changes to the list leave existing text,
+  highlights and recent colors alone.
 - To mark a passage for yourself, click **Highlighter** on the editorial
   toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
   appear in scenes and Continuous draft.

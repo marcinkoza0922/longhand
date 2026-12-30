@@ -123,7 +123,21 @@ pub fn paragraph(items: &[Inline]) -> Option<&Properties> {
 
 impl Properties {
     pub fn ink(&self, key: &str) -> Option<&str> {
-        self.get(key).filter(|s| s.starts_with('#'))
+        let value = self.get(key)?;
+        if let Some(slot) = crate::color_palette::Slot::parse(value) {
+            return Some(slot.print(key == "highlight"));
+        }
+        value.starts_with('#').then_some(value)
+    }
+
+    pub(crate) fn for_print(&self) -> Self {
+        let mut p = self.clone();
+        for key in ["color", "highlight"] {
+            if let Some(value) = self.ink(key) {
+                p.set(key, value);
+            }
+        }
+        p
     }
 
     pub fn css(&self) -> String {
@@ -143,7 +157,7 @@ impl Properties {
         for (key, property) in
             [("color", "color"), ("highlight", "background-color"), ("align", "text-align"), ("line", "line-height")]
         {
-            if let Some(v) = self.get(key).filter(|v| *v != "auto") {
+            if let Some(v) = self.ink(key).or_else(|| self.get(key)).filter(|v| *v != "auto") {
                 css.push_str(&format!("{property}:{v};"));
             }
         }

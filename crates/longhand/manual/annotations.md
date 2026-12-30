@@ -24,7 +24,7 @@ strip or enter six hex digits, then click **Apply**. With the pen off,
 choose a color to highlight the selection or recolor the highlight under
 the caret. With no passage selected, choosing a color activates the pen.
 **Manage palette…** edits the same project colors as **Text color**.
-Gold stays available for highlights even if you remove it from the list.
+Gold and the other Longhand colors follow the writing page.
 Drag across any part of a highlight to change its color.
 Painting within a highlight of the same color leaves it alone. Paint the
 gap between two highlights of the same color to join them.

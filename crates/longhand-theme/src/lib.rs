@@ -129,6 +129,16 @@ pub struct Theme {
     /// `thread-1` … `thread-8`, `manuscript` and `codex`, used as given; derived when absent.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub semantic: BTreeMap<String, Color>,
+    /// Optional, in permanent document slot order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document: Option<DocumentPalette>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentPalette {
+    pub text: [Color; 8],
+    pub background: [Color; 8],
 }
 
 /// The base tokens. Only the background and foreground are required; the

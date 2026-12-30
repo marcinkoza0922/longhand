@@ -35,8 +35,8 @@ Kinds:
   removes the annotation and leaves the prose intact.
 - `reader-highlight` is a [private highlight](#highlights)
   owned by the writer, anchored like a comment. The optional
-  `highlight_color` stores a six-digit RGB value (`#RRGGBB`) for preset
-  and custom colors. New Gold choices (`#FFDF75`) use `gold`. Continue
+  `highlight_color` stores a literal `#RRGGBB` or a built-in
+  [slot](../ui/themes.md#page-appearance). Gold keeps the name `gold`. Continue
   to read `green`, `blue`, `pink` and `red` from existing highlights.
   Missing or unknown values display as gold. Keep it outside draft
   formatting, manuscript exports and agent annotation lists.

@@ -59,15 +59,6 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if key == "theme" {
-            let mut screen = Screen::current(cx);
-            screen.theme = !screen.theme;
-            let msg =
-                if screen.theme { "Showing theme colors. Draft colors are saved." } else { "Showing draft colors." };
-            cx.set_global(screen);
-            self.report(msg.into(), cx);
-            return;
-        }
         let draft::Current { values: initial, style: current, .. } = editor.read(cx).current_format(cx);
         let sample = editor.read(cx).formatting_sample(cx);
         if matches!(key,"color"|"highlight") {
@@ -397,10 +388,12 @@ impl Workspace {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+        let theme = crate::theme::document::current(cx);
         let (ink, paper) = editor.read(cx).first_colors(cx);
         let text = key == "color";
         let sample = Sample {
+            automatic_ink: ink.is_none(),
+            automatic_paper: paper.is_none(),
             words,
             ink: ink.unwrap_or(theme.foreground),
             paper: paper.unwrap_or(theme.page),

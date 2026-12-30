@@ -3,7 +3,7 @@
 //! usual pane, editor, annotations, undo history and save checks.
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, v_flex};
+use gpui_kit::component::{Sizable as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -289,9 +289,9 @@ impl Workspace {
             .items_center()
             .cursor_pointer()
             .tooltip(crate::keys::tip(format!("{tip} · {}", scene.meta().title)))
-            .text_color(cx.theme().muted_foreground)
-            .hover(|s| s.text_color(cx.theme().foreground))
-            .child(crate::page::backdrop(width, cx))
+            .text_color(crate::theme::document::theme(cx).muted_foreground)
+            .hover(|s| s.text_color(crate::theme::document::theme(cx).foreground))
+            .child(crate::page::writing_page(width, cx))
             .child(
                 v_flex()
                     .w_full()

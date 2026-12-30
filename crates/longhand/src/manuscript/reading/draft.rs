@@ -3,7 +3,7 @@
 //! double-clicking into that exact position in the scene.
 use super::{Block, ReadingView};
 use crate::editor::{draft, prose_size, style_for};
-use gpui_kit::component::{ActiveTheme as _, h_flex};
+use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -60,7 +60,7 @@ impl ReadingView {
                 let mut style = draft::highlight(p, cx);
                 for (r, k) in &block.styles {
                     if r.contains(&a)
-                        && let Some(s) = style_for(*k, cx.theme())
+                        && let Some(s) = style_for(*k, crate::theme::document::theme(cx))
                     {
                         style = style.highlight(s);
                     }

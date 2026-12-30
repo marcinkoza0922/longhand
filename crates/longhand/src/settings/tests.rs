@@ -307,6 +307,20 @@ fn a_choice_opens_a_dropdown(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn page_appearance_is_a_personal_preference(cx: &mut TestAppContext) {
+    let (dir, view, _, cx) = setup(cx);
+    view.update_in(cx, |view, window, cx| view.activate(setting("prose.page"), window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down down enter");
+    cx.run_until_parked();
+    let (saved, problem) = crate::config::load(Some(dir.path()));
+    assert_eq!(problem, None);
+    assert_eq!(saved.prose.page, crate::config::PageAppearance::Sepia);
+    assert_eq!(config(cx).prose.page, saved.prose.page);
+    assert_eq!(cx.update(|_, cx| crate::theme::document::current(cx).page.to_hex()), "#f5ead3");
+}
+
+#[gpui::test]
 fn clicking_a_page_leaves_the_keyboard_in_the_search_field(cx: &mut TestAppContext) {
     let (_dir, view, _, cx) = setup(cx);
     let search = view.read_with(cx, |view, cx| view.search_focus(cx));

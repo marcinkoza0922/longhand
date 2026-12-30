@@ -173,6 +173,7 @@ impl HelixTheme {
             colors,
             overrides: Default::default(),
             semantic: Default::default(),
+            document: None,
         };
         let popup = self.style("ui.popup");
         if let Some(bg) = popup.bg.filter(|c| near(*c, 1.6)) {

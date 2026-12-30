@@ -78,7 +78,7 @@ fn paint_marker(hitbox: &Hitbox, window: &mut Window, cx: &App) {
         [
             ("marker-halo", HALO, white()),
             ("marker-body", BODY, black()),
-            ("marker-ink", INK, ink(pen(cx), cx.theme())),
+            ("marker-ink", INK, ink(pen(cx), cx)),
         ]
     };
     for (path, mask, color) in layers {

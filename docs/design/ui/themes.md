@@ -29,7 +29,36 @@
   a separate, colorblind-safe palette that every theme adjusts for contrast.
   Information is never conveyed by color alone.
 
-**In the app (milestone 7).**
+## Page appearance
+
+`[prose] page` is `"theme"` by default. The other choices are `"white"`,
+`"sepia"` and `"dark"`. Each fixed page brings its own ink, selection,
+caret, marks and document palette. The desk and controls keep the app
+theme. Page changes restyle open prose, including Continuous draft,
+without editing the manuscript. Reading mode keeps its separate preferences.
+
+The [picker](../improvements/custom-colors/README.md) saves eight permanent
+slots, `palette-0` to `palette-7`, in the order Ink, Wine, Violet, Forest,
+Gold, Mint, Sky, Rose. Keep each identity across pages. The writing page
+selects the shades. When following the theme, use its optional explicit
+`[document]` palette first. Otherwise look up the actual page color in
+the hand-picked sets covering fixed pages and all bundled themes.
+Only generate shades by adjusting contrast when neither source provides
+a palette. Check authored text against paper and fills against ordinary
+ink at 4.5:1 and check the separation of swatches in each row. On
+a built-in fill, adjust automatic ink for contrast as needed. Private
+highlights use the lighter shades from each pair as translucent tints
+(background shades on light pages and text shades on dark pages).
+
+Themes can specify both arrays in slot order. For example, on white paper
+
+```toml
+[document]
+text = ["#244989", "#933354", "#7846A8", "#386B23", "#885900", "#006C58", "#00668B", "#B22454"]
+background = ["#B6C6F4", "#E79196", "#D9B9FA", "#B5DB98", "#FFDF75", "#86D9B2", "#93CEFF", "#FFA6BD"]
+```
+
+## In the app (milestone 7)
 
 - **`crates/longhand-theme`** (no GUI dependencies) holds the theme
   format, the Helix, kitty and Ghostty converters, the color math and the

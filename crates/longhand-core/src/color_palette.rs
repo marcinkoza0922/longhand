@@ -3,7 +3,7 @@
 use crate::{Error, Result, Slug};
 use serde::{Deserialize, Serialize};
 
-/// Built-in colors in display order.
+/// Legacy RGB choices used to seed project palettes before adaptive colors.
 pub const SWATCHES: &[(&str, &str)] = &[
     ("Ink", "#244989"),
     ("Wine", "#933354"),
@@ -15,6 +15,72 @@ pub const SWATCHES: &[(&str, &str)] = &[
     ("Rose", "#FFA6BD"),
 ];
 
+/// Permanent wire identities. The picker can reorder these without renumbering
+/// stored attributes. Each slot has separate print ink and fill on white.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Slot(usize);
+
+impl Slot {
+    pub const ALL: [Self; 8] = [
+        Self(0),
+        Self(1),
+        Self(2),
+        Self(3),
+        Self(4),
+        Self(5),
+        Self(6),
+        Self(7),
+    ];
+    pub const GOLD: Self = Self(4);
+    pub const SKY: Self = Self(6);
+
+    pub fn parse(value: &str) -> Option<Self> {
+        let [digit] = value.strip_prefix("palette-")?.as_bytes() else {
+            return None;
+        };
+        let index = usize::from(digit.checked_sub(b'0')?);
+        (index < Self::ALL.len()).then_some(Self(index))
+    }
+
+    pub fn index(self) -> usize {
+        self.0
+    }
+
+    pub fn key(self) -> &'static str {
+        [
+            "palette-0",
+            "palette-1",
+            "palette-2",
+            "palette-3",
+            "palette-4",
+            "palette-5",
+            "palette-6",
+            "palette-7",
+        ]
+        .get(self.0)
+        .expect("only the eight slots can be constructed")
+    }
+
+    pub fn name(self) -> &'static str {
+        SWATCHES.get(self.0).expect("each slot has a name").0
+    }
+
+    pub fn print(self, background: bool) -> &'static str {
+        let values = if background {
+            [
+                "#B6C6F4", "#E79196", "#D9B9FA", "#B5DB98", "#FFDF75", "#86D9B2", "#93CEFF",
+                "#FFA6BD",
+            ]
+        } else {
+            [
+                "#244989", "#933354", "#7846A8", "#386B23", "#885900", "#006C58", "#00668B",
+                "#B22454",
+            ]
+        };
+        values.get(self.0).expect("each slot has print colors")
+    }
+}
+
 /// A stable, named opaque RGB color.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PaletteColor {
@@ -25,7 +91,7 @@ pub struct PaletteColor {
     pub extra: toml::Table,
 }
 
-/// Saved project colors; an inactive list can be restored later.
+/// Saved project colors. Keep the legacy palette switch for older readers.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ColorPalette {
@@ -37,15 +103,14 @@ pub struct ColorPalette {
 }
 
 impl ColorPalette {
-    pub fn active(&self) -> Vec<PaletteColor> {
-        if self.use_project { self.colors.clone() } else { Self::defaults() }
-    }
-
     pub fn label<'a>(&'a self, hex: &'a str) -> &'a str {
-        if self.use_project && let Some(row) = self.colors.iter().find(|r| r.hex.eq_ignore_ascii_case(hex)) {
+        if let Some(slot) = Slot::parse(hex) {
+            return slot.name();
+        }
+        if let Some(row) = self.colors.iter().find(|r| r.hex.eq_ignore_ascii_case(hex)) {
             return &row.name;
         }
-        SWATCHES.iter().find(|(_, value)| value.eq_ignore_ascii_case(hex)).map_or(hex, |(name, _)| *name)
+        hex
     }
 
     pub fn is_default(&self) -> bool {

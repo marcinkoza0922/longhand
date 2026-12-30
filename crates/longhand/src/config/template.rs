@@ -22,6 +22,8 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # dark = "Longhand Dark"
 
 # [prose]
+# Writing page appearance ("theme", "white", "sepia" or "dark").
+# page = "theme"
 # Font family for scenes, "system-serif", or leave unset for Source Serif 4.
 # font = "Source Serif 4"
 # Prose font size in px (8 to 72).

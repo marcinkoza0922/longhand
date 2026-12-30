@@ -58,6 +58,23 @@ pub(super) const SETTINGS: &[Setting] = &[
     },
     Setting {
         scope: Scope::Config,
+        key: "prose.page",
+        page: APPEARANCE,
+        group: "Prose",
+        name: "Page appearance",
+        description: "Choose the writing page color independently of the rest of the app.",
+        keywords: &["paper", "background", "white", "sepia", "dark"],
+        control: Control::Choice(&[
+            Choice { label: "Follow theme", value: Lit::Str("theme") },
+            Choice { label: "White", value: Lit::Str("white") },
+            Choice { label: "Sepia", value: Lit::Str("sepia") },
+            Choice { label: "Dark", value: Lit::Str("dark") },
+        ]),
+        default: Lit::Str("theme"),
+        manual: "appearance.md#page-appearance",
+    },
+    Setting {
+        scope: Scope::Config,
         key: "prose.font",
         page: APPEARANCE,
         group: "Prose",

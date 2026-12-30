@@ -26,6 +26,8 @@ use longhand_theme::{
 use crate::config::{self, Config, ConfigDir};
 use crate::picker::{Picker, PickerItem};
 
+pub mod document;
+
 mod bundled {
     include!(concat!(env!("OUT_DIR"), "/themes.rs"));
 }
@@ -301,6 +303,8 @@ pub fn apply_configured(appearance: WindowAppearance, cx: &mut App) {
     });
     if theme != cx.global::<ThemeState>().active || cx.global::<KitTheme>().theme_name() != theme.name.as_str() {
         apply(&theme, cx);
+    } else {
+        document::refresh(cx);
     }
 }
 
@@ -321,6 +325,7 @@ pub fn apply(theme: &Theme, cx: &mut App) {
     themes.book = hsla(longhand_theme::semantic::book(theme));
     themes.page = PageColors::new(theme);
     themes.active = theme.clone();
+    document::refresh(cx);
     cx.refresh_windows();
 }
 

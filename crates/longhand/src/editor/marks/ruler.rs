@@ -6,7 +6,6 @@ use std::rc::Rc;
 
 use gpui_base::input::{EditorScrollbarContext, EditorScrollbarRenderer};
 use gpui_base::{Scrollbar, ScrollbarHandle as _, ScrollbarMode};
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
@@ -77,7 +76,7 @@ impl SceneEditor {
                     .bottom_0()
                     .left(width.half())
                     .w_px()
-                    .bg(cx.theme().foreground.opacity(0.18)),
+                    .bg(crate::theme::document::theme(cx).foreground.opacity(0.18)),
             )
             .children(
                 ticks
@@ -109,7 +108,7 @@ impl SceneEditor {
             .expect("each tick represents at least one mark");
         let offset = primary.range.start;
         let active = self.marks.hovered.as_ref().is_some_and(|h| h.overlaps(&group));
-        let theme = cx.theme();
+        let theme = crate::theme::document::theme(cx);
         let preview = editor.clone();
         let hovered = Hover::Ruler {
             primary: group.start + ix_in_group,

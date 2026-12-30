@@ -147,7 +147,7 @@ impl SceneEditor {
             .map(|m| {
                 RangeDecoration::new(m.range.clone())
                     .with_style(RangeDecorationStyle::Fill)
-                    .with_color(m.kind.color(cx.theme()).opacity(0.24))
+                    .with_color(m.kind.color(crate::theme::document::theme(cx)).opacity(0.24))
             })
             .collect();
         if matches!(target, Hover::Gutter(_)) {

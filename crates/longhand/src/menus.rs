@@ -166,8 +166,14 @@ fn is_checked(command: &str, cx: &App) -> bool {
     if cx.try_global::<crate::editor::MarkSettings>().is_some_and(|m| m.checked(command)) {
         return true;
     }
-    if command == "scene_editor::ThemeColors" {
-        return cx.try_global::<crate::editor::draft::Screen>().is_some_and(|s| s.theme);
+    if let Some(page) = command.strip_prefix("workspace::Page") {
+        use crate::config::PageAppearance;
+        return page == match cx.try_global::<Config>().map(|c| c.prose.page).unwrap_or_default() {
+            PageAppearance::Theme => "FollowTheme",
+            PageAppearance::White => "White",
+            PageAppearance::Sepia => "Sepia",
+            PageAppearance::Dark => "Dark",
+        };
     }
     if command == "workspace::ToggleTypewriterScrolling" {
         return cx.try_global::<Config>().is_some_and(|c| c.editor.typewriter);

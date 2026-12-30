@@ -196,7 +196,6 @@ pub const MENUS: &[Menu] = &[
                 ],
             },
             cmd("Clear Formatting", "scene_editor::ClearFormatting"),
-            cmd("Use Theme Colors on Screen", "scene_editor::ThemeColors"),
             SEP,
             cmd("Quote", "scene_editor::ToggleQuote"),
             cmd("Image…", "scene_editor::InsertImage"),
@@ -236,6 +235,15 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Focus Mode", "workspace::ToggleFocusMode"),
             cmd("Reading Mode", "workspace::ReadingMode"),
+            Item::Submenu {
+                label: "Page Appearance",
+                items: &[
+                    cmd("Follow Theme", "workspace::PageFollowTheme"),
+                    cmd("White", "workspace::PageWhite"),
+                    cmd("Sepia", "workspace::PageSepia"),
+                    cmd("Dark", "workspace::PageDark"),
+                ],
+            },
             cmd("Typewriter Scrolling", "workspace::ToggleTypewriterScrolling"),
             Item::Submenu {
                 label: "Marks",

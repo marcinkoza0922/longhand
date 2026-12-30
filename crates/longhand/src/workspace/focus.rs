@@ -28,6 +28,10 @@ actions!(
     [
         /// Keep the cursor's row at the middle of the editor.
         ToggleTypewriterScrolling,
+        PageFollowTheme,
+        PageWhite,
+        PageSepia,
+        PageDark,
     ]
 );
 
@@ -215,6 +219,13 @@ impl Workspace {
                 view.update(cx, |view, cx| view.set_focus_mode(on, cx));
             }
             _ => {}
+        }
+    }
+
+    pub(super) fn set_page(&mut self, page: &str, cx: &mut Context<Self>) {
+        use crate::settings::{ConfigSource, SettingsSource};
+        if let Err(error) = ConfigSource.write("prose.page", Some(page.into()), cx) {
+            self.report(format!("Couldn’t change page appearance. {error}").into(), cx);
         }
     }
 

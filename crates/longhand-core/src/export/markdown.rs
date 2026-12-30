@@ -214,6 +214,7 @@ fn inlines(content: &[Inline], line_start: &mut LineStart) -> String {
             Inline::Emphasis(c) => delimited(&mut out, c, false, next_in_word, line_start),
             Inline::Strong(c) => delimited(&mut out, c, true, next_in_word, line_start),
             Inline::Styled(para, p, c) => {
+                let p = p.for_print();
                 let mut inner = LineStart::No;
                 if *para { out.push_str(&p.prefix()); }
                 else { out.push_str(&p.wrap(&inlines(c, &mut inner))); }
