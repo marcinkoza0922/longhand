@@ -29,10 +29,14 @@ pub(super) fn find(items: &[PickerItem], haystacks: &[String], query: &str) -> V
             }
         }
     }
-    // A named destination beats a fuzzy mention in its documentation.
+    // An explicit title or search term beats incidental letters in a
+    // different command. Keep the fuzzy order for partial matches.
     // Preserve the picker's order for ties and keep dimmed entries last.
     matches.sort_by_key(|m| items.get(m.item).map(|item| {
-        (item.dimmed, !item.label.eq_ignore_ascii_case(query.trim()))
+        let term = query.trim();
+        let title = item.label.trim_end_matches('…').eq_ignore_ascii_case(term.trim_end_matches('…'));
+        let keyword = !term.is_empty() && item.keywords.iter().any(|k| k.eq_ignore_ascii_case(term));
+        (item.dimmed, !title, !keyword)
     }));
     // An exact alias wins, typed with or without a leading `:`; even a dimmed
     // one, or Enter would run something the writer didn't name.

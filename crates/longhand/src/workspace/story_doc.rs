@@ -262,6 +262,9 @@ impl Workspace {
         }))
         .on_action(cx.listener(|this, _: &OpenIssues, window, cx| {
             this.open_view(StoryView::Issues, true, window, cx);
+            if let Some(view) = this.issues() {
+                view.update(cx, |page, cx| page.show_project(window, cx));
+            }
         }))
         .on_action(cx.listener(|this, _: &super::OpenProgress, window, cx| {
             this.open_view(StoryView::Progress, true, window, cx);

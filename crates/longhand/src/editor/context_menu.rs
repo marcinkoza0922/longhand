@@ -156,9 +156,12 @@ impl SceneEditor {
         }
         // Only scenes have annotations.
         if annotations && !prose.scene && can_split(&self.text, at) {
-            scene.push(("Split file".into(), Box::new(SplitScene)));
+            scene.push(("Split file at cursor".into(), Box::new(SplitScene)));
         }
         let mut groups = vec![fixes];
+        if self.focus_mode() {
+            groups.insert(0, vec![("Leave focus mode".into(), Box::new(crate::workspace::ToggleFocusMode))]);
+        }
         if self.web_at(at).is_some() {
             groups.push(self.web_menu());
         }

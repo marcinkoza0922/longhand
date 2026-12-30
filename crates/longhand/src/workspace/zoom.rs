@@ -45,11 +45,11 @@ impl Workspace {
             return;
         }
         cx.set_global(zoom);
-        // The page widens with its text, so lines break where they did and
-        // the same text stays at the top.
+        // The prose can wrap differently when the page reaches the pane's
+        // edges. Sheets have a separate scroll container around their fields.
         let ratio = f64::from(zoom.percent()) / f64::from(before.percent());
         for editor in self.prose_editors(cx) {
-            editor.update(cx, |editor, cx| editor.scale_scroll(ratio, cx));
+            editor.update(cx, |editor, cx| editor.prepare_zoom(cx));
         }
         for pane in self.panes() {
             if let Some(open) = &pane.open {

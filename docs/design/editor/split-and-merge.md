@@ -5,7 +5,7 @@ and pasting, the comments and marks on the moved text were orphaned.
 
 ## Split file
 
-The text after the cursor becomes a new scene, right after this one in its
+**Split file at cursor** moves the text after the cursor into a new scene, right after this one in its
 section (an unplaced scene's stays unplaced). In the Edit menu and the
 editor's context menu; no key, as it is rare.
 
@@ -45,8 +45,9 @@ scene on a split. References in other scenes and sections follow the remaining s
 - What is unsaved is saved first and committed, then each split or merge is
   one commit of its own ("Split “Arrival”: the rest is “Arrival 2”"), so
   either can be taken back from History.
-- **Undo Binder Change** reverses a merge as a unit. Editor undo stays
-  within one buffer. A split can be reversed from History.
+- **Undo Binder Change** reverses a split or merge as a unit. The
+  confirmation offers **Undo** immediately. Refuse to overwrite later
+  edits to the affected files. Editor undo stays within one buffer.
 - Words that moved between scenes count as neither written nor removed in the
   [session](writing-aids.md).
 

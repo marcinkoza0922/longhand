@@ -31,6 +31,37 @@ fn three_level_novel(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 #[gpui::test]
+fn whole_manuscript_cards_show_documents_across_folders_and_clear_filters(cx: &mut TestAppContext) {
+    let mut novel = three_level_novel(cx);
+    novel.keys("ctrl-alt-v c");
+    novel.pick("f", "Final");
+    novel.click("whole-manuscript");
+    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
+    novel.workspace.read_with(novel.cx, |ws, cx| {
+        assert!(!ws.planning.filters.active());
+        let board = ws.manuscript().unwrap();
+        for id in ["untitled-scene", "the-storm"] {
+            assert!(board.shows(&slug(id), cx), "missing {id}");
+        }
+    });
+}
+
+#[gpui::test]
+fn table_command_shows_the_whole_tree_from_inside_a_chapter(cx: &mut TestAppContext) {
+    let mut novel = three_level_novel(cx);
+    novel.keys("ctrl-alt-v o");
+    assert!(novel.drawn("whole-manuscript"));
+    assert!(novel.drawn("planning-table"));
+    novel.keys("ctrl-shift-p");
+    novel.type_text("table");
+    novel.keys("enter");
+    assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Outline)));
+    for item in ["columns", "outline-untitled-scene", "outline-the-storm"] {
+        assert!(novel.drawn(item), "missing {item}");
+    }
+}
+
+#[gpui::test]
 fn outline_drills_down_steps_up_expands_and_edits_section_synopsis(cx: &mut TestAppContext) {
     let mut novel = three_level_novel(cx);
     novel.keys("ctrl-alt-v o backspace backspace");

@@ -203,6 +203,7 @@ impl EntitySheet {
                 sub_notes.push(note.to_owned());
             }
             let status_pill = h_flex()
+                .flex_none()
                 .px_2()
                 .py(px(1.))
                 .rounded(px(999.))
@@ -239,7 +240,7 @@ impl EntitySheet {
                 .hover(move |s| s.bg(hover.opacity(0.4)))
                 .child(
                     h_flex()
-                        .w(card::zpx(card::KEY_COL_WIDTH, cx))
+                        .min_w(card::zpx(card::KEY_COL_WIDTH, cx))
                         .flex_none()
                         .pr_3()
                         .items_center()

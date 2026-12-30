@@ -81,8 +81,8 @@ impl Workspace {
             .child(crate::choice_button::choice("binder-issues", "Issues", active, cx)
                 .debug_selector(|| "binder-issues".into())
                 .w_full().h_7().px_2().flex_none()
-                .tooltip(crate::keys::tooltip("Open feedback across the project, including your own", &super::super::OpenIssues, cx))
-                .child(h_flex().flex_1().justify_end().text_xs().children((count > 0).then(|| count.to_string())))
+                .tooltip(crate::keys::tooltip("Open project issues. The count includes open feedback only.", &super::super::OpenIssues, cx))
+                .child(h_flex().flex_1().justify_end().text_xs().children((count > 0).then(|| format!("{count} feedback"))))
                 .on_click(|_, window, cx| window.dispatch_action(super::super::OpenIssues.boxed_clone(), cx)))
     }
 

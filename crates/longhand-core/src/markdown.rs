@@ -1,9 +1,8 @@
 //! Styling spans for the Markdown subset Longhand uses (see
 //! `docs/design/file-formats/scenes.md#markdown-dialect`).
 //!
-//! These are byte ranges into the prose, for the editor to style. Pandoc
-//! fenced divs (`::: centered`) and bracketed spans (`[x]{.smallcaps}`) are
-//! not recognized yet.
+//! These are byte ranges into the prose, for the editor to style. The
+//! editor hides small caps delimiters and leaves fenced divs visible.
 
 use std::ops::Range;
 
@@ -56,6 +55,7 @@ fn collect_spans(text: &str, mut web: Option<&mut web::Input>) -> Vec<Span> {
             out.push(Span { range, kind });
         }
     };
+    let mut brackets = text.contains(".smallcaps").then(|| text.as_bytes().to_vec());
     let mut parser = Parser::new_ext(text, Options::ENABLE_FOOTNOTES).into_offset_iter();
     if let Some(input) = &mut web {
         input.definitions(parser.reference_definitions());
@@ -94,17 +94,29 @@ fn collect_spans(text: &str, mut web: Option<&mut web::Input>) -> Vec<Span> {
                 push(range.start..range.start + 1, SpanKind::Marker);
             }
             Event::Rule => push(trim_newline(text, range), SpanKind::SceneBreak),
+            Event::Start(Tag::CodeBlock(_))
+            | Event::Code(_)
+            | Event::Html(_)
+            | Event::InlineHtml(_) => {
+                if let Some(bytes) = brackets.as_mut().and_then(|copy| copy.get_mut(range)) {
+                    for byte in bytes.iter_mut().filter(|b| **b != b'\n') {
+                        *byte = b' ';
+                    }
+                }
+            }
             Event::Start(_)
             | Event::End(_)
             | Event::Text(_)
-            | Event::Code(_)
             | Event::InlineMath(_)
             | Event::DisplayMath(_)
-            | Event::Html(_)
-            | Event::InlineHtml(_)
             | Event::SoftBreak
             | Event::HardBreak
             | Event::TaskListMarker(_) => {}
+        }
+    }
+    if let Some(mut copy) = brackets {
+        for range in crate::manuscript::parse::small_caps_markers(&mut copy) {
+            push(range, SpanKind::Marker);
         }
     }
     for range in crate::draft::markers(text) {
@@ -260,6 +272,13 @@ mod tests {
             visible.replace_range(c.range, "");
         }
         assert_eq!(visible, "C:\\Folder\\name 2*3 \\ [six]\nNext.");
+    }
+
+    #[test]
+    fn only_prose_small_caps_delimiters_are_concealed() {
+        let text = "[É. V.]{.smallcaps} `[code]{.smallcaps}` [other]{.x}\n\n    [code]{.smallcaps}";
+        let hidden: Vec<_> = concealed(text).into_iter().map(|c| &text[c.range]).collect();
+        assert_eq!(hidden, ["[", "]{.smallcaps}"]);
     }
 
     #[test]

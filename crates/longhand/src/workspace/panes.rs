@@ -14,6 +14,22 @@ use super::{
 use crate::empty_state::{Empty, Room};
 
 impl Workspace {
+    fn plan_project(&mut self, table: bool, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::binder::{BinderRef, ManuscriptView};
+        use crate::manuscript::ManuscriptDoc;
+        let view = if table { ManuscriptView::Outline } else { ManuscriptView::Corkboard };
+        self.open_manuscript(view, true, window, cx);
+        if self.pane.target() != Some(&BinderRef::Manuscript(view)) { return; }
+        if self.planning.filters.active() {
+            self.filter_scenes(Default::default(), cx);
+        }
+        match self.manuscript() {
+            Some(ManuscriptDoc::Outline(outline)) => outline.update(cx, |outline, cx| outline.show_table(cx)),
+            Some(ManuscriptDoc::Corkboard(board)) => board.update(cx, |board, cx| board.show_all_cards(cx)),
+            Some(ManuscriptDoc::Reading(_) | ManuscriptDoc::Threads(_)) | None => {}
+        }
+    }
+
     fn on_toggle_binder(&mut self, _: &ToggleBinder, window: &mut Window, cx: &mut Context<Self>) {
         self.set_binder_shown(!self.show_binder, window, cx);
     }
@@ -60,6 +76,16 @@ impl Workspace {
         self.set_inspector_shown(true, window, cx);
         self.refresh_inspector(window, cx);
         self.inspector.update(cx, |inspector, cx| inspector.focus(window, cx));
+        cx.notify();
+    }
+
+    fn edit_scene_details(&mut self, status: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open_scene_id().is_none() {
+            return self.report("Open a scene first.".into(), cx);
+        }
+        self.set_inspector_shown(true, window, cx);
+        self.refresh_inspector(window, cx);
+        self.inspector.update(cx, |inspector, cx| inspector.edit_details(status, window, cx));
         cx.notify();
     }
 
@@ -249,6 +275,14 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_previous_scene))
             .on_action(cx.listener(Self::on_commands))
             .on_action(cx.listener(Self::on_pick_scene))
+            .on_action(cx.listener(|ws, _: &super::OpenTable, w, cx| ws.plan_project(true, w, cx)))
+            .on_action(cx.listener(|ws, _: &super::OpenProjectCards, w, cx| ws.plan_project(false, w, cx)))
+            .on_action(cx.listener(Self::on_draft_marks))
+            .on_action(cx.listener(|ws, _: &super::EditSceneStatus, w, cx| ws.edit_scene_details(true, w, cx)))
+            .on_action(cx.listener(|ws, _: &super::EditSceneSynopsis, w, cx| ws.edit_scene_details(false, w, cx)))
+            .on_action(cx.listener(Self::on_pick_note))
+            .on_action(cx.listener(Self::on_pick_research))
+            .on_action(cx.listener(Self::on_last_document))
             .on_action(cx.listener(Self::on_pick_entity))
             .on_action(cx.listener(Self::on_pick_anything))
             .on_action(cx.listener(Self::on_pick_recent))
@@ -317,5 +351,6 @@ impl Render for Workspace {
             .child(div().flex_1().min_h_0().child(main))
             .when(!self.in_focus_mode(), |this| this.child(self.render_status_bar(&counts, window, cx)))
             .children(self.render_focus_whisper(&counts, cx))
+            .map(|root| self.focus_exit(root, cx))
     }
 }

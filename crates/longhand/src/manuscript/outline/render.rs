@@ -329,6 +329,7 @@ impl Render for OutlineView {
             unplaced: self.unplaced,
             width: self.viewport,
             has_columns: self.table,
+            offer_table: !self.table,
             legend: self.legend,
             has_sections,
             any_collapsed,

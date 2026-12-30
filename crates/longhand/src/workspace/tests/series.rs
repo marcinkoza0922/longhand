@@ -46,18 +46,29 @@ fn submit(cx: &mut VisualTestContext, title: &str) {
 }
 
 #[gpui::test]
-fn top_level_plus_adds_folders_and_documents_without_schema_ceremony(cx: &mut TestAppContext) {
+fn permanent_plus_starts_in_the_current_folder_and_offers_the_top_level(cx: &mut TestAppContext) {
     let (_dir, root, _ws, cx) = setup_with_root(cx);
     let files = || ["longhand.toml", "manuscript/structure.toml"].map(|path| fs::read(root.join(path)).unwrap());
     let original = files();
     click(cx, "binder-add-top-level");
     click(cx, "menu-item-New folder…");
+    click(cx, "new-item-create");
+    assert!(cx.debug_bounds("new-item-folder").is_some());
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert_eq!(files(), original);
     click(cx, "binder-add-top-level");
+    click(cx, "menu-item-New document…");
+    submit(cx, "Second");
+    let p = Project::open(&root).unwrap();
+    assert_eq!(p.scene_parent(&slug("second")).unwrap().id, slug("chapter-1"));
+    click(cx, "binder-add-top-level");
     click(cx, "menu-item-New folder…");
-    submit(cx, "Sequel");
+    cx.simulate_input("Sequel");
+    click(cx, "new-item-folder");
+    cx.simulate_keystrokes("up enter");
+    cx.run_until_parked();
+    click(cx, "new-item-create");
     let p = Project::open(&root).unwrap();
     assert_eq!(p.structure.section(&slug("sequel")).unwrap().parent, None);
     click(cx, "binder-add-section:sequel");
@@ -65,6 +76,29 @@ fn top_level_plus_adds_folders_and_documents_without_schema_ceremony(cx: &mut Te
     submit(cx, "Opening");
     let p = Project::open(&root).unwrap();
     assert_eq!(p.scene_parent(&slug("opening")).unwrap().id, slug("sequel"));
+}
+
+#[gpui::test]
+fn permanent_plus_distinguishes_identical_chapter_titles_across_books(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = series(cx);
+    ws.update_in(cx, |ws, w, cx| ws.open_scene(slug("departure"), true, w, cx));
+    cx.run_until_parked();
+    click(cx, "binder-add-top-level");
+    click(cx, "menu-item-New document…");
+    submit(cx, "At sea");
+    let p = Project::open(&root).unwrap();
+    let chapter = p.scene_parent(&slug("departure")).unwrap();
+    assert_eq!(p.scene_parent(&slug("at-sea")).unwrap().id, chapter.id);
+    assert_eq!(chapter.parent, Some(slug("open-water")));
+    click(cx, "binder-add-top-level");
+    click(cx, "menu-item-New document…");
+    cx.simulate_input("At home");
+    click(cx, "new-item-folder");
+    cx.simulate_keystrokes("up up enter");
+    cx.run_until_parked();
+    click(cx, "new-item-create");
+    let p = Project::open(&root).unwrap();
+    assert_eq!(p.scene_parent(&slug("at-home")).unwrap().parent, Some(slug("harbour")));
 }
 
 #[gpui::test]

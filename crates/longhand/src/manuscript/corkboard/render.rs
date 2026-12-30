@@ -224,6 +224,7 @@ impl Render for Corkboard {
             unplaced: self.unplaced,
             width: self.width.get(),
             has_columns: false,
+            offer_table: false,
             legend: self.legend,
             has_sections: false,
             any_collapsed: false,

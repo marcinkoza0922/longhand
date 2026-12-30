@@ -2,6 +2,7 @@
 
 use gpui_kit::*;
 use longhand_core::{Slug, scene::can_split};
+use longhand_core::vcs::{binder::Edit, history};
 
 use super::Workspace;
 use crate::binder::BinderRef;
@@ -81,6 +82,9 @@ impl Workspace {
             return;
         }
         let title = self.next_title(&name);
+        let Some(before) = history::head_id(self.project.root()) else {
+            return self.report("Save a revision in History before splitting a file.".into(), cx);
+        };
         self.leave_place(cx);
         let split = self.project.split_scene(&id, at, &title);
         // The editor has the text as it was, which mustn't be saved again.
@@ -89,8 +93,13 @@ impl Workspace {
         match split {
             Ok(new) => {
                 self.open_scene(new, true, window, cx);
-                self.commit(Some(format!("Split “{name}”: the rest is “{title}”")), cx);
-                self.report(format!("The text after the cursor is a new scene, “{title}”.").into(), cx);
+                let message = format!("Split “{name}”: the rest is “{title}”");
+                if self.commit_blocking(Some(message.clone()), cx) {
+                    match Edit::combination(self.project.root(), &before, None, None) {
+                        Ok(edit) => self.record_combination(BinderRef::Scene(id), message, edit, cx),
+                        Err(error) => self.report_error(error, cx),
+                    }
+                }
             }
             Err(e) => {
                 self.open_scene(id, true, window, cx);

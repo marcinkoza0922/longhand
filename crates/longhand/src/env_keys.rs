@@ -88,7 +88,10 @@ impl Step {
     pub(crate) fn run(self, held: &mut Option<MouseButton>, window: &mut Window, cx: &mut App) {
         match self {
             Self::Key(key) => {
-                window.dispatch_keystroke(key, cx);
+                // dispatch_keystroke sends the down event and any text.
+                // Focused buttons complete a keyboard click on release.
+                window.dispatch_keystroke(key.clone(), cx);
+                window.dispatch_event(KeyUpEvent { keystroke: key }.to_platform_input(), cx);
             }
             Self::Move(position) => {
                 let moved = MouseMoveEvent { position, pressed_button: *held, ..Default::default() };

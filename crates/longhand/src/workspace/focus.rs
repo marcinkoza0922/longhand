@@ -11,12 +11,12 @@
 
 use std::time::Duration;
 
-use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::{ActiveTheme as _, Sizable as _, button::Button};
 use gpui_kit::*;
 
 use super::doc::NoteDoc;
 use super::status_bar::{WordCounts, format_count};
-use super::{Doc, OpenProgress, Workspace};
+use super::{Doc, OpenProgress, ToggleFocusMode, Workspace};
 use crate::config::{self, Config, ConfigDir};
 use crate::manuscript::ManuscriptDoc;
 
@@ -26,8 +26,6 @@ const WHISPER_REVEAL_DELAY: Duration = Duration::from_millis(1500);
 actions!(
     workspace,
     [
-        /// Hide the panels and dim the text away from the cursor; again to leave.
-        ToggleFocusMode,
         /// Keep the cursor's row at the middle of the editor.
         ToggleTypewriterScrolling,
     ]
@@ -44,6 +42,7 @@ pub(super) struct FocusMode {
     clean_page: bool,
     /// True while the writer is actively typing so the corner whisper fades.
     typing: bool,
+    show_exit: bool,
     whisper_timer: Option<Task<()>>,
 }
 
@@ -58,6 +57,27 @@ impl Workspace {
 
     pub(crate) fn in_focus_mode(&self) -> bool {
         self.focus_mode.is_some()
+    }
+
+    pub(super) fn focus_exit(&self, root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
+        let Some(mode) = &self.focus_mode else { return root };
+        let root = root.on_mouse_move(cx.listener(|ws, event: &MouseMoveEvent, window, cx| {
+            let Some(mode) = &mut ws.focus_mode else { return };
+            let near_top = event.position.y <= window.rem_size() * 3.;
+            if mode.show_exit != near_top {
+                mode.show_exit = near_top;
+                cx.notify();
+            }
+        }));
+        if !mode.show_exit { return root; }
+        root.child(div().absolute().top_2().right_2().child(
+            Button::new("leave-focus-mode")
+                .debug_selector(|| "leave-focus-mode".into())
+                .small()
+                .label("Leave focus mode")
+                .tooltip(crate::keys::tooltip("Leave focus mode", &ToggleFocusMode, cx))
+                .on_click(cx.listener(|ws, _, window, cx| ws.on_toggle_focus_mode(&ToggleFocusMode, window, cx))),
+        ))
     }
 
     /// Note typing activity so the focus-mode corner word-count whisper fades
@@ -170,6 +190,7 @@ impl Workspace {
             fullscreen,
             clean_page: self.marks.clean_page,
             typing: false,
+            show_exit: false,
             whisper_timer: None,
         });
         self.marks.clean_page |= cx.try_global::<Config>().is_none_or(|c| c.focus.clean_page);

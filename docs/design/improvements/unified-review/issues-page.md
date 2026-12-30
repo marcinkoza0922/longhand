@@ -121,7 +121,12 @@ empty search. Indicate automatic checks still running as described in
   page scoped to the current document with both check groups expanded
   (`Ctrl+Shift+D`, `leader d`). Capture the document before switching.
   A scoped shortcut displays its active filters and replaces incompatible
-  ones. The regular opener resumes the existing view.
+  ones. Explicit **Open issues** returns to all open project items.
+  Bind **Clear filters** to Shift+F, including in an empty list.
+  **Resolve comment** acts on the selected open comment in Issues.
+  Enter on a focused button runs that button.
+- Validate current scene locations against the original source before
+  hiding formatting delimiters and mapping the preview highlight.
 - **Next/Previous review item** (`F7` / `Shift+F7`, `] r` / `[ r`) steps
   through open results in the last Issues scope and order from anywhere.
   Skip collapsed groups, wrap once and open the target with its Review

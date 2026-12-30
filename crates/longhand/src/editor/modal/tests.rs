@@ -226,6 +226,44 @@ fn helix_delete_keeps_hidden_styles_balanced(cx: &mut TestAppContext) {
 // ---- Helix ----------------------------------------------------------------
 
 #[gpui::test]
+fn formatting_keeps_the_inclusive_selection(cx: &mut TestAppContext) {
+    for (preset, motion) in [
+        (Preset::Vim, "w v e"), (Preset::Helix, "w e"),
+        (Preset::Vim, "w e v b"), (Preset::Helix, "w e b"),
+        (Preset::Vim, "w v"), (Preset::Helix, "w e ; v"),
+    ] {
+        let (editor, cx) = editor(cx, preset, "|The café came.");
+        keys(cx, motion);
+        let selected = |cx: &mut VisualTestContext| editor.read_with(cx, |e, cx| e.text(cx)[e.passage_range(cx)].to_owned());
+        let word = selected(cx);
+        let expected = match motion {
+            "w v" => "c",
+            "w e ; v" => "é",
+            _ => "café",
+        };
+        assert_eq!(word, expected, "{preset:?} {motion}");
+        for marker in ["*", "**"] {
+            if marker == "*" {
+                cx.dispatch_action(super::super::ToggleItalic);
+            } else {
+                cx.dispatch_action(super::super::ToggleBold);
+            }
+            cx.run_until_parked();
+            let text = editor.read_with(cx, |e, cx| e.text(cx).to_string());
+            assert_eq!(text, format!("The {} came.", "café".replace(&word, &format!("{marker}{word}{marker}"))));
+            assert_eq!(selected(cx), word);
+            if marker == "*" {
+                cx.dispatch_action(super::super::ToggleItalic);
+                cx.run_until_parked();
+                assert_eq!(selected(cx), word);
+            }
+        }
+        keys(cx, "escape u");
+        assert_eq!(editor.read_with(cx, |e, cx| e.text(cx)), "The café came.");
+    }
+}
+
+#[gpui::test]
 fn passages_include_the_head_of_a_helix_motion_but_stop_at_the_end_of_an_input_selection(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx, Preset::Helix, "|The ship.");
     let passage = |cx: &mut VisualTestContext| editor.read_with(cx, |e, cx| e.passage_range(cx));

@@ -4,6 +4,11 @@ use gpui_kit::*;
 use longhand_core::Slug;
 
 impl OutlineView {
+    pub(crate) fn show_table(&mut self, cx: &mut Context<Self>) {
+        self.enter_table(cx);
+        self.expand_all(cx);
+    }
+
     pub fn view_state(&self) -> toml::Table {
         let mut state = toml::Table::new();
         self.overview.save(&mut state);

@@ -175,7 +175,8 @@
     (yellow), Knows `thread-3` (green), Believes falsely `thread-2`
     (vermilion), Forgot `thread-4` (pink); Unaware is muted text.
     `theme::semantic_color("thread-N")` gives a thread color.
-  - **Picker.** The theme in use is listed first. Typing previews the
+  - **Picker.** Select and mark the current theme in place. Keep the list
+    in the same order across changes. Typing previews the
     top match, as moving does. Closing the picker any way but Enter
     restores the theme from before.
   - **Names.** `[theme]` names match exactly, else ignoring case and

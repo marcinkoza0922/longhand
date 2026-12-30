@@ -92,12 +92,15 @@ context = "SceneEditor && mode == normal > Input"
 
 ## What the palette lists
 
-The four [document scroll commands](../improvements/document-navigation.md)
-are unbound by default. They move the viewport without changing the
-selection. Page Up, Page Down, Home and End retain their existing bindings.
-Use Tab and Shift+Tab to reach the buttons and Enter or Space to activate one.
+Rank exact aliases, titles and keywords before partial matches. “Split”
+offers **Split pane…** first. Destination pickers show the active key to
+open beside and whether Escape clears search or closes.
 
-Before typing, the palette skips empty sections and repeats commands only in All commands.
+The four [document scroll commands](../improvements/document-navigation.md)
+default to unbound and preserve selection. Page Up/Down and Home/End keep
+their bindings. Tab or Shift+Tab reaches each button. Enter or Space activates it.
+
+The initial palette skips empty sections. Only All commands repeats entries.
 
 - **Recent**: the last five commands run, the latest first.
 - **Find and go to** opens manuscript, Codex entry, project or manual search.
@@ -105,14 +108,12 @@ Before typing, the palette skips empty sections and repeats commands only in All
   In a scene it offers Add comment…, New document… and Toggle focus mode.
 - **All commands**, by name.
 
-**Unavailable commands appear dimmed and last** in All commands and search
-results, unless an exact short name wins. Picking one only shows where it
-works in the status bar. Availability depends on:
+**Unavailable commands appear dimmed and last** unless an exact alias wins.
+Picking one shows where it works. Availability depends on
 
-- whether anything where the keyboard was handles the command;
-- for the commands the workspace or the editor handle only to say that
-  nothing is selected, a check of their own (`workspace/palette.rs`,
-  `editor/lacks.rs`), which also has the words for what is missing.
+- a handler at the keyboard focus
+- editor or workspace checks for missing selections and other requirements
+  (`workspace/palette.rs`, `editor/lacks.rs`).
 
 ## Pickers that create
 
@@ -215,7 +216,6 @@ Built in milestone 12: changing single key bindings in the app, in
   sections without a preset too, which apply to every preset. Reset all
   removes the edited preset's sections and those without a preset, after a
   second click.
-- **Following the file.** The configuration folder's watcher follows
-  `keymap.toml` as well as `config.toml`, reloading the keymaps when it is
-  saved elsewhere. While it doesn't parse, the page says so and changes
-  nothing; the keymaps report it as Reload keymaps does.
+- **Following the file.** Watch `keymap.toml` alongside `config.toml`.
+  Reload external edits. On parse errors retain current bindings and
+  report the problem as Reload keymaps does.

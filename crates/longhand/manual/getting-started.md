@@ -15,7 +15,7 @@ A few ideas run through the whole app:
 
 On the welcome screen, choose how to start your project.
 
-- Choose **Start writing…** to name your novel. Longhand selects an unused title. Click **Save folder** to choose another folder, or use the default from **Settings › Startup › Default project folder**. Choose **Create project** to open the first scene.
+- On the welcome screen, press `Enter` or choose **Start writing…** to name your novel. Longhand selects an unused title. Click **Save folder** to choose another folder, or use the default from **Settings › Startup › Default project folder**. Choose **Create project** to open the first scene.
 - **Customize project…** (**File › New Project…**, {longhand::NewProject}) lets you choose a name, folder and structure, from a short story to a series. You can also set up front and back matter, genre, world and Codex types. Choose **Create project** at any step. The preset adds starter folders and documents. You can change their [roles](structure.md#levels) and rearrange them in the binder.
 - **Import…** opens a list of formats. Choose **Scrivener project (.scriv)** to [import a project](export.md#importing-a-scrivener-project), or choose Word, OpenDocument, Rich Text, Markdown or plain text to [preview a manuscript](export.md#importing-a-manuscript).
 - **Choose theme…** previews colors as you move through the list. Press `Enter` to keep a theme or `Escape` to cancel.
@@ -56,7 +56,7 @@ Try commands and edit the sample freely. Longhand keeps your changes between vis
 
 The project window has five parts:
 
-- **The binder**, on the left, switched between three tabs: **Manuscript** (your parts, chapters and scenes), **Codex** (entries grouped by type, plus **Timeline**, **Knowledge Matrix** and **Calendars**), and **Notes** (your [notes](notes.md) and research). Typing in **Filter** searches across all three. Use **+** on a row to add to it, or **+** beside **Filter** on the **Manuscript** tab to [start a sequel](structure.md#writing-a-series). Drag rows to rearrange them. See [the binder](structure.md#the-binder).
+- **The binder**, on the left, switched between three tabs: **Manuscript** (your parts, chapters and scenes), **Codex** (entries grouped by type, plus **Timeline**, **Knowledge Matrix** and **Calendars**), and **Notes** (your [notes](notes.md) and research). Typing in **Filter** searches across all three. Use **+** on a row to add to it, or **+** beside **Filter** on the **Manuscript** tab to [choose a folder](structure.md#adding-from-the-binder). Drag rows to rearrange them. See [the binder](structure.md#the-binder).
 - **The editor area**, in the middle: the open scene, Codex entry, story view, event, fact or thread. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
 - **The inspector** on the right shows details of the current scene or item. Open [Review](structure.md#the-inspector) there to see the scene’s comments, suggestions, issues and previous edits.
 - **Issues** under **Editorial** in the binder opens [feedback across the project](story.md#issues). The bottom panel holds **Search** and **Highlights**.

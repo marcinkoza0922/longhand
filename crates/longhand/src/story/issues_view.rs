@@ -35,7 +35,8 @@ actions!(
         OpenSelected,
         CycleStatus,
         FilterKind,
-        ToggleInScene
+        ToggleInScene,
+        ClearFilters
     ]
 );
 
@@ -156,7 +157,6 @@ impl IssuesView {
 
     pub fn scope(&self) -> &Scope { &self.filters.scope }
 
-    #[cfg(all(test, target_os = "linux"))]
     pub(crate) fn shows_open_project_issues(&self, cx: &App) -> bool {
         let f = &self.filters;
         f.scope == Scope::Project && f.status == Status::Open && f.kind.is_none()
@@ -418,6 +418,12 @@ impl IssuesView {
         self.collapsed.retain(|g| *g != Group::Feedback);
         self.relist(cx);
         self.reveal_key(key, window, cx);
+    }
+
+    pub(crate) fn show_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.clear(window, cx);
+        self.showing_detail = false;
+        self.focus(window, cx);
     }
 
     fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {

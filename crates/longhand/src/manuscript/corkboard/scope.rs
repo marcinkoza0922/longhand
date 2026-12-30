@@ -62,10 +62,19 @@ impl Corkboard {
     }
 
     pub fn use_contents(&mut self, cx: &mut Context<Self>) {
+        self.show_structure(LayoutMode::Grid, cx);
+    }
+
+    /// Show documents from every folder, grouped by their parent.
+    pub fn show_all_cards(&mut self, cx: &mut Context<Self>) {
+        self.show_structure(LayoutMode::Columns, cx);
+    }
+
+    fn show_structure(&mut self, layout: LayoutMode, cx: &mut Context<Self>) {
+        self.finish(cx);
         self.unplaced = false;
         self.group_by = GroupBy::Structure;
-        self.layout = LayoutMode::Grid;
-        self.finish(cx);
+        self.layout = layout;
         self.rebuild(None, true, cx);
         cx.emit(StoryEvent::StateChanged);
     }

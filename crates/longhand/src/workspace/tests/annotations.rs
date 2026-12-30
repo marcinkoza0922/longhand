@@ -79,6 +79,35 @@ fn run(cx: &mut VisualTestContext, keys: &str) {
 }
 
 #[gpui::test]
+fn draft_marks_can_be_found_by_passage_after_reopening(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    let original = {
+        let (ws, cx) = open(cx, &root, UiStateStore::none());
+        let original = text(&ws, cx);
+        for range in [0..4, 15..23] {
+            select(&ws, range, cx);
+            cx.dispatch_action(crate::editor::annotations::MarkAsTodo);
+            cx.run_until_parked();
+            run(cx, "enter");
+        }
+        run(cx, "ctrl-s");
+        ws.update(cx, |ws, cx| ws.shutdown(cx));
+        original
+    };
+    let (ws, cx) = open(cx, &root, UiStateStore::none());
+    run(cx, "ctrl-shift-p");
+    cx.simulate_input("todo");
+    run(cx, "enter");
+    assert_eq!(crate::picker::testing::rows(cx), ["“Mara”", "“Dockside”"]);
+    cx.simulate_input("Dockside");
+    run(cx, "enter");
+    ws.read_with(cx, |ws, cx| assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 15));
+    assert_eq!(text(&ws, cx), original);
+}
+
+#[gpui::test]
 fn a_comment_follows_edits_and_is_anchored_after_reopening(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
@@ -203,6 +232,38 @@ fn dont_link_here_unlinks_the_name_and_the_mention_after_saving(cx: &mut TestApp
     assert_eq!(linked, Some(slug("mara-voss")));
     run(cx, "ctrl-s");
     assert_eq!(mentions(&workspace, cx), vec![(slug("mara-voss"), 2)]);
+}
+
+#[gpui::test]
+fn undo_keeps_duplicate_quotes_separate_and_leaves_the_orphan_unplaced(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(&dir);
+    fs::create_dir_all(root.join("annotations")).unwrap();
+    let second = PROSE.rfind("Mara").unwrap();
+    let data = [("first", "Mara", 0), ("second", "Mara", second), ("lost", "Gone", 0)]
+        .map(|(id, quote, hint)| serde_json::json!({
+            "id": id, "kind": "comment", "body": id, "anchor": {"quote": quote, "hint": hint}
+        }).to_string()).join("\n");
+    fs::write(root.join(NOTES), data).unwrap();
+    let check = |ws: &Entity<Workspace>, cx: &mut VisualTestContext| {
+        let all = annotations(ws, cx);
+        for (id, range) in [("first", Some(0..4)), ("second", Some(second..second + 4)), ("lost", None)] {
+            assert_eq!(all.iter().find(|a| a.0 == id).unwrap().3, range, "{id}");
+        }
+    };
+    {
+        let (ws, cx) = open(cx, &root, UiStateStore::none());
+        check(&ws, cx);
+        select(&ws, 0..second, cx);
+        run(cx, "backspace");
+        assert!(text(&ws, cx).starts_with("Mara's"));
+        run(cx, "ctrl-z ctrl-s");
+        check(&ws, cx);
+        ws.update(cx, |ws, cx| ws.shutdown(cx));
+    }
+    let (ws, cx) = open(cx, &root, UiStateStore::none());
+    check(&ws, cx);
 }
 
 #[gpui::test]

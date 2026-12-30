@@ -39,6 +39,20 @@ fn familiar_searches_find_the_renamed_views(cx: &mut TestAppContext) {
         ("read", "Continuous draft"),
         ("Read the manuscript", "Continuous draft"),
         ("reading mode", "Reading mode"),
+        ("preview", "Reading mode"),
+        ("summary", "Edit scene synopsis"),
+        ("status", "Change scene status…"),
+        ("last scene", "Go to last document"),
+        ("table", "Show whole manuscript as table"),
+        ("cards", "Show whole manuscript as cards"),
+        ("todo", "Show draft marks…"),
+        ("new character", "New entry…"),
+        ("pdf", "Export…"),
+        ("next scene", "Next document"),
+        ("issues", "Open issues"),
+        ("split", "Split pane…"),
+        ("go to note", "Go to note…"),
+        ("research", "Go to research…"),
         ("review", "Open issues"),
         ("review proposals", "Open issues"),
     ] {
@@ -49,6 +63,73 @@ fn familiar_searches_find_the_renamed_views(cx: &mut TestAppContext) {
         let rows = crate::picker::testing::rows(cx);
         assert_eq!(rows.first().map(String::as_str), Some(expected), "search for {query}");
         cx.simulate_keystrokes("escape");
+    }
+}
+
+#[gpui::test]
+fn scene_commands_open_and_focus_the_inspector_fields(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    run("summary", cx);
+    workspace.update_in(cx, |ws, w, cx| assert!(ws.inspector.read(cx).editing_synopsis(w, cx)));
+    cx.simulate_input("Rain.");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    run("status", cx);
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, cx| {
+        let meta = ws.inspector.read(cx).scene_meta().unwrap();
+        assert_eq!(meta.synopsis, "Rain.");
+        assert_eq!(meta.status.label(), "Revised");
+    });
+}
+
+#[gpui::test]
+fn notes_and_research_open_here_without_editing_the_manuscript(cx: &mut TestAppContext) {
+    use std::fs;
+
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    for (folder, name) in [("notes", "The ferryman.md"), ("research", "Register.txt"), ("research", "Atlas.pdf")] {
+        fs::create_dir_all(root.join(folder)).unwrap();
+        fs::write(root.join(folder).join(name), "At sea.").unwrap();
+    }
+    ws.update_in(cx, |ws, w, cx| ws.refresh_from_disk(w, cx));
+    cx.run_until_parked();
+    let files = || ["structure.toml", "scenes/untitled-scene.html"]
+        .map(|path| fs::read(root.join("manuscript").join(path)).unwrap());
+    let before = files();
+    for (query, title, expected) in [
+        ("go to note", "ferry", "note:The ferryman.md"),
+        ("research", "register", "research-page:Register.txt"),
+        ("research", "atlas", "research:Atlas.pdf"),
+    ] {
+        run(query, cx);
+        cx.simulate_input(title);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        ws.read_with(cx, |ws, _| {
+            assert!(ws.beside.is_none());
+            assert_eq!(ws.pane.target().unwrap().id().as_ref(), expected);
+        });
+        cx.simulate_keystrokes("alt-left");
+        cx.run_until_parked();
+        assert_eq!(files(), before);
+    }
+}
+
+#[gpui::test]
+fn split_always_offers_a_pane_at_the_start_middle_and_end(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_input("Ship");
+    let order = std::fs::read(root.join("manuscript/structure.toml")).unwrap();
+    for offset in [0, 1, 4] {
+        select(&workspace, offset..offset, cx);
+        run("split", cx);
+        assert!(!crate::picker::testing::rows(cx).is_empty());
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert_eq!(super::editor_text(&workspace, cx), "Ship");
+        assert_eq!(std::fs::read(root.join("manuscript/structure.toml")).unwrap(), order);
     }
 }
 

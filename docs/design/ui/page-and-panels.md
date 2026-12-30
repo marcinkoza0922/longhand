@@ -119,6 +119,9 @@ The size of the prose on screen, apart from its size in the settings
   or the manual.
 - **What it leaves alone**: `[prose] size`, the project's files and exports.
   It is UI state, `zoom` in the project's `ui.toml`, left out at 100%.
+- Keep the scene heading in view at the start. On reflow, keep the
+  active line visible or follow the middle of the viewport when the
+  writer has scrolled away from the caret.
 - **Levels**: 50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250 and
   300%, as in browsers.
 - **Ways in**: `workspace::ZoomIn` (`Ctrl+=`, `Ctrl++`), `ZoomOut`

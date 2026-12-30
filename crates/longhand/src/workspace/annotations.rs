@@ -201,7 +201,9 @@ impl Workspace {
         self.prompt(title, detail, String::new(), button, move |this, body, _, cx| {
             let mut mark = Annotation::new(kind.clone(), AUTHOR_HUMAN);
             mark.body = body.trim().to_owned();
-            passage.attach(mark, this, cx)
+            passage.attach(mark, this, cx)?;
+            this.report_info("Marked passage. Find it with Show draft marks…".into(), None, cx);
+            Ok(())
         }, window, cx);
     }
 
@@ -224,13 +226,14 @@ impl Workspace {
                 "Insert provisional",
             )
         };
-        self.prompt(title, detail, String::new(), button, move |_, text, window, cx| {
+        self.prompt(title, detail, String::new(), button, move |this, text, window, cx| {
             if text.trim().is_empty() {
                 return Err("Enter the text to insert.".into());
             }
             editor.update(cx, |editor, cx| {
                 editor.insert_draft_marked_text(text, kind.clone(), String::new(), window, cx);
             });
+            this.report_info("Inserted text. Find it with Show draft marks…".into(), None, cx);
             Ok(())
         }, window, cx);
     }

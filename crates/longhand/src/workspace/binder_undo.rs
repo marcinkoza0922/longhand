@@ -208,8 +208,9 @@ impl Workspace {
     }
 
     fn push_change(&mut self, change: Change, cx: &mut Context<Self>) {
-        self.report_info(change.message.clone(), None, cx);
+        let message = change.message.clone();
         self.binder_undo.push(change);
+        self.report_info(message, None, cx);
     }
 
     pub(super) fn on_undo_binder(&mut self, _: &UndoBinder, window: &mut Window, cx: &mut Context<Self>) {

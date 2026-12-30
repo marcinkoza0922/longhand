@@ -3,6 +3,7 @@
 
 use gpui_kit::*;
 use longhand_core::Slug;
+use longhand_core::items::Section;
 use longhand_core::note::NotePath;
 use longhand_core::story::{Event, Fact, Thread};
 
@@ -65,16 +66,47 @@ impl Workspace {
         entries
     }
 
+    /// Both sections can hold editable pages and files. Use the section
+    /// for discovery and the document kind for the editor that opens it.
+    fn reference_items(&self, section: Section) -> impl Iterator<Item = (BinderRef, PickerItem)> {
+        let pages = self.project.pages()
+            .filter(move |(path, _)| path.section() == section)
+            .map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path)));
+        let (files, kind) = match section {
+            Section::Notes => (self.project.note_files(), "Attachment in Notes"),
+            Section::Research => (self.project.research(), "Research file"),
+        };
+        pages.chain(files.iter().filter_map(move |(path, entry)| {
+            if NotePath::page_path(path).is_some_and(|p| self.project.note(&p).is_some()) { return None; }
+            matches!(entry, longhand_core::research::Entry::File { .. })
+                .then(|| (BinderRef::Research(path.clone()), PickerItem::new(path.clone()).detail(kind)))
+        }))
+    }
+
+    pub(super) fn on_pick_note(&mut self, _: &picker::Notes, window: &mut Window, cx: &mut Context<Self>) {
+        let (targets, items) = self.reference_items(Section::Notes).unzip();
+        self.open_go_to("Go to note…", targets, items, window, cx);
+    }
+
+    pub(super) fn on_pick_research(&mut self, _: &picker::Research, window: &mut Window, cx: &mut Context<Self>) {
+        let (targets, items) = self.reference_items(Section::Research).unzip();
+        self.open_go_to("Go to research…", targets, items, window, cx);
+    }
+
+    pub(super) fn on_last_document(&mut self, _: &picker::LastDocument, window: &mut Window, cx: &mut Context<Self>) {
+        let last = self.project.structure.scenes().last().cloned();
+        if let Some(id) = last {
+            self.go_to(BinderRef::Scene(id), false, window, cx);
+        } else {
+            self.report("There are no documents in manuscript order.".into(), cx);
+        }
+    }
+
     fn destinations(&self) -> Vec<(BinderRef, PickerItem)> {
         let mut entries = self.manuscript_destinations();
         entries.extend(self.entity_items());
-        entries.extend(self.project.pages().map(|(path, _)| (BinderRef::Note(path.clone()), note_item(path))));
-        for (path, entry) in self.project.research().iter().chain(self.project.note_files()) {
-            if NotePath::page_path(path).is_some_and(|p| self.project.note(&p).is_some()) { continue; }
-            if matches!(entry, longhand_core::research::Entry::File { .. }) {
-                entries.push((BinderRef::Research(path.clone()), PickerItem::new(path.clone()).detail("Research")));
-            }
-        }
+        entries.extend(self.reference_items(Section::Notes));
+        entries.extend(self.reference_items(Section::Research));
         entries.extend(ManuscriptView::ALL.map(|view| {
             let item = PickerItem::new(view.label()).detail("Manuscript view").keywords(view.keywords().iter().copied());
             (BinderRef::Manuscript(view), item)
@@ -181,11 +213,24 @@ impl Workspace {
     /// order, then its previous edits (while they are shown);
     /// Enter shows one in the editor.
     pub(super) fn on_pick_annotation(&mut self, _: &picker::Annotations, window: &mut Window, cx: &mut Context<Self>) {
+        self.pick_passage(false, window, cx);
+    }
+
+    pub(super) fn on_draft_marks(&mut self, _: &super::ShowDraftMarks, window: &mut Window, cx: &mut Context<Self>) {
+        self.pick_passage(true, window, cx);
+    }
+
+    fn pick_passage(&mut self, draft: bool, window: &mut Window, cx: &mut Context<Self>) {
+        use longhand_core::annotation::Kind;
         let Some(list) = self.annotation_list(cx) else {
             return self.report("Open a manuscript document to find its comments and suggestions.".into(), cx);
         };
-        let marks = if self.marks.revisions() { list.revisions } else { Vec::new() };
-        let rows: Vec<_> = list.open.into_iter().chain(list.closed).collect();
+        let marks = if !draft && self.marks.revisions() { list.revisions } else { Vec::new() };
+        let rows: Vec<_> = list.open.into_iter().chain(list.closed)
+            .filter(|r| !draft || (r.status.is_open() && matches!(r.kind, Kind::Todo | Kind::Provisional))).collect();
+        if draft && rows.is_empty() {
+            return self.report_info("This document has no draft marks.".into(), None, cx);
+        }
         if rows.is_empty() && marks.is_empty() {
             return self.report("This document has no comments or suggestions.".into(), cx);
         }
@@ -193,8 +238,10 @@ impl Workspace {
             .into_iter()
             .map(|row| {
                 let kind = match (&row.kind, row.status.is_open()) {
-                    (longhand_core::annotation::Kind::Suggestion, true) => "Suggestion",
-                    (longhand_core::annotation::Kind::Suggestion, false) => "Closed suggestion",
+                    (Kind::Todo, _) => "TODO",
+                    (Kind::Provisional, _) => "Provisional",
+                    (Kind::Suggestion, true) => "Suggestion",
+                    (Kind::Suggestion, false) => "Closed suggestion",
                     (_, true) => "Comment",
                     (_, false) => "Resolved comment",
                 };
@@ -209,7 +256,7 @@ impl Workspace {
             .unzip();
         let this = cx.entity().downgrade();
         Picker::open(
-            "Go to annotation…",
+            if draft { "Show draft marks…" } else { "Go to annotation…" },
             items,
             move |ix, window, cx| {
                 let Some(id) = ids.get(ix).cloned() else { return };
@@ -324,7 +371,11 @@ impl Workspace {
 
 /// A note in a picker, with the folder it is in.
 fn note_item(path: &NotePath) -> PickerItem {
-    let detail = path.parent().map_or_else(|| "Note".to_owned(), |folder| format!("Note in {folder}"));
+    let kind = match path.section() {
+        Section::Notes => "Note",
+        Section::Research => "Research page",
+    };
+    let detail = path.parent().map_or_else(|| kind.to_owned(), |folder| format!("{kind} in {folder}"));
     PickerItem::new(path.name().to_owned()).detail(detail)
 }
 

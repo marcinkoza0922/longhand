@@ -63,6 +63,14 @@ impl Workspace {
             let item = match command.name {
                 "longhand::NewProject" => item.detail("Set up a new project"),
                 "longhand::QuickStartProject" => item.detail("Create a blank novel"),
+                "workspace::OpenCorkboard" | "workspace::OpenOutline" => {
+                    let scope = match self.pane.target() {
+                        Some(BinderRef::Section(id)) => self.project.structure.section(id),
+                        Some(BinderRef::Scene(id)) => self.project.scene_parent(id),
+                        _ => None,
+                    };
+                    item.detail(scope.map_or_else(|| "Whole manuscript".to_owned(), |s| s.title.clone()))
+                }
                 _ => item,
             };
             if let Some(lacks) = lacks { item.dimmed(Some((*lacks).into())) } else { item }
@@ -162,6 +170,12 @@ impl Workspace {
                 (editor.is_some_and(|e| e.read(cx).comment_for_reply(cx).is_some()), "on a comment in a scene")
             }
             "picker::Annotations" => (self.has_annotations(cx), "in a scene with comments or suggestions"),
+            "workspace::EditSceneSynopsis" | "workspace::EditSceneStatus" => (self.open_scene_id().is_some(), "in a scene"),
+            "workspace::ShowDraftMarks" => (self.annotated_editor(cx).is_some(), "in a scene"),
+            "scene_editor::ResolveComment" if self.issues().is_some() => (
+                self.issues().is_some_and(|view| view.read(cx).resolvable_comment().is_some()),
+                "on an open comment in Issues",
+            ),
             "workspace::NextTime" | "workspace::SaveSceneVersion" => (self.annotated_editor(cx).is_some(), "in a scene"),
             "workspace::JumpToReminder" | "workspace::DismissReminder" => {
                 (self.reminder(cx).is_some(), "in a scene with a reminder")
@@ -179,7 +193,7 @@ impl Workspace {
             "workspace::NextScene" | "workspace::PreviousScene" => {
                 (self.open_scene_id().is_some() || self.pane.reading.is_some(), "in a scene")
             }
-            "workspace::UndoBinder" => (!self.binder_undo.is_empty(), "after moving or deleting a binder item"),
+            "workspace::UndoBinder" => (!self.binder_undo.is_empty(), "after a binder change, split or merge"),
             "workspace::RenameItem" => (target().is_some_and(|item| self.can_be_renamed(&item)), "on a named binder item"),
             "workspace::DeleteItem" => (target().is_some_and(|item| self.can_delete(&item)), "on a deletable binder item"),
             "workspace::ChangeTemplate" => (self.template_target(cx).is_some(), "on a chapter or scene"),

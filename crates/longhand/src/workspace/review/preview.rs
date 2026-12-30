@@ -109,10 +109,54 @@ impl Workspace {
                 return None;
             }
         }
-        Some(Preview {
-            text,
-            range,
-            recorded: false,
-        })
+        let mut preview = Preview { text, range, recorded: false };
+        if matches!(loc.document, Document::Scene(_)) {
+            hide_markers(&mut preview);
+        }
+        Some(preview)
+    }
+}
+
+/// Validate and locate against the original source first. Only the copy
+/// shown in Issues uses display offsets, including for repeated phrases.
+fn hide_markers(preview: &mut Preview) {
+    use longhand_core::markdown::{ConcealKind, concealed};
+    let mut text = String::new();
+    let mut copied = 0;
+    let mut range = preview.range.clone();
+    for marker in concealed(&preview.text) {
+        if !matches!(marker.kind, ConcealKind::Marker | ConcealKind::Quote) {
+            continue;
+        }
+        let hidden = marker.range;
+        text.push_str(preview.text.get(copied..hidden.start).unwrap_or_default());
+        if let (Some(original), Some(shown)) = (&preview.range, &mut range) {
+            let removed = |at: usize| at.saturating_sub(hidden.start).min(hidden.len());
+            shown.start -= removed(original.start);
+            shown.end -= removed(original.end);
+        }
+        copied = hidden.end;
+    }
+    if copied > 0 {
+        text.push_str(preview.text.get(copied..).unwrap_or_default());
+        preview.text = text;
+        preview.range = range;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Preview, hide_markers};
+
+    #[test]
+    fn preview_highlights_the_same_occurrence_across_formatting() {
+        let text = "*café*\n\n[E. V.]{.smallcaps} **café**.".to_owned();
+        let start = text.rfind("café").unwrap();
+        let mut preview = Preview { text, range: Some(start..start + "café".len()), recorded: false };
+        hide_markers(&mut preview);
+        assert_eq!(preview.text, "café\n\nE. V. café.");
+        let range = preview.range.unwrap();
+        assert_eq!(range.start, preview.text.rfind("café").unwrap());
+        assert_eq!(&preview.text[range], "café");
     }
 }

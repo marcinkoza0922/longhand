@@ -4,6 +4,38 @@ use super::{entity, scene, select, setup};
 use gpui::TestAppContext;
 
 #[gpui::test]
+fn leaving_focus_with_the_pointer_restores_both_panes_and_the_caret(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.beside(scene("harbour"));
+    novel.type_text("The tide");
+    novel.keys("left left");
+    let before = novel.panes();
+    novel.keys("ctrl-alt-z");
+    novel.cx.simulate_mouse_move(gpui::point(gpui::px(200.), gpui::px(2.)), None, gpui::Modifiers::none());
+    novel.cx.run_until_parked();
+    novel.click("leave-focus-mode");
+    assert_eq!(novel.panes(), before);
+    novel.workspace.read_with(novel.cx, |ws, cx| assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 6));
+}
+
+#[gpui::test]
+fn remapped_picker_hint_tracks_the_query_and_the_working_key(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.cx.update(|_, cx| {
+        cx.bind_keys([gpui::KeyBinding::new("alt-enter", crate::picker::PickToSide, Some("Picker > Input"))]);
+        crate::keys::clear_cache(cx);
+    });
+    novel.keys("ctrl-shift-e");
+    novel.type_text("tobin");
+    assert!(novel.cx.debug_bounds("picker-hint-Alt+Enter opens to the side   ·   Esc clears search").is_some());
+    novel.keys("escape");
+    assert!(novel.cx.debug_bounds("picker-hint-Alt+Enter opens to the side   ·   Esc closes").is_some());
+    novel.type_text("tobin");
+    novel.keys("alt-enter");
+    assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("tobin")), true));
+}
+
+#[gpui::test]
 fn continuous_draft_pages_through_unmounted_paragraphs_and_reaches_the_last_scene(cx: &mut TestAppContext) {
     use crate::manuscript::ManuscriptDoc;
     let mut novel = setup(cx);

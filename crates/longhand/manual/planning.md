@@ -7,6 +7,10 @@ Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Thre
 
 Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, switching to either view selects it in its parent. Use the parent link (**↑**) or breadcrumbs to go back up. **Project** returns to the manuscript root.
 
+The count beside the folder path shows how many documents are in scope. Choose **Whole manuscript** there to see all cards or the full table. In Outline, **Table** expands the rows in the current view. Choose **View › Whole Manuscript as Cards** to see documents in columns by folder, or **View › Whole Manuscript as Table** to expand all folders. Both clear the shared planning filters.
+
+From a scene, run **Edit scene synopsis** or **Change scene status…** in the command palette to edit that field in the inspector.
+
 Switch views above the page. In a narrow pane use **Views** or the name of the current view. Use the back arrow to return to your sentence. To keep the page in sight, choose [Split pane](getting-started.md#two-documents-side-by-side).
 
 Click **Manuscript** in the binder to return to the last view you used. The first time it opens as the corkboard. You can also filter the binder for “cards” or a view name.
@@ -178,7 +182,7 @@ Reading mode includes written, placed scenes and respects collation exclusions. 
 ## Splitting and merging scenes
 <!-- keywords: divide a scene, cut in two, join scenes, combine scenes, break up a long scene -->
 
-**Split file** ({workspace::SplitScene}) makes two scenes of one: the text after the cursor becomes a new scene, right after this one in the chapter. It is in the **Edit** menu and the editor's right-click menu. The new scene has the same status and point of view, and the same title with a number, such as "Arrival 2", so rename it when you know what it is. If there is a scene break at the cursor, it goes.
+**Split file at cursor** ({workspace::SplitScene}) makes two scenes of one: the text after the cursor becomes a new scene, right after this one in the chapter. It is in the **Edit** menu and the editor's right-click menu. The new scene has the same status and point of view, and the same title with a number, such as "Arrival 2", so rename it when you know what it is. If there is a scene break at the cursor, it goes.
 
 In **Edit** or the binder’s right-click menu, choose **Merge with previous file…** ({workspace::MergeWithPreviousFile}) or **Merge with next file…** ({workspace::MergeWithNextScene}). Both open the [same preview as dragging one document onto another](structure.md#combining-documents). Choose **Prepend** to put the neighbour’s text first or **Append** to put it last. The selected file keeps its title. Choose **Create folder** to keep the files separate.
 
@@ -191,4 +195,4 @@ Nothing that belongs to the text is lost:
 - after a split, what named the scene still names its first half. If an event is now shown in the second, change it on [the event's form](story.md#event-fact-and-thread-forms);
 - footnotes go with the text that refers to them.
 
-Moving text between scenes doesn't count as [words written](goals.md#writing-sessions). Use **Edit → Undo Binder Change** to undo a merge. To reverse a split, restore the earlier revision from [History](files.md#history).
+Moving text between scenes doesn't count as [words written](goals.md#writing-sessions). To reverse a split or merge, click **Undo** in the status bar or run **Undo binder change** in the command palette. Do this before editing the affected files. If they have changed, check [History](files.md#history) for the earlier revision.

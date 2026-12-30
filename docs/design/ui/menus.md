@@ -1,8 +1,7 @@
 # Menus
 
-The menu bar (milestone 11) makes every command findable without knowing its
-key first: each item shows its binding in the active keymap, so the menus
-teach the keys.
+Each menu item shows the command’s shortcut in the active keymap
+(milestone 11).
 
 [Milestone 30](../improvements/binder-and-menus.md) covers panel focus and commands
 that require highlighted prose.
@@ -71,7 +70,7 @@ Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 Plain Text (`Ctrl+Shift+V`), Select All · Find (`Ctrl+F`), Find in Project
 (`Ctrl+Shift+F`), Replace in Project · Quick Note… (`Ctrl+Shift+J`), Next Time ▸
 Leave a Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send
-Selection to Notes · Split File, Merge with Previous File…, Merge with Next File…, Move Selection
+Selection to Notes · Split File at Cursor, Merge with Previous File…, Merge with Next File…, Move Selection
 to Cuts, Scene Cuts… (`Ctrl+K C`, enabled when the scene has cuts) · Rename
 (`F2`), Move to… (`Ctrl+Shift+M`), Delete….
 
@@ -81,7 +80,8 @@ Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Brea
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
 (`Ctrl+Alt+J`), Navigation Controls, Toolbars (Formatting Toolbar, Editorial Toolbar) · Split Pane…, Open Item in Other Pane, Close Pane
-(`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`), Threads
+(`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`),
+Whole Manuscript as Cards, Whole Manuscript as Table, Threads
 (`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
 Mode (`Ctrl+Alt+Z`),
@@ -209,7 +209,7 @@ Settled while building it:
   the fixes for the diagnostic under the cursor, then annotations, followed by a separate Codex group with
   [Add to Codex and Another name for](../editor/entity-links.md#from-the-prose-to-the-codex)
   (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy,
-  Paste, and [Split File](../editor/split-and-merge.md) (milestone 21).
+  Paste, and [Split File at Cursor](../editor/split-and-merge.md) (milestone 21).
   Items that don't apply where the cursor is are left out.
   Built: `scene_editor::ShowContextMenu` (Menu and Shift+F10 in Standard)
   opens it below the cursor; a right-click goes through the text box's

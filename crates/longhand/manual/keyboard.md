@@ -159,6 +159,8 @@ Pickers find something by name and take you there. They match the same way as th
 |---|---|---|
 | **Go to manuscript item…** | {picker::Scenes} | Manuscript folders and documents in binder order |
 | **Go to entry…** | {picker::Entities} | Codex entries, by name or alias ("the Voss girl" finds Mara), with their type |
+| **Go to note…** | {picker::Notes} | Pages and attachments in Notes |
+| **Go to research…** | {picker::Research} | Pages and files in Research |
 | **Go to anything…** | {picker::Everything} | Manuscript folders and documents, Codex entries, notes, research, views, Editorial and manual pages |
 | **Move to folder…** | {workspace::MoveNote} | Move the selected page, file or folder between Notes and Research |
 | **Attach file…** | {workspace::AttachFile} | Add a file to the open page |
@@ -167,7 +169,7 @@ Pickers find something by name and take you there. They match the same way as th
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
 | **Command palette** | {picker::Commands} | Every command; see [above](#the-command-palette) |
 
-A chapter or part picked in **Go to anything…** opens in [Continuous draft](planning.md#continuous-draft). {picker::PickToSide} opens what is selected [in the other pane](getting-started.md#two-documents-side-by-side).
+Press `Enter` to open the selection here or {picker::PickToSide} to open it [in the other pane](getting-started.md#two-documents-side-by-side). `Escape` clears a search. Press it again to close the picker. A chapter or part picked in **Go to anything…** opens in [Continuous draft](planning.md#continuous-draft). Choose **Go to last document** to jump to the end of the manuscript order.
 
 ### Making what isn't listed
 <!-- keywords: create from picker, new thread, new character, add missing -->
@@ -298,7 +300,7 @@ Every command, with its key in your keymap.
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
 | **Move to…** | {workspace::MoveTo} |
-| **Split file** | {workspace::SplitScene} |
+| **Split file at cursor** | {workspace::SplitScene} |
 | **Merge with previous file…** | {workspace::MergeWithPreviousFile} |
 | **Merge with next file…** | {workspace::MergeWithNextScene} |
 | **Combine folder into one file…** | {workspace::ConsolidateFolder} |

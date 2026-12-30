@@ -59,6 +59,16 @@ impl Picker {
 
 impl Render for Picker {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(row) = self.initial_row.take() {
+            let state = self.state.clone();
+            window.defer(cx, move |window, cx| {
+                state.update(cx, |state, cx| {
+                    if state.query(cx).is_empty() {
+                        state.set_selected_index(Some(IndexPath::new(row)), window, cx);
+                    }
+                });
+            });
+        }
         let theme = cx.theme();
         let (muted, highlight, border) = (theme.muted_foreground, theme.blue, theme.border);
         let this = cx.entity().downgrade();
@@ -137,9 +147,12 @@ impl Render for Picker {
                     })
             });
         }
-        if self.on_side.is_some() && !self.groups.is_empty() {
-            let keys = window.highest_precedence_binding_for_action(&PickToSide).map(|key| super::format_binding(&key));
-            let hint = keys.map(|keys| SharedString::from(format!("{keys} opens it to the side")));
+        if self.on_side.is_some() || !self.sections.is_empty() {
+            // The query input isn't on the dispatch path yet on first render.
+            let side = (self.on_side.is_some() && !self.groups.is_empty())
+                .then(|| crate::keys::keys(&PickToSide, cx)).flatten();
+            let escape = if self.query.is_empty() { "Esc closes" } else { "Esc clears search" };
+            let hint = side.map_or_else(|| escape.to_owned(), |key| format!("{key} opens to the side   ·   {escape}"));
             command = command.footer(move |_, _, _| {
                 div()
                     .debug_selector(|| "picker-side-hint".into())
@@ -149,7 +162,10 @@ impl Render for Picker {
                     .border_color(border)
                     .text_sm()
                     .text_color(muted)
-                    .children(hint.clone())
+                    .child(div().debug_selector({
+                        let label = hint.clone();
+                        move || format!("picker-hint-{label}")
+                    }).child(hint.clone()))
             });
         }
         div()

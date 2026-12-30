@@ -43,6 +43,9 @@ Try naming the destination as **Top level, outside Chapter 1** in this
 case, and offer the current chapter as a choice. Retest with two chapters
 and have the writer predict the destination before choosing Create.
 
+My Notes: *I'm not quite sure why you'd expect that particular button to add it to the chapter, but I guess it kind of lives outside of the binder hierarchy entirely.*
+*Maybe the "+" button adjacent to the filter should also present a tree menu to indicate where in the binder you want to put the file, defaulting to your cwd.*
+
 ## Search words that lost the intended action
 
 - **“new character”** gave Standard and Helix no results in `character`. Removing

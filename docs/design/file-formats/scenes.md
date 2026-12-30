@@ -98,7 +98,7 @@ block boundary. A backslash and newline represent a hard line break.
 - Small caps: Pandoc bracketed spans, `[The End]{.smallcaps}`
 
 The syntax for centered blocks and small caps follows Pandoc in the buffer
-and in Markdown export.
+and in Markdown export. Formatted prose hides the small caps delimiters.
 
 Other syntax is preserved verbatim, shown as raw text and passed through on
 export.

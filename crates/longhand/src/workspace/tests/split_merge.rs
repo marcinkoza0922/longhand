@@ -88,7 +88,7 @@ fn splits_at_the_cursor_and_opens_the_rest(cx: &mut TestAppContext) {
     assert_eq!((novel.at().0, novel.at().2), (new.clone(), new));
     assert_eq!(novel.prose("untitled-scene").as_deref(), Some("Number One ran."));
     assert_eq!(novel.prose("untitled-scene-2").as_deref(), Some("Two sat."));
-    assert!(novel.notice().contains("“Untitled scene 2”"), "{}", novel.notice());
+    assert!(novel.cx.debug_bounds("undo-binder").is_some());
     let commits = novel.commits(2);
     assert_eq!(commits[0], "Split “Untitled scene”: the rest is “Untitled scene 2”");
     assert_ne!(commits[0], commits[1]);
@@ -99,6 +99,27 @@ fn splits_at_the_cursor_and_opens_the_rest(cx: &mut TestAppContext) {
     novel.keys("alt-left");
     assert_eq!(novel.at().0, Some(scene("untitled-scene")), "Back to the first");
     assert_eq!(novel.prose("untitled-scene").as_deref(), Some("Number One ran."));
+    assert_eq!(novel.prose("untitled-scene-2").as_deref(), Some("And Two sat."));
+}
+
+#[gpui::test]
+fn binder_undo_reunites_a_split_but_protects_subsequent_edits(cx: &mut TestAppContext) {
+    let mut novel = novel(cx);
+    novel.open(scene("untitled-scene"));
+    novel.set_cursor(10);
+    novel.split();
+    novel.cx.dispatch_action(crate::workspace::binder_undo::UndoBinder);
+    novel.cx.run_until_parked();
+    assert_eq!(novel.order(), ["untitled-scene", "harbour", "storm"]);
+    assert_eq!(novel.prose("untitled-scene").as_deref(), Some(TEXT));
+    assert_eq!(novel.prose("untitled-scene-2"), None);
+    novel.open(scene("untitled-scene"));
+    novel.set_cursor(10);
+    novel.split();
+    novel.type_text("And ");
+    novel.cx.dispatch_action(crate::workspace::binder_undo::UndoBinder);
+    novel.cx.run_until_parked();
+    assert!(novel.notice().contains("Couldn't undo"), "{}", novel.notice());
     assert_eq!(novel.prose("untitled-scene-2").as_deref(), Some("And Two sat."));
 }
 

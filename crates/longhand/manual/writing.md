@@ -5,7 +5,7 @@ Write on the formatted page of a manuscript **document**. Each document is an HT
 ## Manuscript documents
 <!-- keywords: metadata, properties, document -->
 
-Choose **Go to manuscript item…** ({picker::Scenes}) or select an item in the [binder](structure.md#the-binder). To start a file, choose **New document…**. Use **New scene…** ({workspace::NewScene}) to create a document with the **Scene** collation hint. To divide a document, put the cursor where the second file should begin and choose [**Split file**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
+Choose **Go to manuscript item…** ({picker::Scenes}) or select an item in the [binder](structure.md#the-binder). To start a file, choose **New document…**. Use **New scene…** ({workspace::NewScene}) to create a document with the **Scene** collation hint. To divide a document, put the cursor where the second file should begin and choose [**Split file at cursor**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
 
 The folder and document title scroll with the page. Click the title to edit
 it and press Enter to return to the prose. The title is optional. If you leave
@@ -117,7 +117,7 @@ You can type these Markdown shortcuts.
 
 Keep `#` headings for chapter titles.
 
-For export, use Pandoc conventions for centered blocks (`::: centered` … `:::`) and small caps (`[The End]{.smallcaps}`). Any other Markdown is kept exactly as written too.
+For export, use Pandoc conventions for centered blocks (`::: centered` … `:::`) and small caps (`[The End]{.smallcaps}`). The page shows the words inside a small caps span and keeps the brackets and formatting instructions in the source.
 
 Quotes and dashes are stored as the real characters (“ ” ’ —), which [autocorrect](#typographic-autocorrect) types for you.
 
@@ -131,7 +131,8 @@ Quotes and dashes are stored as the real characters (“ ” ’ —), which [au
 | **Block quote** | {scene_editor::ToggleQuote} | Quotes the paragraphs the selection touches, or unquotes them if they are all quoted. |
 | **Insert scene break** | {scene_editor::InsertSceneBreak} | Puts `***` at the cursor as its own paragraph, with blank lines around it. |
 
-Each is one step to undo.
+Each is one step to undo. In Vim and Helix, formatting a passage selected
+with a motion includes the character under the block cursor.
 
 ## Draft formatting
 <!-- keywords: styles, font family, color, highlight, paragraph, indents, line spacing -->
@@ -248,7 +249,7 @@ Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMe
 - **Add comment…** on the selection or the word;
 - In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Feedback commands (**Suggest change…**, **Report issue…**, **Add to issue…**) are in **More** on the editorial toolbar and in the **Story** menu.
 - **Cut** and **Copy** when there is a selection, and **Paste**;
-- [**Split file**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
+- [**Split file at cursor**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
 
 Only what applies is listed: a Codex entry's prose takes no comments, and a word that isn't a name offers no **Go to entry**. Each item shows its key.
 

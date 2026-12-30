@@ -73,6 +73,9 @@ fn preview_cancels_then_confirms_one_undoable_move(cx: &mut TestAppContext) {
     book.keys("ctrl-alt-i");
     book.keys("home right alt-up");
     assert!(book.drawn("continuity-preview"));
+    book.keys("ctrl-shift-p");
+    assert!(crate::picker::testing::rows(book.cx).is_empty());
+    assert!(book.drawn("continuity-preview"));
     assert_eq!(book.order(), old);
     book.keys("escape");
     assert!(!book.drawn("continuity-preview"));

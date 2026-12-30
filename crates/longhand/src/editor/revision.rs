@@ -16,6 +16,7 @@ use super::marks::{Mark, MarkKind};
 
 mod caret;
 mod commands;
+mod passages;
 #[cfg(test)]
 mod tests;
 
@@ -34,6 +35,7 @@ const UNDERLINE: f32 = 2.;
 
 #[derive(Default)]
 pub(super) struct RevisionLayer {
+    passages: passages::History,
     /// The undo step the latest edits went to, the marks as they were when
     /// it started, and the marks its edits touched.
     step: Option<u64>,
@@ -165,6 +167,7 @@ impl SceneEditor {
         let step = self.state.read(cx).last_undo_step();
         if step.is_none() || step != self.revision.step {
             self.revision.step = step;
+            self.revision.passages.begin(&self.annotations.annotations, &self.findings.passages);
             self.revision.decisions = self.annotations().ignored().to_vec();
             self.revision.step_start = self.annotations.annotations.revision_marks();
             self.revision.touched.clear();
@@ -180,6 +183,7 @@ impl SceneEditor {
     /// step did to the marks.
     pub(super) fn end_revision_edits(&mut self, replay: bool) {
         if !replay && let Some(step) = self.revision.step {
+            self.revision.passages.record_losses(step, &self.annotations.annotations, &self.findings.passages);
             let retired: Vec<_> = self.revision.decisions.iter().filter(|i|
                 !self.annotations().ignored().iter().any(|current| current.id == i.id)).cloned().collect();
             if !retired.is_empty() { self.revision.retired.insert(step, retired); }
@@ -207,6 +211,12 @@ impl SceneEditor {
     /// back as they were before or after it. The text is already as it was.
     pub(super) fn revision_history_replayed(&mut self, event: &InputHistoryEvent, cx: &mut Context<Self>) {
         self.revision.step = None;
+        if event.undo && self.revision.passages.restore(
+            event.step, &mut self.annotations.annotations, &mut self.findings.passages, &self.text,
+        ) {
+            self.sync_finding_marks(cx);
+            self.annotations_changed(cx);
+        }
         if let Some(retired) = self.revision.retired.get(&event.step) {
             let mut current = self.annotations().ignored().to_vec();
             current.retain(|i| !retired.iter().any(|old| old.id == i.id));

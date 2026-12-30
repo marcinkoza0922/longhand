@@ -143,7 +143,7 @@ impl SceneEditor {
     }
 
     fn samples(&self, cx: &App) -> std::borrow::Cow<'_, [Run]> {
-        let selection = self.state.read(cx).selected_range();
+        let selection = self.passage_range(cx);
         let base = edit::sample_runs(&self.text, selection.clone(), &self.styles, self.runs());
         let Some(pending) = self.pending_at(&selection) else { return base };
         let mut runs = base.into_owned();
@@ -231,7 +231,7 @@ impl SceneEditor {
 
     pub fn format_draft(&mut self, change: &Change, window: &mut Window, cx: &mut Context<Self>) {
         if self.block_suggesting(cx) { return; }
-        let selection = self.state.read(cx).selected_range();
+        let selection = self.passage_range(cx);
         if selection.is_empty() {
             match change {
                 Change::Character(add) => {
@@ -273,7 +273,8 @@ impl SceneEditor {
     }
 
     fn apply_format_plan(&mut self, change: &Change, window: &mut Window, cx: &mut Context<Self>) {
-        let plan = edit::plan(&self.text, self.state.read(cx).selected_range(), change);
+        let direction = self.formatting_direction(cx);
+        let plan = edit::plan(&self.text, self.passage_range(cx), change);
         if plan.edits.is_empty() {
             return;
         }
@@ -286,6 +287,7 @@ impl SceneEditor {
             state.set_selected_range(plan.selection, cx);
         });
         self.text_changed(cx);
+        self.restore_formatting_direction(direction, cx);
         if let Change::Character(p) | Change::Both(p, _) = change {
             Screen::remember(p, cx);
         }

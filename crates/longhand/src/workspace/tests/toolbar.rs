@@ -324,7 +324,7 @@ fn toolbar_font_combobox_filters_applies_and_returns_focus(cx: &mut TestAppConte
 #[gpui::test]
 fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mut TestAppContext) {
     use crate::binder::BinderRef;
-    use crate::workspace::focus::ToggleFocusMode;
+    use crate::workspace::ToggleFocusMode;
 
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     cx.simulate_resize(size(px(1600.), px(810.)));

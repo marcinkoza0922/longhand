@@ -64,6 +64,7 @@ impl Editing {
                 .into_any_element(),
             Field::Status(select) => Select::new(select)
                 .small()
+                .menu_width(rems(13.))
                 .accessibility_label("Status")
                 .into_any_element(),
         }

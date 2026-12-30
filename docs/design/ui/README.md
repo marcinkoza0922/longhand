@@ -49,7 +49,7 @@ bottom panel closed, and Clean page on.
   in reading order, and what refers to it, capped per section/group with an
   inline filter when long. Section collapse choices are kept in `ui.toml`.
 - **Issues** opens in the editor with a fixed button below the binder tree.
-  Its count covers open saved feedback. See [Issues](../improvements/unified-review/issues-page.md).
+  Its count is labelled **feedback** and covers open saved feedback. See [Issues](../improvements/unified-review/issues-page.md).
   `Ctrl+Shift+R` opens Issues and `Ctrl+Shift+D` scopes it to the current
   document’s spelling and grammar. `F7` and `Shift+F7` step through open results.
 - **Bottom: Search and Highlights.** Use `Ctrl+Alt+J` to toggle the panel,
@@ -188,6 +188,7 @@ Longhand shows the welcome screen until a project opens.
 
 - **A heading**: an icon, "Welcome to Longhand", what it is, and the version.
 - **New project** on the left leads with **Start writing…** to accept or change an unused title and the default save folder before creating a blank novel.
+  Give this button initial focus so Enter opens the confirmation.
   **Customize project…** opens setup. **Import…** asks which format to import in a dialog.
   **Open** below it offers Open project, Open archive and
   [Open the sample novel](../sample-novel.md).

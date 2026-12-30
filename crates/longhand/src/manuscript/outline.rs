@@ -2,6 +2,10 @@
 //! reading or editing the expanded manuscript tree.
 
 mod columns;
+
+#[derive(Clone, PartialEq, Debug, Action)]
+#[action(namespace = manuscript_view, no_register, no_json)]
+pub(super) struct ShowTable;
 mod editing;
 mod dragging;
 mod layout;
@@ -349,6 +353,7 @@ impl OutlineView {
                 }
             }))
             .on_action(cx.listener(|this, _: &ExpandAll, _, cx| this.expand_all(cx)))
+            .on_action(cx.listener(|this, _: &ShowTable, _, cx| this.show_table(cx)))
             .on_action(cx.listener(|this, _: &CollapseAll, _, cx| this.collapse_all(cx)))
             .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
             .on_action(cx.listener(|this, _: &super::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))

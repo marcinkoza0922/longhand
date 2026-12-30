@@ -177,6 +177,7 @@ pub struct LonghandApp {
     /// Where the writer's copy of the sample novel is, or goes (`sample`).
     sample_dir: Option<PathBuf>,
     focus: FocusHandle,
+    start_writing: FocusHandle,
     /// The menu bar above the screen (`menu_bar`).
     menu_bar: Entity<AppMenuBar>,
     /// Alt is down, and nothing else has been pressed since.
@@ -227,6 +228,7 @@ impl LonghandApp {
             ui_state: UiStateStore::for_project,
             sample_dir: sample::default_dir(),
             focus: cx.focus_handle(),
+            start_writing: cx.focus_handle().tab_stop(true),
             menu_bar,
             lone_alt: false,
             _appearance: appearance,
@@ -241,7 +243,7 @@ impl LonghandApp {
             },
             Startup::Path(path) => this.open_path(&path, window, cx),
             Startup::Welcome => {
-                this.focus.focus(window, cx);
+                this.start_writing.focus(window, cx);
                 crate::env_keys::press(window, cx);
             }
         }

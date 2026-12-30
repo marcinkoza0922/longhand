@@ -327,3 +327,7 @@ a trait of its own.
   mode without a syntax highlighter. Include the display map version in
   the cache key so changes to wrapping and spacers invalidate the lines
   even when the row count stays the same.
+
+- Preserve the distance to the first visible text when wrapping changes.
+  A spacer at the top of the viewport can be part of a scene heading.
+  Measure from its associated text row using the actual row heights.

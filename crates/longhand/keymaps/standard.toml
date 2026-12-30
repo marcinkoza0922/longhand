@@ -331,6 +331,8 @@ context = "TimelineView"
 context = "IssuesView"
 
 [section.bindings]
+"ctrl-alt-d" = "scene_editor::ResolveComment"
+"shift-f" = "issues_view::ClearFilters"
 "ctrl-alt-a" = "workspace::AcceptSuggestion"
 "ctrl-alt-x" = "workspace::RejectSuggestion"
 "up" = "issues_view::SelectPrevious"

@@ -7,6 +7,11 @@ actions!(
     [
         NewScene,
         NewDocument,
+        EditSceneSynopsis,
+        EditSceneStatus,
+        ShowDraftMarks,
+        OpenTable,
+        OpenProjectCards,
         NewManuscriptFolder,
         NewManuscript,
         NewTopLevelFolder,
@@ -25,6 +30,8 @@ actions!(
         Save,
         Checkpoint,
         ToggleBinder,
+        /// Hide the panels and dim the text away from the cursor; again to leave.
+        ToggleFocusMode,
         ToggleFormattingToolbar,
         ToggleNavigationControls,
         ScrollToTop,

@@ -21,6 +21,7 @@ pub(in crate::manuscript) struct Header {
     pub unplaced: bool,
     pub width: Pixels,
     pub has_columns: bool,
+    pub offer_table: bool,
     pub legend: bool,
     pub has_sections: bool,
     pub any_collapsed: bool,
@@ -42,6 +43,7 @@ impl Header {
             unplaced,
             width,
             has_columns,
+            offer_table,
             legend,
             has_sections,
             any_collapsed,
@@ -126,7 +128,7 @@ impl Header {
         v_flex()
             .flex_none()
             .w_full()
-            .children(render_nav_bar(book, focus, cx))
+            .children(render_nav_bar(book, focus, has_columns || offer_table, cx))
             .child(
                 h_flex()
                     .flex_none()
@@ -138,6 +140,10 @@ impl Header {
                     .border_b_1()
                     .border_color(cx.theme().border)
                     .child(content)
+                    .when(offer_table, |row| row.child(button(
+                        "planning-table", "Table", "Show this outline as an expanded table",
+                        crate::manuscript::outline::ShowTable, false, focus, cx,
+                    )))
                     .children(table_tools)
                     .children(columns)
                     .child(
@@ -162,12 +168,21 @@ impl Header {
 fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
     book: &Manuscript,
     focus: &FocusHandle,
+    outline: bool,
     cx: &mut Context<V>,
 ) -> Option<AnyElement> {
     let parent = book.parent_crumb()?;
+    let whole = if outline {
+        button("whole-manuscript", "Whole manuscript", "Show all documents in a table and clear filters",
+            crate::workspace::OpenTable, false, focus, cx)
+    } else {
+        button("whole-manuscript", "Whole manuscript", "Show all documents as cards and clear filters",
+            crate::workspace::OpenProjectCards, false, focus, cx)
+    };
     let theme = cx.theme();
     let (muted, hover, link) = (theme.muted_foreground, theme.list_hover, theme.primary);
     let up_focus = focus.clone();
+    let scope = format!("{} of {} documents", book.scenes.len(), book.word_positions.len());
     let up_label = format!("Up to {}", parent.title);
     let up = Button::new("planning-up-parent")
         .xsmall()
@@ -214,6 +229,7 @@ fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
             .w_full()
             .flex_none()
             .items_center()
+            .flex_wrap()
             .gap_1p5()
             .px_2()
             .py_1()
@@ -223,6 +239,8 @@ fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
             .child(div().debug_selector(|| "planning-up-parent".into()).flex_none().child(up))
             .child(div().h(px(12.)).w(px(1.)).bg(theme.border))
             .child(h_flex().flex_1().min_w_0().overflow_hidden().items_center().gap_1().children(trail))
+            .child(div().text_color(muted).child(scope))
+            .child(whole)
             .into_any_element(),
     )
 }

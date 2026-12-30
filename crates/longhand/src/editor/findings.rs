@@ -59,7 +59,7 @@ pub enum FindingRequest {
 
 #[derive(Default)]
 pub(super) struct FindingLayer {
-    passages: Vec<ScenePassage>,
+    pub(super) passages: Vec<ScenePassage>,
     cards: FindingCards,
 }
 

@@ -17,7 +17,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::super::notes::{NewNoteFolder, NewNoteFromTemplate, NewPage};
-use super::super::{NewCalendar, NewDocument, NewEntity, NewManuscriptFolder, NewTopLevelFolder, Workspace};
+use super::super::{NewCalendar, NewDocument, NewEntity, NewManuscriptFolder, Workspace};
 use crate::binder::{self, BinderRef};
 
 /// A row's hover group: its **+** shows with the pointer anywhere on it.
@@ -148,16 +148,23 @@ impl Adding {
 
 #[derive(Clone, PartialEq, Debug, Action)]
 #[action(namespace = workspace, no_register, no_json)]
-struct NewRootDocument;
+struct AddInManuscript { folder: bool }
 
 impl Workspace {
     pub(in crate::workspace) fn root_creation(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        root.on_action(cx.listener(|ws, _: &NewRootDocument, window, cx| {
-            ws.prompt_item(crate::workspace::items::NewItem::Document, None, None, window, cx);
+        root.on_action(cx.listener(|ws, action: &AddInManuscript, window, cx| {
+            use crate::workspace::items::NewItem;
+            let item = if action.folder {
+                NewItem::Folder(longhand_core::structure::SectionRole::Plain)
+            } else {
+                NewItem::Document
+            };
+            let near = ws.target_section(cx);
+            ws.prompt_item(item, near.as_ref(), None, window, cx);
         }))
     }
 
-    /// Permanent **+** beside Filter on the Manuscript tab: adds at the top of the tree.
+    /// The permanent **+** beside Filter starts in the current manuscript folder.
     pub(super) fn add_top_level_button(&self) -> impl IntoElement {
         let focus = self.focus.clone();
         let label = "Add a document or folder";
@@ -170,8 +177,8 @@ impl Workspace {
                 .tooltip(label)
                 .dropdown_menu(move |menu: PopupMenu, _, _| {
                     menu.action_context(focus.clone())
-                        .menu("New document…", Box::new(NewRootDocument))
-                        .menu("New folder…", Box::new(NewTopLevelFolder))
+                        .menu("New document…", Box::new(AddInManuscript { folder: false }))
+                        .menu("New folder…", Box::new(AddInManuscript { folder: true }))
                 }),
         )
     }

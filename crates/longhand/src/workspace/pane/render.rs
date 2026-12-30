@@ -217,8 +217,8 @@ impl Workspace {
             .text_sm()
             .text_color(color)
             .when(leads, |this| {
-                this.child(self.travel_button(true, cx))
-                    .child(self.travel_button(false, cx))
+                this.child(self.travel_button(true, !compact, cx))
+                    .child(self.travel_button(false, false, cx))
             })
             .child(title)
             .children(prose)
@@ -266,7 +266,7 @@ impl Workspace {
         )
     }
 
-    fn travel_button(&self, back: bool, cx: &mut Context<Self>) -> Button {
+    fn travel_button(&self, back: bool, show_key: bool, cx: &mut Context<Self>) -> Button {
         let (id, icon, tip) = if back {
             (
                 "pane-back",
@@ -284,6 +284,7 @@ impl Workspace {
             .ghost()
             .xsmall()
             .icon(icon)
+            .when(show_key, |b| b.when_some(crate::keys::keys(&Back, cx), |b, key| b.label(key)))
             .tooltip(tip)
             .disabled(!self.can_travel(back, cx))
             .on_click(cx.listener(move |this, _, window, cx| this.on_side_button(back, window, cx)))

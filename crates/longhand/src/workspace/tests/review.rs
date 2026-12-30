@@ -17,6 +17,7 @@ use longhand_core::review::{Outcome, ReviewKey};
 use std::rc::Rc;
 mod workflow;
 mod inspector;
+mod commands;
 
 const MARA: &str = "codex/characters/mara-voss.md";
 const MARA_TEXT: &str =

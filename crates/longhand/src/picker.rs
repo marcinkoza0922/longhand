@@ -30,6 +30,9 @@ actions!(
         Scenes,
         /// Find a Codex entry by name or alias.
         Entities,
+        Notes,
+        Research,
+        LastDocument,
         /// Find any scene, chapter or Codex entry.
         Everything,
         /// Return to a recently opened item.
@@ -202,6 +205,8 @@ struct Match {
 }
 
 pub struct Picker {
+    /// Apply once, after the command component has installed its rows.
+    pub(crate) initial_row: Option<usize>,
     state: Entity<CommandState>,
     items: Vec<PickerItem>,
     haystacks: Vec<String>,
@@ -300,6 +305,7 @@ impl Picker {
             })
             .detach();
             let mut picker = Self {
+                initial_row: None,
                 state: cx.new(|cx| CommandState::new(window, cx)),
                 items,
                 haystacks,

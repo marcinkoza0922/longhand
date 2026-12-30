@@ -110,7 +110,7 @@ fn text_color_in_focus_mode_targets_the_second_pane(cx: &mut TestAppContext) {
     novel.beside(scene("harbour"));
     novel.type_text("Second.");
     select(&novel.workspace, 0..6, novel.cx);
-    novel.cx.dispatch_action(crate::workspace::focus::ToggleFocusMode);
+    novel.cx.dispatch_action(crate::workspace::ToggleFocusMode);
     novel.cx.run_until_parked();
     novel.cx.dispatch_action(crate::editor::draft::TextColor);
     novel.cx.run_until_parked();
@@ -297,8 +297,8 @@ fn the_binder_opens_to_the_side(cx: &mut TestAppContext) {
 fn a_picker_opens_to_the_side(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-shift-e");
-    assert!(novel.cx.debug_bounds("picker-side-hint").is_some());
     novel.type_text("tobin");
+    assert!(novel.cx.debug_bounds("picker-hint-Ctrl+Enter opens to the side   ·   Esc clears search").is_some());
     novel.keys("ctrl-enter");
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("tobin")), true));
 }

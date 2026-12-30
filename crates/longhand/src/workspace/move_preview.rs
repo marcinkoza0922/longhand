@@ -66,7 +66,7 @@ impl Workspace {
             });
             let (this, plan, route) = (this.clone(), plan.clone(), route.clone());
             dialog
-                .title("Check continuity")
+                .title(format!("Move “{name}”?"))
                 .w(px(560.))
                 .child(
                     v_flex()
@@ -88,7 +88,7 @@ impl Workspace {
                             div()
                                 .text_xs()
                                 .text_color(muted)
-                                .child("Based on recorded facts. The move leaves the facts and prose intact."),
+                                .child("The order hasn’t changed yet. Choose Move anyway to move the item or Cancel to keep it in place."),
                         ),
                 )
                 .footer(

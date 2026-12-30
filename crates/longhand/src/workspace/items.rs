@@ -292,26 +292,13 @@ impl Workspace {
         };
         let word = item.name().to_lowercase();
         if matches!(item, NewItem::Document | NewItem::Folder(SectionRole::Plain)) {
-            let initial_hint = hint_prompt::smart_hint(self, parent.as_ref(), file);
-            let title_label = if file { "Title (optional)" } else { "Title *" };
-            let action = if file { "New document" } else { "New folder" };
-            let place = parent
-                .as_ref()
-                .and_then(|id| self.project.structure.section(id))
-                .map_or("Manuscript", |s| s.title.as_str());
-            let heading = format!("{action} in {place}");
             return self.prompt_with_hint(
-                heading,
-                title_label,
-                suggestion,
-                initial_hint,
-                "Create",
-                move |ws, title, hint, window, cx| {
+                file,
+                parent.clone(),
+                move |ws, title, destination, hint, window, cx| {
                     let title = title.trim();
-                    if !file && title.is_empty() {
-                        return Err("Give the folder a title.".to_owned());
-                    }
-                    let parent = parent.as_ref();
+                    let index = if destination == parent { index } else { None };
+                    let parent = destination.as_ref();
                     let pov = parent.and_then(|id| ws.project.initial_pov(id, choice.as_ref()));
                     if file {
                         let result = ws.project.new_document(

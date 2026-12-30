@@ -15,7 +15,7 @@ Organize your manuscript in the binder on the left. A **document** is a file you
 | Change its ID | **Change ID…** ({workspace::ChangeItemId}) |
 | Move it earlier or later | **Move item up** ({workspace::MoveItemUp}) and **Move item down** ({workspace::MoveItemDown}) |
 | Move a document or folder | Choose **Move to…** ({workspace::MoveTo}) and select a destination. The item goes at the end. |
-| Split or merge documents | **Split file** ({workspace::SplitScene}) and **Merge with previous file…** or **Merge with next file…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
+| Split or merge documents | **Split file at cursor** ({workspace::SplitScene}) and **Merge with previous file…** or **Merge with next file…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
 | Delete a folder or document | **Delete…** ({workspace::DeleteItem}) |
 
 Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, and documents and folders can be [dragged](#dragging).
@@ -160,14 +160,14 @@ Older versions cannot open the upgraded project.
 ## Writing a series
 <!-- keywords: volume, books, multiple manuscripts, shared codex, anthology, sequel -->
 
-To start a sequel, open the **Manuscript** tab and click **+** beside
-**Filter**. Choose **New manuscript…**, enter its title and click **Create**.
+To start a sequel, choose **New manuscript…** in the command palette,
+enter its title and click **Create**.
 Longhand keeps the original draft together under the project title and
 opens the new manuscript beside it in the binder. Choose **New scene…** to
 start writing, or use **+** on the new manuscript to add a chapter.
 
-To group several works, choose **New top-level folder…** from the same
-**+** beside **Filter**. Open the folder and choose **New manuscript**.
+To group several works, choose **New folder…** from the **+** beside
+**Filter**. Set **Folder** to **Top level**.
 You can also drag existing manuscripts into it. To see all works together,
 click the **Manuscript** tab again while it’s selected.
 
@@ -202,7 +202,7 @@ Clicking any item in the binder — a scene, Codex entry, event, fact, calendar,
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
 
-Use **+** beside **Filter** on the **Manuscript** tab to [start a sequel or a folder of manuscripts](#writing-a-series).
+On the **Manuscript** tab, click **+** beside **Filter** and choose **New document…** or **New folder…**. Check **Folder** before you choose **Create**. It starts at the selected folder or the folder containing the selected document. Open the list to search the folder tree or choose **Top level** to put the new item outside all folders. The suggested collation hint follows the destination until you pick a hint yourself.
 
 Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. In a manuscript folder, choose a document, a folder or one of the roles that fits there. A character group gets a character and **Events** gets a new event.
 
