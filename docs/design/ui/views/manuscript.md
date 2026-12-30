@@ -39,14 +39,15 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Filtering items
 
-On the corkboard, outline and Threads in Scenes mode, **Filter** (`F`) opens a searchable dropdown
-of POVs and threads in use, statuses and **Missing synopsis**. Combine
-one of each. Each new choice previews how many items would match.
-The dropdown stays open while the writer makes multiple choices. Uncheck
-a choice or remove it with **×** in the summary. The summary shows the
-filters and how many items match, with **Clear** (`Shift+F`) even when
-none match. **Legend** (`T`) pairs thread dots with names and a click
-on a name toggles that thread. Matching uses IDs and includes threads
+Corkboard, Outline and Threads (Scenes mode) share **Filter** (`F`).
+Search all choices or open **Hint**, **POV**, **Thread** or **Status**.
+Show predicted counts beside each option. Radio groups include **Any**
+to clear that filter. Use toggles for lone values and **Missing synopsis**.
+Selecting a value or pressing Escape returns to the main menu.
+
+The summary shows matches, removable filters (**×**) and **Clear**
+(`Shift+F`) even with zero matches. **Legend** (`T`) pairs thread dots
+with clickable names that toggle filtering by ID, including threads
 inherited through events.
 
 [Planning fields](../../improvements/planning-fields.md) add filters
@@ -87,7 +88,7 @@ order. **Unplaced** at the root opens documents outside the tree.
 Switching from an expanded Outline row to Corkboard selects the direct child
 containing it. Returning restores the row unless the writer changed selection.
 The inspector starts closed independently of the editor. **Synopses** (`V`)
-offers **Titles only** and **Synopses** across both kinds of item.
+toggles synopsis text on folder and document cards.
 
 ## The corkboard
 
@@ -99,7 +100,7 @@ changes size immediately.
 Folders show their own synopsis, child count and draft words. Documents
 can show opening prose. Both show their kind and exclusion status.
 Grouped boards and columns keep folders in a separate group. Lane drops
-update document metadata. **Structure** and **Rows** restore the board
+update document metadata. **Structure** with **Use columns** off restores the board
 or the current search results.
 
 Each row takes the height of its tallest card. Size changes minimum width
@@ -109,7 +110,7 @@ clickable POV, status and threads, and goal progress. Empty folders retain the p
 
 - **Display** uses radio buttons for size (**Compact**, Medium, Large),
   stripe color (None, Status, POV, Thread), grouping (Structure, Status, POV,
-  Thread) and layout (Rows, Columns). Checkboxes control opening prose,
+  Thread). **Use columns** switches between rows and columns. Checkboxes control opening prose,
   metadata, numbers and legend. **Card details…** selects fields. All persist.
   Press `C` for Compact, `=` or `-` to resize, `S` to cycle colors and `M` to switch layouts.
 - **Inline editing and menus**: click a selected title or press `E` to rename

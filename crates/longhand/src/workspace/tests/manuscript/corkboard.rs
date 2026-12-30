@@ -99,7 +99,7 @@ fn display_options_cycle_size_color_columns_and_kanban_status_drag(cx: &mut Test
     novel.keys("s");
     novel.click("corkboard-display");
     novel.click("planning-choice-Group by Status");
-    novel.click("planning-choice-Layout: Columns");
+    novel.click("planning-choice-Use columns");
     novel.keys("escape");
     assert!(novel.drawn("corkboard-columns"));
     assert!(novel.drawn("board-col-status-draft"));

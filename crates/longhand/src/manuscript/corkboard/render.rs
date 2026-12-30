@@ -12,6 +12,7 @@ use super::dragging::DraggedCard;
 use super::options::{CardSize, ColorBy, GroupBy, LayoutMode};
 use super::{CONTEXT, CardItem, Corkboard, GAP, PADDING, PAGE, Row};
 use crate::manuscript::controls;
+use crate::manuscript::overview::{Choice, PlanningView as _};
 use crate::manuscript::dropdown::{Host, Kind};
 use crate::manuscript::model::Filters;
 use crate::manuscript::{
@@ -134,7 +135,10 @@ impl Corkboard {
         .on_action(cx.listener(|this, _: &StopEditing, window, cx| this.cancel_editing(window, cx)))
         .on_action(cx.listener(|this, _: &GoToParent, _, cx| this.go_to_parent(cx)))
         .on_action(
-            cx.listener(|this, _: &crate::manuscript::ChooseContent, window, cx| this.show(Kind::Content, window, cx)),
+            cx.listener(|this, _: &crate::manuscript::ChooseContent, _, cx| {
+                let field = if this.overview.titles_only() { "synopsis" } else { "titles" };
+                this.choose(Choice::Text(field.into()), cx);
+            }),
         )
         .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
         .on_action(cx.listener(|this, _: &crate::manuscript::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))
@@ -229,7 +233,7 @@ impl Render for Corkboard {
             .on_drop(cx.listener(|this, card: &DraggedCard, _, cx| this.drop_card(card, cx)))
             .child(board_body);
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
-            Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
+            Kind::Content => None,
             Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(controls::FilterScope::planning(self.unplaced), menu, cx))),
             Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
             Kind::Options => Some((menu.kind, self.options_menu(menu, cx))),
@@ -246,7 +250,7 @@ impl Render for Corkboard {
             any_expanded: false,
             popup,
             view_options: Some(self.view_options_button(cx)),
-            content: self.controls().label(),
+            content: controls::Content::Synopses(!self.overview.titles_only()),
         };
         let theme = cx.theme();
         v_flex()

@@ -336,7 +336,7 @@ impl Render for OutlineView {
             any_expanded,
             popup,
             view_options: None,
-            content: self.controls().label(),
+            content: controls::Content::Outline(self.controls().label()),
         };
         let sort = self.sort.filter(|_| self.table).map(|sort| {
             let arrow = if sort.descending { "↓" } else { "↑" };

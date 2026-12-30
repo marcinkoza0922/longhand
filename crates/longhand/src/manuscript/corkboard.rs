@@ -32,7 +32,7 @@ use self::options::{CardSize, ColorBy, GroupBy, LayoutMode};
 use super::ItemRef;
 use super::dropdown::{Dropdown, Host};
 use super::model::{Gap, Line, Manuscript, Pending};
-use super::overview::{Choice, Controls, Overview, PlanningView};
+use super::overview::{Choice, Overview, PlanningView};
 use crate::binder::BinderRef;
 use crate::story::StoryEvent;
 
@@ -140,14 +140,6 @@ impl Corkboard {
         this.lay_out(cx);
         this.selected = this.first_visible_item();
         this
-    }
-
-    fn controls(&self) -> Controls<'_> {
-        Controls {
-            overview: &self.overview,
-            book: &self.manuscript,
-            table: false,
-        }
     }
 
     pub(super) fn follow(&mut self, overview: Overview, cx: &mut Context<Self>) {
@@ -363,7 +355,6 @@ impl Focusable for Corkboard {
 }
 
 impl PlanningView for Corkboard {
-    const OUTLINE: bool = false;
     fn follow_link(&mut self, from: Slug, to: Slug, cx: &mut Context<Self>) {
         if self.shows(&to) && self.overview.visit(&self.manuscript, from, &to) {
             self.list.remeasure();

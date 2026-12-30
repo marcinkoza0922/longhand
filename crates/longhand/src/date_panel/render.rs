@@ -48,15 +48,13 @@ impl DatePanel {
     }
 
     fn render_relative(&self, cx: &mut Context<Self>) -> Div {
-        let way = RadioGroup::horizontal("date-after")
-            .pt(px(4.))
-            .selected_index(Some(usize::from(!self.after)))
-            .child(Radio::new("date-after-it").label("After"))
-            .child(Radio::new("date-before-it").label("Before"))
-            .on_click(cx.listener(|this, ix: &usize, _, cx| {
-                this.after = *ix == 0;
+        let way = crate::choice_button::toggle(
+            "date-after", "Before", "After", self.after,
+            cx.listener(|this, after: &bool, _, cx| {
+                this.after = *after;
                 cx.notify();
-            }));
+            }),
+        );
         let place = Select::new(&self.place)
             .small()
             .placeholder("An event or a scene")

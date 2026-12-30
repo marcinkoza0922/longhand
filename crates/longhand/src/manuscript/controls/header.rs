@@ -17,6 +17,11 @@ use crate::manuscript::model::{Manuscript, SectionRow};
 use crate::manuscript::{CollapseAll, ExpandAll, FilterScenes, GoToParent};
 use crate::story::StoryEvent;
 
+pub(in crate::manuscript) enum Content {
+    Synopses(bool),
+    Outline(String),
+}
+
 pub(in crate::manuscript) struct Header {
     pub unplaced: bool,
     pub width: Pixels,
@@ -29,7 +34,7 @@ pub(in crate::manuscript) struct Header {
     pub popup: Option<(Kind, AnyElement)>,
     /// Optional corkboard "Display" dropdown trigger rendered in the right cluster.
     pub view_options: Option<AnyElement>,
-    pub content: String,
+    pub content: Content,
 }
 
 impl Header {
@@ -58,23 +63,29 @@ impl Header {
             let menu = popup.take_if(|(k, _)| kinds.contains(k));
             div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
         };
-        let content = attach(
-            Button::new("planning-content")
-                .xsmall()
-                .outline()
-                .label(content)
-                .dropdown_caret(true)
-                .tooltip(crate::keys::tooltip("Choose what to show", &crate::manuscript::ChooseContent, cx))
-                .on_click({
-                    let focus = focus.clone();
-                    move |_, window, cx| {
-                        focus.focus(window, cx);
-                        focus.dispatch_action(&crate::manuscript::ChooseContent, window, cx);
-                    }
-                })
-                .into_any_element(),
-            &[Kind::Content],
-        );
+        let content = match content {
+            Content::Synopses(shown) => button(
+                "planning-content", "Synopses", "Show or hide synopses",
+                crate::manuscript::ChooseContent, shown, focus, cx,
+            ),
+            Content::Outline(content) => attach(
+                Button::new("planning-content")
+                    .xsmall()
+                    .outline()
+                    .label(content)
+                    .dropdown_caret(true)
+                    .tooltip(crate::keys::tooltip("Choose what to show", &crate::manuscript::ChooseContent, cx))
+                    .on_click({
+                        let focus = focus.clone();
+                        move |_, window, cx| {
+                            focus.focus(window, cx);
+                            focus.dispatch_action(&crate::manuscript::ChooseContent, window, cx);
+                        }
+                    })
+                    .into_any_element(),
+                &[Kind::Content],
+            ),
+        };
         let filter = attach(
             button("filter-scenes", "Filter", "Filter items", FilterScenes, book.planning.filters.active(), focus, cx),
             &[Kind::Filters],

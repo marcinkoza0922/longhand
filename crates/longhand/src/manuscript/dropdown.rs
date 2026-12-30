@@ -1,6 +1,7 @@
 //! Searchable, non-modal planning menus. Keep the search and keyboard position
 //! across changes while deriving the checks and counts from the live view.
 
+use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::component::radio::Radio;
@@ -23,6 +24,7 @@ pub(crate) enum Kind {
 
 pub(crate) struct Dropdown {
     pub kind: Kind,
+    pub filter_group: Option<&'static str>,
     focus: FocusHandle,
     search: Entity<InputState>,
     _subscription: Subscription,
@@ -40,6 +42,28 @@ pub(crate) trait Host: Focusable + Sized + 'static {
             cx.notify();
         }
         self.focus_handle(cx).focus(window, cx);
+    }
+
+    fn filter_group(&mut self, group: Option<&'static str>, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(menu) = self.dropdown() {
+            menu.filter_group = group;
+            menu.selected = 0;
+            menu.navigating = false;
+            menu.scroll.set_offset(point(px(0.), px(0.)));
+            menu.search.update(cx, |input, cx| {
+                input.set_value("", window, cx);
+                input.focus(window, cx);
+            });
+            cx.notify();
+        }
+    }
+
+    fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.dropdown().as_ref().is_some_and(|menu| menu.filter_group.is_some()) {
+            self.filter_group(None, window, cx);
+        } else {
+            self.dismiss(window, cx);
+        }
     }
 
     fn show(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
@@ -70,6 +94,7 @@ pub(crate) trait Host: Focusable + Sized + 'static {
         search.read(cx).focus_handle(cx).focus(window, cx);
         *self.dropdown() = Some(Dropdown {
             kind,
+            filter_group: None,
             focus,
             search,
             _subscription: subscription,
@@ -131,6 +156,10 @@ impl<T> Row<T> {
 type Pick<V, T> = fn(&mut V, T, &mut Window, &mut Context<V>);
 
 impl Dropdown {
+    pub fn searching(&self, cx: &App) -> bool {
+        !self.search.read(cx).value().trim().is_empty()
+    }
+
     fn activate<V: Host, T>(
         view: &mut V,
         action: T,
@@ -190,7 +219,8 @@ impl Dropdown {
                 Radio::new(("planning-radio", ix))
                     .checked(selected)
                     .disabled(row.disabled)
-                    .accessibility_label(row.name.clone())
+                    .accessibility_label(format!("{} {}", row.detail, row.name).trim().to_owned())
+                    .tooltip(format!("{}  {}  {}", row.name, row.detail, row.key))
                     .small()
                     .w_full()
                     .h(px(28.))
@@ -276,7 +306,26 @@ impl Dropdown {
             .text_color(cx.theme().foreground)
             .text_sm()
             .occlude()
-            .when_some(title, |this, title| this.child(div().px_2().text_xs().truncate().child(title)))
+            .when_some(title, |this, title| {
+                this.child(
+                    h_flex()
+                        .gap_2()
+                        .px_2()
+                        .text_xs()
+                        .when(self.filter_group.is_some(), |bar| {
+                            bar.child(
+                                Button::new("all-filters")
+                                    .xsmall()
+                                    .outline()
+                                    .label("‹ All filters")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.filter_group(None, window, cx);
+                                    })),
+                            )
+                        })
+                        .child(div().truncate().child(title)),
+                )
+            })
             .child(Input::new(&self.search).small().aria_label("Search choices"))
             .child(div().relative().w_full().child(list).vertical_scrollbar(&self.scroll))
             .on_mouse_down_out(cx.listener(|this, _, window, cx| this.dismiss(window, cx)))
@@ -288,12 +337,13 @@ impl Dropdown {
             }))
             .capture_action(cx.listener(|this, _: &gpui_base::actions::Cancel, window, cx| {
                 cx.stop_propagation();
-                this.dismiss(window, cx);
+                this.back(window, cx);
             }))
             .capture_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
                 let Some(menu) = this.dropdown() else { return };
                 match event.keystroke.key.as_str() {
-                    "escape" | "tab" => this.dismiss(window, cx),
+                    "escape" => this.back(window, cx),
+                    "tab" => this.dismiss(window, cx),
                     "up" | "down" => {
                         menu.navigating = true;
                         menu.selected = if event.keystroke.key == "up" {

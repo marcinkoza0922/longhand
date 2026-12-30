@@ -13,6 +13,7 @@ use longhand_core::export::{Format, ManuscriptFont, PageSize};
 
 use super::super::{CONTEXT, PdfLayout, Trim, format_note, is_manuscript};
 use super::{ExportDialog, ExportEvent};
+use crate::choice_button::toggle;
 use crate::sheet::form_row;
 
 impl ExportDialog {
@@ -75,14 +76,14 @@ impl ExportDialog {
         }
         if is_manuscript(self.format, self.pdf_layout) {
             column = column.child(
-                RadioGroup::horizontal("draft-layout")
-                    .selected_index(Some(usize::from(self.draft)))
-                    .child(Radio::new("standard").label("Standard manuscript"))
-                    .child(Radio::new("draft").label("Draft formatting"))
-                    .on_click(cx.listener(|this, i: &usize, _, cx| {
-                        this.draft = *i == 1;
+                toggle(
+                    "draft-layout", "Standard manuscript", "Draft formatting",
+                    self.draft,
+                    cx.listener(|this, checked: &bool, _, cx| {
+                        this.draft = *checked;
                         cx.notify();
-                    })),
+                    }),
+                ),
             );
         }
         if is_manuscript(self.format, self.pdf_layout) && !self.draft {
@@ -121,25 +122,20 @@ impl ExportDialog {
 
     fn render_pdf_layout(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
-        let layouts = [PdfLayout::Book, PdfLayout::Manuscript];
         let layout = form_row("Layout", cx).child(
-            RadioGroup::horizontal("pdf-layout")
-                .pt(px(4.))
-                .selected_index(layouts.iter().position(|l| *l == self.pdf_layout))
-                .child(Radio::new("pdf-layout-book").label("Book"))
-                .child(Radio::new("pdf-layout-manuscript").label("Manuscript"))
-                .on_click(cx.listener(move |this, ix: &usize, _, cx| {
-                    if let Some(&value) = layouts.get(*ix) {
-                        this.pdf_layout = value;
-                    }
+            toggle(
+                "pdf-layout", "Book", "Manuscript",
+                self.pdf_layout == PdfLayout::Manuscript,
+                cx.listener(|this, checked: &bool, _, cx| {
+                    this.pdf_layout = if *checked { PdfLayout::Manuscript } else { PdfLayout::Book };
                     cx.notify();
-                })),
+                }),
+            ),
         );
         let mut rows = v_flex().gap_3().child(layout);
         if self.pdf_layout == PdfLayout::Book {
             #[cfg(feature = "pdf")]
             { rows = rows.child(self.edition_list(cx)); }
-            let trims = [Trim::Digest, Trim::A5];
             rows = rows.child(
                 form_row("Page", cx).child(
                     v_flex()
@@ -147,17 +143,14 @@ impl ExportDialog {
                         .min_w_0()
                         .gap_1()
                         .child(
-                            RadioGroup::horizontal("pdf-trim")
-                                .pt(px(4.))
-                                .selected_index(trims.iter().position(|t| *t == self.trim))
-                                .child(Radio::new("trim-digest").label("5.5 × 8.5 in"))
-                                .child(Radio::new("trim-a5").label("A5"))
-                                .on_click(cx.listener(move |this, ix: &usize, _, cx| {
-                                    if let Some(&value) = trims.get(*ix) {
-                                        this.trim = value;
-                                    }
+                            toggle(
+                                "pdf-trim", "5.5 × 8.5 in", "A5",
+                                self.trim == Trim::A5,
+                                cx.listener(|this, checked: &bool, _, cx| {
+                                    this.trim = if *checked { Trim::A5 } else { Trim::Digest };
                                     cx.notify();
-                                })),
+                                }),
+                            ),
                         )
                         .child(
                             div()
@@ -173,37 +166,25 @@ impl ExportDialog {
 
     fn render_manuscript(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
-        let pages = [PageSize::Letter, PageSize::A4];
-        let fonts = [ManuscriptFont::Times, ManuscriptFont::Courier];
         let page = form_row("Paper", cx).child(
-            RadioGroup::horizontal("manuscript-page")
-                .pt(px(4.))
-                .selected_index(pages.iter().position(|p| *p == self.page))
-                .child(Radio::new("page-letter").label("Letter"))
-                .child(Radio::new("page-a4").label("A4"))
-                .on_click(cx.listener(move |this, ix: &usize, _, cx| {
-                    if let Some(&value) = pages.get(*ix) {
-                        this.page = value;
-                    }
+            toggle(
+                "manuscript-page", "Letter", "A4",
+                self.page == PageSize::A4,
+                cx.listener(|this, checked: &bool, _, cx| {
+                    this.page = if *checked { PageSize::A4 } else { PageSize::Letter };
                     cx.notify();
-                })),
+                }),
+            ),
         );
         let font = form_row("Font", cx).child(
-            RadioGroup::horizontal("manuscript-font")
-                .pt(px(4.))
-                .selected_index(fonts.iter().position(|f| *f == self.font))
-                .child(Radio::new("font-times").label("Times New Roman"))
-                .child(Radio::new("font-courier").label(if self.format == Format::Pdf {
-                    "Courier Prime"
-                } else {
-                    "Courier New"
-                }))
-                .on_click(cx.listener(move |this, ix: &usize, _, cx| {
-                    if let Some(&value) = fonts.get(*ix) {
-                        this.font = value;
-                    }
+            toggle(
+                "manuscript-font", "Times New Roman", if self.format == Format::Pdf { "Courier Prime" } else { "Courier New" },
+                self.font == ManuscriptFont::Courier,
+                cx.listener(|this, checked: &bool, _, cx| {
+                    this.font = if *checked { ManuscriptFont::Courier } else { ManuscriptFont::Times };
                     cx.notify();
-                })),
+                }),
+            ),
         );
         let name = form_row("Name", cx).child(div().flex_1().child(Input::new(&self.legal_name).small()));
         let contact = form_row("Contact", cx).child(

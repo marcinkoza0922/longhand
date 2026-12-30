@@ -17,6 +17,10 @@ pub(crate) struct Overview {
 }
 
 impl Overview {
+    pub fn titles_only(&self) -> bool {
+        self.text == "titles"
+    }
+
     pub fn choose_text(&mut self, field: String) {
         self.returning = None;
         self.text = field;
@@ -46,7 +50,6 @@ pub enum Choice {
 
 pub trait PlanningView: Host + EventEmitter<StoryEvent> {
     fn follow_link(&mut self, from: Slug, to: Slug, cx: &mut Context<Self>);
-    const OUTLINE: bool;
     fn choose(&mut self, choice: Choice, cx: &mut Context<Self>);
 }
 
@@ -72,19 +75,15 @@ impl Controls<'_> {
 
     pub fn menu<V: PlanningView>(&self, menu: &Dropdown, cx: &mut Context<V>) -> AnyElement {
         let mut choices = vec![("synopsis", "Synopses"), ("titles", "Titles only")];
-        if V::OUTLINE {
-            choices.extend([("pov", "POV"), ("status", "Status")]);
-        }
-        if V::OUTLINE && !self.book.all_threads.is_empty() {
+        choices.extend([("pov", "POV"), ("status", "Status")]);
+        if !self.book.all_threads.is_empty() {
             choices.push(("threads", "Threads"));
         }
         let current = self.label();
         let mut rows: Vec<_> = choices.into_iter().map(|(key, name)| {
-            Row::new(name, Choice::Text(key.into())).checked(current == name)
+            Row::new(name, Choice::Text(key.into())).radio(current == name)
         }).collect();
-        if V::OUTLINE {
-            rows.push(Row::new("Table", Choice::Table).checked(self.table));
-        }
+        rows.push(Row::new("Table", Choice::Table).radio(self.table));
         menu.render(
             None,
             rows,

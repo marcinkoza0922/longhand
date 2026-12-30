@@ -187,13 +187,6 @@ impl LayoutMode {
             Self::Columns => "columns",
         }
     }
-
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Grid => "Rows",
-            Self::Columns => "Columns",
-        }
-    }
 }
 
 /// Semantic color for a scene status badge or edge stripe.
@@ -241,13 +234,12 @@ impl Corkboard {
             row.detail = "Size".into();
             rows.push(row);
         }
-        for (ix, layout) in [LayoutMode::Grid, LayoutMode::Columns].into_iter().enumerate() {
-            let mut row =
-                Row::new(format!("Layout: {}", layout.label()), OptionAction::Layout(layout)).radio(self.layout == layout);
-            row.detail = "Layout".into();
-            row.separator = ix == 0;
-            rows.push(row);
-        }
+        let columns = self.layout == LayoutMode::Columns;
+        let next = if columns { LayoutMode::Grid } else { LayoutMode::Columns };
+        let mut layout = Row::new("Use columns", OptionAction::Layout(next)).checked(columns);
+        layout.key = "Rows or columns".into();
+        layout.separator = true;
+        rows.push(layout);
         for (ix, group) in GroupBy::ALL.into_iter().enumerate() {
             let mut row =
                 Row::new(format!("Group by {}", group.label()), OptionAction::Group(group)).radio(self.group_by == group);

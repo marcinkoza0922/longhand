@@ -48,9 +48,10 @@ fn contents_maps_descendants_and_returns_to_the_folder_card(cx: &mut TestAppCont
     book.keys("ctrl-alt-v c backspace");
     book.keys("end");
     book.keys("v");
-    assert!(!book.drawn("planning-choice-Show Contents"));
-    assert!(!book.drawn("planning-choice-Show Scenes"));
-    book.keys("escape");
+    assert!(!book.drawn("planning-dropdown"));
+    assert!(!book.drawn("card-synopsis-section-chapter-1"));
+    book.keys("v");
+    assert!(book.drawn("card-synopsis-section-chapter-1"));
     assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-2"))));
     book.keys("z shift-z alt-z");
     assert!(book.drawn("card-section-chapter-2"));
@@ -76,7 +77,7 @@ fn contents_uses_one_text_choice_and_restores_it_after_columns(cx: &mut TestAppC
     assert!(book.drawn("card-synopsis-prologue"));
     assert!(book.drawn("card-synopsis-section-chapter-1"));
     book.keys("v");
-    book.click("planning-choice-Titles only");
+    assert!(!book.drawn("planning-dropdown"));
     assert!(!book.drawn("card-synopsis-prologue"));
     assert!(!book.drawn("card-synopsis-section-chapter-1"));
     book.keys("m");
@@ -156,8 +157,7 @@ fn full_text_drives_card_and_outline_height_even_in_compact_size(cx: &mut TestAp
     assert!(book.cx.debug_bounds("outline-section-chapter-1").unwrap().size.height < px(50.));
     book.keys("ctrl-alt-v c");
     assert!(!book.drawn("card-synopsis-section-chapter-1"));
-    book.keys("v");
-    book.click("planning-choice-Synopses");
+    book.click("planning-content");
     book.click("drill-chapter-1");
     let text = book.cx.debug_bounds("card-synopsis-untitled-scene").unwrap();
     let card = book.cx.debug_bounds("card-untitled-scene").unwrap();

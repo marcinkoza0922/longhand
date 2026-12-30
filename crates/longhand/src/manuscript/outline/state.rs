@@ -105,7 +105,6 @@ impl OutlineView {
 }
 
 impl PlanningView for OutlineView {
-    const OUTLINE: bool = true;
     fn follow_link(&mut self, from: Slug, to: Slug, cx: &mut Context<Self>) {
         if self.overview.visit(&self.manuscript, from, &to) {
             self.list.remeasure();
