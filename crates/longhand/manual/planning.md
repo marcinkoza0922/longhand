@@ -37,9 +37,7 @@ On the corkboard, toggle **Synopses** ({manuscript_view::ChooseContent}) to hide
 ## Filtering items
 <!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
 
-On the corkboard, use **Hint**, **POV**, **Thread** and **Status** directly in the toolbar. Toggle **Missing synopsis** to find cards that need a summary. Press {manuscript_view::FilterScenes} to focus the first available filter, move between filters with `Tab`, and press `Enter` to open one. Type to search its values. The Hint menu stays open so you can choose several values.
-
-In Outline, open **Filter** ({manuscript_view::FilterScenes}) first. Choose a field or type a value directly. Press `Escape` or click outside to return to the outline.
+On the right of the Corkboard and Outline toolbars, use **Hint**, **POV**, **Thread** and **Status**. Toggle **Missing synopsis** to find items that need a summary. Press {manuscript_view::FilterScenes} to focus the first available filter, move between filters with `Tab`, and press `Enter` to open one. Type to search its values. The Hint menu stays open so you can choose several values.
 
 To see how long a subplot disappears for, choose its name under **Thread**. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too.
 
@@ -56,8 +54,8 @@ Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even 
 ## The corkboard
 <!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet, kanban, columns -->
 
-Cards grow slightly and glow as you point to them. Outline rows glow in
-place. In both views, the preview shrinks slightly under the pointer as
+Cards and Outline rows glow in
+place when you point to them. In both views, the preview shrinks slightly under the pointer as
 you drag. With reduced motion, the glow still shows and the preview
 changes size immediately.
 

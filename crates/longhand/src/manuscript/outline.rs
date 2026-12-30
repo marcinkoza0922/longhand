@@ -50,6 +50,7 @@ pub struct OutlineView {
     table: bool,
     longest: usize,
     focus: FocusHandle,
+    first_filter: FocusHandle,
     manuscript: Manuscript,
     /// Visible rows, with each folder followed by its expanded children.
     rows: Vec<Line>,
@@ -89,6 +90,7 @@ impl OutlineView {
             table: false,
             longest: 0,
             focus: cx.focus_handle(),
+            first_filter: cx.focus_handle(),
             selected: None,
             manuscript,
             rows: Vec::new(),
@@ -355,7 +357,7 @@ impl OutlineView {
             .on_action(cx.listener(|this, _: &ExpandAll, _, cx| this.expand_all(cx)))
             .on_action(cx.listener(|this, _: &ShowTable, _, cx| this.show_table(cx)))
             .on_action(cx.listener(|this, _: &CollapseAll, _, cx| this.collapse_all(cx)))
-            .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
+            .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.first_filter.focus(window, cx)))
             .on_action(cx.listener(|this, _: &super::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))
             .on_action(
                 cx.listener(|_, _: &super::ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))),

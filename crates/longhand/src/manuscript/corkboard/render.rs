@@ -4,7 +4,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -67,41 +67,6 @@ impl Corkboard {
             }
             None => div().into_any_element(),
         }
-    }
-
-    fn filters(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let book = &self.manuscript;
-        let filters = &book.planning.filters;
-        let mut fields = Vec::new();
-        let scope = controls::FilterScope::planning(self.unplaced);
-        let mut first = true;
-        for (id, field, active, available) in [
-            ("filter-hint", "Hint", !filters.hints.is_empty(), scope.has_hints(book)),
-            ("filter-pov", "POV", filters.pov.is_some(), scope.scenes(book).any(|s| s.meta.pov.is_some())),
-            ("filter-thread", "Thread", filters.thread.is_some(), filters.thread.is_some() || book.scenes.iter().any(|s| !s.threads.is_empty())),
-            ("filter-status", "Status", filters.status.is_some(), true),
-        ] {
-            let kind = Kind::Field(field);
-            let popup = self.dropdown.as_ref().filter(|menu| menu.kind == kind)
-                .map(|menu| book.filter_menu(scope, menu, cx));
-            let button = Button::new(id).small().outline().label(field).dropdown_caret(true)
-                .selected(active && available).disabled(!available)
-                .when(!available, |button| button.tooltip(format!("No {field} assigned in this scope")))
-                .when(first && available, |button| button.track_focus(&self.first_filter))
-                .on_click(cx.listener(move |this, _, window, cx| this.show(kind, window, cx)));
-            first &= !available;
-            fields.push(div().relative().flex_none().debug_selector(move || id.into())
-                .child(button).children(popup).into_any_element());
-        }
-        fields.push(crate::choice_button::toolbar_toggle("filter-missing", "Missing synopsis", filters.missing_synopsis)
-            .debug_selector(|| "filter-missing".into())
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.focus.focus(window, cx);
-                let mut next = this.manuscript.planning.filters.clone();
-                next.missing_synopsis = !next.missing_synopsis;
-                cx.emit(StoryEvent::FilterScenes(next));
-            })).into_any_element());
-        fields
     }
 
     fn view_options_button(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -282,7 +247,8 @@ impl Render for Corkboard {
             any_expanded: false,
             popup,
             view_options: Some(self.view_options_button(cx)),
-            content: controls::Content::Synopses { shown: !self.overview.titles_only(), filters: self.filters(cx) },
+            content: controls::Content::Synopses(!self.overview.titles_only()),
+            filters: self.manuscript.filter_controls(self.unplaced, &self.first_filter, self.dropdown.as_ref(), cx),
         };
         let theme = cx.theme();
         v_flex()

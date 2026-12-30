@@ -12,7 +12,7 @@ fn board_novel(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 #[gpui::test]
-fn hover_scales_only_the_paint_and_reverses_from_the_current_size(cx: &mut TestAppContext) {
+fn hover_keeps_card_paint_at_native_size(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
     novel.keys("ctrl-alt-v c");
     let bounds = novel.cx.debug_bounds("card-harbour").unwrap();
@@ -29,19 +29,16 @@ fn hover_scales_only_the_paint_and_reverses_from_the_current_size(cx: &mut TestA
                 .unwrap()
         })
     };
+    let start = paint(novel.cx);
     novel.cx.update(|window, cx| {
         cx.set_reduce_motion(false);
         window.simulate_mouse_move(bounds.center(), cx);
     });
-    let start = paint(novel.cx);
-    novel.cx.executor().advance_clock(Duration::from_millis(60));
-    let middle = paint(novel.cx);
-    assert!(middle > start);
-    assert_eq!(novel.cx.debug_bounds("card-harbour"), Some(bounds));
-    novel.cx.update(|window, cx| window.simulate_mouse_move(point(px(0.), px(0.)), cx));
-    assert_eq!(paint(novel.cx), middle);
-    novel.cx.executor().advance_clock(Duration::from_millis(120));
-    assert_eq!(paint(novel.cx), start);
+    for _ in 0..2 {
+        novel.cx.executor().advance_clock(Duration::from_millis(60));
+        assert_eq!(paint(novel.cx), start);
+        assert_eq!(novel.cx.debug_bounds("card-harbour"), Some(bounds));
+    }
 }
 
 #[gpui::test]
@@ -247,11 +244,7 @@ fn corkboard_filters_open_independently(cx: &mut TestAppContext) {
     book.cx.run_until_parked();
     book.keys("ctrl-alt-v c backspace");
     assert!(!book.drawn("filter-scenes"));
-    book.keys("f");
-    book.cx.update(|window, cx| window.draw(cx).clear(cx));
-    book.keys("enter");
-    book.cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
-    book.cx.run_until_parked();
+    book.open_first_filter();
     assert!(book.drawn("planning-choice-Any Hint"));
     assert!(!book.drawn("planning-choice-Prologue"));
     assert!(!book.drawn("planning-choice-Draft"));

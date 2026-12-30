@@ -7,7 +7,7 @@ use gpui_kit::*;
 const TRANSITION: Duration = Duration::from_millis(120);
 
 pub(super) fn card(card: Stateful<Div>, accent: Hsla) -> Stateful<Div> {
-    card.hover_scale(1.02, TRANSITION).hover(move |style| {
+    card.hover(move |style| {
         style.shadow(vec![BoxShadow::new(px(0.), px(0.), accent.opacity(0.36)).blur_radius(px(9.))])
     })
 }

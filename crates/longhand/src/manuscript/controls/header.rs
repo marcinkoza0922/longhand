@@ -5,20 +5,20 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
 use super::button;
 use crate::binder::BinderRef;
-use crate::manuscript::dropdown::Kind;
+use crate::manuscript::dropdown::{Dropdown, Host, Kind};
 use crate::manuscript::model::{Manuscript, SectionRow};
-use crate::manuscript::{CollapseAll, ExpandAll, FilterScenes, GoToParent};
+use crate::manuscript::{CollapseAll, ExpandAll, GoToParent};
 use crate::story::StoryEvent;
 
 pub(in crate::manuscript) enum Content {
-    Synopses { shown: bool, filters: Vec<AnyElement> },
+    Synopses(bool),
     Outline(String),
 }
 
@@ -35,6 +35,50 @@ pub(in crate::manuscript) struct Header {
     /// Optional corkboard "Display" dropdown trigger rendered in the right cluster.
     pub view_options: Option<AnyElement>,
     pub content: Content,
+    pub filters: Vec<AnyElement>,
+}
+
+impl Manuscript {
+    pub(in crate::manuscript) fn filter_controls<V: Host + EventEmitter<StoryEvent>>(
+        &self,
+        unplaced: bool,
+        first_filter: &FocusHandle,
+        dropdown: Option<&Dropdown>,
+        cx: &mut Context<V>,
+    ) -> Vec<AnyElement> {
+        let book = self;
+        let filters = &book.planning.filters;
+        let mut fields = Vec::new();
+        let scope = super::FilterScope::planning(unplaced);
+        let mut first = true;
+        for (id, field, active, available) in [
+            ("filter-hint", "Hint", !filters.hints.is_empty(), scope.has_hints(book)),
+            ("filter-pov", "POV", filters.pov.is_some(), scope.scenes(book).any(|s| s.meta.pov.is_some())),
+            ("filter-thread", "Thread", filters.thread.is_some(), filters.thread.is_some() || book.scenes.iter().any(|s| !s.threads.is_empty())),
+            ("filter-status", "Status", filters.status.is_some(), true),
+        ] {
+            let kind = Kind::Field(field);
+            let popup = dropdown.filter(|menu| menu.kind == kind)
+                .map(|menu| book.filter_menu(scope, menu, cx));
+            let button = Button::new(id).small().outline().label(field).dropdown_caret(true)
+                .selected(active && available).disabled(!available)
+                .when(!available, |button| button.tooltip(format!("No {field} assigned in this scope")))
+                .when(first && available, |button| button.track_focus(first_filter))
+                .on_click(cx.listener(move |this, _, window, cx| this.show(kind, window, cx)));
+            first &= !available;
+            fields.push(div().relative().flex_none().debug_selector(move || id.into())
+                .child(button).children(popup).into_any_element());
+        }
+        let mut next = filters.clone();
+        next.missing_synopsis = !next.missing_synopsis;
+        fields.push(crate::choice_button::toolbar_toggle("filter-missing", "Missing synopsis", filters.missing_synopsis)
+            .debug_selector(|| "filter-missing".into())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.focus_handle(cx).focus(window, cx);
+                cx.emit(StoryEvent::FilterScenes(next.clone()));
+            })).into_any_element());
+        fields
+    }
 }
 
 impl Header {
@@ -56,6 +100,7 @@ impl Header {
             mut popup,
             view_options,
             content,
+            filters,
         } = self;
         let narrow = width < px(if has_columns { 360. } else { 460. });
 
@@ -63,10 +108,8 @@ impl Header {
             let menu = popup.take_if(|(k, _)| kinds.contains(k));
             div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
         };
-        let mut fields = Vec::new();
         let content = match content {
-            Content::Synopses { shown, filters } => {
-                fields = filters;
+            Content::Synopses(shown) => {
                 let focus = focus.clone();
                 let action = crate::manuscript::ChooseContent;
                 crate::choice_button::toolbar_toggle("planning-content", "Synopses", shown)
@@ -96,10 +139,6 @@ impl Header {
                 &[Kind::Content],
             ),
         };
-        let filter = fields.is_empty().then(|| attach(
-            button("filter-scenes", "Filter", "Filter items", FilterScenes, book.planning.filters.active(), focus, cx),
-            &[Kind::Filters],
-        ));
         let columns = has_columns.then(|| {
             attach(
                 button("columns", "Columns", "Outline columns", crate::manuscript::ChooseColumns, false, focus, cx),
@@ -134,11 +173,7 @@ impl Header {
         } else {
             h_flex().flex_none().gap_1p5().children(expand_controls).children(view_menu).into_any_element()
         };
-        let tools = h_flex()
-            .flex_none()
-            .gap_1p5()
-            .child(add_button("planning-add".into(), book.scope_id.clone(), cx))
-            .children(filter);
+        let tools = add_button("planning-add".into(), book.scope_id.clone(), cx);
         let (table_tools, reading_tools) = if has_columns { (Some(tools), None) } else { (None, Some(tools)) };
         v_flex()
             .flex_none()
@@ -172,8 +207,8 @@ impl Header {
                             .when(!narrow && !book.planning.filters.active(), |d| d.child(book.summary.clone())),
                     )
                     .children(reading_tools)
-                    .children(fields)
-                    .child(extras),
+                    .child(extras)
+                    .child(h_flex().ml_auto().max_w_full().flex_wrap().justify_end().gap_1p5().children(filters)),
             )
             .children(book.filter_bar(super::FilterScope::planning(unplaced), focus, cx))
             .when(legend, |this| this.child(book.legend(cx)))

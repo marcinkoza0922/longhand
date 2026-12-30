@@ -317,9 +317,8 @@ impl Render for OutlineView {
         let error = self.edit_error.clone();
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
-            Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(controls::FilterScope::planning(self.unplaced), menu, cx))),
             Kind::Columns => Some((menu.kind, self.column_menu(menu, cx))),
-            Kind::Field(_) | Kind::Heading(_) | Kind::Details | Kind::Options => None,
+            Kind::Filters | Kind::Field(_) | Kind::Heading(_) | Kind::Details | Kind::Options => None,
         });
         let foldable = self.foldable();
         let has_sections = !foldable.is_empty();
@@ -336,6 +335,7 @@ impl Render for OutlineView {
             any_expanded,
             popup,
             view_options: None,
+            filters: self.manuscript.filter_controls(self.unplaced, &self.first_filter, self.dropdown.as_ref(), cx),
             content: controls::Content::Outline(self.controls().label()),
         };
         let sort = self.sort.filter(|_| self.table).map(|sort| {

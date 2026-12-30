@@ -39,7 +39,7 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Filtering items
 
-Corkboard has searchable **Hint**, **POV**, **Thread**, **Status** menus and a **Missing synopsis** toggle. `F` focuses the first enabled filter. Only Hint stays open after selection. Outline and Threads use **Filter** (`F`). Show predicted counts, **Any** for radio groups and toggles for lone values.
+Corkboard and Outline share a right-aligned group of searchable **Hint**, **POV**, **Thread**, **Status** menus and a **Missing synopsis** toggle. `F` focuses the first enabled filter. Only Hint stays open after selection. Threads uses **Filter** (`F`). Show predicted counts, **Any** for radio groups and toggles for lone values.
 
 The summary shows matches, removable filters (**×**) and **Clear**
 (`Shift+F`) even with zero matches. **Legend** (`T`) pairs thread dots
@@ -89,8 +89,8 @@ toggles synopsis text on folder and document cards.
 
 ## The corkboard
 
-Cards grow and glow on hover. Outline rows glow in
-place. In both views, the preview shrinks slightly under the pointer as
+Cards and Outline rows glow in
+place on hover. In both views, the preview shrinks slightly under the pointer as
 you drag. With reduced motion, the glow still shows and the preview
 changes size immediately.
 
