@@ -100,7 +100,7 @@ Place the scrollbar at the edge of the region that actually scrolls.
 | Run an ordinary command | Default or outline button. Use ghost for a familiar toolbar or inline action. Use links and a pointing hand for external destinations. |
 | Change the visible panel | Tabs with a selected fill, semibold label and separate keyboard focus ring. Keep the current tab recognizable after focus moves. |
 | Change order, scope or filter | A segmented choice with the selected surface and stronger text. Use a dropdown for long lists. Keep the selected value visible. |
-| Choose one item from a mutually exclusive list | Use radio buttons. For exactly two choices, use a single toggle. Label both states if the opposite is unclear. |
+| Choose one item from a mutually exclusive list | Use radio buttons. For exactly two choices, use a single toggle. Standalone toolbar toggles use the Editing/Suggesting switch icon and active fill. Label both states if the opposite is unclear. |
 | Combine independent options | Use checkboxes. Split separate filters into their own menus. Include an **Any** choice to clear one radio group while keeping the others. |
 | Select a row or cell | Use `list_active` and add `list_active_border` for keyboard focus. Preserve selection by item identity when sorting. |
 | Delete or discard | Prefer undo for reversible work. For permanent loss, name the item, scope and recovery limits. Pair **Cancel** with the specific destructive action. |

@@ -6,6 +6,18 @@ use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, Style
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+/// Standalone toolbar switches share the Editing/Suggesting treatment.
+pub fn toolbar_toggle(id: &'static str, label: &'static str, active: bool) -> Button {
+    let switch = if active { "icons/toggle-right.svg" } else { "icons/toggle-left.svg" };
+    Button::new(id)
+        .small()
+        .outline()
+        .label(label)
+        .child(component::Icon::empty().path(switch).small())
+        .toggled(active)
+        .when(active, |b| b.primary())
+}
+
 pub fn choice(id: impl Into<ElementId>, label: &'static str, selected: bool, cx: &App) -> Button {
     let theme = cx.theme();
     Button::new(id)

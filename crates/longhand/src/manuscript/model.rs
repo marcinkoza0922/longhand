@@ -128,8 +128,6 @@ pub struct SectionRow {
     pub child_count: usize,
     /// Human summary of direct children, e.g. "3 chapters", "2 scenes", "Empty".
     pub child_summary: String,
-    /// Whether scenes can be placed directly in it.
-    pub holds_scenes: bool,
     /// Threads tagged directly on this section (inherited by child scenes).
     pub threads: Vec<ThreadMark>,
 }
@@ -336,7 +334,6 @@ impl Manuscript {
                 scenes: direct_scenes,
                 child_count,
                 child_summary,
-                holds_scenes: direct_scenes > 0 || direct_containers == 0,
                 threads: reader.thread_marks(&sec.threads),
             });
             this.lines.push(Line::Section(sec_ix));

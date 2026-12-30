@@ -174,3 +174,39 @@ fn display_and_columns_menus_host_thread_legend_and_card_details(cx: &mut TestAp
     novel.keys("escape");
     assert!(novel.drawn("thread-legend"));
 }
+
+#[gpui::test]
+fn structure_columns_open_folders_and_reorder_siblings(cx: &mut TestAppContext) {
+    let mut book = board_novel(cx);
+    book.keys("ctrl-alt-v c backspace c m home");
+    let drag_before = |book: &mut Novel<'_>, source, target| {
+        let from = book.cx.debug_bounds(source).unwrap().center();
+        let over = book.cx.debug_bounds(target).unwrap();
+        assert!(from.x > over.right());
+        let to = point(over.left() + px(12.), over.center().y);
+        book.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        book.cx.simulate_mouse_move(from + point(px(6.), px(0.)), MouseButton::Left, Modifiers::none());
+        book.cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+        book.cx.run_until_parked();
+        assert!(book.drawn("board-drop-line"));
+        book.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        book.cx.run_until_parked();
+    };
+    book.keys("right");
+    assert_eq!(book.selected(), Some(BinderRef::Section(super::slug("chapter-2"))));
+    book.keys("left down");
+    assert_eq!(book.selected(), Some(scene("untitled-scene")));
+    book.keys("up enter");
+    assert!(book.drawn("planning-up-parent"));
+    assert!(book.drawn("corkboard-columns"));
+    drag_before(&mut book, "card-harbour", "card-untitled-scene");
+    book.keys("home");
+    assert_eq!(book.selected(), Some(scene("harbour")));
+    book.keys("backspace");
+    drag_before(&mut book, "card-section-chapter-2", "card-section-chapter-1");
+    book.keys("home");
+    assert_eq!(book.selected(), Some(BinderRef::Section(super::slug("chapter-2"))));
+    book.double_click("card-section-chapter-1");
+    assert!(book.drawn("planning-up-parent"));
+    assert!(!book.drawn("card-storm"));
+}

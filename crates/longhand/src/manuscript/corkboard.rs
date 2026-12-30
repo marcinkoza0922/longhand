@@ -242,11 +242,11 @@ impl Corkboard {
                     accent: lane.accent,
                     target: lane.target,
                 });
-                for scene_ix in lane.scenes {
-                    self.push_card(&mut rows, CardItem::Scene(scene_ix));
-                }
                 for folder in lane.folders {
                     self.push_card(&mut rows, CardItem::Section(folder));
+                }
+                for scene_ix in lane.scenes {
+                    self.push_card(&mut rows, CardItem::Scene(scene_ix));
                 }
             }
             self.sync_list(rows);
@@ -314,7 +314,7 @@ impl Corkboard {
     fn push_card(&mut self, rows: &mut Vec<Row>, card: CardItem) {
         self.visible.push(card.clone());
         if let Some(Row::Cards(cards)) = rows.last_mut()
-            && cards.len() < self.columns
+            && (self.layout == LayoutMode::Columns || cards.len() < self.columns)
         {
             cards.push(card);
         } else {

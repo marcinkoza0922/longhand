@@ -83,7 +83,7 @@ The layout choices below and each view’s legend are kept in UI state
 
 [Binder hierarchy](../../improvements/planning-hierarchy.md) defines both
 views. Each starts with the current folder's immediate children in binder
-order. **Unplaced** at the root opens documents outside the tree.
+order. Access unplaced documents through the command palette at root.
 
 Switching from an expanded Outline row to Corkboard selects the direct child
 containing it. Returning restores the row unless the writer changed selection.
@@ -99,7 +99,9 @@ changes size immediately.
 
 Folders show their own synopsis, child count and draft words. Documents
 can show opening prose. Both show their kind and exclusion status.
-Grouped boards and columns keep folders in a separate group. Lane drops
+Structural columns start with interactive folder cards above their documents. Direct documents sit side by side. Titles wrap above counts.
+
+Metadata groups separate folders. Lane drops
 update document metadata. **Structure** with **Use columns** off restores the board
 or the current search results.
 

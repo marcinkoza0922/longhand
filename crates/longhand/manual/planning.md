@@ -32,7 +32,7 @@ Corkboard shows one card for each folder and document directly inside the curren
 Double-click a folder card or outline row, or press `Enter` to work inside it. Press
 {manuscript_view::GoToParent} or use the breadcrumbs to return. When you switch from a nested row to Corkboard, Longhand selects the folder containing it. Switch back to return to the row, or select a different card to change your place.
 
-On the corkboard, toggle **Synopses** ({manuscript_view::ChooseContent}) to hide or show the text on cards. In Outline, open **Synopses** with the same key and choose **Titles only** to scan the sequence. At the project root, choose **Unplaced** ({manuscript_view::ToggleUnplaced}) to see documents outside the binder tree.
+On the corkboard, toggle **Synopses** ({manuscript_view::ChooseContent}) to hide or show the text on cards. In Outline, open **Synopses** with the same key and choose **Titles only** to scan the sequence. At the project root, run **Show or hide unplaced documents** from the command palette to see documents outside the binder tree. Run it again to return.
 
 ## Filtering items
 <!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
@@ -60,6 +60,8 @@ draft word count. Click **Add a synopsis…** to write one. Turn off **Synopses*
 
 Choose **Display › Show scene metadata** for clickable POV, status, [thread](story.md#events-facts-and-threads) dots, [goals](goals.md#scene-goals) and indicators for issues, notes and stale details.
 
+With **Display › Group by Structure** and **Use columns**, each folder heads a column with its documents underneath. Drag the folder card to reorder it among siblings, or double-click it or press `Enter` to open it. Documents directly in the current folder appear side by side, each in its own column.
+
 Open **Display** and pick one option in each group of radio buttons. Use the checkboxes to show or hide details independently. Choose card size (**Compact**, **Medium** or **Large** — or press {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}), a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Use columns** ({manuscript_view::ToggleColumnsMode}), opening-prose previews, scene numbers, the thread legend ({manuscript_view::ToggleThreadLegend}), and **Card details…**. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves step through all siblings, including hidden ones.
 
 Open **Display › Card details…** ({manuscript_view::ChooseCardDetails}). If you have no
@@ -73,7 +75,7 @@ own choices on this device.
 - **Edit directly on the card**: click the selected card's title or press {manuscript_view::EditTitle} to rename it inline (`Tab` moves straight into the synopsis); click the synopsis or press {manuscript_view::EditSelected} to edit the synopsis (`Ctrl+Enter` or `Escape` finishes). Click a card's status pill, POV name or thread dots to change them in place.
 - **Right-click** any card or section for a menu to open, open to the side, edit, set status, POV or threads, insert a scene before or after, move to another chapter, duplicate or delete.
 - **Open** a document or folder with a double-click or `Enter`. Press {manuscript_view::GoToParent} to return to the folder card and select it. Use {workspace::OpenToSide} to open beside the corkboard.
-- **Reorder cards** by dragging a folder or document to the left half of a sibling’s card to insert it before that card, or the right half to insert it after. Use {workspace::MoveItemUp} and {workspace::MoveItemDown} to move the selection one place among siblings. Filtered moves use the full sibling list, including hidden items. To change folders, use the binder or **Move to…**. In Status, POV or Thread groups and columns, dragging across lanes updates that field. Folders have their own group. Choose **Structure** and turn off **Use columns** to return to the binder order or your filtered results.
+- **Reorder cards** by dragging a folder or document to the left half of a sibling’s card to insert it before that card, or the right half to insert it after. Use {workspace::MoveItemUp} and {workspace::MoveItemDown} to move the selection one place among siblings. Filtered moves use the full sibling list, including hidden items. To change folders, use the binder or **Move to…**. In Status, POV or Thread groups and columns, dragging across lanes updates that field. Folders have their own group in these views. Choose **Structure** and turn off **Use columns** to return to the binder order or your filtered results.
 - **Find a card’s parent** by right-clicking it and choosing **Show in folder**. Longhand selects the card inside its folder and clears the shared filters.
 - **Add items** with **+** at the top or on a folder card. Choose **New document…** or **New folder…**. Adding inside a card opens that folder and selects the new item.
 - **Delete items** from the card's hover or right-click menu, or with {workspace::DeleteItem}. Completely blank entries delete straight away (with **Undo** in the status bar); anything with content or children asks first.

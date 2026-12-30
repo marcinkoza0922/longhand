@@ -75,12 +75,6 @@ impl Corkboard {
             || self.layout != LayoutMode::Grid
             || self.size != CardSize::Medium
             || self.legend;
-        let label = match (self.group_by, self.layout) {
-            (GroupBy::Structure, LayoutMode::Grid) => "Display".to_owned(),
-            (GroupBy::Structure, LayoutMode::Columns) => "Columns".to_owned(),
-            (group, LayoutMode::Columns) => format!("{} · Columns", group.label()),
-            (group, LayoutMode::Grid) => format!("By {}", group.label()),
-        };
         div()
             .debug_selector(|| "corkboard-display".into())
             .flex_none()
@@ -90,7 +84,7 @@ impl Corkboard {
                     .outline()
                     .selected(active)
                     .icon(IconName::SlidersHorizontal)
-                    .label(label)
+                    .label("Display")
                     .dropdown_caret(true)
                     .tooltip("Card size, details, color stripe, grouping, layout and legend")
                     .on_click(cx.listener(|this, _, window, cx| {
@@ -116,12 +110,12 @@ impl Corkboard {
                 cx.propagate();
             }
         }))
-        .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.step(-1, cx)))
-        .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.step(1, cx)))
-        .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.step_row(-1, cx)))
-        .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.step_row(1, cx)))
-        .on_action(cx.listener(|this, _: &MovePageUp, _, cx| this.step_row(-PAGE, cx)))
-        .on_action(cx.listener(|this, _: &MovePageDown, _, cx| this.step_row(PAGE, cx)))
+        .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.arrow(true, -1, cx)))
+        .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.arrow(true, 1, cx)))
+        .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.arrow(false, -1, cx)))
+        .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.arrow(false, 1, cx)))
+        .on_action(cx.listener(|this, _: &MovePageUp, _, cx| this.arrow(false, -PAGE, cx)))
+        .on_action(cx.listener(|this, _: &MovePageDown, _, cx| this.arrow(false, PAGE, cx)))
         .on_action(cx.listener(|this, _: &MoveFirst, _, cx| this.step(isize::MIN, cx)))
         .on_action(cx.listener(|this, _: &MoveLast, _, cx| this.step(isize::MAX, cx)))
         .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open(cx)))

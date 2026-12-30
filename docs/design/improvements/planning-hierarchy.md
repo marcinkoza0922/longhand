@@ -113,7 +113,7 @@ cancellation, selection after moves and one Undo per committed move.
   Resolve insertion against the complete sibling list, including hidden
   items. Preserve hidden items’ relative order. Reject mixed-parent
   batches. Keep unplaced documents accessible through a separate
-  **Unplaced** action at root when present, outside the ordered tree.
+  **Show or hide unplaced documents** palette action at root when present, outside the ordered tree.
   Do not invent a Binder parent or allow sibling moves for them.
 
 ## Implementation notes

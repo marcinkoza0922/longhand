@@ -346,7 +346,7 @@ fn hint_filters_match_items_and_keep_only_context_in_outline(cx: &mut TestAppCon
     assert!(book.drawn("card-q"));
     assert!(!book.drawn("card-section-a"));
     book.keys("m");
-    assert!(book.drawn("board-col-folders"));
+    assert!(book.drawn("card-section-b"));
     book.keys("m ctrl-alt-v o shift-f");
     assert!(book.drawn("outline-a"));
     assert!(!book.drawn("outline-b"));
@@ -354,15 +354,21 @@ fn hint_filters_match_items_and_keep_only_context_in_outline(cx: &mut TestAppCon
     assert!(book.drawn("planning-matches-10"));
     book.keys("shift-f ctrl-alt-v c");
     assert!(!book.drawn("card-untitled-scene"));
-    book.click("planning-unplaced");
+    assert!(!book.drawn("planning-unplaced"));
+    book.cx.dispatch_action(crate::manuscript::ToggleUnplaced);
+    book.cx.run_until_parked();
     assert!(book.drawn("card-untitled-scene"));
     assert!(!book.drawn("card-section-a"));
     book.keys("alt-up alt-down");
     assert_eq!(book.selected(), Some(scene("untitled-scene")));
-    book.click("planning-unplaced");
+    assert!(!book.drawn("planning-unplaced"));
+    book.cx.dispatch_action(crate::manuscript::ToggleUnplaced);
+    book.cx.run_until_parked();
     assert!(book.drawn("card-section-a"));
     book.keys("ctrl-alt-v o");
-    book.click("planning-unplaced");
+    assert!(!book.drawn("planning-unplaced"));
+    book.cx.dispatch_action(crate::manuscript::ToggleUnplaced);
+    book.cx.run_until_parked();
     assert!(book.drawn("outline-untitled-scene"));
     assert!(!book.drawn("outline-section-a"));
 }

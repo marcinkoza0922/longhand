@@ -64,10 +64,18 @@ impl Header {
             div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
         };
         let content = match content {
-            Content::Synopses(shown) => button(
-                "planning-content", "Synopses", "Show or hide synopses",
-                crate::manuscript::ChooseContent, shown, focus, cx,
-            ),
+            Content::Synopses(shown) => {
+                let focus = focus.clone();
+                let action = crate::manuscript::ChooseContent;
+                crate::choice_button::toolbar_toggle("planning-content", "Synopses", shown)
+                    .debug_selector(|| "planning-content".into())
+                    .tooltip(crate::keys::tooltip("Show or hide synopses", &action, cx))
+                    .on_click(move |_, window, cx| {
+                        focus.focus(window, cx);
+                        focus.dispatch_action(&action, window, cx);
+                    })
+                    .into_any_element()
+            }
             Content::Outline(content) => attach(
                 Button::new("planning-content")
                     .xsmall()
@@ -127,12 +135,6 @@ impl Header {
         let tools = h_flex()
             .flex_none()
             .gap_1p5()
-            .when(book.has_unplaced(), |row| {
-                row.child(button(
-                    "planning-unplaced", "Unplaced", "Show or hide unplaced documents",
-                    crate::manuscript::ToggleUnplaced, unplaced, focus, cx,
-                ))
-            })
             .child(add_button("planning-add".into(), book.scope_id.clone(), cx))
             .child(filter);
         let (table_tools, reading_tools) = if has_columns { (Some(tools), None) } else { (None, Some(tools)) };
@@ -256,7 +258,7 @@ fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
     )
 }
 
-pub(in crate::manuscript) fn add_button<V: EventEmitter<StoryEvent>>(selector: String, parent: Option<Slug>, cx: &mut Context<V>) -> AnyElement {
+fn add_button<V: EventEmitter<StoryEvent>>(selector: String, parent: Option<Slug>, cx: &mut Context<V>) -> AnyElement {
     let view = cx.entity().downgrade();
     let button = Button::new(SharedString::from(selector.clone()))
         .xsmall()

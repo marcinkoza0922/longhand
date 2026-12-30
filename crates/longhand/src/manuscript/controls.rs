@@ -1,7 +1,7 @@
 //! Shared planning controls, the filter dropdown and the gaps between matches.
 
 mod header;
-pub(super) use header::{Content, Header, add_button, delete_button, details, drill_button, section_add_button};
+pub(super) use header::{Content, Header, delete_button, details, drill_button, section_add_button};
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -369,7 +369,6 @@ pub(crate) fn button(
         .xsmall()
         .outline()
         .selected(selected)
-        .when(id == "planning-content", |button| button.toggled(selected))
         .dropdown_caret(matches!(id, "filter-scenes" | "columns" | "thread-lanes"))
         .label(label)
         .tooltip(crate::keys::tooltip(tip, &action, cx))
