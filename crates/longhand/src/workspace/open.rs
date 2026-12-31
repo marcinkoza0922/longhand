@@ -96,12 +96,9 @@ impl Workspace {
     }
 
     /// The open scene's editor, if a scene is open.
-    #[cfg(test)]
     pub(crate) fn scene_editor(&self) -> Option<&Entity<SceneEditor>> {
-        match &self.pane.open.as_ref()?.doc {
-            Doc::Scene(editor) => Some(editor),
-            _ => None,
-        }
+        let Doc::Scene(editor) = &self.pane.open.as_ref()?.doc else { return None };
+        Some(editor)
     }
 
     /// Open a document, show a type's schema, or select a group in the binder.

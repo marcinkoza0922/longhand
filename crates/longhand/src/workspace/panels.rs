@@ -11,6 +11,8 @@ use gpui_kit::*;
 use super::{Doc, FocusEditor, ToggleBinder, ToggleInspector, Workspace};
 use crate::ui_state::UiState;
 
+mod slide;
+
 /// The width of the strip left where a panel is hidden.
 const RAIL: Pixels = px(28.);
 /// What the panels leave the editor, or each of two panes, in a window with room for their
@@ -48,6 +50,7 @@ const BOTTOM: Limits = Limits { default: px(300.), min: px(120.), max: px(900.) 
 
 /// The sizes of the panels.
 pub(super) struct Panels {
+    slide: slide::Slide,
     /// The binder, the editor area and the inspector.
     columns: Entity<ResizableState>,
     /// The editor and the bottom panel.
@@ -75,6 +78,7 @@ impl Panels {
         cx.observe(&columns, |_, _, cx| cx.notify()).detach();
         cx.observe(&rows, |_, _, cx| cx.notify()).detach();
         Self {
+            slide: Default::default(),
             columns,
             rows,
             panes,
@@ -135,8 +139,16 @@ enum Side {
 impl Workspace {
     /// Show or hide the binder. The keyboard doesn't stay in a hidden panel.
     pub(super) fn set_binder_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if shown != self.show_binder {
+            self.start_slide(shown, window, cx);
+        }
+        self.change_binder(shown, window, cx);
+    }
+
+    fn change_binder(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.panels.prefer_panes = false;
         self.show_binder = shown;
+        self.prepare_binder_reflow(window, cx);
         let focused = self.binder.focus_handle(cx).contains_focused(window, cx)
             || self.binder_filter.focus_handle(cx).contains_focused(window, cx);
         if !shown && focused {
@@ -295,8 +307,7 @@ impl Workspace {
         let [show_binder, show_inspector] = self.sidebars(window);
         let ([binder_width, inspector_width], spare) = self.column_widths(window);
         let rail = self.rail_width();
-        let rails = [show_binder, show_inspector].map(|shown| if shown { px(0.) } else { rail });
-        let editor_width = window.viewport_size().width - binder_width - inspector_width - rails[0] - rails[1];
+        let (left, editor_width) = self.editor_geometry(window, [binder_width, inspector_width]);
         self.panels.both_fit = editor_width >= MIN_EDITOR_WIDTH * 2.;
         let has_rails = !self.in_focus_mode();
         // Dragged past its threshold, a panel already looks collapsed.
@@ -309,11 +320,14 @@ impl Workspace {
                 .collapsible(limits.collapse_below(), rail)
                 .visible(shown)
         };
+        let edge = self.binder_edge(editor_width, window, cx);
+        self.position_sheet(edge, left, editor_width, window, cx);
         let mut binder = panel(&BINDER, show_binder, binder_width);
         if collapsing == Some(BINDER_IX) {
             binder = binder.when(has_rails, |this| this.child(self.render_rail(Side::Left, cx)));
         } else if show_binder {
-            binder = binder.child(self.render_binder(cx));
+            let content = self.render_binder(cx).into_any_element();
+            binder = binder.child(self.panels.slide.binder(content, edge, binder_width, cx));
         }
         let mut inspector = panel(&INSPECTOR, show_inspector, inspector_width);
         if collapsing == Some(INSPECTOR_IX) {
@@ -335,6 +349,7 @@ impl Workspace {
             .size_full()
             .when(has_rails && !show_binder, |this| this.child(self.render_rail(Side::Left, cx)))
             .child(div().flex_1().min_w_0().h_full().child(columns))
+            .children(self.panels.slide.exit(edge, show_binder))
             .when(has_rails && !show_inspector, |this| this.child(self.render_rail(Side::Right, cx)))
             .into_any_element()
     }
@@ -410,7 +425,10 @@ impl Workspace {
     /// keep the new widths.
     fn on_columns_dragged(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.panels.columns.update(cx, |columns, _| columns.take_collapsed()) {
-            Some(BINDER_IX) => self.set_binder_shown(false, window, cx),
+            Some(BINDER_IX) => {
+                self.panels.slide.cancel();
+                self.change_binder(false, window, cx);
+            }
             Some(INSPECTOR_IX) => self.set_inspector_shown(false, window, cx),
             _ => {
                 let ([binder, inspector], _) = self.column_widths(window);

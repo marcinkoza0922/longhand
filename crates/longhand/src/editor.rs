@@ -220,6 +220,8 @@ pub struct SceneEditor {
     /// When embedded inside a document that draws its own sheet backdrop and
     /// top formatting toolbar (e.g. an entity sheet), skip drawing them here.
     embedded: bool,
+    sheet_offset: Pixels,
+    toolbar_width_hint: Option<Pixels>,
     /// When stacked inline inside a parent combined view:
     /// auto-sizes to its wrapped content height so the outer page scrolls.
     inline: bool,
@@ -255,7 +257,6 @@ pub struct SceneEditor {
 }
 
 impl EventEmitter<SceneEditorEvent> for SceneEditor {}
-
 impl SceneEditor {
     pub fn new(prose: &str, kind: ProseKind, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::new_with(prose, kind, window, cx, |_, _, _| {})
@@ -374,6 +375,8 @@ impl SceneEditor {
             formatting: false,
             diagnostics: diagnostics::DiagnosticLayer::default(),
             embedded: false,
+            sheet_offset: px(0.),
+            toolbar_width_hint: None,
             inline: false,
             bounded_inline: false,
             inline_boundaries: false,
@@ -428,7 +431,6 @@ impl SceneEditor {
     pub fn selection_words(&self) -> usize {
         self.selection_words
     }
-
 
     /// Show the editor again after another document took its place: as the
     /// writer left it, but with no hover card, and in the mode a document
@@ -495,5 +497,4 @@ impl SceneEditor {
             state.set_cursor_position(position, window, cx);
         });
     }
-
 }

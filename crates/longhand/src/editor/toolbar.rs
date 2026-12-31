@@ -153,13 +153,22 @@ impl SceneEditor {
         }
         // Each pane owns its measured width, including the shared header in Draft.
         let width = window.use_keyed_state("draft-toolbar-width", cx, |_, _| Pixels::ZERO);
-        let available = *width.read(cx) / window.rem_size();
+        // A panel toggle already knows the width. Waiting for the measurement
+        // would move the text down a row after the reflow anchor was consumed.
+        let hint = self.toolbar_width_hint.take();
+        let available = hint.unwrap_or(*width.read(cx)) / window.rem_size();
+        let editor = cx.weak_entity();
         bars.child(canvas(move |bounds, _, cx| {
             if *width.read(cx) != bounds.size.width {
-                cx.defer(move |cx| width.update(cx, |width, cx| {
-                    *width = bounds.size.width;
-                    cx.notify();
-                }));
+                cx.defer(move |cx| {
+                    if hint.is_some_and(|hint| hint != bounds.size.width) && let Some(editor) = editor.upgrade() {
+                        editor.update(cx, |editor, cx| editor.prepare_zoom(cx));
+                    }
+                    width.update(cx, |width, cx| {
+                        *width = bounds.size.width;
+                        cx.notify();
+                    });
+                });
             }
         }, |_, (), _, _| ()).absolute().size_full())
             .when(!settings.hide_formatting && !self.suggesting(), |bars| {

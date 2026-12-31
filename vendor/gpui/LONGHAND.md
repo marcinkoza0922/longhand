@@ -1,5 +1,10 @@
 # Longhand changes to 0.3.0
 
+The binder exit uses `Window::paint_marker`, `previous_paint` and
+`paint_previous` to translate a short-lived range of static drawing
+commands without retaining the controls. The clip follows the moving edge.
+Unsupported primitives fall back to an immediate exit.
+
 External file drags restore pointer input on entry, motion and release.
 Otherwise a preceding keystroke suppresses hit testing for the drop even
 when the destination already shows a highlight.

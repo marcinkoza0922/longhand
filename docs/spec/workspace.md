@@ -187,6 +187,16 @@ Resizing MUST preserve the current section, search and navigation history.
 Check the [manual tests](../../crates/longhand/src/workspace/tests/manual.rs)
 and the split-pane case in the [UX review](../design/ui/ux-review/checks.md).
 
+### UI-018
+
+An explicit binder toggle SHOULD briefly slide the binder between its
+chosen width and the rail. The editor MUST preserve the reading position
+on reflow. Hiding the binder MUST remove its controls from interaction
+immediately. Reduced motion MUST settle the layout immediately. Dragging
+to collapse MUST follow the pointer without a second transition on release.
+
+See the [binder transition tests](../../crates/longhand/src/workspace/tests/panels.rs).
+
 ## Design history
 
 The project override in the [early startup design](../design/ui/README.md#startup)

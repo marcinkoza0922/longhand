@@ -5335,6 +5335,50 @@ impl Window {
         });
     }
 
+    // longhand: a departing region needs its drawing without its hitboxes,
+    // input handlers, focus or accessibility nodes.
+    /// Returns a marker for the current frame's next drawing operation.
+    pub fn paint_marker(&self) -> usize {
+        self.next_frame.scene.len()
+    }
+
+    /// Copies a marked range from the last completed frame for a short exit.
+    pub fn previous_paint(&self, range: std::ops::Range<usize>) -> Option<crate::PreviousPaint> {
+        use crate::scene::{PaintOperation, Primitive};
+        let operations = self.rendered_frame.scene.paint_operations.get(range)?;
+        if operations.iter().any(|op| matches!(op, PaintOperation::Primitive(
+            Primitive::NativeView(_) | Primitive::Surface(_) | Primitive::Path(_) |
+            Primitive::PolychromeSprite(_)
+        ))) {
+            return None;
+        }
+        Some(crate::PreviousPaint(operations.to_vec()))
+    }
+
+    /// Draws a captured region translated within the current clip.
+    pub fn paint_previous(&mut self, previous: &crate::PreviousPaint, offset: Point<Pixels>) {
+        use crate::scene::{PaintOperation, PaintScale};
+        self.invalidator.debug_assert_paint();
+        let scale = self.scale_factor();
+        let transform = PaintScale {
+            origin: offset.scale(scale),
+            factor: 1.,
+            clip: self.content_mask().bounds.scale(scale),
+        };
+        let scene = &mut self.next_frame.scene;
+        for op in &previous.0 {
+            match op {
+                PaintOperation::StartLayer => scene.push_layer(),
+                PaintOperation::EndLayer => scene.pop_layer(),
+                PaintOperation::Primitive(primitive) => {
+                    let mut primitive = primitive.clone();
+                    transform.apply(&mut primitive);
+                    scene.insert_primitive(primitive);
+                }
+            }
+        }
+    }
+
     /// Creates a new painting layer. A "layer" is a batch of geometry that are
     /// non-overlapping and have the same draw order. This is typically used
     /// for performance reasons.

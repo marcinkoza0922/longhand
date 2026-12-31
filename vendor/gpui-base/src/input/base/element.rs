@@ -1697,7 +1697,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
             let height = f64::from(map.display_row_height(row)) * line_height_f64;
             // longhand: a wrapping toolbar can move the text viewport itself.
             // Preserve the row in window coordinates through that move too.
-            let y = y + state.last_bounds.map_or(0., |old| f64::from(old.top() - bounds.top()));
+            let y = y + f64::from(state.input_bounds.top() - bounds.top());
             let top = y.clamp(0.0, (input_height_f64 - height).max(0.0));
             let target = top - map.display_row_top(row) * line_height_f64;
             return (
