@@ -3,6 +3,7 @@
 - [Style guide](style-guide.md) covers visual and interaction patterns.
 - [Filter controls](filter-controls.md) covers labeled dropdowns and responsive filters in Issues.
 - [UI audit](style-audit.md) records fixes and how to check them.
+- [UX review](ux-review/README.md) ranks open observations from the December 30 walkthrough and links to reproductions.
 - [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Issues for story records and feedback.
 - [Binder](binder.md) covers add buttons and drag and drop.
 - [Side-by-side panes](side-by-side.md) covers splitting, focus and closing.
