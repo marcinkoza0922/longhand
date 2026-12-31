@@ -84,7 +84,7 @@ fn plain_tracked_and_comment_with_one_edit_already_made() {
     let current = sent.replace("door", "gate");
     p.save_scene_prose(&id, &current).unwrap();
     let mut existing = p.annotations(&id);
-    let mark = existing.add(Annotation::new(Kind::Revision, "human"), Some(0..5), &current);
+    let mark = existing.add(Annotation::new(Kind::ReaderHighlight, "human"), Some(0..5), &current);
     p.set_annotations(&id, existing).unwrap();
     let returned = docx(
         "<w:p><w:commentRangeStart w:id='0'/><w:r><w:t>Mára</w:t></w:r><w:commentRangeEnd w:id='0'/>

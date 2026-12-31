@@ -90,6 +90,8 @@ metrics when the selected detail already leads with them.
 
 ## Outstanding revision marks
 
+The following design was superseded by [Removing Previous Edits](../remove-previous-edits.md).
+
 Keep former marks with their original text, placement, author and date.
 A mark already changed the manuscript. Converting it to a pending forward
 suggestion would reverse the meaning of acceptance.

@@ -296,7 +296,7 @@ The inspector shows the details of what is open. It stays open or closed as you 
   - **Events shown** and **Based on this scene** list the events the scene depicts and what uses it as a source. **Based on this scene** stays collapsed until you open it or an item becomes stale.
 - **Review** shows the scene’s review status and feedback. Choose **Mark scene reviewed**, **Reopen review** or **Next scene**. Use the **Story** menu or the [editorial toolbar](annotations.md#comments-and-suggestions) to add feedback.
   - Select an item to see its discussion and actions. An issue with several passages appears once. Under **Unplaced**, select the replacement text in the editor and choose **Place at selection**.
-  - **Spelling**, **Grammar**, **Previous edits** and **Resolved** start folded. Open a heading to see its items. For feedback across scenes, open [Issues](story.md#issues).
+  - **Spelling**, **Grammar** and **Resolved** start folded. Open a heading to see its items. For feedback across scenes, open [Issues](story.md#issues).
 
 **For a section (act, part or chapter):** its level, rolled-up word count, editable **Synopsis**, **Author** override, and threads.
 

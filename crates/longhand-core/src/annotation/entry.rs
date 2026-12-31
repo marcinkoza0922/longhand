@@ -66,7 +66,7 @@ impl Annotation {
             || self.target.is_some()
             || self.field.is_some()
             || self.field_value.is_some()
-            || self.pass.is_some()
+            || self.extra.contains_key("pass")
             || self.original.is_some()
         {
             return false;
@@ -100,7 +100,6 @@ impl Annotation {
             }
             Kind::Link
             | Kind::NoLink
-            | Kind::Revision
             | Kind::NextTime
             | Kind::Cut
             | Kind::SceneVersion

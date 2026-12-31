@@ -9,14 +9,13 @@ Longhand gives you several ways to revise without losing track of what changed.
 - **Suggestions**: a proposed replacement for a stretch of prose, from you,
   from the spelling and grammar checker or from an agent, that you apply or
   reject.
+- **History** lets you compare the current draft with earlier saved versions.
+  Save a named snapshot before a major rewrite.
 - **Scene reviews** identify the version you checked, even when you made no edits.
-- **Snapshots**: every project is a git repository, and Longhand commits
-  your work as you go, so an earlier version of any scene is always there.
 - **Scene cuts** keep discarded passages and alternate versions with a scene.
 
-Comments and suggestions are described in
-[Annotations, spelling and grammar](annotations.md#comments-and-suggestions);
-snapshots in [Version control](files.md#version-control).
+Read about [comments and suggestions](annotations.md#comments-and-suggestions),
+[History](files.md#history) and [snapshots](files.md#snapshots-and-backups).
 
 ## Scene cuts
 <!-- keywords: alternative ending, outtakes, restore, compare, save version, discarded passages -->
@@ -63,22 +62,3 @@ comment or pending suggestion leaves the review intact. Mark the scene
 reviewed again to save the new decision. **Reopen scene review**
 ({workspace::ReopenSceneReview}) returns it to **Pending** and removes
 the day's credit.
-
-## Previous edits
-<!-- keywords: track changes, revision marks, accept, revert, original -->
-
-Older projects may have changes already made to the prose. Open **Issues**
-or the scene’s **Review** inspector and choose **Previous edits**. Compare
-**Before** with **Current**. A deletion has an empty current passage.
-
-- **Keep change** keeps the prose and removes the mark.
-- **Revert change** restores the original words and removes the mark.
-
-Both actions support Undo in the scene. For an unplaced edit, copy the
-original words from **Before** or select the passage and use **Place at
-selection** in the inspector. Check the location before reverting.
-
-**View › Marks › Previous Edits** controls the underlines and deletion
-markers. On a visible mark, the suggestion keys also work for keeping
-({workspace::AcceptSuggestion}) and reverting ({workspace::RejectSuggestion}).
-Use [History](files.md#version-control) to compare ordinary edits.

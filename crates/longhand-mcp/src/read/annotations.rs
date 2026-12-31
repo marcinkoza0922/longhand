@@ -66,9 +66,7 @@ pub fn list_annotations(server: &mut Server, args: &Args) -> ToolResult {
 }
 
 /// Write a scene's annotations (threads with their replies), returning how
-/// many top-level ones were listed. Revision marks are left out: they are
-/// the writer's record of their own revision pass, not notes for agents
-/// (`docs/design/revision-tools.md`), and there can be hundreds.
+/// many top-level ones were listed. Only feedback and link overrides are public.
 fn write_annotations(
     out: &mut String,
     all: &SceneAnnotations,

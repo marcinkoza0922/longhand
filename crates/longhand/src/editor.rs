@@ -49,7 +49,7 @@ mod navigation;
 mod search;
 mod selection;
 pub(crate) use selection::ProseSelection;
-pub mod revision;
+mod feedback_history;
 mod spacing;
 mod style;
 pub(crate) mod suggesting;
@@ -210,8 +210,8 @@ pub struct SceneEditor {
     cuts: cuts::CutHistory,
     /// The findings' passages in the scene (`findings`).
     findings: findings::FindingLayer,
-    /// Previous edits and their undo history (`revision`).
-    revision: revision::RevisionLayer,
+    /// Restores feedback locations and proofreading decisions on undo.
+    feedback_history: feedback_history::FeedbackHistory,
     /// The text an edit the editor made itself ([`Self::apply`]) applies
     /// to: `text` already holds the result when its edit event arrives.
     edit_base: Option<SharedString>,
@@ -239,6 +239,8 @@ pub struct SceneEditor {
     /// cursor dimmed, by its own decoration collection.
     focus_mode: bool,
     arrival: TextDecorationCollection,
+    review_hover: TextDecorationCollection,
+    review_selection: TextDecorationCollection,
     arrival_active: bool,
     arrival_task: Option<Task<()>>,
     dim: TextDecorationCollection,
@@ -260,7 +262,7 @@ impl SceneEditor {
     }
 
     /// Create an editor and apply initial configuration (`styles`, `links`,
-    /// `annotations`, `findings`, `revision`, `title`, `checker`) before
+    /// `annotations`, `findings`, `feedback_history`, `title`, `checker`) before
     /// running the initial derived-state, decoration, token and spacing pass
     /// once.
     pub fn new_with(
@@ -289,6 +291,10 @@ impl SceneEditor {
         });
         let spacing = std::rc::Rc::new(spacing::Spacing::default());
         state.update(cx, |state, cx| state.set_spacer_provider(Some(spacing.clone()), cx));
+        // The first collection wins overlapping backgrounds, including comments.
+        let (review_selection, review_hover) = state.update(cx, |state, cx| {
+            (state.create_decorations_collection(Vec::new(), cx), state.create_decorations_collection(Vec::new(), cx))
+        });
         let decorations = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         let frames = state.update(cx, |state, cx| state.create_range_decorations_collection(Vec::new(), cx));
         let marks = marks::Marks::new(&state, cx);
@@ -317,7 +323,7 @@ impl SceneEditor {
                 }
                 this.history_replayed(event, cx);
                 this.cut_replayed(event, cx);
-                this.revision_history_replayed(event, cx);
+                this.feedback_history_replayed(event, cx);
                 this.autocorrect_replayed(event, cx);
             }),
             // After the change the typing made.
@@ -363,7 +369,7 @@ impl SceneEditor {
             annotations: annotations::AnnotationLayer::default(),
             cuts: cuts::CutHistory::default(),
             findings: findings::FindingLayer::default(),
-            revision: revision::RevisionLayer::default(),
+            feedback_history: Default::default(),
             edit_base: None,
             formatting: false,
             diagnostics: diagnostics::DiagnosticLayer::default(),
@@ -377,6 +383,8 @@ impl SceneEditor {
             applied_beyond: None,
             focus_mode: false,
             arrival,
+            review_hover,
+            review_selection,
             arrival_active: false,
             arrival_task: None,
             dim,
@@ -486,11 +494,6 @@ impl SceneEditor {
             };
             state.set_cursor_position(position, window, cx);
         });
-    }
-
-    #[cfg(test)]
-    pub fn state(&self) -> &Entity<EditorState> {
-        &self.state
     }
 
 }

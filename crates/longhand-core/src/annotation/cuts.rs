@@ -42,7 +42,6 @@ impl Annotation {
             | Kind::Suggestion
             | Kind::Link
             | Kind::NoLink
-            | Kind::Revision
             | Kind::NextTime
             | Kind::ReaderHighlight
             | Kind::Todo
@@ -100,7 +99,7 @@ impl SceneAnnotations {
     pub fn places(&self) -> Places {
         Places(
             self.iter()
-                .filter(|(a, _)| !a.is_revision() && !a.is_reply())
+                .filter(|(a, _)| !a.is_reply())
                 .map(|(a, range)| Place { id: a.id.clone(), anchor: a.anchor.clone(), range: range.cloned() })
                 .collect(),
         )
@@ -118,10 +117,9 @@ impl SceneAnnotations {
 
     /// Reattach comments after restoring a version. On inserting a passage,
     /// only recover orphans whose missing quote is back in that passage.
-    /// Revision marks have their own handling for the replacement.
     pub fn restored_prose(&mut self, text: &str, passage: Option<Range<usize>>) {
         for (note, slot) in self.items.iter().zip(&mut self.ranges) {
-            if note.is_revision() || note.is_reply() {
+            if note.is_reply() {
                 continue;
             }
             let Some(anchor) = &note.anchor else { continue };

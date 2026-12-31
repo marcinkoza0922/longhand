@@ -18,6 +18,31 @@ const FRAME: Duration = Duration::from_millis(30);
 const PEAK_OPACITY: f32 = 0.22;
 
 impl SceneEditor {
+    pub(crate) fn state(&self) -> &Entity<component::input::EditorState> {
+        &self.state
+    }
+
+    pub(crate) fn highlight_review(&self, range: Option<Range<usize>>, selected: bool, cx: &mut Context<Self>) {
+        let decoration = if selected { &self.review_selection } else { &self.review_hover };
+        cx.notify();
+        let Some(range) = range.filter(|r| !r.is_empty() && self.text_str().get(r.clone()).is_some()) else {
+            decoration.clear(cx);
+            return;
+        };
+        let color = crate::theme::document::theme(cx).primary;
+        let style = HighlightStyle { background_color: Some(color.opacity(0.32)), ..Default::default() };
+        decoration.set(vec![TextDecoration::new(range, style)], cx);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn selected_review_ranges(&self, cx: &App) -> Vec<Range<usize>> {
+        self.review_selection.get_ranges(cx)
+    }
+
+    pub(crate) fn review_highlights(&self, cx: &App) -> Vec<Range<usize>> {
+        self.review_hover.get_ranges(cx)
+    }
+
     /// Briefly highlight `range` (or the sentence/paragraph around the cursor
     /// when `None`) to show where a jump landed.
     pub fn flash_arrival(&mut self, range: Option<Range<usize>>, cx: &mut Context<Self>) {

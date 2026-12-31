@@ -21,7 +21,6 @@ pub struct MarkSettings {
     pub hide_highlights: bool,
     pub hide_suggestions: bool,
     pub hide_diagnostics: bool,
-    pub hide_revision_marks: bool,
     pub hide_findings: bool,
     /// Hide TODO and provisional passage marks (shown by default even on a clean page).
     pub hide_draft_marks: bool,
@@ -34,10 +33,6 @@ impl MarkSettings {
     pub fn quiet() -> Self {
         Self { clean_page: true, ..Default::default() }
     }
-    pub fn revisions(self) -> bool {
-        !self.clean_page && !self.hide_revision_marks
-    }
-
     pub fn findings(self) -> bool {
         !self.clean_page && !self.hide_findings
     }
@@ -59,7 +54,6 @@ impl MarkSettings {
             Kind::Comment => !self.clean_page && !self.hide_comments,
             Kind::Suggestion => !self.clean_page && !self.hide_suggestions,
             Kind::NoLink | Kind::Link => !self.clean_page && !self.hide_links,
-            Kind::Revision => !self.clean_page && !self.hide_revision_marks,
             Kind::Cut | Kind::SceneVersion | Kind::Other(_) => false,
         }
     }
@@ -72,7 +66,6 @@ impl MarkSettings {
             "workspace::ToggleCommentMarks" => self.annotation(&Kind::Comment),
             "workspace::ToggleSuggestionMarks" => self.annotation(&Kind::Suggestion),
             "workspace::ToggleDiagnosticMarks" => self.diagnostics(),
-            "workspace::ToggleRevisionMarks" => self.revisions(),
             "workspace::ToggleFindingMarks" => self.findings(),
             _ => false,
         }

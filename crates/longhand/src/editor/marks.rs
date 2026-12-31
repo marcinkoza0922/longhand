@@ -70,16 +70,13 @@ pub enum MarkKind {
     Closed,
     Spelling,
     Grammar,
-    /// A previous edit, in its pass's color (`docs/design/revision-tools.md`).
-    Revision(Hsla),
 }
 
 impl MarkKind {
     /// Which kind a row's one icon shows when several marks start there:
     /// the highest. TODO and provisional passages lead (unfinished draft
     /// text), then open annotations, then findings, then the checker's
-    /// issues, then closed annotations. Revision marks come after the
-    /// checker's issues.
+    /// issues, then closed annotations.
     pub fn importance(self) -> u8 {
         match self {
             Self::Reminder => 10,
@@ -90,7 +87,6 @@ impl MarkKind {
             Self::Finding(..) => 5,
             Self::Grammar => 4,
             Self::Spelling => 3,
-            Self::Revision(_) => 2,
             Self::Closed => 1,
         }
     }
@@ -104,10 +100,9 @@ impl MarkKind {
             Self::Suggestion => 3,
             Self::Grammar => 4,
             Self::Spelling => 5,
-            Self::Revision(_) => 6,
-            Self::Closed => 7,
-            Self::Finding(..) => 8,
-            Self::Reminder => 9,
+            Self::Closed => 6,
+            Self::Finding(..) => 7,
+            Self::Reminder => 8,
         }
     }
 
@@ -122,7 +117,6 @@ impl MarkKind {
             Self::Closed => IconName::CircleCheck,
             Self::Spelling => IconName::SpellCheck2,
             Self::Grammar => IconName::WholeWord,
-            Self::Revision(_) => IconName::Highlighter,
         }
     }
 
@@ -137,7 +131,6 @@ impl MarkKind {
             Self::Closed => theme.muted_foreground,
             Self::Spelling => theme.danger,
             Self::Grammar => theme.blue,
-            Self::Revision(color) => color,
         }
     }
 
@@ -161,27 +154,17 @@ impl MarkKind {
             (Self::Spelling, false) => "spelling mistakes",
             (Self::Grammar, true) => "grammar issue",
             (Self::Grammar, false) => "grammar issues",
-            (Self::Revision(_), true) => "previous edit",
-            (Self::Revision(_), false) => "previous edits",
         }
     }
 
-    /// Every kind, in [`Self::slot`]'s order; a previous edit's color and a
-    /// finding's kind and color are placeholders (a row keeps its first
-    /// one's).
-    const ALL: [Self; 10] = [
+    /// In slot order. A row keeps the first finding’s actual kind and color.
+    const ALL: [Self; 9] = [
         Self::Todo,
         Self::Provisional,
         Self::Comment,
         Self::Suggestion,
         Self::Grammar,
         Self::Spelling,
-        Self::Revision(Hsla {
-            h: 0.,
-            s: 0.,
-            l: 0.,
-            a: 0.,
-        }),
         Self::Closed,
         Self::Finding(
             IssueKind::Other,
@@ -260,7 +243,7 @@ impl SceneEditor {
         let review=mark.and_then(|mark|match mark.kind{
             MarkKind::Spelling|MarkKind::Grammar=>self.diagnostics().iter().find(|d|d.range==mark.range).cloned().map(ReviewMark::Check),
             MarkKind::Finding(..)=>self.finding_passages().iter().find(|p|p.range.as_ref()==Some(&mark.range)).map(|p|ReviewMark::Issue(p.finding.clone())),
-            MarkKind::Comment|MarkKind::Suggestion|MarkKind::Closed|MarkKind::Revision(_)|MarkKind::Todo|MarkKind::Provisional=>self.mark_annotation(mark).map(|a|ReviewMark::Annotation(a.id.clone())),
+            MarkKind::Comment|MarkKind::Suggestion|MarkKind::Closed|MarkKind::Todo|MarkKind::Provisional=>self.mark_annotation(mark).map(|a|ReviewMark::Annotation(a.id.clone())),
             MarkKind::Reminder=>None,
         });
         self.clear_mark_hover(cx);
@@ -293,7 +276,7 @@ struct Row {
 }
 
 /// The gutter and each side of the ruler show the first mark of the most
-/// important kind, including its own finding icon or previous edit color.
+/// important kind, including its own finding icon.
 fn leading_mark<'a>(marks: impl DoubleEndedIterator<Item = &'a Mark>) -> Option<&'a Mark> {
     marks.rev().max_by_key(|mark| mark.kind.importance())
 }

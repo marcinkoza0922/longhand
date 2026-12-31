@@ -40,7 +40,7 @@ MyNovel.longhand/
     <type-plural>/<slug>.md  # entity sheets: frontmatter fields + free prose
   threads/<slug>.toml        # plotlines and subplots
   issues/<slug>.toml       # issues with scene and entry locations, evidence and replies
-  annotations/<scene>.jsonl  # comments, suggestions, overrides, previous edits, reminders and cuts
+  annotations/<scene>.jsonl  # comments, suggestions, overrides, reminders and cuts
   entry-annotations/<entry>.jsonl  # comments and text suggestions on a Codex sheet
   suggestions/<id>.toml        # changes and decisions
   assessments/<kind>-<item>-<key>.toml  # evidence for the last accepted assessment

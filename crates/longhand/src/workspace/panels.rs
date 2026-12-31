@@ -182,6 +182,10 @@ impl Workspace {
     /// Show or hide the inspector, as [`Self::set_binder_shown`]. Where there
     /// is nothing to inspect, that is for this page only, not a choice to keep.
     pub(super) fn set_inspector_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !shown {
+            self.clear_review_hover(cx);
+            self.clear_review_selection(cx);
+        }
         self.panels.prefer_panes = false;
         if self.has_details() {
             self.show_inspector = shown;

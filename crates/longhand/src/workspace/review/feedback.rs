@@ -332,7 +332,6 @@ impl Workspace {
             Kind::Comment => "Comment",
             Kind::Issue => "Issue",
             Kind::Suggestion => "Suggestion",
-            Kind::PreviousEdit => "Previous edit",
         };
         Row {
             title: summary.title.clone(),
@@ -376,7 +375,6 @@ fn attach_note(row: &mut Row, notes: &SceneAnnotations, id: String) {
         )
     }));
     row.search.push_str(note.replacement.as_deref().unwrap_or_default());
-    if row.summary.kind == Kind::PreviousEdit && row.title.is_empty(){row.title=note.original.clone().unwrap_or_default();}
     row.note = Some(note.clone());
 }
 

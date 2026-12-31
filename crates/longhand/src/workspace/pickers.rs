@@ -210,8 +210,7 @@ impl Workspace {
     }
 
     /// The open scene's comments and suggestions, open ones first, in text
-    /// order, then its previous edits (while they are shown);
-    /// Enter shows one in the editor.
+    /// order. Enter shows one in the editor.
     pub(super) fn on_pick_annotation(&mut self, _: &picker::Annotations, window: &mut Window, cx: &mut Context<Self>) {
         self.pick_passage(false, window, cx);
     }
@@ -225,13 +224,12 @@ impl Workspace {
         let Some(list) = self.annotation_list(cx) else {
             return self.report("Open a manuscript document to find its comments and suggestions.".into(), cx);
         };
-        let marks = if !draft && self.marks.revisions() { list.revisions } else { Vec::new() };
         let rows: Vec<_> = list.open.into_iter().chain(list.closed)
             .filter(|r| !draft || (r.status.is_open() && matches!(r.kind, Kind::Todo | Kind::Provisional))).collect();
         if draft && rows.is_empty() {
             return self.report_info("This document has no draft marks.".into(), None, cx);
         }
-        if rows.is_empty() && marks.is_empty() {
+        if rows.is_empty() {
             return self.report("This document has no comments or suggestions.".into(), cx);
         }
         let (ids, items): (Vec<String>, Vec<PickerItem>) = rows
@@ -248,11 +246,6 @@ impl Workspace {
                 let detail = format!("{kind} · {} · {}", row.author, row.summary);
                 (row.id, PickerItem::new(format!("“{}”", row.excerpt)).detail(detail))
             })
-            .chain(marks.into_iter().map(|row| {
-                let label = if row.excerpt.is_empty() { row.summary.clone() } else { format!("“{}”", row.excerpt) };
-                let detail = format!("Previous edit · {}", row.summary);
-                (row.id, PickerItem::new(label).detail(detail))
-            }))
             .unzip();
         let this = cx.entity().downgrade();
         Picker::open(

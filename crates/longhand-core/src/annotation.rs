@@ -1,4 +1,4 @@
-//! Annotations: comments, suggestions, link overrides and revision marks,
+//! Annotations: comments, suggestions, link overrides and writing aids,
 //! stored outside the scene in `annotations/<scene>.jsonl`
 //! (`docs/design/file-formats/annotations.md`).
 //!
@@ -13,7 +13,6 @@
 //!   is edited in the app.
 //! - [`SceneAnnotations::to_jsonl`] rewrites each anchor (quote, prefix,
 //!   suffix, hint) from the current prose before writing.
-//! - [`SceneAnnotations::revision_marks`] returns retained previous edits.
 //!
 //! Lines that don't parse are kept verbatim and written back unchanged, so a
 //! hand-edit gone wrong never loses anything. Unknown keys (in the record
@@ -37,10 +36,8 @@ pub use cuts::Places;
 pub use draft::DraftSnapshot;
 mod merge;
 mod record;
-mod revision;
 mod scenes;
 pub use record::{Anchor, Annotation, Kind, Status, now_rfc3339};
-pub use revision::MarkSnapshot;
 #[cfg(test)]
 mod tests;
 
@@ -155,13 +152,7 @@ impl SceneAnnotations {
         self.attach_ignored(|_| Some(prose.to_owned()));
         let prose = attach::Prose::new(prose);
         for (annotation, slot) in self.items.iter().zip(&mut self.ranges) {
-            *slot = annotation.anchor.as_ref().and_then(|anchor| {
-                let range = attach::locate(&prose, anchor)?;
-                if annotation.is_revision() && !anchor.matches_previous_edit(prose.text, &range) {
-                    return None;
-                }
-                Some(range)
-            });
+            *slot = annotation.anchor.as_ref().and_then(|anchor| attach::locate(&prose, anchor));
         }
     }
 
@@ -193,27 +184,11 @@ impl SceneAnnotations {
     /// An empty range is a point: it moves like a range's start and is
     /// orphaned only when deleted text surrounds it. Replies, which have no
     /// range of their own, are unaffected.
-    ///
-    /// Revision marks are never orphaned: where another annotation would be,
-    /// a mark becomes empty, at the edit's start, keeping its `original`.
-    /// Returns the ids of the revision marks the edit did more to than move
-    /// (see [`Self::restore_revision_marks`]).
-    pub fn apply_edit(&mut self, range: Range<usize>, new_len: usize) -> Vec<String> {
+    pub fn apply_edit(&mut self, range: Range<usize>, new_len: usize) {
         self.edit_ignored(&range, new_len);
-        let mut touched = Vec::new();
-        for (item, slot) in self.items.iter().zip(&mut self.ranges) {
-            let Some(r) = slot.clone() else { continue };
-            if item.kind != Kind::Revision {
-                *slot = edited(r, &range, new_len);
-                continue;
-            }
-            let moved_only = range.end <= r.start || range.start >= r.end;
-            *slot = Some(edited(r, &range, new_len).unwrap_or(range.start..range.start));
-            if !moved_only {
-                touched.push(item.id.clone());
-            }
+        for slot in &mut self.ranges {
+            *slot = slot.take().and_then(|r| edited(r, &range, new_len));
         }
-        touched
     }
 
     pub fn is_empty(&self) -> bool {
@@ -337,7 +312,6 @@ impl SceneAnnotations {
             | Kind::Suggestion
             | Kind::Link
             | Kind::NoLink
-            | Kind::Revision
             | Kind::NextTime
             | Kind::Cut
             | Kind::SceneVersion
@@ -415,7 +389,7 @@ impl SceneAnnotations {
                         field_value: a.field_value.clone(),
                     }),
                     Kind::NoLink => Some(LinkOverride { range, target: None, field: None, field_value: None }),
-                    Kind::Comment | Kind::Suggestion | Kind::Revision | Kind::NextTime | Kind::Cut
+                    Kind::Comment | Kind::Suggestion | Kind::NextTime | Kind::Cut
                     | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
                     | Kind::Other(_) => None,
                 }

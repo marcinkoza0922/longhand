@@ -1,17 +1,19 @@
 //! Session-local Review state and the scrollable, independently folded list.
 mod detail;
+mod preview;
+use preview::Row;
 
 use super::{
     Colors, Inspector, Subject,
     groups::{self, Fold, Groups, Item},
 };
-use crate::progress::revision::{FinishSceneReview, NextSceneReview, ReopenSceneReview};
+mod status;
+use status::scene_status;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _, StyledExt as _,
     button::{Button, ButtonVariants as _},
     checkbox::Checkbox,
-    h_flex,
     scroll::Scrollbar,
     v_flex,
 };
@@ -23,6 +25,12 @@ use longhand_core::{
 };
 use std::{collections::HashMap, rc::Rc};
 
+// The small header button has 0.5 rem padding, a 0.75 rem chevron and
+// 0.25 rem gaps on either side of the 1 rem badge.
+const BADGE_RIGHT: Rems = rems(2.5);
+const BADGE_TO_LABEL: Rems = rems(0.25);
+const CONTENT_START: Rems = rems(BADGE_RIGHT.0 + BADGE_TO_LABEL.0);
+
 #[derive(Default)]
 pub(super) struct Review {
     pub groups: Rc<Groups>,
@@ -32,15 +40,21 @@ pub(super) struct Review {
     status: Option<String>,
     problems: Vec<String>,
     folded: HashMap<Fold, bool>,
+    preview: Option<(ReviewKey, preview::Source)>,
+    pointer: Option<Point<Pixels>>,
+    blur: Option<Subscription>,
+    hovered: Option<ReviewKey>,
     expanded: Option<ReviewKey>,
     reveal: Option<ReviewKey>,
     scroll: ScrollHandle,
-    handles: HashMap<ReviewKey, FocusHandle>,
+    handles: HashMap<ReviewKey, Row>,
     headers: HashMap<Fold, FocusHandle>,
 }
 
 impl Review {
     pub fn reset(&mut self) {
+        self.hovered = None;
+        self.preview = None;
         self.expanded = None;
         self.reveal = None;
         self.handles.clear();
@@ -63,7 +77,7 @@ impl Review {
     fn collapsed(&self, fold: Fold) -> bool {
         self.folded.get(&fold).copied().unwrap_or(matches!(
             fold,
-            Fold::Spelling | Fold::Grammar | Fold::Previous | Fold::Resolved
+            Fold::Spelling | Fold::Grammar | Fold::Resolved
         ))
     }
 
@@ -80,6 +94,7 @@ impl Inspector {
     }
 
     pub(crate) fn set_review_field(&mut self, field: Option<String>, cx: &mut Context<Self>) {
+        self.end_preview(cx);
         self.review_field = field;
         self.group_review();
         cx.notify();
@@ -113,6 +128,12 @@ impl Inspector {
         self.review.status = status;
         self.review.problems = problems;
         self.group_review();
+        if self.review.expanded.is_none() {
+            cx.emit(super::InspectorEvent::ReviewSelection(None));
+        }
+        if self.review.preview.as_ref().is_some_and(|(key, _)| self.review.find(key).is_none()) {
+            self.end_preview(cx);
+        }
         cx.notify();
     }
 
@@ -148,11 +169,15 @@ impl Inspector {
     }
 
     pub(crate) fn reveal_review(&mut self, key: &ReviewKey, cx: &mut Context<Self>) {
+        self.end_preview(cx);
         self.show_review_tab(cx);
         if self.review.find(key).is_none() && self.review_field.is_some() {
             self.set_review_field(None, cx);
         }
         if let Some(fold) = self.review.find(key) {
+            if self.review.expanded.as_ref() != Some(key) {
+                cx.emit(super::InspectorEvent::ReviewSelection(None));
+            }
             self.review.folded.insert(fold, false);
             self.review.expanded = Some(key.clone());
             self.review.reveal = Some(key.clone());
@@ -207,7 +232,8 @@ impl Inspector {
         }
         let groups = self.review.groups.clone();
         for (&fold, items) in groups.iter() {
-            rows.push(self.fold_header(fold, items.len(), c, cx));
+            let (header, accent) = self.fold_header(fold, items.len(), c, cx);
+            rows.push(header);
             if self.review.collapsed(fold) {
                 continue;
             }
@@ -216,7 +242,7 @@ impl Inspector {
                     self.review.scroll.scroll_to_item(rows.len());
                     self.review.reveal = None;
                 }
-                rows.push(self.review_item(item, index > 0, c, cx));
+                rows.push(self.review_item(item, index > 0, accent, c, cx));
             }
         }
         if !self.review.ignored.is_empty() {
@@ -267,7 +293,7 @@ impl Inspector {
             .into_any_element()
     }
 
-    fn fold_header(&mut self, fold: Fold, count: usize, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn fold_header(&mut self, fold: Fold, count: usize, c: Colors, cx: &mut Context<Self>) -> (AnyElement, Hsla) {
         let theme = cx.theme();
         let (label, icon, color) = match fold {
             Fold::Comments => ("Comments", IconName::MessageSquareText, theme.blue),
@@ -282,7 +308,6 @@ impl Inspector {
             Fold::Grammar => ("Grammar", IconName::WholeWord, crate::theme::manuscript_color(cx)),
             Fold::Unplaced => ("Unplaced", IconName::Link2Off, theme.warning),
             Fold::Stale => ("Stale records", IconName::Clock, c.muted),
-            Fold::Previous => ("Previous edits", IconName::Clock, c.muted),
             Fold::Cuts => ("Scene cuts", IconName::Scissors, c.muted),
             Fold::Resolved => ("Resolved", IconName::CircleCheck, c.muted),
         };
@@ -295,7 +320,7 @@ impl Inspector {
             .entry(fold)
             .or_insert_with(|| cx.focus_handle().tab_stop(true))
             .clone();
-        Button::new(id)
+        let header = Button::new(id)
             .ghost()
             .small()
             .w_full()
@@ -315,6 +340,7 @@ impl Inspector {
             .child(badge(icon, color).debug_selector(move || selector.to_string()))
             .child(
                 div()
+                    .debug_selector(move || format!("review-{fold:?}-label"))
                     .flex_1()
                     .min_w_0()
                     .truncate()
@@ -325,6 +351,7 @@ impl Inspector {
             )
             .child(div().text_xs().text_color(c.muted).child(count.to_string()))
             .on_click(cx.listener(move |this, _, _, cx| {
+                this.end_preview(cx);
                 this.review.folded.insert(fold, !closed);
                 if !closed
                     && this
@@ -334,25 +361,36 @@ impl Inspector {
                         .is_some_and(|key| this.review.find(key) == Some(fold))
                 {
                     this.review.expanded = None;
+                    cx.emit(super::InspectorEvent::ReviewSelection(None));
                 }
                 cx.notify();
             }))
-            .into_any_element()
+            .into_any_element();
+        (header, color)
     }
 
-    fn review_item(&mut self, item: &Item, separated: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn review_item(
+        &mut self,
+        item: &Item,
+        separated: bool,
+        accent: Hsla,
+        c: Colors,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let key = item.key.clone();
         let expanded = self.review.expanded.as_ref() == Some(&key);
         let id = SharedString::from(format!("review-{key:?}"));
-        let handle = self
+        let row = self
             .review
             .handles
             .entry(key.clone())
-            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .or_insert_with(|| Row::new(cx))
             .clone();
         let (quote, body, meta) = item.preview();
         let name = format!("{quote} {body} {meta}");
-        let body = if expanded
+        let show_passage = expanded && item.has_text_preview();
+        let quote = if show_passage { String::new() } else { quote };
+        let body = if show_passage || expanded
             && item.saved.as_ref().is_some_and(|row| {
                 matches!(
                     row.summary.kind,
@@ -371,39 +409,24 @@ impl Inspector {
             ReviewKey::Stale(_) => id.to_string(),
         };
         let jump = item.reveal();
+        let selection = (!expanded).then(|| item.hover_target()).flatten();
+        let origin = row.measure(accent).into_any_element();
         let button = Button::new(id.clone())
             .ghost()
             .small()
             .h_auto()
             .py_1()
+            .pl_0()
             .w_full()
-            .track_focus(&handle)
+            .track_focus(&row.handle)
             .accessibility_label(name.trim().to_owned())
             .aria_expanded(expanded)
-            .child(
-                v_flex()
-                    .w_full()
-                    .min_w_0()
-                    .gap_0p5()
-                    .when(!quote.is_empty(), |col| {
-                        col.child(div().text_sm().text_color(c.fg).truncate().child(quote))
-                    })
-                    .when(!body.is_empty(), |col| {
-                        col.child(
-                            div()
-                                .text_sm()
-                                .text_color(c.fg)
-                                .whitespace_normal()
-                                .line_clamp(2)
-                                .child(body),
-                        )
-                    })
-                    .when(!meta.is_empty(), |col| {
-                        col.child(div().text_xs().text_color(c.muted).truncate().child(meta))
-                    }),
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .child(detail::preview_column(&selector, quote, body, meta, (!expanded).then_some(accent), c, origin))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.review.pointer = Some(window.mouse_position());
+                this.end_preview(cx);
                 this.review.expanded = (!expanded).then(|| key.clone());
+                cx.emit(super::InspectorEvent::ReviewSelection(selection.clone()));
                 if !expanded && let Some(jump) = &jump {
                     cx.emit(jump.clone());
                 }
@@ -411,23 +434,22 @@ impl Inspector {
             }));
         v_flex()
             .id(id)
+            .on_hover(item.hover_listener(cx))
             .debug_selector(move || selector)
             .flex_none()
             .relative()
             .gap_1()
-            .pl_3()
-            .when(separated, |col| col.border_t_1().border_color(c.border).pt_1())
-            .when(expanded, |col| {
-                let theme = cx.theme();
-                col.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(theme.primary))
+            .when(separated, |col| {
+                col.child(
+                    div().ml(BADGE_RIGHT).h(px(1.)).bg(c.border.opacity(0.55))
+                        .debug_selector(|| "review-separator".into()),
+                )
             })
             .child(div().when(expanded, |header| header.bg(cx.theme().list_active)).child(button))
             .when(expanded, |col| {
-                col.child(
-                    div()
-                        .debug_selector(|| "review-detail".into())
-                        .child(self.review_detail(item, c, cx)),
-                )
+                // Paint the selection line over the button's hover fill.
+                col.child(div().pl(CONTENT_START).child(self.review_detail(item, c, cx)))
+                    .child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(cx.theme().primary))
             })
             .into_any_element()
     }
@@ -440,60 +462,4 @@ fn badge(icon: IconName, color: Hsla) -> Div {
         .p_0p5()
         .bg(color.opacity(0.12))
         .child(Icon::new(icon).xsmall().text_color(color))
-}
-
-fn scene_status(state: ReviewState, cx: &App) -> AnyElement {
-    let theme = cx.theme();
-    let (label, icon, color) = match state {
-        ReviewState::Pending => ("Pending", IconName::Circle, theme.muted_foreground),
-        ReviewState::Reviewed => ("Reviewed", IconName::Check, theme.success),
-        ReviewState::Changed => ("Changed since review", IconName::Clock, theme.warning),
-    };
-    let controls = h_flex()
-        .flex_wrap()
-        .gap_1()
-        .when(state != ReviewState::Reviewed, |row| {
-            row.child(
-                Button::new("scene-reviewed")
-                    .small()
-                    .outline()
-                    .label("Mark scene reviewed")
-                    .on_click(|_, window, cx| window.dispatch_action(FinishSceneReview.boxed_clone(), cx)),
-            )
-        })
-        .when(state != ReviewState::Pending, |row| {
-            row.child(
-                Button::new("scene-reopen")
-                    .small()
-                    .ghost()
-                    .label("Reopen review")
-                    .tooltip(crate::keys::tooltip("Reopen scene review", &ReopenSceneReview, cx))
-                    .on_click(|_, window, cx| window.dispatch_action(ReopenSceneReview.boxed_clone(), cx)),
-            )
-        })
-        .child(
-            Button::new("scene-next-review")
-                .small()
-                .ghost()
-                .label("Next scene")
-                .child(Icon::new(IconName::ArrowRight).xsmall())
-                .tooltip(crate::keys::tooltip("Next scene to review", &NextSceneReview, cx))
-                .on_click(|_, window, cx| window.dispatch_action(NextSceneReview.boxed_clone(), cx)),
-        );
-    v_flex()
-        .flex_none()
-        .gap_1()
-        .items_start()
-        .child(
-            h_flex()
-                .gap_1()
-                .rounded_full()
-                .px_2()
-                .py_0p5()
-                .bg(color.opacity(0.12))
-                .child(Icon::new(icon).xsmall().text_color(color))
-                .child(div().text_xs().text_color(theme.foreground).child(label)),
-        )
-        .child(controls)
-        .into_any_element()
 }

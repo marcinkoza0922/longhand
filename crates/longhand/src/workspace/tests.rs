@@ -355,7 +355,7 @@ mod remote;
 mod media_header;
 mod research;
 mod reference_search;
-mod revision;
+mod unsupported_annotations;
 mod revision_progress;
 mod search;
 mod rename;

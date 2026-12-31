@@ -21,7 +21,6 @@ Kinds:
 - `link`: a manual entity link, optionally targeting a specific Codex `field`
   (and `field_value` for list items such as `aliases`).
 - `no-link`: suppresses an automatic link.
-- `revision`: a retained previous edit (see [Revision tools](../revision-tools.md)).
 - `todo` and `provisional`: draft marks on scene prose that stay in the
   collated manuscript and exports, flagged with a warning in Collate and
   Export. Clearly distinguished in the editor (enclosed in a rounded,
@@ -45,7 +44,7 @@ Kinds:
   a point. A reminder's `body` is its text. A cut's `body` is a standalone
   Markdown fragment, `original` the exact source removed, and `replacement`
   any delimiters and spaces left behind. A version keeps its name in
-  `body` and the scene's prose in `original`. Like revision marks these
+  `body` and the scene's prose in `original`. These
   stay out of the agent's annotation lists. The reminder's separate Inbox
   copy is searchable like any note.
 
@@ -62,6 +61,8 @@ Kinds:
   `no-link` overrides apply in the mention index for every scene, not only
   the open one. A line that doesn't parse is reported as a problem and kept
   verbatim on save; unknown keys and kinds survive a round trip.
+  Unsupported kinds such as `revision` remain private and have no controls.
+  See [Removing Previous Edits](../improvements/remove-previous-edits.md).
 - Fields: `id` (short random hex, unique in its file), `kind`, `author`
   (`human` for the writer, `harper`, `agent:<name>`, `reader:<name>`), `created` (RFC 3339,
   UTC), `anchor`, `body`, `replacement` (suggestions), `target`, `field`,

@@ -86,7 +86,7 @@ Feedback group, with these defaults.
 | Proofreading | Spelling, Grammar, then Feedback in reading order and Stale records |
 
 Outside Proofreading put Feedback first, then Stale records, Spelling and
-Grammar. Include outstanding Previous edits in Feedback. Start with Feedback
+Grammar. Start with Feedback
 expanded, other groups collapsed. In Proofreading
 also expand both language groups initially. Remember explicit choices.
 Keep the selected key when a stage change affects ordering. Never close,

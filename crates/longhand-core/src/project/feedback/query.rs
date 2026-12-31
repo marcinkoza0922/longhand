@@ -174,7 +174,6 @@ impl Project {
             let kind = match a.kind {
                 NoteKind::Comment => Kind::Comment,
                 NoteKind::Suggestion => Kind::Suggestion,
-                NoteKind::Revision => Kind::PreviousEdit,
                 NoteKind::Link
                 | NoteKind::NoLink
                 | NoteKind::NextTime

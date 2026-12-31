@@ -163,13 +163,12 @@ each command's name and shortcut in the tooltip.
 ## Clean page
 
 **View › Marks › Hide All Marks** (`Ctrl+Alt+H`) temporarily hides entry links,
-comments, suggestions, findings, revision marks and spelling and grammar.
-This covers the text decorations, hover targets, empty revision carets,
+comments, suggestions, issues and language diagnostics.
+This covers the text decorations, hover targets,
 gutter icons and ruler ticks. The status bar says **Marks hidden**. A click
 or the same key restores the previous choices. Markdown styling, the
-underlying ranges, checking and marking new revisions continue.
+underlying ranges and checking continue.
 
 Each kind has a separate switch in the same menu. Checking a kind on a
-clean page leaves Clean page and shows that kind. Both panes use the
-current [layout's](../improvements/layouts.md) choices, kept in UI state, including the existing
-`hide_findings` and `hide_revision_marks` keys.
+clean page leaves Clean page and shows that kind. Both panes share the
+mark settings saved for this project.

@@ -9,10 +9,9 @@
 use std::ops::Range;
 
 use super::{StoryTarget, no_scene};
-use crate::annotation::Annotation;
 use crate::issue::PlacedIssue;
 use crate::scene::SceneMeta;
-use crate::scene::compose::{self, Composed};
+use crate::scene::compose;
 use crate::story::records::RecordRef;
 use crate::story::time::TimeSpec;
 use crate::related::{Kind as RelatedKind, Relations};
@@ -44,10 +43,10 @@ impl Project {
         let based = self.up_to_date_with(&[id]);
 
         let (first_notes, second_notes) =
-            self.annotations(id).split(|note, range| match (first.place(0, range), second.place(0, range)) {
+            self.annotations(id).split(|range| match (first.place(0, range), second.place(0, range)) {
                 (Some(range), _) => (false, Some(range)),
                 (None, Some(range)) => (true, Some(range)),
-                (None, None) => (false, lost(note, &first)),
+                (None, None) => (false, None),
             });
         let findings = self.placed_in(&[id]);
 
@@ -166,7 +165,7 @@ impl Project {
 
         let place = |source| {
             let joined = &joined;
-            move |note: &Annotation, range: &Range<usize>| joined.place(source, range).or_else(|| lost(note, joined))
+            move |range: &Range<usize>| joined.place(source, range)
         };
         let notes = self.annotations(first).moved(place(target)).join(self.annotations(second).moved(place(source)));
         let findings = self.placed_in(&[first, second]);
@@ -234,13 +233,6 @@ impl Project {
         }
         Ok(())
     }
-}
-
-/// Where an annotation goes whose text is gone: nowhere, but a revision mark
-/// is kept at the end, as when its text is deleted
-/// ([`crate::annotation::SceneAnnotations::apply_edit`]).
-fn lost(note: &Annotation, text: &Composed) -> Option<Range<usize>> {
-    note.is_revision().then(|| text.end()..text.end())
 }
 
 /// A finding's passages in a scene: their numbers and places.

@@ -135,6 +135,10 @@ showing, or else the one under the cursor:
 | **Next comment or suggestion** | {scene_editor::NextAnnotation} |
 | **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
 
+Open a suggestion in **Review** or **Issues** to compare the original
+wording under **Before** with the proposed wording under **After**.
+Choose **Accept** to apply the change or **Reject** to keep your draft.
+
 Applying a suggestion replaces the text. If the passage changed, Longhand
 shows the original, current and suggested wording. The suggestion stays
 pending. Check the text and make any changes yourself. The same rule applies
@@ -160,8 +164,8 @@ it: it is kept in the file and listed under **Resolved** in the inspector.
   cursor at the start of the first highlighted passage and open its
   details in **Review**. Longhand keeps an existing selection.
 - **The overview ruler** is the thin line on the scrollbar. Its ticks
-  show where marks fall in the whole scene. Comments, suggestions, issues
-  and previous edits sit on the left, spelling and grammar issues on the right.
+  show where marks fall in the whole scene. Comments, suggestions and issues
+  sit on the left. Spelling and grammar issues sit on the right.
   Point at a tick to preview the passage. Longhand highlights the passage
   and its gutter icon if they're in view. Point at a gutter icon to find
   its tick. When several marks share a tick, the preview counts them by
@@ -169,10 +173,18 @@ it: it is kept in the file and listed under **Resolved** in the inspector.
 - **Review** in the inspector lists **Comments**, **Suggestions** and
   **Issues** in passage order within each group. Click a heading to fold
   or unfold it. Longhand remembers your choices as you switch documents.
-  Select a row to jump to the passage and see the full discussion or proposed change.
-  A highlighted header and a line along the left edge mark the open item. Choose
+  A short line beside each quoted passage sits directly under the group
+  icon and matches its color.
+  Hover over an item or use Tab or Shift+Tab to preview its passage.
+  A line connects the item to the highlighted text. An arrow points up or down
+  when the passage is off screen. The page stays in place.
+  Click the item or press Enter to jump to the passage and open the details.
+  The line disappears. The passage stays highlighted while the item is
+  selected in **Review**, even if you preview another item. Editing the
+  text clears the highlight.
+  A highlighted header and a line down the full row mark the open item. Choose
   **Jump to** to return to the passage or **Show in Issues** to open the item
-  there. With the keyboard, use Tab and Enter. **Resolved** holds past
+  there. **Resolved** holds past
   decisions, including accepted and rejected suggestions.
 - **Go to annotation…** ({picker::Annotations}) lists them all in a
   picker; pick one to go to it.
@@ -270,7 +282,7 @@ text again: where it was, then where the surrounding text matches best,
 then a close match. Anything it can't place with confidence is orphaned
 rather than put in the wrong place.
 
-See [Previous edits](revision.md#previous-edits) for changes retained from older projects.
+Use [History](files.md#history) to compare a scene with an earlier draft.
 
 ## Spelling and grammar
 <!-- keywords: spell check, spellcheck, proofreading, typos, red underline, grammar check -->

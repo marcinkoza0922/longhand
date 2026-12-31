@@ -113,7 +113,7 @@ impl Project {
                 annotation.field_value =
                     input.field_value.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned);
             }
-            Kind::Comment | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
+            Kind::Comment | Kind::NoLink | Kind::NextTime | Kind::Cut
             | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Todo | Kind::Provisional
             | Kind::Other(_) => {}
         }
@@ -131,7 +131,6 @@ fn kind_name(kind: &Kind) -> &str {
         Kind::Suggestion => "suggestion",
         Kind::Link => "link",
         Kind::NoLink => "no-link",
-        Kind::Revision => "revision mark",
         Kind::NextTime => "reminder",
         Kind::Cut => "cut",
         Kind::SceneVersion => "scene version",

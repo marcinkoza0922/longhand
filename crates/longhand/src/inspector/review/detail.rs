@@ -6,7 +6,7 @@ use super::super::{
 use crate::story::issues_view::{self, outcome_label};
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
-    button::Button,
+    button::{Button, ButtonVariants as _},
     h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -17,13 +17,33 @@ use longhand_core::{
 };
 
 impl Item {
+    pub(super) fn hover_target(&self) -> Option<super::super::ReviewTarget> {
+        use super::super::ReviewTarget;
+        if let Some(mark) = &self.mark {
+            return mark.offset.map(|_| ReviewTarget::Annotation(mark.id.clone()));
+        }
+        if !self.passages.is_empty() {
+            let passage = self.first_passage()?;
+            return Some(ReviewTarget::Passage(passage.finding.clone(), passage.passage));
+        }
+        let location = self.saved.as_ref()?.summary.locations.get(self.location?)?;
+        if location.field.is_some() || !matches!(location.availability, Availability::Changed | Availability::Current) {
+            return None;
+        }
+        Some(ReviewTarget::Prose(location.range.clone()?))
+    }
+
+    fn first_passage(&self) -> Option<&super::super::ScenePassageRow> {
+        self.passages.iter().filter(|p| p.offset.is_some()).min_by_key(|p| p.offset)
+    }
+
     pub(super) fn reveal(&self) -> Option<InspectorEvent> {
         if let Some(mark) = &self.mark {
             return (mark.offset.is_some() && !matches!(mark.kind, Mark::Cut | Mark::SceneVersion))
                 .then(|| InspectorEvent::RevealAnnotation(mark.id.clone()));
         }
         if !self.passages.is_empty() {
-            let passage = self.passages.iter().filter(|p| p.offset.is_some()).min_by_key(|p| p.offset)?;
+            let passage = self.first_passage()?;
             return Some(InspectorEvent::RevealPassage(passage.finding.clone(), passage.passage));
         }
         self.saved_jump()
@@ -35,6 +55,13 @@ impl Item {
         let loc = row.summary.locations.get(ix)?;
         matches!(loc.availability, Availability::Changed | Availability::Current)
             .then(|| InspectorEvent::Jump(row.clone(), ix))
+    }
+
+    pub(super) fn has_text_preview(&self) -> bool {
+        self.saved.as_ref().is_some_and(|row| {
+            row.summary.kind == Kind::Suggestion
+                && row.note.as_ref().is_some_and(|note| note.replacement.is_some())
+        })
     }
 
     pub(super) fn preview(&self) -> (String, String, String) {
@@ -117,10 +144,67 @@ impl Item {
     }
 }
 
+pub(super) fn preview_column(
+    selector: &str,
+    quote: String,
+    body: String,
+    meta: String,
+    accent: Option<Hsla>,
+    c: Colors,
+    origin: AnyElement,
+) -> Div {
+    let mut origin = Some(origin);
+    v_flex()
+        .relative()
+        .w_full()
+        .min_w_0()
+        .pl(super::CONTENT_START)
+        .gap_0p5()
+        .when(!quote.is_empty(), |col| {
+            col.child(
+                div()
+                    .debug_selector(|| format!("{selector}-quote"))
+                    .relative()
+                    .children(origin.take().map(|measure| {
+                        div().absolute().left(-super::CONTENT_START).top_0().bottom_0().w_full().child(measure)
+                    }))
+                    .child(div().text_sm().text_color(c.fg.blend(c.muted.opacity(0.4))).truncate().child(quote))
+                    .when_some(accent, |line, color| {
+                        line.child(
+                            div()
+                                .debug_selector(|| format!("{selector}-quote-line"))
+                                .absolute()
+                                .left(-super::BADGE_TO_LABEL)
+                                .ml(px(-2.))
+                                .top_0()
+                                .bottom_0()
+                                .w(px(2.))
+                                .bg(color.opacity(0.75)),
+                        )
+                    }),
+            )
+        })
+        .children(origin)
+        .when(!body.is_empty(), |col| {
+            col.child(
+                div()
+                    .debug_selector(|| format!("{selector}-body"))
+                    .text_sm()
+                    .text_color(c.fg)
+                    .whitespace_normal()
+                    .line_clamp(2)
+                    .child(body),
+            )
+        })
+        .when(!meta.is_empty(), |col| {
+            col.child(div().text_xs().text_color(c.muted).truncate().child(meta))
+        })
+}
+
 impl Inspector {
     pub(super) fn review_detail(&mut self, item: &Item, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let mut body = v_flex().px_1().gap_1().text_sm();
-        let mut actions = h_flex().gap_1().flex_wrap();
+        let mut body = v_flex().debug_selector(|| "review-detail".into()).pr_1().gap_1().text_sm();
+        let mut actions = h_flex().gap_2().flex_wrap();
         let key = item.key.clone();
         if let Some(mark) = &item.mark {
             let id = mark.id.clone();
@@ -165,7 +249,7 @@ impl Inspector {
                 );
             }
             let draft = matches!(mark.kind, Mark::Todo | Mark::Provisional);
-            if mark.status.is_open() && (draft || mark.offset.is_none() && mark.kind != Mark::Revision) {
+            if mark.status.is_open() && (draft || mark.offset.is_none()) {
                 let delete = mark.id.clone();
                 actions = actions.child(
                     Button::new("delete-mark")
@@ -177,12 +261,12 @@ impl Inspector {
                         })),
                 );
             }
-            if !mark.body.is_empty() {
+            if !mark.body.is_empty() && !item.has_text_preview() {
                 body = body.child(mark.body.clone());
             }
         }
         if let Some(row) = &item.saved {
-            if item.mark.is_none() {
+            if item.mark.is_none() && !item.has_text_preview() {
                 if row.issue.is_some() {
                     body = body.child(div().text_xs().text_color(c.muted).child(row.kind.clone()));
                 }
@@ -271,9 +355,14 @@ impl Inspector {
                     cx,
                     |_, row, action, cx| cx.emit(InspectorEvent::Proofread(row, action)),
                 ));
-            } else if matches!(row.summary.kind, Kind::Suggestion | Kind::PreviousEdit) {
+            } else if row.summary.kind == Kind::Suggestion {
                 if let Some(note) = &row.note {
                     body = body.child(issues_view::text_preview(note, cx));
+                    if !note.body.is_empty() && !row.evidence.contains(&note.body)
+                        && !item.passages.iter().any(|p| p.row.note == note.body)
+                    {
+                        body = body.child(note.body.clone());
+                    }
                 }
                 if let Some(p) = &row.proposal
                     && let Some(diff) = self.comparisons.get(&p.reviewed.id)
@@ -343,9 +432,9 @@ impl Inspector {
                     .child(text.clone());
             }
             if row.ignored.is_none() { actions = actions.child(
-                Button::new("show-issues").flex_1().min_w(px(122.))
+                Button::new("show-issues").flex_1().min_w(px(100.))
                     .small()
-                    .outline()
+                    .ghost()
                     .label("Show in Issues")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(InspectorEvent::ShowInIssues(key.clone())))),
             ); }
@@ -357,9 +446,9 @@ impl Inspector {
         };
         if item.passages.is_empty() && let Some(jump) = jump {
             actions = actions.child(
-                Button::new("jump").flex_1().min_w(px(122.))
+                Button::new("jump").flex_1().min_w(px(100.))
                     .small()
-                    .outline()
+                    .ghost()
                     .label("Jump to")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(jump.clone()))),
             );

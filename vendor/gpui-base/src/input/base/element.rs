@@ -1997,7 +1997,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
     /// Project a buffer range through the visible (non-folded) shaped lines.
     /// Half-open intersections give soft-wrap ends their trailing affinity and
     /// prevent ranges on later lines from painting an earlier line's first glyph.
-    fn layout_range_corners(
+    pub(super) fn layout_range_corners(
         range: &Range<usize>,
         last_layout: &LastLayout,
     ) -> Option<Vec<Corners<Point<Pixels>>>> {
@@ -3502,6 +3502,9 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                         .clone()
                 };
                 let mut lines: SmallVec<[InputLine; 1]> = SmallVec::new();
+                // longhand: the background paint pass skips lines without this
+                // flag. A concealed marker can put every line on this path.
+                let mut line_has_background = false;
                 // longhand: place all fragments in the same coordinates as
                 // the caret, hit testing, selection and vertical movement.
                 let para = crate::input::rich::paragraph(rich, line_start..line_start+text.len());
@@ -3510,13 +3513,14 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                     let mut fragments = Vec::new();
                     let mut offset = range.start;
                     let mut x = px(0.);
-                    let shape = |part: Range<usize>, fragments: &mut Vec<InlineFragment>, x: &mut Pixels| {
+                    let mut shape = |part: Range<usize>, fragments: &mut Vec<InlineFragment>, x: &mut Pixels| {
                         crate::input::rich::pieces(&text, part, line_start, rich, |piece, style| {
                             let mut from = piece.start;
                             let mut emit = |end: usize| {
                                 if from >= end { return; }
                                 let mut part_runs =
                                     run_index.runs_for_range(run_offset, &(from..end));
+                                line_has_background |= has_background(&part_runs);
                                 let mut size = font_size;
                                 if let Some(style) = style {
                                     size = style.size;
@@ -3615,6 +3619,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 LineLayout::new()
                     .inline_lines(lines)
                     .wrap_indent(wrap_indent)
+                    .with_background(line_has_background)
             })
             .collect()
     }

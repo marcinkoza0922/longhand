@@ -58,7 +58,7 @@ Inserting supported artwork MUST reuse a project media path or copy original byt
 
 ### EDIT-013
 
-Hide All Marks MUST suppress Codex links, comments, suggestions, issues, previous edits and language diagnostics without clearing ranges or individual preferences. Reminders MUST remain visible. Highlights and TODO or Provisional marks MUST follow their own visibility switches. Hovering grouped gutter or ruler marks MUST preview without moving the caret. Activating one MUST focus the indicated passage.
+Hide All Marks MUST suppress Codex links, comments, suggestions, issues and language diagnostics without clearing ranges or individual preferences. Reminders MUST remain visible. Highlights and TODO or Provisional marks MUST follow their own visibility switches. Hovering grouped gutter or ruler marks MUST preview without moving the caret. Activating one MUST focus the indicated passage.
 
 ### EDIT-014
 
@@ -70,7 +70,7 @@ Saving a placed anchor MUST keep its quote, start hint and up to 32 bytes of con
 | Starts at or beyond end | Leave range unchanged |
 | Wholly inside, including exact nonempty replacement | Include new text |
 | Crosses one edge | Trim the affected edge, excluding inserted text |
-| Removes the entire passage without an internal replacement | Orphan the annotation. A previous edit keeps an empty mark at the edit start. |
+| Removes the entire passage without an internal replacement | Orphan the annotation. |
 | Surrounds a point with deleted text | Orphan the point. Otherwise move it like a range start. |
 
 ### EDIT-015
@@ -87,7 +87,7 @@ TODO and Provisional MUST mark the selection or insert marked text at the caret.
 
 ### EDIT-018
 
-Moving a selection to Cuts MUST save it before removal. Undo MUST restore the passage and remove that cut. Restoring a named version MUST first keep the current prose. Stale comparisons MUST NOT replace newer prose. A lost position MUST leave saved text available for copying. For previous edits, Keep MUST remove the mark and Revert MUST also restore the original words. Both MUST be undoable.
+Moving a selection to Cuts MUST save it before removal. Undo MUST restore the passage and remove that cut. Restoring a named version MUST first keep the current prose. Stale comparisons MUST NOT replace newer prose. A lost position MUST leave saved text available for copying.
 
 ## Splitting and combining
 

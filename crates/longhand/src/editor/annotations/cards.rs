@@ -1,5 +1,5 @@
 //! Annotations' hover cards: a comment thread, a suggestion, a link
-//! override or a revision mark beside the text, with their buttons, and the
+//! override or reminder beside the text, with their buttons, and the
 //! labels cards (and the panels) show for authors, times and excerpts.
 
 use std::ops::Range;
@@ -12,7 +12,6 @@ use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, Status};
 
 use super::super::SceneEditor;
 use super::super::links::Target;
-use super::super::revision::is_mark;
 use super::{
     AcceptSuggestion, ClearDraftMark, DeleteAnnotation, RejectSuggestion, RemoveLinkOverride, ReplyToComment,
     ResolveComment, is_open_note,
@@ -57,12 +56,12 @@ pub fn excerpt(text: &str, max: usize) -> String {
 impl SceneEditor {
     /// The annotation a hover card can show at `offset` (see
     /// `links::Target`): an open comment or suggestion, a `no-link`
-    /// override or a revision mark (while they are shown), whose range
+    /// override or reminder, whose range
     /// holds it.
     pub(in crate::editor) fn annotation_target_at(&self, offset: usize) -> Option<Target> {
         let want = |a: &Annotation| {
             self.visibility.annotation(&a.kind)
-                && (is_open_note(a) || a.kind == Kind::NoLink || a.kind == Kind::NextTime || is_mark(a))
+                && (is_open_note(a) || a.kind == Kind::NoLink || a.kind == Kind::NextTime)
         };
         let (a, range) = self.annotations.at(offset, want)?;
         Some(Target::Annotation { range, id: a.id.clone() })
@@ -185,7 +184,6 @@ impl SceneEditor {
                     })
                     .child(buttons)
             }
-            Kind::Revision => self.render_revision_card(&a, &range, card, window, cx),
             Kind::NoLink => glow_card(card, muted)
                 .child(div().font_semibold().child("Not linked here"))
                 .child(div().text_xs().text_color(muted).child("Names in this text aren't linked to the Codex."))

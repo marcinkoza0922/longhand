@@ -232,6 +232,9 @@ impl Workspace {
                     }
                 }
                 SceneEditorEvent::Changed => {
+                    if this.review_hover.as_ref().is_some_and(|(_, weak)| weak.upgrade().as_ref() == Some(editor)) {
+                        this.inspector.update(cx, |inspector, cx| inspector.end_preview(cx));
+                    }
                     let id = this.panes().find_map(|p| {
                         let open=p.open.as_ref()?;
                         matches!(&open.doc,Doc::Scene(e) if e==editor).then(||open.scene_id().cloned()).flatten()

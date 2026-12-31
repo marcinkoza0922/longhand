@@ -10,6 +10,28 @@ the current scene or Codex entry. Review MUST be available without a
 stage choice, prior review or agent. Open items MUST NOT prevent ordinary
 editing or export.
 
+In **Review**, a collapsed item with a quoted passage MUST show a short
+line beside the quote in the color of its group icon. The line MUST sit
+under the right edge of that icon. Separators between items MUST start at
+the same inset. The quote, feedback, metadata and expanded details MUST
+align with the group label, including on rows without a quote.
+An item without a quote MUST omit the short line. The expanded item MUST show only the
+full-height selection line and a highlighted header.
+Hovering anywhere over a Review item or tabbing to its header MUST preview
+its passage without scrolling the document or changing the selection.
+Hover MUST preserve focus. The preview MUST highlight visible text and
+connect the item to it with a faint line in the group color. For a passage
+wholly above or below the viewport, the line MUST end in a directional
+arrow at that edge, aligned horizontally with the passage when known
+or estimated from its position on the line. Items without a located passage omit the preview.
+Only the latest preview MUST appear. It MUST clear on pointer exit or
+keyboard blur of its source, closing Review, switching documents or editing
+the prose. Opening the item MUST remove the connector, jump to the passage
+and keep the destination highlighted while the item is selected in Review.
+The selected item MUST stay free of connectors on hover and keyboard focus.
+The highlight MUST clear on collapse, closing Review, switching documents
+or editing the prose.
+
 ### REVIEW-002
 
 Each root MUST produce one item with its own identity,
@@ -20,7 +42,7 @@ sources.
 
 | Item | Identity | Source |
 |---|---|---|
-| Scene comment, text suggestion or previous edit | Scene ID and root ID | `annotations/<scene>.jsonl` |
+| Scene comment or text suggestion | Scene ID and root ID | `annotations/<scene>.jsonl` |
 | Entry comment or text suggestion | Entry ID and root ID | `entry-annotations/<entry>.jsonl` |
 | Issue | Issue ID | `issues/<id>.toml` |
 | Record suggestion | Suggestion ID | `suggestions/<id>.toml` |
@@ -31,8 +53,12 @@ sources.
 
 The binder count MUST include each open Feedback root
 once and exclude automatic checks. Private highlights, cuts, versions,
-reminders, link overrides, TODO and provisional marks MUST stay out of
-Issues. Entry **Notes** belongs to its entry. Separate Notes and Research
+reminders, link overrides, TODO and provisional marks and unsupported
+annotation kinds MUST stay out of Issues and feedback counts. Unsupported
+scene annotations MUST remain hidden in the editor and Review, even when
+unplaced. Ordinary saves MUST retain their stored metadata, including the
+original wording of legacy `revision` records. Generic anchor rules apply.
+Entry **Notes** belongs to its entry. Separate Notes and Research
 documents are outside the review scope.
 
 ### REVIEW-004
@@ -165,8 +191,10 @@ one side of the original context.
 
 ### REVIEW-018
 
-The writer MUST be able to compare a change before
-accepting. A replaced suggestion MUST require renewed review. Missing
+The writer MUST be able to compare a change before accepting.
+Review and Issues MUST show the original and proposed wording of text
+suggestions under **Before** and **After**, including insertions and
+deletions. A replaced suggestion MUST require renewed review. Missing
 or conflicting targets MUST block acceptance and allow rejection of
 readable open suggestions. Rejection MUST leave the source unchanged.
 Accepted and rejected suggestions MUST retain their decisions and
@@ -210,10 +238,7 @@ survive. Rejection MUST leave the travel data untouched.
 ### REVIEW-022
 
 In the scene editor, accepting or rejecting a suggestion
-and resolving a comment MUST support undo. For previous edits already
-present in older projects, **Keep change** MUST remove the mark and
-**Revert change** MUST restore the original words and remove the mark.
-Both actions MUST support undo.
+and resolving a comment MUST support undo.
 
 ## Checks
 
@@ -265,7 +290,7 @@ scene status, review decisions, editing mode and export choices.
 ### REVIEW-029
 
 Stage priority MUST put issues first in Plan and Revision.
-Editing MUST order suggestions, comments, issues and previous edits.
+Editing MUST order suggestions, comments and issues.
 Proofreading MUST put spelling and grammar before feedback. Draft and
 Complete MUST preserve ordinary feedback order.
 

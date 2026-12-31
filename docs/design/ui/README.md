@@ -46,7 +46,7 @@ bottom panel closed, and Clean page on.
   **Fields**), **Story** (relevance-filtered Continuity, entities mentioned
   grouped by top-level type, ambiguous names, events shown, and derived
   items collapsed unless stale), and **Review** (orphaned annotations,
-  issues, comments and suggestions, previous edits and closed notes). For
+  issues, comments, suggestions and closed notes). For
   a Codex entry, Review shows its feedback. For an entry or story record, Details shows whether it is stale, the scenes that mention it
   in reading order, and what refers to it, capped per section/group with an
   inline filter when long. Section collapse choices are kept in `ui.toml`.
@@ -139,7 +139,6 @@ The app, its messages and the manual say (milestone 19):
 | Empty a filter, selection, or mark | **Clear** | `Clear filter`, `Clear mark`, `Clear selection`. |
 | Drop unsaved edits or a draft | **Discard** | `Discard changes`. |
 | Decide a suggestion | **Accept** / **Reject** | In Issues, Review and annotation cards. |
-| Decide a previous edit | **Keep change** / **Revert change** | In Issues and Review. |
 | Close out a comment or fixed issue | **Resolve** | Issues that aren't a problem use **Dismiss**. |
 | Mark an agent-authored item as checked | **Approve agent item** | `workspace::MarkConfirmed` (`agent` → `confirmed`). |
 | Clear staleness after checking changed scenes | **Mark up to date** | `workspace::MarkUpToDate` (distinct from **Approve agent item**). |

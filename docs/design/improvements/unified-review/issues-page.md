@@ -81,7 +81,7 @@ Filter by   Scope              Type           Author         Status
 | Control | Behavior |
 |---|---|
 | Scope | Whole project by default. Choose a manuscript, folder/chapter subtree, scene, all Codex entries or an entry. Offer the previous scene or entry by name. Use stable IDs. |
-| Type | All types, Issues, Comments, Suggestions, Spelling, Grammar, Stale records. Issues offers the six existing kinds. Include Previous edits while any remain. |
+| Type | All types, Issues, Comments, Suggestions, Spelling, Grammar, Stale records. Issues offers the six existing kinds. |
 | Author | Everyone, Me, individual readers and agents, Automatic checks. A stored Harper suggestion has author Harper. Use the root author for threads. Group unnamed local writers as Me. |
 | Status | Open by default, Closed, All. Closed includes decided saved items with specific outcome labels. Allow narrowing to an outcome such as Dismissed. Live checks have no closed history. |
 | Order | Stage priority, Reading order, Newest first. Stage priority is the initial choice. Preserve a manual order. |
@@ -151,8 +151,15 @@ empty search. Indicate automatic checks still running as described in
   for the current document independently of page filters. Include the
   active scene in Continuous draft. Selecting an item opens its detail and
   jumps to its first placed passage in the current document. Clicking a mark
-  selects its detail. Highlight the open item's header with `list_active`
-  and run a 2 px primary accent along the left edge of the whole item.
+  selects its detail. In collapsed rows, mark the quoted passage with a
+  2 px line ending at the right edge of the group icon. Use the icon's
+  color at 75% opacity. Start separators at that edge. Align the quote, feedback,
+  metadata and expanded details with the group label, even when a row
+  has no quote. Soften the quote and row
+  separators to give the feedback or replacement the most contrast. Keep
+  the author and reply count small and muted. When a row opens, replace
+  the short line with a 2 px primary accent along the whole item's left
+  edge and highlight its header with `list_active`.
   **Show in Issues** reveals the same key, adjusting
   filters explicitly. Keep the editor selection when borrowing focus.
 

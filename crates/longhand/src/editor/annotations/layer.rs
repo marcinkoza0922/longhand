@@ -77,10 +77,9 @@ impl AnnotationLayer {
         self.draft_history.insert(step, DraftChange { ids, before, after });
     }
 
-    /// `range` (before the edit) was replaced by `new_len` bytes. Returns
-    /// the revision marks it did more to than move.
-    pub(in crate::editor) fn edited(&mut self, range: Range<usize>, new_len: usize) -> Vec<String> {
-        self.annotations.apply_edit(range, new_len)
+    /// `range` (before the edit) was replaced by `new_len` bytes.
+    pub(in crate::editor) fn edited(&mut self, range: Range<usize>, new_len: usize) {
+        self.annotations.apply_edit(range, new_len);
     }
 
     /// Whether this editor takes annotations (a scene's does).
@@ -107,7 +106,7 @@ impl AnnotationLayer {
                     Kind::Suggestion => Some(TextDecoration::new(range.clone(), suggestion)),
                     Kind::Todo => Some(TextDecoration::new(range.clone(), todo)),
                     Kind::Provisional => Some(TextDecoration::new(range.clone(), provisional)),
-                    Kind::Link | Kind::NoLink | Kind::Revision | Kind::NextTime | Kind::Cut
+                    Kind::Link | Kind::NoLink | Kind::NextTime | Kind::Cut
                     | Kind::SceneVersion | Kind::ReaderHighlight | Kind::Other(_) => None,
                 }
             })
@@ -137,7 +136,7 @@ impl AnnotationLayer {
                 }
                 Kind::Todo => todo,
                 Kind::Provisional => provisional,
-                Kind::Comment | Kind::Suggestion | Kind::Link | Kind::NoLink | Kind::Revision
+                Kind::Comment | Kind::Suggestion | Kind::Link | Kind::NoLink
                 | Kind::NextTime | Kind::Cut | Kind::SceneVersion
                 | Kind::Other(_) => continue,
             };

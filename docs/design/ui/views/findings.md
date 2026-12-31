@@ -86,8 +86,7 @@ scene to open for a selection.
 - Open findings' passages are a mark layer of their own (kind `finding`):
   a gutter icon of the finding's kind, a faint underline in the semantic
   palette's `thread-6` (orange), and a tick in the overview ruler's
-  annotation lane. "Hide findings in the prose" turns the layer off (UI
-  state, as revision marks).
+  annotation lane. **View › Marks › Issues** toggles this layer.
 - **Hovering** a passage shows a card: kind, summary, this passage's note,
   "Passage 1 of 3" with links to the others (which open their scenes), and
   Dismiss and Resolve.

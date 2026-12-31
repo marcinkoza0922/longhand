@@ -1,7 +1,6 @@
 //! The inspector's annotation snapshot for a scene
 //! (`docs/design/file-formats/annotations.md`, "In the app"): open
-//! comments and suggestions in text order, previous edits
-//! (`docs/design/revision-tools.md`), orphans with "Place at selection",
+//! comments and suggestions in text order, orphans with "Place at selection",
 //! and closed ones (collapsed).
 //!
 //! The workspace builds an [`AnnotationList`] from the open editor's live
@@ -14,7 +13,6 @@ use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
 #[cfg(test)]
 use super::Inspector;
 use crate::editor::annotations::{author_label, excerpt, time_label};
-use crate::editor::revision::mark_summary;
 
 /// How much of the annotated text a row shows.
 const EXCERPT_CHARS: usize = 60;
@@ -56,12 +54,10 @@ pub struct AnnotationRow {
 pub struct AnnotationList {
     /// Open comments and suggestions, in text order.
     pub open: Vec<AnnotationRow>,
-    /// Open annotations of any kind that have no place in the prose.
+    /// Open annotations that have no place in the prose.
     pub orphaned: Vec<AnnotationRow>,
     /// Resolved comments and applied or rejected suggestions.
     pub closed: Vec<AnnotationRow>,
-    /// Previous edits in text order.
-    pub revisions: Vec<AnnotationRow>,
     /// Scene cuts and named versions, newest first.
     pub cuts: Vec<AnnotationRow>,
 }
@@ -75,7 +71,6 @@ impl AnnotationList {
                 .or_else(|| a.anchor.as_ref().map(|q| q.quote.clone()))
                 .unwrap_or_default();
             let summary = match a.kind {
-                Kind::Revision => mark_summary(a, &quoted, EXCERPT_CHARS),
                 Kind::Suggestion => match a.replacement.as_deref() {
                     Some("") | None => "→ (delete)".to_owned(),
                     Some(r) => format!("→ {}", excerpt(r, EXCERPT_CHARS)),
@@ -113,7 +108,6 @@ impl AnnotationList {
         let mut open: Vec<(usize, AnnotationRow)> = Vec::new();
         let mut closed: Vec<(usize, AnnotationRow)> = Vec::new();
         let mut orphaned = Vec::new();
-        let mut revisions: Vec<AnnotationRow> = Vec::new();
         let mut cuts = Vec::new();
         for (a, range) in annotations.iter() {
             if a.is_cut() {
@@ -136,7 +130,7 @@ impl AnnotationList {
                 });
                 continue;
             }
-            if a.is_reply() || a.is_writing_aid() || a.anchor.is_none() && range.is_none() {
+            if matches!(a.kind, Kind::Other(_)) || a.is_reply() || a.is_writing_aid() || a.anchor.is_none() && range.is_none() {
                 continue;
             }
             let at = range.map_or(usize::MAX, |r| r.start);
@@ -148,19 +142,15 @@ impl AnnotationList {
                 orphaned.push(row(a, range));
             } else if notes(a) {
                 open.push((at, row(a, range)));
-            } else if a.is_revision() {
-                revisions.push(row(a, range));
             }
         }
         open.sort_by_key(|(at, _)| *at);
         closed.sort_by_key(|(at, _)| *at);
-        revisions.sort_by_cached_key(|r| annotations.range(&r.id).map_or(usize::MAX, |r| r.start));
         cuts.reverse();
         Self {
             open: open.into_iter().map(|(_, r)| r).collect(),
             orphaned,
             closed: closed.into_iter().map(|(_, r)| r).collect(),
-            revisions,
             cuts,
         }
     }
@@ -175,7 +165,6 @@ pub(super) fn kind_label(row: &AnnotationRow) -> &'static str {
         (Kind::Suggestion, _) => "Suggestion",
         (Kind::Link, _) => "Link",
         (Kind::NoLink, _) => "No link",
-        (Kind::Revision, _) => "Previous edit",
         (Kind::NextTime, _) => "Reminder",
         (Kind::Cut, _) => "Cut",
         (Kind::SceneVersion, _) => "Scene version",

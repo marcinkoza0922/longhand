@@ -67,7 +67,7 @@ The project window has five parts:
 
 - **The binder**, on the left, switched between three tabs: **Manuscript** (your parts, chapters and scenes), **Codex** (entries grouped by type, plus **Timeline**, **Knowledge Matrix** and **Calendars**), and **Notes** (your [notes](notes.md) and research). Typing in **Filter** searches across all three. Use **+** on a row to add to it, or **+** beside **Filter** on the **Manuscript** tab to [choose a folder](structure.md#adding-from-the-binder). Drag rows to rearrange them. See [the binder](structure.md#the-binder).
 - **The editor area**, in the middle: the open scene, Codex entry, story view, event, fact or thread. What you write is on [a page](appearance.md#the-page), with the desk around it. See [Writing](writing.md).
-- **The inspector** on the right shows details of the current scene or item. Open [Review](structure.md#the-inspector) there to see the scene’s comments, suggestions, issues and previous edits.
+- **The inspector** on the right shows details of the current scene or item. Open [Review](structure.md#the-inspector) there to see the scene’s comments, suggestions and issues.
 - **Issues** under **Editorial** in the binder opens [feedback across the project](story.md#issues). The bottom panel holds **Search** and **Highlights**.
 - **The status bar**, along the bottom. Choose [History](files.md#history) here to compare versions in the editor area.
 

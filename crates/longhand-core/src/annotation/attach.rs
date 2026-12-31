@@ -46,7 +46,7 @@ const TELLING_QUOTE: usize = 32;
 
 /// Prose to attach anchors to, with its characters indexed on first use.
 pub(super) struct Prose<'a> {
-    pub(super) text: &'a str,
+    text: &'a str,
     /// The characters and the byte offset of each, plus `text.len()` at the end.
     chars: OnceCell<(Vec<char>, Vec<usize>)>,
 }
@@ -106,9 +106,8 @@ pub(super) fn locate(prose: &Prose, anchor: &Anchor) -> Option<Range<usize>> {
         .or_else(|| fuzzy(prose, anchor))
 }
 
-/// An empty quote marks a point (an empty revision mark, where text was
-/// deleted): where the prefix ends and the suffix starts, closest to the
-/// hint. Failing that, where only one of them still is (the end of the
+/// An empty quote marks a point where the prefix ends and the suffix
+/// starts, closest to the hint. Failing that, where only one still is (the end of the
 /// prefix, or the start of the suffix), if it is a confident place: the
 /// most context matching, then closest to the hint.
 fn locate_point(text: &str, anchor: &Anchor) -> Option<Range<usize>> {

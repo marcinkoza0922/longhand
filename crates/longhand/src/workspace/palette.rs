@@ -245,7 +245,7 @@ impl Workspace {
                 });
                 let prose = self.prose_editor(cx).is_some_and(|editor| {
                     editor.read(cx).is_focused(window, cx)
-                        && editor.read(cx).suggestion_or_mark(cx).is_some()
+                        && editor.read(cx).suggestion_for_command(cx).is_some()
                 });
                 (preview || prose, "with a suggestion preview open or on a suggestion in the text")
             }
@@ -297,10 +297,7 @@ impl Workspace {
 
     /// Whether Go to annotation… has any to list.
     fn has_annotations(&self, cx: &App) -> bool {
-        self.annotation_list(cx).is_some_and(|list| {
-            let marks = self.marks.revisions() && !list.revisions.is_empty();
-            marks || !list.open.is_empty() || !list.closed.is_empty()
-        })
+        self.annotation_list(cx).is_some_and(|list| !list.open.is_empty() || !list.closed.is_empty())
     }
 
     pub(super) fn can_delete(&self, item: &BinderRef) -> bool {

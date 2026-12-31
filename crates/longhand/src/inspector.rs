@@ -4,7 +4,7 @@
 //! For a scene, three tabs separate its tasks: **Details** (its metadata form),
 //! **Story** (continuity, Codex mentions, ambiguous names,
 //! events shown and records derived from it), and **Review** (orphaned notes,
-//! findings, open comments and suggestions, revision marks and closed notes).
+//! findings, open comments and suggestions, and closed notes).
 //! For an entity: whether it's stale, the scenes that mention it and what
 //! refers to it. For an event, fact or thread: a summary, whether it's stale
 //! and what refers to it. For a finding: its passages and what to do about it
@@ -73,7 +73,7 @@ pub enum Subject {
 }
 
 impl Subject {
-    fn same_identity(&self, other: &Self) -> bool {
+    pub(crate) fn same_identity(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::None, Self::None) => true,
             (Self::Section(a), Self::Section(b)) => a.id == b.id,
@@ -143,6 +143,8 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
+    ReviewPreview(Option<(longhand_core::review::ReviewKey, ReviewTarget)>),
+    ReviewSelection(Option<ReviewTarget>),
     RevealAnnotation(String),
     RevealPassage(Slug, usize),
     Jump(Rc<crate::story::issues_view::Row>,usize),
@@ -295,6 +297,12 @@ impl Inspector {
         let time = cx.new(|cx| InputState::new(window, cx).placeholder("Date, range, or relative to a scene"));
         let list_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter mentions and references…"));
         let subscriptions = vec![
+            cx.observe_keystrokes(Self::review_keystroke),
+            cx.observe_window_activation(window, |this, window, cx| {
+                if !window.is_window_active() {
+                    this.end_preview(cx);
+                }
+            }),
             cx.subscribe_in(&title, window, Self::on_title_event),
             cx.subscribe_in(&status, window, Self::on_status_event),
             cx.subscribe_in(&pov, window, Self::on_pov_event),
@@ -356,6 +364,7 @@ impl Inspector {
         }
         if !same {
             self.review_field=None;
+            self.end_preview(cx);
             self.review.reset();
             self.annotations=None;
             self.draft = None;
@@ -406,7 +415,6 @@ impl Inspector {
         }
     }
 
-    #[cfg(test)]
     pub fn subject(&self) -> &Subject {
         &self.subject
     }
@@ -460,6 +468,13 @@ impl Inspector {
             self.synopsis.update(cx, |input, cx| input.set_value(meta.synopsis.clone(), window, cx));
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ReviewTarget {
+    Annotation(String),
+    Passage(Slug, usize),
+    Prose(std::ops::Range<usize>),
 }
 
 /// Whether an input has focus, and its text.

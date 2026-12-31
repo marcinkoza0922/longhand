@@ -11,6 +11,36 @@ use crate::binder::BinderRef;
 use crate::inspector::{EntityInfo, InspectorEvent, SceneInfo, SectionInfo, Subject};
 
 impl Workspace {
+    pub(super) fn clear_review_hover(&mut self, cx: &mut App) {
+        if let Some(editor) = self.review_hover.take().and_then(|(_, weak)| weak.upgrade()) {
+            editor.update(cx, |editor, cx| editor.highlight_review(None, false, cx));
+        }
+    }
+
+    pub(super) fn clear_review_selection(&mut self, cx: &mut App) {
+        if let Some(editor) = self.review_selection.take().and_then(|weak| weak.upgrade()) {
+            editor.update(cx, |editor, cx| editor.highlight_review(None, true, cx));
+        }
+    }
+
+    fn highlight_review(&mut self, target: &crate::inspector::ReviewTarget, key: Option<&longhand_core::review::ReviewKey>, cx: &mut App) {
+        use crate::inspector::ReviewTarget;
+        let Some(editor) = self.annotated_editor(cx).or_else(|| self.prose_editor(cx)) else { return };
+        let range = match target {
+            ReviewTarget::Annotation(id) => editor.read(cx).annotations().range(id),
+            ReviewTarget::Passage(id, ix) => editor.read(cx).finding_passages().iter()
+                .find(|p| &p.finding == id && p.passage == *ix)
+                .and_then(|p| p.range.clone()),
+            ReviewTarget::Prose(range) => Some(range.clone()),
+        };
+        editor.update(cx, |editor, cx| editor.highlight_review(range, key.is_none(), cx));
+        if let Some(key) = key {
+            self.review_hover = Some((key.clone(), editor.downgrade()));
+        } else {
+            self.review_selection = Some(editor.downgrade());
+        }
+    }
+
     /// Accept a valid goal or time before replacing the inspector, or on an
     /// explicit save. Background autosaves must leave the draft alone.
     pub(super) fn accept_inspector_draft(&mut self, cx: &mut Context<Self>) -> bool {
@@ -127,6 +157,10 @@ impl Workspace {
             })
         } else { None };
         let comparisons=feedback.iter().filter_map(|r|r.proposal.as_ref()).map(|p|(p.reviewed.id.clone(),self.project.proposal_diff(&p.reviewed))).collect();
+        if !self.inspector.read(cx).subject().same_identity(&subject) {
+            self.clear_review_hover(cx);
+            self.clear_review_selection(cx);
+        }
         self.inspector.update(cx, |inspector, cx| {
             inspector.set_scene_review(scene_review);
             inspector.set_comparisons(comparisons);
@@ -326,6 +360,19 @@ impl Workspace {
             InspectorEvent::Proofread(row,action)=>{
                 self.proofread(row,action,window,cx);
                 if self.inspector.read(cx).contains_focus(window,cx){self.focus_open(window,cx);}
+            }
+            InspectorEvent::ReviewPreview(target) => {
+                self.clear_review_hover(cx);
+                if let Some((key, target)) = target {
+                    self.highlight_review(target, Some(key), cx);
+                }
+                cx.notify();
+            }
+            InspectorEvent::ReviewSelection(target) => {
+                self.clear_review_selection(cx);
+                if let Some(target) = target {
+                    self.highlight_review(target, None, cx);
+                }
             }
             InspectorEvent::RevealAnnotation(id) => {
                 if let Some(editor) = self.annotated_editor(cx) {
