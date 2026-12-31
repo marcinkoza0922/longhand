@@ -27,6 +27,8 @@ pub struct Summary {
     pub paper: Option<String>,
     pub font: Option<String>,
     pub contact_included: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_images: Option<bool>,
     pub highlights: bool,
     pub cover_blake3: Option<String>,
     pub min_status: Option<SceneStatus>,

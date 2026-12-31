@@ -148,7 +148,7 @@ fn folder_cards_move_with_their_documents(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn display_and_columns_menus_host_thread_legend_and_card_details(cx: &mut TestAppContext) {
+fn display_and_columns_menus_host_the_thread_legend(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
     novel.keys("ctrl-alt-v c");
     assert!(!novel.drawn("thread-legend"));
@@ -157,11 +157,6 @@ fn display_and_columns_menus_host_thread_legend_and_card_details(cx: &mut TestAp
     novel.click("planning-choice-Show thread legend");
     novel.keys("escape");
     assert!(novel.drawn("thread-legend"));
-    novel.click("corkboard-display");
-    novel.type_text("details");
-    novel.click("planning-choice-Card details…");
-    assert!(novel.drawn("planning-choice-Open project settings"));
-    novel.keys("escape");
 
     novel.keys("ctrl-alt-v o c escape");
     assert!(!novel.drawn("thread-legend"));
@@ -218,7 +213,7 @@ fn display_fits_all_choices_in_one_column(cx: &mut TestAppContext) {
     book.click("corkboard-display");
     let menu = book.cx.debug_bounds("planning-dropdown").unwrap();
     let first = book.cx.debug_bounds("planning-choice-Compact cards").unwrap();
-    let last = book.cx.debug_bounds("planning-choice-Card details…").unwrap();
+    let last = book.cx.debug_bounds("planning-choice-Show thread legend").unwrap();
     assert_eq!(last.left(), first.left());
     assert!(last.top() > first.bottom());
     assert!(last.bottom() <= menu.bottom());

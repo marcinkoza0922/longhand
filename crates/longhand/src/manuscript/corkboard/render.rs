@@ -73,7 +73,9 @@ impl Corkboard {
             || self.layout != LayoutMode::Grid
             || self.size != CardSize::Medium
             || self.legend;
-        controls::display_button("corkboard-display", "Card size, details, color stripe, grouping, layout and legend", active, cx)
+        let tooltip = crate::keys::tooltip("Card size, metadata, color, grouping and layout", &ChooseCardDetails, cx);
+        let open = self.dropdown.as_ref().is_some_and(|menu| menu.kind == Kind::Options);
+        controls::display_button("corkboard-display", tooltip, active || open, cx)
     }
 
     fn actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -114,7 +116,7 @@ impl Corkboard {
         )
         .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.first_filter.focus(window, cx)))
         .on_action(cx.listener(|this, _: &crate::manuscript::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))
-        .on_action(cx.listener(|this, _: &ChooseCardDetails, window, cx| this.show(Kind::Details, window, cx)))
+        .on_action(cx.listener(|this, _: &ChooseCardDetails, window, cx| this.show(Kind::Options, window, cx)))
         .on_action(cx.listener(|_, _: &ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))))
         .on_action(cx.listener(|this, _: &SelectAllCards, _, cx| this.select_all_visible(cx)))
         .on_action(cx.listener(|this, _: &ToggleThreadLegend, _, cx| {
@@ -210,7 +212,6 @@ impl Render for Corkboard {
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => None,
             Kind::Field(_) => None,
-            Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
             Kind::Options => Some((menu.kind, self.options_menu(menu, cx))),
             Kind::Heading(_) | Kind::Columns | Kind::Lanes => None,
         });

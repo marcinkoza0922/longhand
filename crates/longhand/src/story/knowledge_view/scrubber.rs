@@ -102,7 +102,7 @@ impl KnowledgeView {
                     .xsmall()
                     .icon(IconName::Eye)
                     .label("Select fact…")
-                    .tooltip("Select an existing fact, field or event from Codex entries")
+                    .tooltip("Select a saved fact or create one from a Codex field or event")
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(StoryEvent::PromoteFieldFact))),
             )
             .child(

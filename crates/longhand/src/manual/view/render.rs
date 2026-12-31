@@ -5,6 +5,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::text::TextView;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -16,7 +17,44 @@ use super::{Back, CONTEXT, Forward, MEASURE, ManualView, PAGE_CONTEXT, RESULT_CO
 use crate::{fuzzy, keys};
 
 impl ManualView {
-    fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn chapters_button(&self, cx: &Context<Self>) -> impl IntoElement {
+        let view = cx.entity().downgrade();
+        Button::new("manual-contents")
+            .debug_selector(|| "manual-contents".into())
+            .small()
+            .ghost()
+            .label("Chapters")
+            .icon(IconName::ChevronDown)
+            .dropdown_menu(move |menu, window, cx| {
+                let Some(view) = view.upgrade() else { return menu };
+                let manual = view.read(cx);
+                let mut menu = menu.scrollable(true).max_h(window.viewport_size().height * 0.7);
+                let item = |title: String, chapter, anchor: Option<String>| {
+                    let weak = view.downgrade();
+                    PopupMenuItem::new(title).on_click(move |_, window, cx| {
+                        // A pane can close while the menu is open.
+                        weak.update(cx, |this, cx| {
+                            this.go_to_place(chapter, anchor.as_deref(), true, cx);
+                            this.clear_search(window, cx);
+                            this.focus.focus(window, cx);
+                        }).ok();
+                    })
+                };
+                for (ix, chapter) in chapters().iter().enumerate() {
+                    let current = ix == manual.chapter;
+                    menu = menu.item(item(chapter.title.clone(), ix, None).checked(current));
+                    if current {
+                        for part in manual.parts.iter().filter(|p| p.section.level == 2) {
+                            let label = format!("    {}", part.section.title);
+                            menu = menu.item(item(label, ix, Some(part.section.anchor.clone())));
+                        }
+                    }
+                }
+                menu
+            })
+    }
+
+    fn render_header(&self, compact: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let tip = |label: &str, action: &dyn Action| keys::tooltip(label, action, cx);
         let button = |id: &'static str, label: &'static str, tooltip: SharedString, back: bool| {
@@ -25,7 +63,8 @@ impl ManualView {
                 .ghost()
                 .xsmall()
                 .icon(if back { IconName::ArrowLeft } else { IconName::ArrowRight })
-                .label(label)
+                .accessibility_label(label)
+                .when(!compact, |b| b.label(label))
                 .tooltip(tooltip)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     if back {
@@ -45,19 +84,23 @@ impl ManualView {
         };
         h_flex()
             .flex_none()
-            .gap_4()
-            .px_4()
+            .map(|row| if compact { row.gap_2().px_2() } else { row.gap_4().px_4() })
             .py_2()
             .border_b_1()
             .border_color(theme.border)
-            .child(div().text_lg().font_semibold().child("Manual"))
+            .map(|row| if compact {
+                row.child(self.chapters_button(cx))
+            } else {
+                row.child(div().text_lg().font_semibold().child("Manual"))
+            })
             .child(
                 div()
                     .key_context(SEARCH_CONTEXT)
-                    .w(px(360.))
+                    .min_w_0()
+                    .map(|field| if compact { field.flex_1() } else { field.w(px(360.)) })
                     .child(Input::new(&self.search).small().cleanable(true)),
             )
-            .child(div().flex_1())
+            .when(!compact, |row| row.child(div().flex_1()))
             .child(
                 h_flex()
                     .gap_1()
@@ -124,7 +167,8 @@ impl ManualView {
         }
         v_flex()
             .flex_none()
-            .w(px(240.))
+            .debug_selector(|| "manual-sidebar".into())
+            .w(rems(15.))
             .h_full()
             .border_r_1()
             .border_color(theme.border)
@@ -209,13 +253,13 @@ impl ManualView {
             .into_any_element()
     }
 
-    fn render_page(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn render_page(&self, compact: bool, cx: &mut Context<Self>) -> AnyElement {
         let this = cx.entity().downgrade();
         let parts = self.parts.iter().map(|part| {
             let this = this.clone();
             // The sections are the scrolled element's own children, so the
             // scroll handle can scroll to each.
-            div().w_full().max_w(px(MEASURE)).px_8().pb_2().child(
+            div().w_full().max_w(px(MEASURE)).map(|part| if compact { part.px_4() } else { part.px_8() }).pb_2().child(
                 TextView::new(&part.state).on_link_click(move |url, _, _, cx| {
                     this.update(cx, |view, cx| view.follow_link(url, cx)).ok();
                 }),
@@ -229,6 +273,7 @@ impl ManualView {
             .child(
                 v_flex()
                     .id("manual-page")
+                    .debug_selector(|| "manual-page".into())
                     .size_full()
                     .items_center()
                     .pt_4()
@@ -280,10 +325,13 @@ impl Render for ManualView {
                 cx.notify();
             }
         }
+        // Reserve a readable column in addition to the 15 rem sidebar.
+        let breakpoint = window.rem_size() * 43.;
+        let compact = self.width < breakpoint;
         let body = if self.searching() {
             self.render_results(window, cx)
         } else {
-            self.render_page(cx)
+            self.render_page(compact, cx)
         };
         let theme = cx.theme();
         v_flex()
@@ -307,7 +355,13 @@ impl Render for ManualView {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(self.render_header(cx))
+            .child(crate::page::measure_width(self.width, cx, move |this, width| {
+                this.width = width;
+                if compact != (width < breakpoint) && !this.searching() && this.pending.is_none() {
+                    this.pending = Some(this.current_section());
+                }
+            }))
+            .child(self.render_header(compact, cx))
             .child(
                 h_flex()
                     .id("manual-body")
@@ -316,7 +370,7 @@ impl Render for ManualView {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .child(self.render_chapters(cx))
+                    .when(!compact, |row| row.child(self.render_chapters(cx)))
                     .child(body),
             )
     }

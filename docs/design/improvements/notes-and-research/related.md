@@ -67,6 +67,9 @@ restore. Restoring prose alone leaves relationships alone.
   referenced slugs against automatic reuse. Restoring the same IDs
   reconnects them. Repair by relating the replacement and removing the
   old row. Removing a relation never deletes its endpoints.
+  Before deleting an endpoint in Notes or Research, show the count of
+  affected links and name the first few owners. Compare the actual links
+  at confirmation so a changed destination requires a fresh decision.
 - Test both directions, repeated adds, stale writes, missing details,
   path reuse, merge, restore and archives. Exercise the keyboard path,
   narrow panes, switching focus and a dirty draft. Check untouched

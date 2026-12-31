@@ -46,6 +46,15 @@ Evidence for STORY-001 through STORY-004 includes [calendar tests](../../crates/
 [relative_times_shift_the_referenced_span](../../crates/longhand-core/src/story/time/tests.rs)
 and [a_cycle_through_a_depicted_event](../../crates/longhand-core/src/story/timeline/tests.rs).
 
+## Calendar editor
+
+### STORY-018
+
+The visual editor MUST keep field values and focus visible as the pane
+narrows. The converter and preview MUST move below the form when there is
+too little room beside it. Resizing MUST preserve edits, focus and mode.
+See the [resize test](../../crates/longhand/src/story/calendar_editor/tests.rs).
+
 ## Timeline and threads
 
 ### STORY-005
@@ -80,6 +89,11 @@ order for duplicate IDs.
 Threads MUST support Scenes and Events modes. Scenes MUST
 represent manuscript sequence, with equal or word-based spacing.
 [Planning filters](planning.md#shared-filters) apply in Scenes.
+
+In the active graph, commands such as Rename and Delete MUST act on
+the selected scene, event or thread when applicable. The folder that
+scopes the graph MUST NOT be a fallback. Explicit binder actions follow
+[UI-005 and UI-006](workspace.md#ui-005).
 
 The Threads toolbar MUST wrap in narrow panes and place Display after
 the filters in Scenes. Display MUST offer independent radio groups for
@@ -119,6 +133,8 @@ before `k`, breaking ties in favor of the later change in the file. The
 matrix MUST show Unaware before any effective change and flag unplaced
 changes without applying them. Switching order MUST retain the selected
 document if present in both.
+The inspector for the selected fact MUST follow the same step and
+order as the grid and history, including when only the scrubber moves.
 
 ### STORY-011
 
@@ -149,6 +165,13 @@ override generated wording. Structured facts MUST distinguish subject,
 predicate, object and optional validity span from who knows the fact.
 Changing the viewpoint MUST preserve the underlying relationship.
 
+Selecting an existing fact in the Knowledge Matrix MUST only reveal it.
+The picker MUST distinguish entries that would create a linked fact,
+show the proposed statement and require confirmation before writing.
+Cancel MUST leave saved facts unchanged. Confirmation MUST reuse a fact
+already linked to the same field and anchor and MUST NOT save a changed
+statement without a fresh decision. Adding a character is a separate action.
+
 ### STORY-014
 
 A derived record MUST be stale when a tracked document is
@@ -161,6 +184,8 @@ apply independently.
 Evidence for STORY-009 through STORY-014 includes [step calculation](../../crates/longhand-core/src/story/knowledge.rs),
 [unaware_before_the_first_change_and_later_in_the_file_wins_a_tie](../../crates/longhand-core/src/story/knowledge/tests.rs),
 [unplaced_changes_are_marked](../../crates/longhand/src/story/knowledge_view/tests/cells.rs),
+[matrix inspector tests](../../crates/longhand/src/workspace/tests/story_rows.rs),
+[fact creation tests](../../crates/longhand/src/workspace/tests/empty_places.rs),
 [continuity](../../crates/longhand-core/src/story/continuity.rs),
 [a_flashback_and_its_reader_follow_different_orders](../../crates/longhand-core/src/project/story/tests/continuity.rs),
 [field facts](../../crates/longhand-core/src/story/field_facts.rs),

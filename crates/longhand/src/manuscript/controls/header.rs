@@ -56,7 +56,7 @@ pub(crate) fn filter_group(filters: Vec<AnyElement>) -> Div {
 
 pub(crate) fn display_button<V: Host>(
     id: &'static str,
-    tooltip: &'static str,
+    tooltip: impl Into<SharedString>,
     active: bool,
     cx: &mut Context<V>,
 ) -> AnyElement {
@@ -73,7 +73,7 @@ pub(crate) fn display_button<V: Host>(
                 .dropdown_caret(true)
                 .tooltip(tooltip)
                 .on_click(cx.listener(|this, _, window, cx| {
-                    if this.dropdown().as_ref().is_some_and(|d| matches!(d.kind, Kind::Options | Kind::Details)) {
+                    if this.dropdown().as_ref().is_some_and(|d| d.kind == Kind::Options) {
                         this.dismiss(window, cx);
                     } else {
                         this.show(Kind::Options, window, cx);
@@ -200,7 +200,7 @@ impl Header {
                     row.child(button("collapse-all", "Collapse all", "Collapse all", CollapseAll, false, focus, cx))
                 })
         });
-        let view_menu = view_options.map(|trigger| attach(trigger, &[Kind::Options, Kind::Details]));
+        let view_menu = view_options.map(|trigger| attach(trigger, &[Kind::Options]));
         let has_more = has_sections && (any_collapsed || any_expanded);
         let extras = if narrow {
             let context = focus.clone();

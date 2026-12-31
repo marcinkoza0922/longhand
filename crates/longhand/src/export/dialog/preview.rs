@@ -193,22 +193,11 @@ impl ExportDialog {
         };
         column = column.child(note(cover.into()));
         column = column.child(note("Comments, suggestions, cuts and previous edits stay private.".into()));
-        if let Some(workspace) = self.workspace.upgrade() {
-            let project = workspace.read(cx).project();
-            let mut counts = longhand_core::collation::DraftMarkCounts::default();
-            for chapter in &book.chapters {
-                for scene in &chapter.scenes {
-                    counts.add(longhand_core::collation::scene_draft_marks(project, &scene.id));
-                }
-            }
-            if !counts.is_empty() {
-                column = column.child(
-                    div().text_color(cx.theme().warning).child(format!(
-                        "Warning: includes {}. This text appears in the exported file.",
-                        counts.summary()
-                    )),
-                );
-            }
+        if !sample.draft_marks.is_empty() {
+            column = column.child(
+                div().debug_selector(|| "export-draft-marks".into()).text_color(cx.theme().warning)
+                    .child(format!("This export includes {}.", sample.draft_marks.summary())),
+            );
         }
         if self.format != Format::Pdf {
             column = column.child(note("Approximate layout · Line and page breaks depend on the reader.".into()));
@@ -241,10 +230,12 @@ impl ExportDialog {
                 column =
                     column.child(note(format!("Replaces template heading “{}” with binder title.", source.heading())));
             }
-            for (scene, original) in chapter.scenes.iter().zip(&source.scenes) {
+            // Continue has a source scene but no new printed scene or marker.
+            let mut printed = source.scenes.iter().skip(1);
+            for scene in &chapter.scenes {
                 if let Some(marker) = &scene.marker {
                     let text = if marker.is_empty() { "blank space" } else { marker.as_str() };
-                    let custom = original.marker.as_deref().unwrap_or(&book.scene_break);
+                    let custom = printed.next().and_then(|s| s.marker.as_deref()).unwrap_or(&book.scene_break);
                     column = column.child(note(if request.standard() && marker != custom {
                         format!("Break · # replaces “{custom}”")
                     } else {

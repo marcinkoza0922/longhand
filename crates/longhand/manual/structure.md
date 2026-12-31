@@ -151,7 +151,9 @@ inclusions, designations (including **Continue** for seamless no-break joins)
 and scope for that session, inspect the assembled outline, and click
 **Export collated draft…** — without saving brittle per-item overrides back
 to the binder. Choosing an excluded folder leaves its contents unchecked.
-Choose **Include** for the items you want in this run.
+Check the box beside a folder or document to include it for this run,
+even if you unchecked its parent. This leaves the other items in that
+parent unchanged. **Reset overrides** restores the binder’s choices.
 
 In a series, leave **Scope** at **Whole manuscript** to choose a book
 under **Manuscript** in **Export**. The preview and file use that book

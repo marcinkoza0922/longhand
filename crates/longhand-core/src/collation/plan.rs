@@ -43,16 +43,13 @@ impl CollationPlan {
             scoped.iter().map(|s| s.parent.as_ref().and_then(|p| id_to_ix.get(p).copied())).collect();
         let depths = compute_depths(&parents);
 
-        let excluded_for = |s: &Section, inherited: bool| {
-            overrides.include.get(&s.id).map_or(s.excluded || inherited, |&include| !include)
-        };
         // Scoping skips folder headings but keeps their exclusions and this
         // run's choices on those folders (docs/spec/interchange.md#io-009).
         let (mut root_binder_excluded, mut root_excluded) = (false, false);
         if let Some(id) = root {
             for section in project.structure.ancestors(id).into_iter().chain(slice.iter().take(root_skip)) {
                 root_binder_excluded |= section.excluded;
-                root_excluded = excluded_for(section, root_excluded);
+                root_excluded = overrides.excluded(section, root_excluded);
             }
         }
         let mut binder_excluded = Vec::with_capacity(scoped.len());
@@ -72,7 +69,7 @@ impl CollationPlan {
                 .flatten()
                 .and_then(|p| excluded.get(p).copied())
                 .unwrap_or(root_excluded);
-            excluded.push(excluded_for(section, parent_eff));
+            excluded.push(overrides.excluded(section, parent_eff));
         }
 
         let mut children: Vec<Vec<usize>> = vec![Vec::new(); scoped.len()];

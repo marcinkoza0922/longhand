@@ -55,6 +55,33 @@ fn open<'a>(
 }
 
 #[gpui::test]
+fn calendar_fields_keep_their_width_and_focus_when_the_converter_moves(cx: &mut TestAppContext) {
+    use gpui::{Focusable as _, px, size};
+
+    let (_dir, editor, changes, cx) = open(cx, "calder");
+    editor.update_in(cx, |e, w, cx| e.focus(w, cx));
+    cx.simulate_keystrokes("tab tab");
+    for (width, stacked) in [(990., false), (610., true), (360., true), (990., false)] {
+        cx.simulate_resize(size(px(width), px(750.)));
+        cx.run_until_parked();
+        let form = cx.debug_bounds("calendar-visual").unwrap();
+        let panel = cx.debug_bounds("calendar-preview").unwrap();
+        let era = cx.debug_bounds("calendar-era").unwrap();
+        let hours = cx.debug_bounds("calendar-hours").unwrap();
+        assert!(hours.size.width >= px(72.) && hours.right() <= form.right(), "{width} {hours:?}");
+        assert!(era.size.width >= px(120.) && era.right() <= form.right(), "{width} {era:?}");
+        assert!(panel.size.height > px(120.) && form.size.height > px(240.));
+        assert_eq!(panel.top() >= form.bottom(), stacked, "{width} {form:?} {panel:?}");
+        cx.update(|window, cx| {
+            let field = editor.read(cx).visual.hours_per_day.read(cx);
+            assert!(field.focus_handle(cx).is_focused(window));
+            assert_eq!(field.value(), "24");
+        });
+    }
+    assert_eq!(*changes.borrow(), 0);
+}
+
+#[gpui::test]
 fn typing_updates_the_preview_and_what_can_be_saved(cx: &mut TestAppContext) {
     let (_dir, editor, changes, cx) = open(cx, "calder");
     assert!(editor.read_with(cx, |e, cx| e.can_save(cx) && !e.is_read_only()));

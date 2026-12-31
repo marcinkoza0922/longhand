@@ -397,6 +397,12 @@ Select a Word, OpenDocument or Rich Text reference to preview it.
 attach the existing reference. **Import into manuscript…** asks for a
 position and opens the split preview. Both leave the reference in place.
 
+**Delete file…** deletes a project copy. **Remove link…** leaves the
+external original in place. Check the warning for files History cannot
+recover and for attachments or related links that will point to missing
+items. To detach a file from just one page, use **Remove attachment**
+on that page. The file stays in the binder.
+
 Use **Cancel import** in the status bar to stop before the next file.
 Longhand keeps completed imports. Under **Settings › Images**, choose
 the preferred action and whether to confirm large drops.

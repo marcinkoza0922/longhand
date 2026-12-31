@@ -40,8 +40,8 @@ Reset removes an override and restores inheritance.
   `toml_edit`, keeping its comments and order; the next automatic commit
   takes them, as any change to the project. Undo is
   the reset buttons, and History.
-- **Overrides.** A setting that overrides one of the writer's (Startup,
-  Images) has “My default” with the inherited value as its first choice, which
+- **Overrides.** An image setting that overrides one of the writer's settings
+  has “My default” with the inherited value as its first choice, which
   removes the key from `longhand.toml`.
 - **A broken `longhand.toml`** makes the dialog read-only, with the problem
   at the top, as Settings does for `config.toml`. It has no Start over
@@ -52,8 +52,8 @@ Reset removes an override and restores inheritance.
 
 ## The pages
 
-- **Novel**: Title, Author · Startup view (overrides the
-  writer's Startup setting).
+- **Manuscript** includes Title and Author. The writer's [Startup
+  view](README.md#startup) applies across projects.
 - **Schemas** manages [Codex types](../sections/codex.md) only (custom
   manuscript fields were removed in favor of built-in `location` and `author`;
   see [Manuscript folders, documents and hints](../sections/manuscript-levels.md#built-in-fields-and-views)).
@@ -105,7 +105,7 @@ Reset removes an override and restores inheritance.
   refused, as Progress refuses it. The title has no default: it is never
   marked Changed or reset.
 - **Overrides** name the writer's value in their first choice
-  (“My default (Resume)”), and an image quality left empty shows
+  (“My default (WebP)”), and an image quality left empty shows
   it ("Yours: 85"). On the Settings page, the "This novel uses …" note is
   a link that opens Project settings searching for that key.
 - **The default calendar** offers the novel's calendars, with Gregorian

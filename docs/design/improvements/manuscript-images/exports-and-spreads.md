@@ -221,8 +221,8 @@ Manuscript PDF):
 - Emit the exact Pandoc-compatible Markdown syntax from
   [Data model, storage and formats](data-and-formats.md#the-five-forms) for all
   five forms (inline, figure, plate, panoramic spread, paired spread).
-- When exporting Markdown to a file outside the project folder and
-  `!book.assets.is_empty()`, copy referenced files into a sibling `media/`
-  folder beside the exported `.md` file (creating it if needed, never
-  overwriting unrelated files outside the referenced relative paths) so the
-  exported Markdown opens with working images immediately.
+- Copy only the selected sample's images into a sibling `media/` folder,
+  including when exporting to `exports/`. Reuse identical files. The save
+  dialog covers only the Markdown file, so a different file at any image
+  path stops export. Stage new images and publish them without overwriting
+  files before replacing the Markdown file [atomically](../../../spec/interchange.md#io-021).

@@ -61,6 +61,12 @@ A confirmed deletion MUST leave surviving attachments unresolved even if the pat
 
 Deletion MUST count hidden contents, require confirmation for unrecoverable project references, block unrelated ignored or held-back files and check History coverage of affected annotations, views and transcripts. Interrupted item changes MUST check the expected disk and record states before completing recovery.
 
+The viewer MUST distinguish **Delete file…** for a local copy from
+**Remove link…** for an external original. Confirmation MUST report surviving
+attachments and related links that will lose their targets, including links to
+items inside a folder. A [changed set of links](../../crates/longhand/src/workspace/research/deleting.rs)
+MUST require a fresh decision, even if its size stays the same.
+
 ## Connections and sources
 
 ### RESEARCH-013

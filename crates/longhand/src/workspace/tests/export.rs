@@ -343,5 +343,6 @@ fn epub_follows_cover_changes_even_before_exporting(cx: &mut TestAppContext) {
 
 mod submissions;
 mod returned;
+mod selection;
 #[cfg(feature = "pdf")]
 mod editions;

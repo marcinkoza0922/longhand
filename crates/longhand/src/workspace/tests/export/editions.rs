@@ -14,6 +14,25 @@ fn settle(cx: &mut VisualTestContext) {
 }
 
 #[gpui::test]
+fn submission_records_the_bundled_pdf_family(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    cx.simulate_input("Out into the harbour.");
+    let dialog = open_dialog(&ws, cx);
+    dialog.update_in(cx, |d, window, cx| {
+        d.select_preset(1, window, cx);
+        d.set_format(Format::Pdf, cx);
+        d.record = true;
+    });
+    settle(cx);
+    let proof = dialog.update(cx, |d, cx| d.confirmed(cx).unwrap());
+    assert!(proof.request.standard());
+    let file = root.join("exports/Submission.pdf");
+    let summary = proof.save(&file).unwrap().unwrap();
+    assert_eq!(summary.font.as_deref(), Some("Tinos"));
+    assert_eq!(fs::read(file).unwrap(), proof.pdf.unwrap().bytes);
+}
+
+#[gpui::test]
 fn a_new_edition_can_be_saved_reopened_and_exported_without_changing_a_submission(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
     cx.simulate_input("Out into the harbour.");

@@ -3,6 +3,8 @@
 use std::io::{Cursor, Read};
 
 use super::*;
+use crate::annotation::{Annotation, Kind};
+use crate::collation::{CollationOverrides, CollationPlan, CollationRole, DraftMarkCounts};
 use crate::export::{self, ManuscriptOptions};
 
 fn slug(id: &str) -> Slug {
@@ -62,6 +64,58 @@ fn capped_sequel_filters_before_counting_and_remaps_reachable_notes() {
     }
     let tiny = Selection { limit: Some(1), ..selection };
     assert!(Sample::new(&p, Some(&book), &tiny).unwrap_err().to_string().contains("first paragraph"));
+}
+
+#[test]
+fn export_warns_once_per_mark_intersecting_the_sample_and_its_reachable_notes() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = Project::create(dir.path(), "Harbour").unwrap();
+    let id = slug("untitled-scene");
+    let prose = "First line.[^a]\n\nSecond line.\n\nThird line.[^b]\n\n[^a]: Kept.\n[^b]: Omitted.";
+    p.save_scene_prose(&id, prose).unwrap();
+    let mut marks = p.annotations(&id);
+    for (kind, text) in [(Kind::Todo, "Third"), (Kind::Provisional, "Omitted")] {
+        let start = prose.find(text).unwrap();
+        marks.add(Annotation::new(kind, "me"), Some(start..start + text.len()), prose);
+    }
+    p.set_annotations(&id, marks.clone()).unwrap();
+    let cut = Selection { limit: Some(4), ..Default::default() };
+    assert!(Sample::new(&p, None, &cut).unwrap().draft_marks.is_empty());
+    let start = prose.find("Kept").unwrap();
+    marks.add(Annotation::new(Kind::Provisional, "me"), Some(start..start + 4), prose);
+    marks.add(Annotation::new(Kind::Todo, "me"), Some(0..prose.find("Third").unwrap() + 1), prose);
+    marks.add(Annotation::new(Kind::Todo, "me"), None, prose);
+    p.set_annotations(&id, marks).unwrap();
+    for limit in [2, 4] {
+        let sample = Sample::new(&p, None, &Selection { limit: Some(limit), ..Default::default() }).unwrap();
+        assert_eq!(sample.draft_marks, DraftMarkCounts { todo: 1, provisional: 1 });
+    }
+    let all = Sample::new(&p, None, &Selection::default()).unwrap();
+    assert_eq!(all.draft_marks, DraftMarkCounts { todo: 2, provisional: 2 });
+}
+
+#[test]
+fn continued_scenes_keep_their_own_source_ranges_and_marks_without_adding_a_break() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = Project::create(dir.path(), "Harbour").unwrap();
+    p.save_scene_prose(&slug("untitled-scene"), "Start.").unwrap();
+    let second = p.create_scene(&slug("chapter-1"), "Next").unwrap();
+    let prose = "Continued.[^a]\n\n[^a]: Note.";
+    p.save_scene_prose(&second, prose).unwrap();
+    let mut marks = p.annotations(&second);
+    marks.add(Annotation::new(Kind::Todo, "me"), Some(0..9), prose);
+    p.set_annotations(&second, marks).unwrap();
+    let mut choices = CollationOverrides::default();
+    choices.designations.insert(second.clone(), CollationRole::Continue);
+    let plan = CollationPlan::build(&p, &choices);
+    let sample = Sample::from_collation_with_styles(&p, &plan, &Selection::default(), &Default::default()).unwrap();
+    assert_eq!(sample.draft_marks.todo, 1);
+    assert_eq!(sample.book.chapters[0].scenes.len(), 1);
+    let continued = &sample.chapters[0].scenes[1];
+    assert_eq!(continued.id, second);
+    assert!(continued.marker.is_none());
+    assert_eq!(continued.paragraphs[0].source.start, 0);
+    assert_eq!(continued.notes[0].paragraphs[0].text, "Note.");
 }
 
 #[test]

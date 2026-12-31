@@ -56,8 +56,7 @@ impl Default for FilePreferences {
     }
 }
 
-/// `[startup]`: what opens with a project (`docs/design/ui/README.md#startup`).
-/// A project's `longhand.toml` can override it.
+/// `[startup]` applies across projects (`docs/spec/workspace.md#ui-003`).
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct StartupConfig {

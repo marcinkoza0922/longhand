@@ -136,12 +136,16 @@ fn the_manuscript_row_opens_the_view_shown_last(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn card_details_leads_to_settings_before_the_first_field(cx: &mut TestAppContext) {
+fn corkboard_display_opens_from_the_keyboard(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c d");
-    assert!(novel.drawn("planning-choice-Open project settings"));
-    novel.keys("enter");
-    assert!(novel.drawn("settings-page-Schemas"));
+    assert!(novel.drawn("planning-choice-Show scene metadata"));
+    assert!(!novel.drawn("planning-choice-Card details…"));
+    novel.type_text("legend");
+    novel.keys("enter escape");
+    assert!(novel.drawn("thread-legend"));
+    novel.keys("d");
+    assert!(novel.drawn("planning-choice-Compact cards"));
 }
 
 #[gpui::test]

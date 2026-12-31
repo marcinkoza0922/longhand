@@ -77,6 +77,7 @@ actions!(
         ToggleColumnsMode,
         /// Select all visible scene cards on the corkboard.
         SelectAllCards,
+        /// Open Display. Keep the original action name for existing keymaps.
         ChooseCardDetails,
         ChooseColumns,
         ChooseContent,

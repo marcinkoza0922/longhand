@@ -160,6 +160,10 @@ and TOML editing MUST modify the same preview. Closing an unsaved
 preview MUST leave saved definitions alone. Duplicate MUST allocate a
 separate ID. Zoom, source and selected link belong to device state.
 
+Selecting the current dataset again in the explorer or a custom view
+MUST leave the query, chart, preview page and selection unchanged.
+The section level or Codex entry type is part of the dataset choice.
+
 ### DATA-018
 
 A definition MUST be declarative version 1 TOML at

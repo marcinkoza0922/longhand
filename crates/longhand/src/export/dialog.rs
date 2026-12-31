@@ -120,6 +120,7 @@ pub struct ExportDialog {
     pub(crate) message: Option<String>,
     highlights: bool,
     draft: bool,
+    embed_images: bool,
     root: PathBuf,
     cover_error: Option<String>,
     formats: Vec<Format>,
@@ -204,6 +205,7 @@ impl ExportDialog {
             message: None,
             root,
             draft: false,
+            embed_images: false,
             highlights: false,
             cover_error: None,
             formats,
@@ -370,7 +372,7 @@ impl ExportDialog {
                 || !super::is_manuscript(self.format, self.pdf_layout)),
             manuscript: ManuscriptOptions {
                 draft: self.draft,
-                include_images: self.draft,
+                include_images: self.draft || self.embed_images,
                 contact: if self.include_contact && super::is_manuscript(self.format, self.pdf_layout) {
                     config.contact()
                 } else { Default::default() },

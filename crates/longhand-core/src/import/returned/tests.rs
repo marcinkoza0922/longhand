@@ -50,6 +50,7 @@ fn record(p: &Project, limit: Option<usize>) -> (Snapshot, Vec<u8>) {
         paper: None,
         font: None,
         contact_included: false,
+        include_images: Some(false),
         highlights: false,
         cover_blake3: None,
         min_status: None,

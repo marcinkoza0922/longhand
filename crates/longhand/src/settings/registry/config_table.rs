@@ -286,7 +286,7 @@ pub(super) const SETTINGS: &[Setting] = &[
         page: STARTUP,
         group: "Opening a project",
         name: "Startup view",
-        description: "Resume where you left off or choose a view. Projects can override this setting.",
+        description: "Choose how every project opens. Resume returns to your last position in each project.",
         keywords: &["start", "launch", "restore", "resume", "reopen", "last scene", "what opens with a project"],
         control: Control::Choice(&[
             Choice { label: "Resume", value: Lit::Str("last-position") },
@@ -407,11 +407,11 @@ pub(super) const SETTINGS: &[Setting] = &[
         page: EXPORT,
         group: "Standard manuscript",
         name: "Font",
-        description: "",
-        keywords: &["typeface", "courier", "times"],
+        description: "Manuscript PDFs use Tinos for Times New Roman and Courier Prime for Courier New.",
+        keywords: &["typeface", "courier", "times", "tinos"],
         control: Control::Choice(&[
             Choice { label: "Times New Roman", value: Lit::Str("times") },
-            Choice { label: "Courier", value: Lit::Str("courier") },
+            Choice { label: "Courier New", value: Lit::Str("courier") },
         ]),
         default: Lit::Str("times"),
         manual: "export.md#standard-manuscript-word-and-opendocument",

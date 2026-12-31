@@ -3,7 +3,9 @@
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::*;
+use longhand_core::items::records::Index;
 use longhand_core::note::NotePath;
+use longhand_core::related::Relation;
 
 use super::Workspace;
 use crate::binder::BinderRef;
@@ -37,7 +39,7 @@ impl Workspace {
             return;
         }
         let kept = "Longhand saves a snapshot in project history first.";
-        let description = if folder {
+        let mut description = if folder {
             let notes = self.project.notes().filter(|(note, _)| note.is_in(&path)).count();
             match files.len() {
                 0 => "The folder has no files in it.".to_owned(),
@@ -47,7 +49,21 @@ impl Workspace {
             format!("Its file is removed from the project folder. {kept}")
         };
         let title = format!("Delete the {what} “{name}”?");
-        Self::confirm_delete(title, &description, window, cx, move |ws, _, cx| ws.delete_note(&path, cx));
+        let links = match self.note_links(&path) {
+            Ok(links) => links,
+            Err(e) => return self.report_error(e, cx),
+        };
+        description.push_str(&self.related_warning(&links));
+        Self::confirm_delete(title, &description, window, cx, move |ws, _, cx| ws.delete_checked(&path, &links, cx));
+    }
+
+    fn note_links(&self, path: &NotePath) -> longhand_core::Result<Vec<Relation>> {
+        if self.project.manifest.format < longhand_core::manifest::RELATED_FORMAT {
+            return Ok(Vec::new());
+        }
+        let index = Index::read(self.root())?;
+        index.check()?;
+        self.relations_at(path, &index)
     }
 
     /// The files that deleting `path` takes away, and those of them that
@@ -60,10 +76,21 @@ impl Workspace {
         Ok((files, left_out))
     }
 
+    #[cfg(test)]
     pub(in crate::workspace) fn delete_note(&mut self, path: &NotePath, cx: &mut Context<Self>) {
+        let links = self.note_links(path).unwrap();
+        self.delete_checked(path, &links, cx);
+    }
+
+    fn delete_checked(&mut self, path: &NotePath, links: &[Relation], cx: &mut Context<Self>) {
         let folder = self.project.has_note_folder(path);
         let item = if folder { BinderRef::NoteFolder(path.clone()) } else { BinderRef::Note(path.clone()) };
         let Some(change) = self.commit_before_deleting(&item, cx) else { return };
+        match self.note_links(path) {
+            Ok(current) if current == links => {}
+            Ok(_) => return self.report("Related links changed. Review the deletion again.".into(), cx),
+            Err(e) => return self.report_error(e, cx),
+        }
         // Again: a file may have come since the dialog opened.
         match self.files_to_delete(path) {
             Ok((_, left_out)) if left_out.is_empty() => {}

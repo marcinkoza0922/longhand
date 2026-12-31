@@ -30,6 +30,7 @@ use gpui_kit::*;
 use longhand_core::{Project, Slug};
 use longhand_core::num::LossyFrom as _;
 use longhand_core::story::knowledge::{Order, Step};
+use longhand_core::story::records::{Fact, KnowledgeState};
 
 use super::StoryEvent;
 use crate::binder::BinderRef;
@@ -141,12 +142,16 @@ impl KnowledgeView {
         let steps = self.matrix.order(self.order).knowledge.steps.len();
         self.step = step.and_then(|s| self.matrix.order(self.order).knowledge.step_of(&s)).unwrap_or(self.step);
         self.step = self.step.min(steps.saturating_sub(1));
-        let row = fact.and_then(|id| self.matrix.fact_index(&id)).unwrap_or(before.row);
+        let row = fact.as_ref().and_then(|id| self.matrix.fact_index(id)).unwrap_or(before.row);
         let col = match (who, before.col) {
             (Some(who), _) => self.matrix.character_index(&who).or(before.col),
             (None, col) => col,
         };
         self.selection = self.clamped(Selection { row, col });
+        if self.selected_fact().map(|f| &f.id) != fact.as_ref() {
+            // The first tracked fact takes row zero even though the row index didn't change.
+            cx.emit(StoryEvent::Selected(self.selected()));
+        }
         self.scroll_pending = true;
         if self.menu.is_some() && (self.selection != before || self.selection.col.is_none()) {
             self.menu = None;
@@ -165,6 +170,11 @@ impl KnowledgeView {
     /// The selected fact, for the inspector.
     pub fn selected(&self) -> Option<BinderRef> {
         self.selected_fact().map(|f| BinderRef::Fact(f.id.clone()))
+    }
+
+    /// Use the grid's order and step for every subject shown by the inspector.
+    pub(crate) fn state_at_scrubber(&self, fact: &Fact, who: &str) -> KnowledgeState {
+        self.matrix.order(self.order).knowledge.cell(fact, who, self.step).state
     }
 
     /// Select a fact's row.
@@ -188,7 +198,7 @@ impl KnowledgeView {
         (self.selection.row < self.matrix.facts.len()).then_some(self.selection.row)
     }
 
-    fn selected_fact(&self) -> Option<&longhand_core::story::Fact> {
+    fn selected_fact(&self) -> Option<&Fact> {
         self.matrix.facts.get(self.selected_fact_index()?)
     }
 

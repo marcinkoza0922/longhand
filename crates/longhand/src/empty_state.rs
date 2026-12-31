@@ -106,8 +106,8 @@ impl Empty {
                 manual: "story.md#the-timeline",
             },
             Self::Knowledge => Content {
-                text: "Select an existing fact, field or event from your Codex entries to track who knows it.",
-                buttons: &[("Select fact…", "workspace::TrackCodexFact")],
+                text: "Choose a Codex field or event to create a fact and track who knows it.",
+                buttons: &[("Create fact…", "workspace::TrackCodexFact")],
                 manual: "story.md#the-knowledge-matrix",
             },
             Self::Threads => Content {

@@ -87,7 +87,16 @@ impl ExportDialog {
             );
         }
         if is_manuscript(self.format, self.pdf_layout) && !self.draft {
-            column = column.child(note("Uses binder titles and # between scenes. Keeps emphasis and small caps. Uses manuscript typography and omits colors, text backgrounds, underlines and strikeout.".into()));
+            column = column.child(
+                Checkbox::new("embed-images")
+                    .debug_selector(|| "embed-images".into())
+                    .label("Embed images")
+                    .checked(self.embed_images)
+                    .on_change(cx.listener(|this, on: &bool, _, cx| {
+                        this.embed_images = *on;
+                        cx.notify();
+                    })),
+            ).child(note("Uses binder titles and # between scenes. Keeps emphasis and small caps. Uses manuscript typography and omits colors, text backgrounds, underlines and strikeout.".into()));
         } else {
             let info = match self.format {
                 Format::Pdf => "Uses bundled fonts only. Missing faces fall back to Libertinus Serif.",
@@ -112,8 +121,7 @@ impl ExportDialog {
         match self.format {
             Format::Epub => column.child(self.render_cover(cx)),
             Format::Markdown => column.child(note(
-                "One Markdown file with the chapters as headings and the scenes' prose as written, which Pandoc can \
-                 turn into other formats."
+                "Longhand copies images to a media folder beside the Markdown file. Keep the folder with the file."
                     .into(),
             )),
             Format::Docx | Format::Odt | Format::Pdf => column,
@@ -122,7 +130,7 @@ impl ExportDialog {
 
     fn render_pdf_layout(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
-        let layout = form_row("Layout", cx).child(
+        let layout = form_row("Layout", cx).text_sm().child(
             toggle(
                 "pdf-layout", "Book", "Manuscript",
                 self.pdf_layout == PdfLayout::Manuscript,
@@ -137,7 +145,7 @@ impl ExportDialog {
             #[cfg(feature = "pdf")]
             { rows = rows.child(self.edition_list(cx)); }
             rows = rows.child(
-                form_row("Page", cx).child(
+                form_row("Page", cx).text_sm().child(
                     v_flex()
                         .flex_1()
                         .min_w_0()
@@ -166,7 +174,7 @@ impl ExportDialog {
 
     fn render_manuscript(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let muted = cx.theme().muted_foreground;
-        let page = form_row("Paper", cx).child(
+        let page = form_row("Paper", cx).text_sm().child(
             toggle(
                 "manuscript-page", "Letter", "A4",
                 self.page == PageSize::A4,
@@ -176,9 +184,9 @@ impl ExportDialog {
                 }),
             ),
         );
-        let font = form_row("Font", cx).child(
+        let font = form_row("Font", cx).text_sm().flex_wrap().gap_y_1().child(
             toggle(
-                "manuscript-font", "Times New Roman", if self.format == Format::Pdf { "Courier Prime" } else { "Courier New" },
+                "manuscript-font", ManuscriptFont::Times.family(self.format), ManuscriptFont::Courier.family(self.format),
                 self.font == ManuscriptFont::Courier,
                 cx.listener(|this, checked: &bool, _, cx| {
                     this.font = if *checked { ManuscriptFont::Courier } else { ManuscriptFont::Times };

@@ -127,6 +127,8 @@ movable with its subtree. Row height MUST accommodate the tallest displayed
 card. Hover MUST preserve the size and legibility of its text. The Display
 menu MUST distinguish exclusive choices such as card size from independent
 toggles such as metadata.
+The default Corkboard shortcut `D` MUST open this Display menu.
+Display MUST omit the retired custom manuscript field picker.
 
 ### PLAN-012
 

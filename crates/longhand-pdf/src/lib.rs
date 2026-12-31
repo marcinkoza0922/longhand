@@ -4,7 +4,7 @@
 //! changes with every minor release; `longhand-core` and `longhand-mcp`
 //! never build it.
 //!
-//! The fonts are bundled (Libertinus Serif for a book, Courier Prime for a
+//! The fonts are bundled (Libertinus Serif for a book, Tinos or Courier Prime for a
 //! manuscript) and nothing is read from disk or the network, so the same
 //! book gives the same PDF anywhere. [`pdf`] runs headless and can be
 //! called from any thread.
@@ -40,7 +40,7 @@ pub enum Layout {
     /// page.
     Book { trim: Trim },
     Edition(Box<longhand_core::project::edition::Edition>),
-    /// Standard Manuscript Format, in Courier Prime (bundled, OFL).
+    /// Standard Manuscript Format, in Tinos or Courier Prime (bundled, OFL).
     Manuscript(ManuscriptOptions),
 }
 

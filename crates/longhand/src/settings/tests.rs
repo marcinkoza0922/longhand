@@ -20,6 +20,14 @@ fn setting(key: &str) -> &'static Setting {
 }
 
 #[test]
+fn startup_view_is_an_all_projects_preference() {
+    // Older projects can still contain [startup], but it is ignored (docs/spec/workspace.md#ui-003).
+    let startup = setting("startup.open");
+    assert!(startup.description.contains("every project"));
+    assert!(registry::find(Scope::Novel, startup.key).is_none());
+}
+
+#[test]
 fn the_registry_names_every_key_config_toml_accepts() {
     let accepted = keys_of::<Config>();
     assert!(accepted.iter().any(|k| k == "prose.size"), "{accepted:?}");

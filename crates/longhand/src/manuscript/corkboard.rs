@@ -5,7 +5,6 @@
 
 mod card_parts;
 mod columns;
-mod details;
 mod dragging;
 pub(crate) mod reorder;
 mod editing;
@@ -83,8 +82,6 @@ pub struct Corkboard {
     layout: LayoutMode,
     show_opening: bool,
     show_numbers: bool,
-    details: Vec<String>,
-    compact_details: Vec<String>,
     legend: bool,
     /// Navigable card items in reading order.
     visible: Vec<CardItem>,
@@ -130,8 +127,6 @@ impl Corkboard {
             layout: LayoutMode::from_state(state),
             show_opening: state.get("show_opening").and_then(toml::Value::as_bool).unwrap_or(true),
             show_numbers: state.get("show_numbers").and_then(toml::Value::as_bool).unwrap_or(true),
-            details: details::stored(state, "details"),
-            compact_details: details::stored(state, "compact_details"),
             legend: state.get("legend").and_then(toml::Value::as_bool).unwrap_or_default(),
             visible: Vec::new(),
             rows: Vec::new(),
@@ -174,9 +169,6 @@ impl Corkboard {
         state.insert("layout".into(), self.layout.key().into());
         state.insert("show_opening".into(), self.show_opening.into());
         state.insert("show_numbers".into(), self.show_numbers.into());
-        for (key, values) in [("details", &self.details), ("compact_details", &self.compact_details)] {
-            state.insert(key.into(), toml::Value::Array(values.iter().cloned().map(Into::into).collect()));
-        }
         state.insert("legend".into(), self.legend.into());
         self.overview.save(&mut state);
         state.insert("metadata".into(), self.show_metadata.into());

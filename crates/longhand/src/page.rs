@@ -8,6 +8,28 @@
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
+/// Measure the actual pane, including when the view shares a split. Only
+/// schedule a new frame when the layout needs a different width.
+pub(crate) fn measure_width<T: 'static, F: FnOnce(&mut T, Pixels) + 'static>(
+    previous: Pixels,
+    cx: &Context<T>,
+    resize: F,
+) -> impl IntoElement + use<T, F> {
+    let view = cx.entity().downgrade();
+    canvas(move |bounds, _, cx| {
+        let width = bounds.size.width;
+        if width != previous {
+            cx.defer(move |cx| {
+                // The pane may have closed since layout.
+                view.update(cx, |this, cx| {
+                    resize(this, width);
+                    cx.notify();
+                }).ok();
+            });
+        }
+    }, |_, (), _, _| ()).absolute().size_full()
+}
+
 /// The desk that must show on each side for the sheet to have edges; in a
 /// narrower pane the sheet fills it.
 const MIN_DESK: Pixels = px(24.);

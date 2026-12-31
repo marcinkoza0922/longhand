@@ -58,6 +58,9 @@ Settled while building it (record sheets, calendar editor, commands):
   default calendar's day 0 in this one, or this one's 1-01-01 in the
   default; for the default, each other calendar's 1-01-01). The built-in
   Gregorian opens read-only with a note on how to replace it.
+  The visual form puts help below each value so help text cannot squeeze
+  an input. When a pane cannot fit both columns, the converter and summary
+  move below the editor. Each region scrolls independently in either mode.
 - **Commands** on events, facts, threads and calendars: New… asks for
   the title (statement, name), creates, opens and focuses the form (a new
   calendar is twelve months of 30 days); **Rename…** focuses the title of

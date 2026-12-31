@@ -117,7 +117,7 @@ the open document, a broader promise than the prose guarantee in EDIT-024.
   and enter 40 under **Word limit**. The [preview warning](../../../../crates/longhand/src/export/dialog/preview.rs)
   counts TODOs by included scene, even for text beyond the cutoff.
 - **UX-10.** The [interchange observation](../../../spec/interchange.md#observations)
-  links the manual, desktop writer and separate media-copy tests.
+  links the desktop export and separate media-copy tests.
 - **UX-11.** Collate the whole sample and uncheck both parts. Try the first
   chapter and scene separately, then recheck their parent. Compare how
   [inclusion](../../../../crates/longhand/src/collation.rs) handles excluded ancestors.
@@ -127,7 +127,7 @@ the open document, a broader promise than the prose guarantee in EDIT-024.
 | ID | What to compare |
 | --- | --- |
 | UX-12 | Open *The Letter*, press `Ctrl+Alt+V G` and compare the [view selection](../../../../crates/longhand/src/workspace/manuscript_doc.rs) with the [binder target](../../../../crates/longhand/src/workspace/binder_panel.rs). Cancel the rename or deletion. |
-| UX-13 | Press `D` in Corkboard. Compare [Card details](../../../../crates/longhand/src/manuscript/corkboard/details.rs), the [manual](../../../../crates/longhand/manual/planning.md#the-corkboard) and [removal history](../../../spec/planning.md#design-history). |
+| UX-13 | Press `D` in Corkboard. Compare the [Display menu](../../../../crates/longhand/src/manuscript/corkboard/options.rs), the [manual](../../../../crates/longhand/manual/planning.md#the-corkboard) and [removal history](../../../spec/planning.md#design-history). |
 | UX-14 | In Knowledge Matrix press Home, then Right. Compare the first row’s history with the [inspector](../../../../crates/longhand/src/workspace/story_info.rs), which takes the last recorded change. |
 | UX-15 | Choose Admiral Hale’s aliases in **Select fact…**. Check `codex/facts/` for a new file. The [picker](../../../../crates/longhand/src/workspace/fact_groups.rs) distinguishes existing rows from new ones. |
 | UX-16 | Open `calendar:calder` and press Tab twice. Compare the [visual editor](../../../../crates/longhand/src/story/calendar_editor/render_visual.rs) and converter at both widths. |
@@ -166,6 +166,37 @@ steps with these expectations.
 - **UX-07.** From Whole manuscript, changing the book in Export updates
   the preview and output while preserving collation choices.
   See [IO-011](../../../spec/interchange.md#io-011).
+- **UX-08.** Choose Tinos and then Courier Prime for manuscript PDF.
+  Check the preview, embedded font names and recorded family. Switching
+  to Word gives Times New Roman and Courier New respectively.
+- **UX-09.** The 40-word sample omits the third paragraph's warning.
+  Increase the limit to include that paragraph and the warning returns.
+- **UX-10.** Open exported Markdown outside the project and verify the
+  sibling `media/` files. Try conflicting media and retry after moving it.
+  Check **Embed images** independently of Draft formatting in Word,
+  OpenDocument and manuscript PDF.
+- **UX-11.** Recheck *Arrival* alone and then *Port Calder*. Check the
+  assembled documents after each action, export and reset.
+- **UX-12.** Rename and Delete in Threads target *The Letter*. Cancel both
+  and repeat with a binder filter hiding the scene.
+- **UX-13.** `D` opens Display with no obsolete field picker.
+- **UX-14.** The inspector agrees with the matrix at Home and at step eight.
+  Switch order and compare again.
+- **UX-15.** Cancel fact creation and check the count and disk. Confirm
+  once and select the same fact again. Only one file should be added.
+- **UX-16.** At 1280 × 820 and 900 × 640 check that AC and 24 are readable
+  before and after Tab moves focus. Resize with the day length focused.
+- **UX-17.** Choose Scenes again after grouping by Chapter. Keep the four
+  groups, filters, column choices and chart.
+- **UX-18, UX-19.** Select Series, genre and setting by keyboard. Change
+  genre after clearing Main and adding a subtype. Verify both choices
+  survive in the created project.
+- **UX-20.** Search for startup and check the global setting against the manual.
+- **UX-21.** **Delete file…** on *Bells.mp3* warns about the attachment
+  and links from *The Crossing* and *Mara Voss*. Cancel. **Remove attachment**
+  on *Ideas* should leave the recording in the binder.
+- **UX-22.** At 1024 × 680 in a split and 640 × 400 in one pane, use
+  **Chapters**, search and Back. Widen the pane and check the location.
 - **UX-24, UX-26.** The confirmation excludes documents in Suggesting.
   When none are eligible the app asks the writer to switch to Editing.
   The [manual](../../../../crates/longhand/manual/writing.md#find-and-replace-in-the-project)

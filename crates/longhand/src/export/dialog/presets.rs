@@ -36,6 +36,7 @@ impl ExportDialog {
             layout: self.pdf_layout.key().to_owned(),
             trim: self.trim.key().to_owned(),
             draft: self.draft,
+            embed_images: self.embed_images,
             highlights: self.highlights,
             contact: self.include_contact,
             font: match self.font {
@@ -97,6 +98,7 @@ impl ExportDialog {
             .or_else(|| self.state.trim.as_deref().and_then(Trim::from_key))
             .unwrap_or_default();
         self.draft = saved.map_or(beta, |p| p.draft);
+        self.embed_images = saved.is_some_and(|p| p.embed_images);
         self.highlights = saved.is_some_and(|p| p.highlights);
         self.include_contact = saved.map_or(!beta, |p| p.contact);
         let config = saved.map(|p| ExportConfig { page: Some(p.page), font: p.font, ..Default::default() });

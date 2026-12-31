@@ -46,8 +46,10 @@ fn an_empty_view_makes_its_first_record(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn empty_knowledge_selects_existing_codex_fact_without_creating_new(cx: &mut TestAppContext) {
-    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+fn matrix_requires_confirmation_to_create_a_fact_and_reuses_it(cx: &mut TestAppContext) {
+    use gpui_kit::component::WindowExt as _;
+    use longhand_core::story::Fact;
+    let (_dir, root, workspace, cx) = setup_with_root(cx);
     workspace.update(cx, |ws, _| {
         let mara = ws.project.create_entity(&longhand_core::Slug::new("character").unwrap(), "Mara").unwrap();
         let mut meta = ws.project.entity(&mara).unwrap().meta().clone();
@@ -55,14 +57,35 @@ fn empty_knowledge_selects_existing_codex_fact_without_creating_new(cx: &mut Tes
         ws.project.save_entity(meta, "").unwrap();
         ws.project.create_entity(&longhand_core::Slug::new("event").unwrap(), "The Storm").unwrap();
     });
+    let files = root.join("codex/facts");
+    let file_count = || files.read_dir().unwrap().count();
+    let before = file_count();
     open_target(&workspace, BinderRef::View(StoryView::Knowledge), cx);
     press("empty-workspace::TrackCodexFact", cx);
     let rows = testing::rows(cx);
-    assert!(rows.iter().any(|r| r.contains("Mara is also known as The Ghost")), "{rows:?}");
-    assert!(rows.iter().any(|r| r.contains("The Storm occurred")), "{rows:?}");
-    cx.simulate_input("Storm");
+    assert!(rows.iter().any(|r| r.starts_with("Create fact") && r.contains("The Ghost")), "{rows:?}");
+    assert!(rows.iter().any(|r| r.starts_with("Create fact") && r.contains("The Storm occurred")), "{rows:?}");
+    answer("Ghost", cx);
+    assert!(cx.update(|w, cx| w.has_active_dialog(cx)));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, |ws, _| ws.project.records::<Fact>().is_empty()));
+    assert_eq!(file_count(), before);
+
+    press("empty-workspace::TrackCodexFact", cx);
+    answer("Storm", cx);
+    assert!(workspace.read_with(cx, |ws, _| ws.project.records::<Fact>().is_empty()));
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
+    let selected = workspace.read_with(cx, |ws, _| ws.pane.story_selection.clone());
+    assert!(matches!(selected, Some(BinderRef::Fact(_))));
+    assert_eq!(file_count(), before + 1);
+    press("knowledge-select-fact", cx);
+    assert!(testing::rows(cx).iter().any(|r| r.contains("The Storm occurred") && !r.starts_with("Create fact")));
+    answer("Storm", cx);
+    assert!(!cx.update(|w, cx| w.has_active_dialog(cx)));
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.pane.story_selection.clone()), selected);
+    assert_eq!(file_count(), before + 1);
     // Stays in Knowledge Matrix with that fact selected; Add character button adds a character and sets knowledge.
     press("knowledge-grid-add-character", cx);
     let char_rows = testing::rows(cx);
@@ -74,6 +97,32 @@ fn empty_knowledge_selects_existing_codex_fact_without_creating_new(cx: &mut Tes
     // Knowledge state dialog opens (defaults to Knows); click Save to add Mara to the matrix.
     press("knowledge-save", cx);
     assert!(cx.debug_bounds("knowledge-cell-0-0").is_some(), "Mara's cell appears in the matrix");
+}
+
+#[gpui::test]
+fn a_pending_matrix_confirmation_cannot_save_a_changed_alias(cx: &mut TestAppContext) {
+    use longhand_core::story::Fact;
+    let (_dir, _root, workspace, cx) = setup_with_root(cx);
+    let mut meta = workspace.update(cx, |ws, _| {
+        let id = ws.project.create_entity(&longhand_core::Slug::new("character").unwrap(), "Mara").unwrap();
+        let mut meta = ws.project.entity(&id).unwrap().meta().clone();
+        meta.aliases = vec!["The Ghost".into()];
+        ws.project.save_entity(meta.clone(), "").unwrap();
+        meta
+    });
+    cx.dispatch_action(crate::workspace::TrackCodexFact);
+    cx.run_until_parked();
+    answer("Ghost", cx);
+    workspace.update(cx, |ws, _| {
+        meta.aliases = vec!["The Sparrow".into()];
+        ws.project.save_entity(meta, "").unwrap();
+    });
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| {
+        assert!(ws.project.records::<Fact>().is_empty());
+        assert!(ws.notice.as_deref().is_some_and(|n| n.contains("Codex entry changed")));
+    });
 }
 
 #[gpui::test]

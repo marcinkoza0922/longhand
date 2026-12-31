@@ -21,7 +21,6 @@ use crate::manuscript::model::SceneRow;
 
 impl Corkboard {
     pub(super) fn render_card(&self, scene: &SceneRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
-        let details = self.render_details(scene, cx);
         let (muted, radius, primary, border_col, drag_border, bg, list_active) = {
             let theme = cx.theme();
             (
@@ -157,7 +156,6 @@ impl Corkboard {
                     .child(div().flex_none().invisible().group_hover(group_name.clone(), |s| s.visible()).child(del_el)),
             )
             .child(body_el)
-            .children(details)
             .child(div().flex_grow(1.))
             .child(foot_el);
 

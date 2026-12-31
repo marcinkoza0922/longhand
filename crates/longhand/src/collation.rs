@@ -132,16 +132,6 @@ impl CollateDialog {
         Some(CollationPlan::build(ws.read(cx).project(), &self.overrides))
     }
 
-    fn toggle_include(&mut self, id: Slug, currently_excluded: bool, binder_excluded: bool, cx: &mut Context<Self>) {
-        let next_included = currently_excluded;
-        if next_included == !binder_excluded {
-            self.overrides.include.remove(&id);
-        } else {
-            self.overrides.include.insert(id, next_included);
-        }
-        cx.notify();
-    }
-
     fn set_designation(&mut self, id: Slug, role: Option<CollationRole>, cx: &mut Context<Self>) {
         match role {
             Some(r) => {
@@ -164,7 +154,6 @@ impl CollateDialog {
         let theme = cx.theme();
         let id = item.id.clone();
         let excluded = item.excluded;
-        let binder_excluded = item.binder_excluded;
         let is_doc = item.is_document;
         let current_role = item.role;
         let source = item.source;
@@ -254,11 +243,17 @@ impl CollateDialog {
             .py_1()
             .rounded_sm()
             .hover(|row| row.bg(theme.list_hover))
-            .child(Checkbox::new(checkbox_id).checked(!excluded).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    this.toggle_include(id_check.clone(), excluded, binder_excluded, cx);
-                },
-            )))
+            .child(
+                Checkbox::new(checkbox_id.clone())
+                    .debug_selector(move || checkbox_id.to_string())
+                    .accessibility_label(format!("Include {}", item.title))
+                    .checked(!excluded)
+                    .on_change(cx.listener(move |this, include: &bool, _, cx| {
+                        let Some(ws) = this.workspace.upgrade() else { return };
+                        this.overrides.set_included(ws.read(cx).project(), &id_check, *include);
+                        cx.notify();
+                    })),
+            )
             .child(
                 Icon::empty()
                     .path(icon.path())

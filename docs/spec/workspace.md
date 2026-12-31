@@ -17,11 +17,17 @@ Enter on the initial Start writing action MUST ask for confirmation before
 creating files. A successful quick start MUST put the writer in the first
 document even when their usual startup view is different.
 
+In **Customize project**, Tab and Shift+Tab MUST reach the structure,
+world and genre controls in visual order. Arrow keys MUST select a
+structure or genre. Space MUST toggle the world setting. Enter on any
+of these controls MUST stay in setup without creating files.
+
 ### UI-003
 
 On an ordinary open, resolve the initial destination in this
-order. The writer's startup preference MUST apply across projects. An old
-project `[startup]` table MUST NOT override it.
+order. **Settings › Startup › Startup view** MUST describe and apply the
+writer's preference across all projects. An old project `[startup]` table
+MUST NOT override it.
 
 | First applicable condition | Destination |
 |---|---|
@@ -56,7 +62,9 @@ MUST leave the current page in place. A menu action MUST target that row.
 When the binder has focus, a group without a Delete action or an
 empty filter result MUST NOT let Delete act on the open document. A command
 in a planning view can act on its selected item even when a binder filter
-hides that item. An inspector edit in progress MUST remain bound to the item
+hides that item. In [Threads](story.md#story-008), the selected item MUST
+take precedence over the folder that sets the view’s scope.
+An inspector edit in progress MUST remain bound to the item
 where it began when selection changes.
 
 ### UI-007
@@ -165,6 +173,17 @@ Evidence for UI-014 through UI-016 includes [configuration](../../crates/longhan
 [conflicts_are_shown_and_escape_saves_nothing](../../crates/longhand/src/settings/bindings/tests.rs),
 [theme selection](../../crates/longhand/src/theme.rs)
 and [following_the_system_appearance](../../crates/longhand/src/theme/tests.rs).
+
+## Manual
+
+### UI-017
+
+When there is too little room for the chapter list and a readable article,
+the manual MUST give the article or search results the full pane width.
+**Chapters** MUST offer the chapter list and the current chapter’s sections.
+Resizing MUST preserve the current section, search and navigation history.
+Check the [manual tests](../../crates/longhand/src/workspace/tests/manual.rs)
+and the split-pane case in the [UX review](../design/ui/ux-review/checks.md).
 
 ## Design history
 

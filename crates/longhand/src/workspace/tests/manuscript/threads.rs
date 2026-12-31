@@ -25,6 +25,42 @@ fn sample(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 #[gpui::test]
+fn scoped_threads_commands_follow_the_selection_without_changing_scope(cx: &mut TestAppContext) {
+    use gpui_kit::component::WindowExt as _;
+
+    let mut book = sample(cx);
+    // GPUI only delivers the binder and pane focus events in an active window.
+    book.cx.update(|window, _| window.activate_window());
+    book.cx.run_until_parked();
+    let letter = scene("the-letter");
+    book.workspace.update_in(book.cx, |ws, window, cx| ws.open_item(letter.clone(), true, window, cx));
+    book.keys("ctrl-alt-v g");
+    let chapter = BinderRef::Section(slug("the-return"));
+    assert_eq!(book.at(), (Some(chapter.clone()), Some(letter.clone()), Some(letter.clone())));
+    assert_eq!(book.workspace.read_with(book.cx, |ws, cx| ws.command_row(cx)), Some(letter.id()));
+    book.keys("f2");
+    assert!(book.cx.update(|w, cx| w.has_active_dialog(cx)));
+    book.keys("escape");
+    book.click("thread-node-the-inheritance-the-letter");
+    assert_eq!(book.selected(), Some(letter.clone()));
+    // Threads exposes Delete… as a command, without a bare Delete binding.
+    book.cx.dispatch_action(crate::workspace::DeleteItem);
+    book.cx.run_until_parked();
+    assert!(book.cx.update(|w, cx| w.has_active_dialog(cx)));
+    book.keys("escape");
+    assert_eq!(book.at().0, Some(chapter));
+    book.keys("ctrl-1 ctrl-f");
+    book.type_text("zzzzzzzz");
+    assert_eq!(book.at().2, None);
+    book.keys("ctrl-2");
+    assert_eq!(book.selected(), Some(letter));
+    book.keys("m");
+    assert_eq!(book.selected(), Some(BinderRef::Event(slug("mara-reads-the-letter"))));
+    book.click(FIRST);
+    assert_eq!(book.selected(), Some(BinderRef::Thread(slug("the-inheritance"))));
+}
+
+#[gpui::test]
 fn entering_threads_keeps_inspector_visibility(cx: &mut TestAppContext) {
     let mut book = sample(cx);
     book.keys("ctrl-alt-v o");

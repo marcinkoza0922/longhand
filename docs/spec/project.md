@@ -24,6 +24,13 @@ one empty, untitled document. Configured creation MUST seed the chosen
 preset and selected opening and closing documents in reading order.
 Presets MUST leave subsequent nesting and ordering editable.
 
+Changing genre or world in **Customize project** MUST update only the
+suggested Codex defaults. It MUST preserve custom subtypes and remember
+explicit checkbox choices by type ID, including when a suggestion goes
+away and returns. If a new suggestion has the ID of a custom subtype,
+the writer's definition MUST take precedence. A category's checkbox
+controls initial binder visibility. A subtype's checkbox controls creation.
+
 ### PROJECT-004
 
 Opening MUST reject an absent or invalid manifest and a

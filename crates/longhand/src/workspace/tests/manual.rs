@@ -99,6 +99,38 @@ fn the_manual_opens_again_at_startup_with_the_keyboard(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn narrow_manual_keeps_chapters_search_and_navigation(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, px, size};
+
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_resize(size(px(640.), px(400.)));
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("writing.md"));
+    assert!(cx.debug_bounds("manual-sidebar").is_none());
+    assert!(cx.debug_bounds("manual-page").unwrap().size.width >= px(300.));
+    let chapters = cx.debug_bounds("manual-contents").unwrap();
+    cx.simulate_click(chapters.center(), Modifiers::none());
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("getting-started.md"));
+    cx.simulate_keystrokes("alt-left");
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("writing.md"));
+    cx.simulate_keystrokes("ctrl-f");
+    cx.simulate_input("typeface");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.simulate_resize(size(px(1400.), px(840.)));
+    cx.run_until_parked();
+    assert_eq!(manual_at(&workspace, cx).as_deref(), Some("appearance.md#prose-typography"));
+    assert!(cx.debug_bounds("manual-sidebar").is_some());
+    assert!(cx.debug_bounds("manual-contents").is_none());
+}
+
+#[gpui::test]
 fn manual_header_search_finds_across_chapters_and_opens_the_result(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     cx.simulate_keystrokes("f1");

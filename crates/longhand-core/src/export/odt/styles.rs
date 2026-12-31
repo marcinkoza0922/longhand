@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use super::content::escaped_text;
 use super::{NAMESPACES, VERSION, style};
 use crate::export::smf::{self, INDENT, escape, inches};
-use crate::export::{ManuscriptFont, ManuscriptOptions};
+use crate::export::{Format, ManuscriptFont, ManuscriptOptions};
 use crate::manuscript::Book;
 
 /// `fo:language`, `fo:script` and `fo:country` from a BCP 47 tag.
@@ -36,9 +36,10 @@ pub(super) fn language_attributes(tag: &str) -> String {
 /// `styles.xml`: fonts, the named styles, the page layouts and the two
 /// master pages.
 pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
-    let (font, family, pitch) = match options.font {
-        ManuscriptFont::Times => ("Times New Roman", "roman", "variable"),
-        ManuscriptFont::Courier => ("Courier New", "modern", "fixed"),
+    let font = options.font.family(Format::Odt);
+    let (family, pitch) = match options.font {
+        ManuscriptFont::Times => ("roman", "variable"),
+        ManuscriptFont::Courier => ("modern", "fixed"),
     };
     let (width, height) = smf::page_twips(options.page);
     let zero = inches(0);

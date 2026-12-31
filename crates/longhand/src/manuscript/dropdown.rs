@@ -14,7 +14,6 @@ use super::outline::Column;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
     Field(&'static str),
-    Details,
     Options,
     Lanes,
     Columns,
@@ -48,7 +47,7 @@ pub(crate) trait Host: Focusable + Sized + 'static {
     fn show(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         let placeholder = match kind {
             Kind::Field(_) => "Find a value…",
-            Kind::Content | Kind::Details => "Find a field…",
+            Kind::Content => "Find a field…",
             Kind::Options | Kind::Lanes => "Find an option…",
             Kind::Columns => "Find a column…",
             Kind::Heading(_) => "Find an action…",
@@ -261,7 +260,7 @@ impl Dropdown {
         let width = match self.kind {
             Kind::Options | Kind::Lanes => px(312.),
             Kind::Field(_) => px(348.),
-            Kind::Content | Kind::Details | Kind::Columns | Kind::Heading(_) => px(238.),
+            Kind::Content | Kind::Columns | Kind::Heading(_) => px(238.),
         }.min(room);
         let children: Vec<_> =
             rows.iter().enumerate().map(|(ix, row)| self.row(ix, row, ix == selected, pick, cx)).collect();

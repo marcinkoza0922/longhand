@@ -66,14 +66,18 @@ Choose **Display › Show scene metadata** for clickable POV, status, [thread](s
 
 With **Display › Group by Structure** and **Use columns**, each folder heads a column with its documents underneath. Drag the folder card to reorder it among siblings, or double-click it or press `Enter` to open it. Documents directly in the current folder appear side by side. Only folders with children get an outer frame.
 
-Open **Display** to the right of the filters and pick one option in each group of radio buttons. Use the up and down arrows to move through the list. Use the checkboxes to show or hide details independently. Choose card size (**Compact**, **Medium** or **Large** — or press {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}), a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Use columns** ({manuscript_view::ToggleColumnsMode}), opening-prose previews, scene numbers, the thread legend ({manuscript_view::ToggleThreadLegend}), and **Card details…**. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves step through all siblings, including hidden ones.
+Open **Display** to the right of the filters or press {manuscript_view::ChooseCardDetails}.
+Use the up and down arrows to move through the list. Choose one option for
+card size (**Compact**, **Medium** or **Large**), stripe color and grouping.
+Use {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp}
+and {manuscript_view::CardSizeDown} to resize cards, or {manuscript_view::CycleColorBy}
+to cycle through stripe colors. Check **Use columns** ({manuscript_view::ToggleColumnsMode})
+or show and hide opening prose, scene metadata, scene numbers and the thread
+legend ({manuscript_view::ToggleThreadLegend}) independently.
+Longhand remembers these choices for the project.
 
-Open **Display › Card details…** ({manuscript_view::ChooseCardDetails}). If you have no
-scene fields yet, choose **Open project settings** and add one under **Schemas › Scene**.
-Check the fields to show. Numbers give their order on the card. Use the
-move commands below the list to change it. Point at a shortened line to see all of it.
-Click the line to edit it. Compact and regular cards each remember their
-own choices on this device.
+When you move a filtered card, it lands directly before or after the card
+you drop it beside. Keyboard moves step through all siblings, including hidden ones.
 
 - **Select** a card with a click or the arrow keys. Use `Shift+Click`, `Ctrl+Click` or {manuscript_view::SelectAllCards} to select several scene cards together for batch Status, POV or chapter moves (`Escape` clears multi-selection first).
 - **Edit directly on the card**: click the selected card's title or press {manuscript_view::EditTitle} to rename it inline (`Tab` moves straight into the synopsis); click the synopsis or press {manuscript_view::EditSelected} to edit the synopsis (`Ctrl+Enter` or `Escape` finishes). Click a card's status pill, POV name or thread dots to change them in place.

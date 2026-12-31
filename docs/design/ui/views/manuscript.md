@@ -110,7 +110,7 @@ clickable POV, status and threads, and goal progress. Empty folders retain the p
 - **Display** sits to the right of the filters. It scrolls only if taller than the window. Use radio buttons for size (**Compact**, Medium, Large),
   stripe color (None, Status, POV, Thread), grouping (Structure, Status, POV,
   Thread). **Use columns** switches between rows and columns. Checkboxes control opening prose,
-  metadata, numbers and legend. **Card details…** selects fields. All persist.
+  metadata, numbers and legend. All persist. Press `D` to open **Display**.
   Press `C` for Compact, `=` or `-` to resize, `S` to cycle colors and `M` to switch layouts.
 - **Inline editing and menus**: click a selected title or press `E` to rename
   inline (`Tab` moves into the synopsis). Click a selected synopsis or press
@@ -127,9 +127,6 @@ clickable POV, status and threads, and goal progress. Empty folders retain the p
   under a filter. In grouped/Columns views, dragging into another Status, POV or Thread lane
   updates it. Arrows move across cards, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or
   `Ctrl+Shift+Left`/`Right` reorder.
-
-**Display › Card details…** (`D`) orders fields by card size. Point for the
-full value and click to edit.
 
 ## The outline
 

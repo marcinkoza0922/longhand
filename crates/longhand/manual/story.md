@@ -78,9 +78,9 @@ You can choose from:
 
 ### The calendar editor
 
-A calendar opens in a **Visual** graphical editor (switch to **TOML** in the
-header at any time to edit the raw file by hand) beside an interactive
-**Date converter & sync** sidebar:
+A calendar opens in the **Visual** editor. Choose **TOML** to edit the raw
+file by hand. **Date converter & sync** sits beside the editor or below it
+in a narrow pane. You can scroll each area separately.
 
 - **General & day length**: set the calendar's name (fictional calendars only;
   built-in real-world calendars keep their fixed name), era label (such as `AC`
@@ -101,7 +101,7 @@ header at any time to edit the raw file by hand) beside an interactive
   festivals (such as a 7-day festival) at the top, or view curated built-in
   holidays (with synced Gregorian dates on non-Gregorian real-world calendars)
   below.
-- **Date converter & sync** (sidebar): enter any date to see its weekday,
+- **Date converter & sync**: enter any date to see its weekday,
   equivalent dates in every synced calendar, and any holidays falling on that
   day, along with the month list for that year and timeline placement.
 
@@ -423,10 +423,14 @@ right. In a narrow pane, the fact label shrinks to keep a character in
 view. In the smallest panes the reader scrolls with the other characters.
 Use the arrow keys to move between cells and read the selected fact below.
 
-Click **Select fact…** to pick an existing fact, canonical Codex field
-(such as a character's alias or a location's parent location), or Codex event
-into the matrix, then click **Add character…** to add characters (or the
-reader) and choose what each knows about it. Each cell shows what that character knows of the fact at the current point
+Click **Select fact…** to find a saved fact. To track a Codex field
+(such as a character's alias) or an event, choose a row marked **Create
+fact…**. Review the statement and click **Create fact** to save it.
+In an empty matrix, start with **Create fact…**.
+
+Click **Add character…** to add a character or the reader and choose what
+they know. The inspector follows the same position and order as the grid.
+Each cell shows what that character knows of the fact at the current point
 in the story, as an icon and a word: unaware, suspects, knows, mistaken (believes
 otherwise) or forgot. A cell where the reader knows more than the character has
 a dashed outline: dramatic irony. Facts whose subjects have been removed stay
@@ -480,6 +484,9 @@ Choose **Threads** above the manuscript or use **Open the thread graph**
 ({workspace::OpenThreads}). Each row follows one thread. Choose **New ›
 New thread…** to start one. Select its title to see its summary and
 where it last appears. A warning mark means the thread is stale.
+
+**Rename…** and **Delete…** apply to the selected scene, event or thread.
+To act on a chapter, select it in the binder.
 
 Choose **Scenes** for manuscript order or **Events** for story order.
 Switch between them with {thread_graph::ToggleMode}. Try selecting *The Summer
@@ -730,7 +737,7 @@ To find out how many words Mara narrates in each chapter of the sample novel, st
 3. Choose **Calculate** and pick **Sum · Words**. The two totals are 610 and 129. Select a source count to see the scenes behind that total. Choose a scene to open it.
 4. Choose **Calculate › Gap between matches · words**. The 82 words in the flashback still count toward the distance between Mara’s scenes. The gap excludes the scenes at either end.
 
-Use the first two buttons to switch datasets and scope. In a series, select a book or choose **Project** explicitly. Unplaced scenes have no position. For custom chapter fields choose **Sections · Chapter**. Choose a specific Codex type to include its fields. Remove a condition with its ×.
+Use the first two buttons to switch datasets and scope. Choosing the current dataset again keeps your changes. Switching to a different dataset, section level or Codex type resets the query and chart but keeps the scope. In a series, select a book or choose **Project** explicitly. Unplaced scenes have no position. Choose a specific Codex type to include its fields. Remove a condition with its ×.
 
 Open **Columns** to see which columns are visible. Check a column to add it at the end, or uncheck one to hide it. Keep at least one selected. **Show all columns** restores the first 64 available columns in their original order. When the table groups rows, you can choose among the grouping columns. The calculation stays visible.
 

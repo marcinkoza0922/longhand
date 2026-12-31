@@ -438,7 +438,7 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | **Outline: expand all** | {manuscript_view::ExpandAll} |
 | **Return to the parent folder** | {manuscript_view::GoToParent} |
 | **Choose what to show…** | {manuscript_view::ChooseContent} |
-| **Choose card details** | {manuscript_view::ChooseCardDetails} |
+| **Corkboard display…** | {manuscript_view::ChooseCardDetails} |
 | **Outline columns…** | {manuscript_view::ChooseColumns} |
 | **Column settings…** | {manuscript_view::ColumnOptions} |
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |

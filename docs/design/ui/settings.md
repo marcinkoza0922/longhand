@@ -27,9 +27,9 @@ of the two, and that is how the app presents them.
   with a reset button that removes it from the file. There is no file-and-key
   tooltip on rows; instead, the default generated `config.toml` lists every
   setting commented out at its default value with a short description.
-- **Overridden by the novel.** Where the open novel overrides a setting
-  (Startup, Images), the row says so ("This novel uses Corkboard"), with a
-  link to that setting in Novel settings.
+- **Overridden by the novel.** Where the open novel overrides an image
+  setting, the row says so ("This novel uses JPEG"), with a link to that
+  setting in Manuscript settings.
 - **Changes apply at once and are written at once**, through `toml_edit`
   (`config::save_setting`), which keeps the file's comments, order and
   formatting. There is no Save button. Number fields write on Enter or when

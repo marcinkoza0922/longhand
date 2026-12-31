@@ -94,7 +94,7 @@ impl Workspace {
             Some(BinderRef::Scene(id)) => self.scene_info(&id, cx).map_or(Subject::None, Subject::Scene),
             Some(BinderRef::Entity(id)) if self.project.entity(&id).is_some() => Subject::Entity(self.entity_info(&id)),
             Some(target @ (BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_))) => {
-                self.record_info(&target).map_or(Subject::None, Subject::Record)
+                self.record_info(&target, cx).map_or(Subject::None, Subject::Record)
             }
             Some(BinderRef::Finding(id)) => self.finding_info(&id).map_or(Subject::None, Subject::Finding),
             _ => Subject::None,

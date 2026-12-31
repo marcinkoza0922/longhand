@@ -7,7 +7,7 @@ to the Book PDF and page navigation to both PDF layouts.
 
 ## Chapter and scene templates
 
-[Templates](../improvements/chapter-and-scene-templates.md) resolve a visible opening separately from the binder title and a marker on each incoming scene. Continuous draft and the export preview use the same resolver. Each writer emits a break only between written scenes, keeping breaks within the prose independent. Standard manuscripts use the binder title and centered `#`. Draft DOCX, ODT and manuscript PDF join EPUB, Markdown and book PDF in using the template choices.
+Continuous draft and export preview share a [template resolver](../improvements/chapter-and-scene-templates.md) for chapter openings and incoming scene markers. Writers separate only included scenes and preserve breaks within prose. Standard manuscripts use binder titles and centered `#`. Draft DOCX, ODT and manuscript PDF, EPUB, Markdown and book PDF follow templates.
 
 ## Draft formatting
 
@@ -35,19 +35,13 @@ one manuscript before filtering scenes and numbering chapters and notes.
 It starts with the active book. Misplaced chapters block export. Archives
 include everything.
 
-The export builds its `Book` through [Collation](../sections/collation.md),
-walking non-excluded binder items in reading order (or the writer's
-ephemeral Collate choices when launched from Collate).
-[Hints](../sections/manuscript-levels.md#collation-hints) and hierarchy
-auto-detection determine divisions, numbered chapters, unnumbered special
-sections (Prologue, Interlude, Epilogue, etc.) and scene breaks; `group`
-folders are transparent. Unplaced scenes stay outside the export. A
-**status filter**
-leaves out scenes below a status (default: none left out; "Final only",
-"Revised and up" are the common choices). The default heading is the chapter title.
-Scene titles are not exported (they are the writer's labels), and
-consecutive scenes of a chapter are separated by a scene break. Synopses,
-annotations, revision marks and story records are never exported.
+[Collation](../sections/collation.md) follows binder order, honoring exclusions
+and any temporary Collate choices. [Hints](../sections/manuscript-levels.md#collation-hints)
+and hierarchy determine divisions, numbered chapters, unnumbered sections
+(Prologue, Interlude, Epilogue) and scene breaks. Group folders are transparent.
+The **status filter** accepts all statuses by default, with options like
+“Final only” and “Revised and up”. Export omits unplaced scenes, scene titles,
+synopses, annotations, revision marks and story records.
 
 *Settings.* Per project, in `longhand.toml`, committed with the book:
 
@@ -64,15 +58,12 @@ project's history or its agents: the contact block of a standard
 manuscript (`[export] legal_name`, `contact` as lines: address, email,
 phone). Empty is allowed; the cover then has the byline only.
 
-*The Export dialog* (`workspace::Export`, "Export…", `Ctrl+Shift+X`;
-`leader x`) asks for the format and, for each, its few options, with the
-filter; Export then asks for the file with the system save dialog, in the
-folder used last (UI state), first `exports/` in the project. New
-projects' `.gitignore` lists `exports/`; an existing project gets the line
-the first time it exports there. The status bar reports "Exported 84,210
-words to Harbour.docx", with the path in its tooltip. Exporting runs off
-the UI thread; errors are reported, never half-written files (write to a
-temporary file, then rename).
+**Export…** (`workspace::Export`, `Ctrl+Shift+X`, `leader x`) offers the format,
+options and filter. The system save dialog remembers the last folder,
+initially the project's `exports/`. Longhand adds `exports/` to `.gitignore`
+at project creation or on first use in older projects. A background task
+writes a temporary file, then renames it. The status bar reports errors or
+“Exported 84,210 words to Harbour.docx” with the path in its tooltip.
 
 Manuscripts and archives require successful saves in both panes before
 the dialog and again before writing. Conflicts or save failures stop the
@@ -92,7 +83,9 @@ manuscript formats links to the writer's Settings.
 
 *Formats.*
 
-- **Markdown**: one file, Pandoc-compatible. YAML metadata (`title`,
+- **Markdown** uses a Pandoc-compatible file and a sibling `media/` folder
+  for any [referenced images](../improvements/manuscript-images/exports-and-spreads.md).
+  YAML metadata (`title`,
   `author`, `lang`), `# ` chapter headings, the scene break as `* * *`,
   fenced divs and bracketed spans as written, footnotes renumbered.
 - **DOCX in Standard Manuscript Format**, with `docx-rs` (writer only;
@@ -126,7 +119,7 @@ manuscript formats links to the writer's Settings.
 - **PDF**, by generating Typst markup and compiling it with Typst (0.15)
   embedded. Two layouts: **Book** (a reading copy: 5.5 × 8.5 in or A5,
   Libertinus Serif, running heads, chapter openings on a new page) and
-  **Manuscript** (the DOCX layout above, in Courier Prime, OFL, bundled).
+  **Manuscript** (the DOCX layout above, in bundled Tinos or Courier Prime).
   Only the app builds `longhand-pdf`, behind the default `pdf` feature.
   Disabling it removes PDF from the dialog.
 
@@ -195,11 +188,12 @@ and renders. Use `cargo xtask export <format>` to export the sample.
 - *EPUB.* Each chapter's notes are `<aside epub:type="footnote">` in an
   endnotes section at its end, linked both ways; a second reference to a
   note gets its own id. Navigation labels are English.
-- *PDF.* Typst 0.15.1 with `typst-assets`' fonts (no typst-kit, no system
-  fonts, no network) and Courier Prime 3.018 (OFL, `crates/longhand-pdf/
-  fonts/`). Every text the writer typed is emitted as a Typst string, never
-  parsed as markup. No creation date, so the same book gives the same
-  bytes. Book layout: page numbers run from the title page, chapters open
+- *PDF.* Typst 0.15.1 uses `typst-assets` and bundled
+  [Tinos and Courier Prime](../../../crates/longhand-pdf/fonts/README.md)
+  without typst-kit, system fonts or network access. Times now selects Tinos.
+  Previously both preferences selected Courier Prime. Typst receives user
+  text as strings. Omitting creation dates keeps output reproducible.
+  Book pages count from the title page, chapters open
   on odd pages, no running head on openings or blanks. Comemo's cache is
   evicted after each export.
 - *Parts (milestone 16).* `Book::divisions` are the upper sections that
@@ -228,3 +222,9 @@ and renders. Use `cargo xtask export <format>` to export the sample.
   is its own command. The folder watcher ignores `exports/`. The welcome
   screen has its own palette. The book is built on the UI thread
   (`Project` isn't `Clone`) and written on a background one.
+
+## Future investigation
+
+Investigate optional system fonts for manuscript PDFs, including installed
+Times New Roman. Check embedding permissions, missing styles, preset portability
+and how to keep preview and saved pages identical across font updates.

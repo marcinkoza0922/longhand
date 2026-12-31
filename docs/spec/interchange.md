@@ -1,6 +1,6 @@
 # Import, collation, reading and export
 
-An import plan describes additions. A collation plan interprets binder items. A sample is the included portion of a collated book, possibly the whole book. A project archive carries project files independently of all three selections.
+Import plans describe additions. Collation plans interpret binder items. Samples select part or all of a collated book. Archives carry project files independently.
 
 ## Bringing material in
 
@@ -40,7 +40,7 @@ Applying a plan MUST check destinations before writing, allocate distinct IDs an
 
 ### IO-009
 
-Collate MUST save both panes first, retain binder order and offer the whole binder or one top-level folder. Exclusions MUST propagate to descendants even when the excluded folder is the chosen root. Checking **Include** MUST override exclusion for that collation without changing the binder. Unplaced scenes MUST stay out. A designation override takes precedence over a hint, then the selected rule applies to remaining items.
+Collate MUST save both panes first, retain binder order, omit unplaced scenes and offer the whole binder or one top-level folder. Descendants MUST inherit exclusions, including the chosen root's. **Include** MUST override even temporary inherited exclusions for that folder or document without changing siblings, ancestors or the binder. Designation overrides outrank hints, which outrank grouping rules.
 
 ### IO-010
 
@@ -60,9 +60,9 @@ Auto MUST resolve structure using the following rules. A document scoped as the 
 
 ### IO-011
 
-Collate MUST also offer chapter and scene grouping, a division above chapters, a chapter per document and a single run. Reset MUST clear individual choices and restore Auto. Export collated draft MUST pass the current choices into Export. The choices MUST NOT rewrite binder structure or change ordinary Reading mode.
+Collate MUST also offer chapters and scenes, a division above chapters, one chapter per document and a single run. Reset MUST clear overrides and restore Auto. **Export collated draft** MUST pass choices to Export without changing the binder or ordinary Reading mode.
 
-For **Whole manuscript** in a series, Export MUST preview and write the book selected under **Manuscript**, starting with the active book or the first available book. Changing books MUST retain this run's choices, including exclusions inherited from folders. An explicit folder scope in Collate MUST remain fixed in Export.
+For a series' **Whole manuscript**, Export MUST preview and write the selected **Manuscript**, initially the active or first available book. Changing books MUST retain collation choices including inherited exclusions. Explicit folder scopes MUST remain fixed.
 
 ### IO-012
 
@@ -90,17 +90,23 @@ Export MUST filter by minimum scene status before counting, omit empty scenes an
 
 Preview MUST identify the selection, exclusions, counts, first and last passages, partial chapters and included scenes in reading order. Non-PDF pagination is approximate. Manuscript outputs MUST omit private highlights, review records, revision marks, cuts, scene metadata, Codex and story records. Text backgrounds MUST require opt-in and a supporting layout.
 
+Preview MUST count open TODOs and provisional marks overlapping sampled text, including reachable footnotes, once each. **Continue** MUST preserve source scenes for preview and recording.
+
 ### IO-018
 
 The following format rules MUST apply. Template layouts use authored chapter openings and scene separators. Scene labels alone do not create printed headings.
 
 | Format | Output |
 |---|---|
-| Standard DOCX, ODT or manuscript PDF | Letter or A4, one-inch margins, double-spaced 12-point type, cover, running header, chapter titles and centered `#` separators. Retain emphasis and small caps. Omit draft colors, underline and strikeout. Default to image placeholders. |
+| Standard DOCX, ODT or manuscript PDF | Letter or A4, one-inch margins, double-spaced 12-point type, cover, running header, chapter titles and centered `#` separators. Retain emphasis and small caps. Omit draft colors, underline and strikeout. Default to image placeholders. **Embed images** includes the artwork without requiring Draft formatting. |
 | Draft DOCX, ODT or manuscript PDF | Template layout with supported draft styles and embedded artwork |
 | EPUB 3 | Chapter navigation, linked endnotes with return links, optional cover and embedded artwork including unsplit panoramic spreads |
-| Markdown | Title, author and language, hierarchical headings, bracketed style spans and relative image references |
+| Markdown | Title, author and language, hierarchical headings, bracketed style spans and relative references to the sample's images in a sibling `media/` folder |
 | Book PDF | Reading layout or print edition with bundled fonts and embedded artwork |
+
+Times and Courier MUST select bundled [Tinos and Courier Prime](../../crates/longhand-pdf/src/tests/files.rs)
+in manuscript PDF, Times New Roman and Courier New in DOCX and ODT.
+Dialog, preview, file and record MUST agree.
 
 ### IO-019
 
@@ -114,9 +120,11 @@ PDF preview MUST distinguish physical pages from folios, support facing pages an
 
 Manuscript and archive export MUST save both panes before starting and recheck after destination selection. Conflicts MUST stop the write. A changed manuscript proof, cover or settings MUST require refreshed confirmation. An added extension MUST NOT bypass overwrite confirmation. A copy containing contact details MUST go outside the project or under ignored `exports/`. Output MUST replace the destination atomically.
 
+Markdown export MUST copy referenced images first, reuse identical files and leave the Markdown destination untouched on missing artwork, media path symlinks, conflicts or copy failures.
+
 ### IO-022
 
-An optional snapshot MUST cover the project beyond the sample. Recording MUST preserve exported passages, order, options and output fingerprint without the contact text. Publication of the record MUST follow a successful file write. Retry recording MUST leave that file alone. Export MUST neither send the file nor mark it sent. Only an explicit Mark as sent action records that event.
+Optional snapshots MUST cover the whole project. Records MUST preserve exported passages, order, options and output fingerprint, excluding contact text. Recording MUST follow a successful write. Retries MUST leave the file untouched. Export MUST NOT send files. Only **Mark as sent** records sending.
 
 ## Returned Word drafts
 
@@ -152,11 +160,13 @@ Extraction MUST require a new or empty destination, one project root and a manif
 |---|---|
 | IO-001–008 | [Import](../../crates/longhand-core/src/import.rs), [placement](../../crates/longhand/src/workspace/import.rs), [`a_removed_destination_requires_a_new_position_and_confirmation`](../../crates/longhand/src/workspace/tests/import/documents.rs), [`footnotes_are_renumbered_per_scene`](../../crates/longhand-core/src/import/split/tests.rs), [`tracked_changes_and_tables`](../../crates/longhand-core/src/import/docx/tests.rs), [`nested_folders_flatten_in_order`](../../crates/longhand-core/src/import/scrivener/tests/crafted.rs) |
 | IO-009–012 | [Collation](../../crates/longhand-core/src/collation/plan.rs), [handoff](../../crates/longhand/src/workspace/collate.rs), [reader](../../crates/longhand/src/workspace/reading_mode.rs), [`ephemeral_overrides_and_continue_joins_do_not_mutate_structure`](../../crates/longhand-core/src/collation/tests.rs), [`collating_the_whole_series_follows_the_book_chosen_in_export`](../../crates/longhand/src/workspace/tests/series.rs), [`disk_edit_auto_refreshes_reading_mode`](../../crates/longhand/src/workspace/reading_mode/tests.rs) |
-| IO-013–018 | [Sample](../../crates/longhand-core/src/manuscript/sample.rs), [`capped_sequel_filters_before_counting_and_remaps_reachable_notes`](../../crates/longhand-core/src/manuscript/sample/tests.rs), [`epub_bundles_media_and_renders_all_forms`](../../crates/longhand-core/src/export/images_tests.rs) |
-| IO-019–022 | [Write checks](../../crates/longhand/src/workspace/export/write.rs), [`bleed_matter_plates_and_dpi_warnings_apply_to_edition_preview`](../../crates/longhand-pdf/src/tests/editions.rs), [`cancelled_and_failed_writes_publish_nothing_and_record_retry_never_rewrites`](../../crates/longhand/src/workspace/tests/export/submissions.rs) |
+| IO-013–018 | [Sample](../../crates/longhand-core/src/manuscript/sample.rs), [`capped_sequel_filters_before_counting_and_remaps_reachable_notes`](../../crates/longhand-core/src/manuscript/sample/tests.rs), [`epub_bundles_media_and_renders_all_forms`](../../crates/longhand-core/src/export/images_tests.rs), [Desktop export](../../crates/longhand/src/workspace/tests/export/selection.rs) |
+| IO-019–022 | [Write checks](../../crates/longhand/src/workspace/export/write.rs), [media conflicts and links](../../crates/longhand-core/src/export/images_tests.rs), [`bleed_matter_plates_and_dpi_warnings_apply_to_edition_preview`](../../crates/longhand-pdf/src/tests/editions.rs), [`cancelled_and_failed_writes_publish_nothing_and_record_retry_never_rewrites`](../../crates/longhand/src/workspace/tests/export/submissions.rs) |
 | IO-023–025 | [Placement checks](../../crates/longhand-core/src/import/returned/write.rs), [`compare_cancel_review_reopen_reject_apply_undo_and_repeat`](../../crates/longhand/src/workspace/tests/export/returned.rs) |
 | IO-026–028 | [Archives](../../crates/longhand-core/src/export/archive.rs), [linked sources](../../crates/longhand-core/src/export/archive/linked.rs), [`a_full_disk_at_sync_leaves_the_previous_archive_intact`](../../crates/longhand-core/src/export/archive/tests/packing.rs), [`git_hooks_are_never_unpacked`](../../crates/longhand-core/src/export/archive/tests/unpacking.rs) |
 
 ## Observations
 
-The [manual](../../crates/longhand/manual/export.md#images-spreads-and-print-guides) describes copying Markdown media and a separate embedding switch. The [desktop writer](../../crates/longhand/src/export/proof.rs) writes Markdown bytes without invoking the [separately tested copy helper](../../crates/longhand-core/src/export/images_tests.rs). The [dialog](../../crates/longhand/src/export/dialog.rs) derives manuscript image inclusion from Draft formatting. A Markdown file moved on its own may therefore have unresolved image references.
+Previously, [desktop export](../../crates/longhand/src/workspace/tests/export/selection.rs)
+skipped the [Markdown media copy](../../crates/longhand-core/src/export/images_tests.rs)
+and tied embedding to Draft formatting. IO-018 and IO-021 describe the corrected behavior.

@@ -55,12 +55,11 @@ impl CalendarEditor {
         }
 
         div()
-            .id("calendar-visual")
+            .debug_selector(|| "calendar-visual".into())
             .flex_1()
             .min_w_0()
-            .h_full()
-            .overflow_y_scrollbar()
-            .child(content)
+            .min_h_0()
+            .child(div().id("calendar-visual").size_full().overflow_y_scrollbar().child(content))
     }
 
     fn section_card(title: &'static str, cx: &App) -> Div {
@@ -81,32 +80,38 @@ impl CalendarEditor {
         let mut card = Self::section_card("GENERAL & DAY LENGTH", cx);
         if is_real_world {
             card = card.child(
-                form_row("Name", cx)
+                form_row("Name", cx).flex_wrap()
                     .child(div().pt(px(5.)).text_sm().child(self.visual.name.read(cx).value()))
                     .child(div().pt(px(7.)).pl_2().text_xs().text_color(muted).child("(fixed for built-in calendars)")),
             );
         } else {
             card = card.child(
-                crate::sheet::form_row_required("Name", cx)
-                    .child(div().flex_1().min_w_0().child(Input::new(&self.visual.name).small().disabled(ro))),
+                crate::sheet::form_row_required("Name", cx).flex_wrap()
+                    .child(field().child(Input::new(&self.visual.name).small().disabled(ro))),
             );
         }
         card = card.child(
-            form_row("Era label", cx)
-                .child(div().w(px(180.)).child(Input::new(&self.visual.epoch_label).small().disabled(ro)))
-                .child(div().pl_2().text_xs().text_color(muted).child("Written after years (e.g. AC, AH, AM).")),
+            form_row("Era label", cx).flex_wrap()
+                .child(field()
+                    .child(div().max_w(rems(12.)).debug_selector(|| "calendar-era".into())
+                        .child(Input::new(&self.visual.epoch_label).small().disabled(ro).aria_label("Era label")))
+                    .child(div().text_xs().text_color(muted).child("Shown after the year, for example AC or AH."))),
         );
         if is_real_world {
             card = card.child(
-                form_row("Day length", cx)
+                form_row("Day length", cx).flex_wrap()
                     .child(div().pt(px(5.)).text_sm().child("24 hours"))
                     .child(div().pt(px(7.)).pl_2().text_xs().text_color(muted).child("(fixed for real-world calendars)")),
             );
         } else {
             card = card.child(
-                crate::sheet::form_row_required("Day length", cx)
-                    .child(div().w(px(90.)).child(Input::new(&self.visual.hours_per_day).small().disabled(ro)))
-                    .child(div().pl_2().text_xs().text_color(muted).child("hours per day (60 min/hour). Synced calendars must share the same day length.")),
+                crate::sheet::form_row_required("Day length", cx).flex_wrap()
+                    .child(field()
+                        .child(h_flex().gap_2()
+                            .child(div().w(rems(6.)).flex_none().debug_selector(|| "calendar-hours".into())
+                                .child(Input::new(&self.visual.hours_per_day).small().disabled(ro).aria_label("Day length in hours")))
+                            .child(div().text_sm().child("hours")))
+                        .child(div().text_xs().text_color(muted).child("Calendars must have the same day length to sync."))),
             );
         }
         card
@@ -173,9 +178,10 @@ impl CalendarEditor {
                 }),
             );
             card = card.child(names).child(
-                form_row("First weekday", cx)
-                    .child(div().w(px(180.)).child(Select::new(&self.visual.first_weekday).small().disabled(ro)))
-                    .child(div().pl_2().text_xs().text_color(muted).child("Weekday of year 1, month 1, day 1.")),
+                form_row("First weekday", cx).flex_wrap()
+                    .child(field()
+                        .child(div().max_w(rems(12.)).child(Select::new(&self.visual.first_weekday).small().disabled(ro)))
+                        .child(div().text_xs().text_color(muted).child("Weekday of year 1, month 1, day 1."))),
             );
         }
         card
@@ -213,6 +219,7 @@ impl CalendarEditor {
         if !ro {
             card = card.child(
                 h_flex()
+                    .flex_wrap()
                     .gap_2()
                     .items_center()
                     .p_2()
@@ -298,6 +305,7 @@ impl CalendarEditor {
             card = card
                 .child(
                     h_flex()
+                        .flex_wrap()
                         .gap_2()
                         .items_center()
                         .child(div().text_xs().text_color(muted).child("Every"))
@@ -309,6 +317,7 @@ impl CalendarEditor {
                 )
                 .child(
                     h_flex()
+                        .flex_wrap()
                         .gap_2()
                         .items_center()
                         .child(div().text_xs().text_color(muted).child("Add"))
@@ -339,18 +348,15 @@ impl CalendarEditor {
         if self.visual.has_sync {
             card = card
                 .child(
-                    form_row("Sync with", cx)
-                        .child(div().w(px(240.)).child(Select::new(&self.visual.sync_target).small().disabled(ro)))
-                        .child(
-                            div()
-                                .pl_2()
-                                .text_xs()
-                                .text_color(muted)
-                                .child(format!("Calendars with the same day length ({hours}h) can sync.")),
-                        ),
+                    form_row("Sync with", cx).flex_wrap()
+                        .child(field()
+                            .child(div().max_w(rems(15.)).child(Select::new(&self.visual.sync_target).small().disabled(ro)))
+                            .child(div().text_xs().text_color(muted)
+                                .child(format!("Calendars with the same day length ({hours}h) can sync.")))),
                 )
                 .child(
                     h_flex()
+                        .flex_wrap()
                         .gap_2()
                         .items_center()
                         .child(div().text_xs().text_color(muted).child("Date here:"))
@@ -374,4 +380,9 @@ impl CalendarEditor {
         }
         card
     }
+}
+
+/// Wrap the field under its label before the value loses its usable width.
+fn field() -> Div {
+    v_flex().gap_1().min_w_0().flex_grow(1.).flex_basis(rems(12.))
 }

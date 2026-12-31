@@ -66,20 +66,16 @@ key you want, with any modifiers. Escape leaves it as it was.
 
 Choose **Default project folder** to change where Longhand saves new projects and where **Open project…** starts. **Reset** restores `~/Documents/Longhand Projects`.
 
-Choose **Startup › Startup view** to set how projects open. **Resume**
+Choose **Startup › Startup view** to set how all your projects open. **Resume**
 reopens your last document with the cursor where you left it. This is
 the default. You can also choose **Progress**, **Timeline**, **Issues**,
 [**Corkboard**](planning.md#the-corkboard), [**Outline**](planning.md#the-outline)
 or **Nothing**.
 
-To override the default for one project, open **Project settings › Novel ›
-Startup view**. Choose **My default** to follow your setting again.
-If a project has its own view, click the message in Settings, such as
-“This novel uses Progress”, to change it.
-
-When you create a novel with **Start writing…**, Longhand opens the first
-document for that visit. Your Startup setting applies when you open the novel
-again.
+An active [reminder](notes.md#reminder) takes you to its scene first. When you
+create a novel with **Start writing…** or **Customize project…**, Longhand
+opens the first document for that visit. Your Startup setting applies
+when you open the novel again.
 
 Under **Startup › When Longhand starts**, choose **Welcome screen** (the
 default) or **Last project**. This applies when you start Longhand

@@ -96,7 +96,7 @@ impl Workspace {
             self.pane.story_selection = self.view_selection(cx);
             self.inspector_dirty = true;
             if let Some(section @ BinderRef::Section(_)) = self.pane.target()
-                && !self.manuscript().is_some_and(ManuscriptDoc::has_scenes)
+                && matches!(self.manuscript(), Some(ManuscriptDoc::Reading(_)))
             {
                 self.select_in_current_tab(section, cx);
             } else {

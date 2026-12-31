@@ -1,7 +1,7 @@
 # Import and export
 <!-- keywords: compile, output, publish -->
 
-Your novel lives in the project as plain text, one file per scene. When it's time to send it out (to an agent, an editor, a beta reader, an e-reader), Longhand puts it together as one file: a standard manuscript in Word or OpenDocument format, an EPUB e-book, a PDF, or a single Markdown file. To back up or move the whole project, export it as a **project archive**.
+Longhand assembles your scenes into a Word or OpenDocument manuscript, an EPUB e-book, a PDF or a Markdown file with any images alongside it. To back up or move the whole project, export it as a **project archive**.
 
 ## The Export dialog
 <!-- keywords: compile, print, save as, publish, submit -->
@@ -59,14 +59,15 @@ Longhand applies **Scenes** first, then stops at the last complete
 paragraph that fits. If the first paragraph is too long, raise or clear
 the limit. The count includes headings you wrote inside scenes. It
 excludes generated titles, breaks and footnotes, so it can differ from
-the status bar. Notes referenced in the sample travel with it.
+the status bar. Notes referenced in the sample travel with it. The warning
+counts TODO and provisional passages only where they appear in the sample.
 
 Check the opening, ending, any partial chapter and the scenes under
 **Included in reading order**. For PDF, wait for the pages and use
 **First**, the arrows or **Last** to look through them. Other formats
 show approximate layout because the reader controls pagination.
 
-**Save preset** keeps the format, styling, status filter, chapter
+**Save preset** keeps the format, styling, **Embed images** choice, status filter, chapter
 numbers and limit for this project on this device. Submission and Beta
 reader remember their choices separately when you export. Check the
 numbers again after moving chapters or choosing a different book.
@@ -79,7 +80,7 @@ stays out of the entry. Save a copy with contact details outside
 the project or in `exports/`. If recording fails after the file is
 written, **Retry recording** leaves that file alone.
 
-Export only writes a local file. After you send it, choose **Mark as
+Export saves a local copy. After you send it, choose **Mark as
 sent** beside its entry in **Snapshots and backups…**.
 
 ### Comparing a returned draft
@@ -173,7 +174,7 @@ By default **Word (DOCX)** and **OpenDocument (ODT)** are laid out in Standard M
 The options:
 
 - **Paper**: Letter or A4. It starts as the usual paper where you live, from your system's language settings.
-- **Font**: Times New Roman or Courier New.
+- **Font**: Times New Roman or Courier New. Switch to manuscript PDF and the same choice gives you Tinos or Courier Prime.
 - **Name** and **Contact**: the name you write under (for contracts), and the lines under it, such as your address, email and phone, one per line. Fill them in once: they are kept in your own `config.toml`, not in the project, and used for every novel. Leave them empty and the cover shows only the byline.
 
 Longhand keeps the paper, the font and your contact details in `config.toml` under `[export]` when you export (see [Configuration](configuration.md#export)).
@@ -193,7 +194,7 @@ Under **Cover**, click **Choose…** to pick a JPEG, PNG, WebP or GIF. The same 
 **PDF** has two layouts:
 
 - **Book** makes a reading copy in Libertinus Serif at 5.5 × 8.5 inches or A5. You can also [design a print edition](#print-editions).
-- **Manuscript**: the standard manuscript layout above, as a PDF, with the same paper, font and contact options. Courier is Courier Prime in a PDF.
+- **Manuscript** uses the standard manuscript layout above, with the same paper and contact options. Choose **Tinos** for a serif face or **Courier Prime** for a monospaced face. Longhand bundles both fonts and embeds them in the PDF.
 
 ### Print editions
 <!-- keywords: book layout, typography, trim, gutter, pagination, drop cap, widows, orphans, folios, contents, Typst -->
@@ -248,6 +249,11 @@ author and language at the top, each chapter as a `#` heading (or under
 its part, as `##`) and scene breaks as `* * *` by default.
 [Pandoc](https://pandoc.org) can turn it into almost any other format,
 for example `pandoc Harbour.md -o Harbour.html`.
+
+Keep the `media/` folder beside the `.md` file when you move or share it.
+Longhand copies only the images in your selection and reuses identical
+files. If a different file already has the same name, choose another
+destination folder. If an image is missing, restore it and export again.
 
 ## Export settings
 <!-- keywords: page size, legal name, title page -->
@@ -407,7 +413,7 @@ Press `Enter` in the preview or {import_view::Import} from any field to confirm 
 How manuscript images export depends on the format:
 
 - **Standard Manuscript Format (DOCX, ODT, Manuscript PDF):** Defaults to centered bracketed placeholders such as `[Two-page spread: Harbour map]`. Turn on **Embed images** in Export to include the image files instead.
-- **Draft DOCX/ODT, EPUB 3, Book PDF and Reading mode:** Embed images by default. EPUB 3 keeps panoramic spreads unsplit on their own page so readers can zoom cleanly.
+- **Draft DOCX/ODT, draft manuscript PDF, EPUB 3, Book PDF and Reading mode:** Embed images by default. EPUB 3 keeps panoramic spreads unsplit on their own page so readers can zoom cleanly.
 - **Markdown:** Copies referenced `media/` files into a sibling `media/` folder beside the exported `.md` file.
 
 In a print edition (**Book PDF** › **New print edition…** or open a saved edition):

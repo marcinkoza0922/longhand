@@ -1,7 +1,7 @@
 #set text(top-edge: 0.8em, bottom-edge: -0.2em)
 #set par(justify: false, leading: 1em, spacing: 1em, first-line-indent: (amount: 0.5in, all: true))
 #set block(spacing: 1em)
-// Courier Prime has no small capitals: type them as capitals.
+// Use the same uppercase treatment for both manuscript families.
 #show smallcaps: it => upper(it.body)
 #set footnote.entry(gap: 0.5em, indent: 0em)
 #show footnote.entry: set par(leading: 0.3em, first-line-indent: 0pt)

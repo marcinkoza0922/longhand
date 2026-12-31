@@ -11,7 +11,7 @@ mod images;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use longhand_core::export::{ManuscriptOptions, PageSize, approximate_words};
+use longhand_core::export::{Format, ManuscriptOptions, PageSize, approximate_words};
 use longhand_core::manuscript::{Block, Book, Figure, Inline, Item};
 
 use crate::Layout;
@@ -183,7 +183,7 @@ impl Writer<'_> {
         self.geo.facing = false;
         let book = self.book;
         self.line("// Longhand: standard manuscript format");
-        self.common("Courier Prime", "12pt", false);
+        self.common(options.font.family(Format::Pdf), "12pt", false);
         let (paper, height) = match options.page {
             PageSize::Letter => ("us-letter", 11.0),
             PageSize::A4 => ("a4", 297.0 / 25.4),

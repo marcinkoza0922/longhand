@@ -81,11 +81,24 @@ pub enum PageSize {
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ManuscriptFont {
-    /// Times New Roman 12 pt.
+    /// Times New Roman 12 pt (Tinos in a PDF).
     #[default]
     Times,
     /// Courier New 12 pt (Courier Prime in a PDF).
     Courier,
+}
+
+impl ManuscriptFont {
+    /// The dialog, renderer and submission record must agree on the family.
+    /// Existing presets identify a choice shared by PDF and Office exports.
+    pub fn family(self, format: Format) -> &'static str {
+        match (self, format == Format::Pdf) {
+            (Self::Times, true) => "Tinos",
+            (Self::Times, false) => "Times New Roman",
+            (Self::Courier, true) => "Courier Prime",
+            (Self::Courier, false) => "Courier New",
+        }
+    }
 }
 
 /// Standard Manuscript Format, for DOCX, ODT and a manuscript PDF.

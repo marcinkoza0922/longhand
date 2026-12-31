@@ -4,6 +4,7 @@ use super::*;
 use crate::binder::BinderRef;
 use longhand_core::items::records::{Index, Storage};
 use longhand_core::note::NotePath;
+use longhand_core::related::Relation;
 use longhand_core::{Error, Result};
 
 #[derive(Default, PartialEq)]
@@ -15,7 +16,8 @@ struct Removal {
     files: Vec<String>,
     local: Vec<String>,
     links: Vec<String>,
-    uses: usize,
+    attachments: Vec<(uuid::Uuid, uuid::Uuid, NotePath)>,
+    related: Vec<Relation>,
 }
 
 impl Workspace {
@@ -25,6 +27,7 @@ impl Workspace {
         let inside = |p: &NotePath| p == item || p.is_in(item);
         let mut plan = Removal {
             files: self.project.files_at_note(item)?,
+            related: self.relations_at(item, &index)?,
             ..Removal::default()
         };
         for (id, record) in index.iter() {
@@ -36,20 +39,16 @@ impl Workspace {
                 Some(Storage::Local) => plan.local.push(record.path.project_path()),
                 None => continue,
             }
-            let uses = index
-                .uses(id)
-                .iter()
-                .filter(|owner| {
-                    index
-                        .record(**owner)
-                        .and_then(|r| r.path.note_path())
-                        .as_ref()
-                        .is_some_and(|p| !inside(p))
-                })
-                .count();
-            plan.uses += uses;
+            let previous = plan.attachments.len();
+            for &owner in index.uses(id) {
+                if let Some(page) = index.record(owner).and_then(|r| r.path.note_path())
+                    && !inside(&page)
+                {
+                    plan.attachments.push((id, owner, page));
+                }
+            }
             // Surviving attachments keep the missing record and all its text.
-            if uses == 0 {
+            if previous == plan.attachments.len() {
                 let album = research::visual::Album::read(&index, id)?;
                 let marks = research::media::Marks::read(&index, id)?;
                 let editions = research::media::transcript::editions(self.root(), id)?;
@@ -96,47 +95,9 @@ impl Workspace {
             Err(error) => return self.report_error(error, cx),
         };
         let link = !is_folder && !plan.links.is_empty();
-        let action = if link { "Remove link" } else { "Delete" };
+        let action = if link { "Remove link" } else if is_folder { "Delete folder" } else { "Delete file" };
         let title = format!("{action} “{}”?", item.file_name());
-        let mut description = if is_folder {
-            format!(
-                "Delete this folder and its {} files, including hidden files.",
-                plan.files.len()
-            )
-        } else {
-            path.clone()
-        };
-        if plan.visual_details > 0 {
-            description.push_str(&format!(
-                "\nThis also removes {} saved image or PDF details. Recover them through History.",
-                plan.visual_details
-            ));
-        }
-        if plan.observations + plan.transcripts > 0 {
-            description.push_str(&format!(
-                "\nAffected observations: {}. Transcripts: {}. Recover saved text through History.",
-                plan.observations, plan.transcripts
-            ));
-        }
-        if !plan.local.is_empty() {
-            description.push_str(&format!(
-                "\nHistory cannot recover these {} files.\n{}",
-                plan.local.len(),
-                plan.local.join("\n")
-            ));
-        }
-        if !plan.links.is_empty() {
-            description.push_str(&format!(
-                "\nRemove {} links and keep their originals.",
-                plan.links.len()
-            ));
-        }
-        if plan.uses > 0 {
-            description.push_str(&format!(
-                "\n{} attachments will show missing files on surviving pages.",
-                plan.uses
-            ));
-        }
+        let description = self.removal_warning(&path, is_folder, &plan);
         let this = cx.entity().downgrade();
         let plan = std::rc::Rc::new(plan);
         window.open_alert_dialog(cx, move |alert, _, _| {
@@ -156,11 +117,54 @@ impl Workspace {
         });
     }
 
+    fn removal_warning(&self, path: &str, is_folder: bool, plan: &Removal) -> String {
+        let mut description = if is_folder {
+            format!("This deletes the folder and its contents ({} including hidden files).", count(plan.files.len(), "file"))
+        } else {
+            path.to_owned()
+        };
+        if plan.visual_details > 0 {
+            description.push_str(&format!(
+                "\nThis also removes {}. Recover saved details through History.",
+                count(plan.visual_details, "image or PDF detail")
+            ));
+        }
+        if plan.observations + plan.transcripts > 0 {
+            let text = match (plan.observations, plan.transcripts) {
+                (n, 0) => count(n, "observation"),
+                (0, n) => count(n, "transcript"),
+                (a, b) => format!("{} and {}", count(a, "observation"), count(b, "transcript")),
+            };
+            description.push_str(&format!("\nThis also removes {text}. Recover saved text through History."));
+        }
+        if !is_folder && !plan.local.is_empty() {
+            description.push_str("\nHistory cannot recover this file.");
+        } else if !plan.local.is_empty() {
+            description.push_str(&format!(
+                "\nHistory cannot recover the following {}.\n{}",
+                count(plan.local.len(), "file"),
+                plan.local.join("\n")
+            ));
+        }
+        match plan.links.len() {
+            0 => {}
+            1 => description.push_str("\nRemoving the link leaves the original file in place."),
+            n => description.push_str(&format!("\nRemoving {n} links leaves the original files in place.")),
+        }
+        match plan.attachments.as_slice() {
+            [] => {}
+            [(_, _, page)] => description.push_str(&format!("\n1 attachment on “{}” will show a missing file.", page.name())),
+            many => description.push_str(&format!("\n{} attachments on other pages will show missing files.", many.len())),
+        }
+        description.push_str(&self.related_warning(&plan.related));
+        description
+    }
+
     fn remove_reference(&mut self, item: &NotePath, plan: &Removal, cx: &mut Context<Self>) {
         let result = self.before_rename(cx).and_then(|()| {
             if self.removal(item)? != *plan {
                 return Err(Error::Invalid(
-                    "The folder or its attachments changed. Review the deletion again.".into(),
+                    "The item, its attachments or its related links changed. Review the deletion again.".into(),
                 ));
             }
             for (id, edition) in &plan.checkpoints {
@@ -188,10 +192,59 @@ impl Workspace {
     }
 }
 
+fn count(n: usize, noun: &str) -> String {
+    if n == 1 { format!("1 {noun}") } else { format!("{n} {noun}s") }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Index, NotePath, research};
     use gpui::TestAppContext;
+
+    #[gpui::test]
+    fn removal_names_surviving_uses_and_rechecks_the_related_items(cx: &mut TestAppContext) {
+        use longhand_core::{Slug, items::ItemPath, related::{Kind, Relations}};
+
+        let (_dir, root, ws, cx) = crate::workspace::tests::setup_with_root(cx);
+        let folder = NotePath::page_path("research/Sounds").unwrap();
+        let file = "research/Sounds/Bells.mp3";
+        std::fs::create_dir(root.join(folder.to_project())).unwrap();
+        std::fs::write(root.join(file), "recording").unwrap();
+        let path = ItemPath::parse(file).unwrap();
+        let item = path.note_path().unwrap();
+        ws.update_in(cx, |ws, window, cx| {
+            ws.project.enable_item_links().unwrap();
+            ws.refresh_from_disk(window, cx);
+            let page = ws.project.create_note(None, "Ideas", None).unwrap();
+            ws.project.attach_files(&page, std::slice::from_ref(&path)).unwrap();
+            let character = Slug::new("character").unwrap();
+            let mara = ws.project.create_entity(&character, "Mara Voss").unwrap();
+            let scene = Slug::new("untitled-scene").unwrap();
+            ws.project.relate(Kind::Scene, scene, &path, None).unwrap();
+            let before = ws.removal(&item).unwrap();
+            ws.project.relate(Kind::Entry, mara, &path, None).unwrap();
+            ws.remove_reference(&item, &before, cx);
+            assert!(root.join(file).is_file(), "a new link needs a fresh confirmation");
+
+            let plan = ws.removal(&item).unwrap();
+            let message = ws.removal_warning(file, false, &plan);
+            assert!(message.contains("History cannot recover this file."), "{message}");
+            assert!(message.contains("1 attachment on “Ideas”"), "{message}");
+            assert!(message.contains("2 related links") && message.contains("Mara Voss"), "{message}");
+            let folder_plan = ws.removal(&folder).unwrap();
+            assert_eq!(folder_plan.related, plan.related);
+            assert_eq!(folder_plan.attachments, plan.attachments);
+
+            // Even a change that preserves the total must invalidate the prompt.
+            let data = Relations::read(&root).unwrap();
+            let removed = data.rows()[1].clone();
+            data.remove(&root, &removed).unwrap();
+            let tobin = ws.project.create_entity(&character, "Tobin").unwrap();
+            ws.project.relate(Kind::Entry, tobin, &path, None).unwrap();
+            ws.remove_reference(&folder, &folder_plan, cx);
+            assert!(root.join(file).is_file());
+        });
+    }
 
     #[gpui::test]
     fn ignored_visual_details_block_folder_deletion(cx: &mut TestAppContext) {

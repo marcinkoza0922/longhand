@@ -284,6 +284,10 @@ impl Workspace {
             StoryEvent::StateChanged => {
                 if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_))) {
                     self.refresh_open_view(cx);
+                } else if matches!(self.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Knowledge(_))) {
+                    // A scrub or order change can affect every state without selecting another fact.
+                    self.inspector_dirty = true;
+                    cx.notify();
                 }
                 self.persist_ui_state(cx);
             }
@@ -425,7 +429,10 @@ impl Workspace {
     }
 
     pub(super) fn on_track_codex_fact(&mut self, _: &TrackCodexFact, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_promote_field_fact_picker(window, cx);
+        self.open_view(crate::binder::StoryView::Knowledge, true, window, cx);
+        if matches!(self.pane.open.as_ref().map(|open| &open.doc), Some(Doc::Knowledge(_))) {
+            self.open_promote_field_fact_picker(window, cx);
+        }
     }
 
     pub(super) fn on_new_thread(&mut self, _: &NewThread, window: &mut Window, cx: &mut Context<Self>) {

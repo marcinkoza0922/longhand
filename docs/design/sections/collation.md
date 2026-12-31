@@ -78,8 +78,9 @@ command palette.
   sets the scope for Export. Both paths preserve this run's choices,
   including exclusions on folders above the selected book.
 - **Assembly tree**: shows every binder item in reading order with:
-  - an **Include** checkbox (pre-checked from the binder's non-excluded
-    items),
+  - an **Include** checkbox that starts from the binder's exclusions.
+    A child can override an unchecked parent. Clearing that choice returns
+    the child to the parent's current setting for this run,
   - its resolved designation (`Act (auto)`, `Prologue (hint)`,
     `Chapter (override)`), editable per row for this collation run —
     including **Continue** (join seamlessly into the previous document with

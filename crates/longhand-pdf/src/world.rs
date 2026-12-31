@@ -17,12 +17,16 @@ use typst::utils::LazyHash;
 use typst::{Library, LibraryExt, World, WorldExt};
 use typst_layout::PagedDocument;
 
-/// Courier Prime (OFL; `fonts/README.md`), for the manuscript layout.
-const COURIER_PRIME: [&[u8]; 4] = [
+/// Manuscript families (OFL, see `fonts/README.md`).
+const MANUSCRIPT_FONTS: [&[u8]; 8] = [
     include_bytes!("../fonts/CourierPrime-Regular.ttf"),
     include_bytes!("../fonts/CourierPrime-Italic.ttf"),
     include_bytes!("../fonts/CourierPrime-Bold.ttf"),
     include_bytes!("../fonts/CourierPrime-BoldItalic.ttf"),
+    include_bytes!("../fonts/Tinos-Regular.ttf"),
+    include_bytes!("../fonts/Tinos-Italic.ttf"),
+    include_bytes!("../fonts/Tinos-Bold.ttf"),
+    include_bytes!("../fonts/Tinos-BoldItalic.ttf"),
 ];
 
 struct Fonts {
@@ -31,12 +35,12 @@ struct Fonts {
 }
 
 /// The bundled fonts, loaded once: Typst's own (Libertinus Serif, New
-/// Computer Modern, DejaVu Sans Mono, as fallbacks too) and Courier Prime.
+/// Computer Modern, DejaVu Sans Mono, as fallbacks too) and the manuscript families.
 fn fonts() -> &'static Fonts {
     static FONTS: OnceLock<Fonts> = OnceLock::new();
     FONTS.get_or_init(|| {
         let fonts: Vec<Font> =
-            typst_assets::fonts().chain(COURIER_PRIME).flat_map(|data| Font::iter(Bytes::new(data))).collect();
+            typst_assets::fonts().chain(MANUSCRIPT_FONTS).flat_map(|data| Font::iter(Bytes::new(data))).collect();
         Fonts { book: LazyHash::new(FontBook::from_fonts(&fonts)), fonts }
     })
 }

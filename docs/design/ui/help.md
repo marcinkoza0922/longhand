@@ -72,6 +72,9 @@ Settled while building it:
   "keymap.toml"). The chapter list shows the open chapter's `##` sections
   under it. HTML comments in the source (the milestone-7 check marks) are
   not shown. External links open in the browser.
+- In a narrow pane the **Chapters** menu takes the place of the chapter
+  list and includes the current chapter's sections. Back and Forward use
+  icons to keep search available. Search results get the full pane too.
 - **Where it is** is "chapter#section", kept in the UI state
   (`views.manual.location`), so the manual opens where it was left. In the
   binder's terms it is one item, `manual:`. Back and Forward return over

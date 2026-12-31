@@ -76,6 +76,7 @@ struct Part {
 
 pub struct ManualView {
     focus: FocusHandle,
+    width: Pixels,
     chapter: usize,
     parts: Vec<Part>,
     scroll: ScrollHandle,
@@ -106,6 +107,7 @@ impl ManualView {
         let entries = search::index(cx);
         let mut this = Self {
             focus: cx.focus_handle(),
+            width: window.viewport_size().width,
             chapter: 0,
             parts: Vec::new(),
             scroll: ScrollHandle::new(),

@@ -241,6 +241,8 @@ pub struct ExportPreset {
     pub layout: String,
     pub trim: String,
     pub draft: bool,
+    #[serde(default)]
+    pub embed_images: bool,
     pub highlights: bool,
     pub contact: bool,
     pub page: crate::config::PageConfig,

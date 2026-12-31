@@ -7,7 +7,7 @@ use longhand_core::Slug;
 use longhand_core::story::records::{Anchor, Change, CharacterStates, READER};
 #[cfg(test)]
 use longhand_core::story::{FactObject, FactStructure};
-use longhand_core::story::{Fact, RecordKind, SpanAnchor, is_self_known_for};
+use longhand_core::story::{Fact, FieldFactCandidate, RecordKind, SpanAnchor, is_self_known_for};
 
 use super::{Doc, Workspace};
 use crate::picker::{Picked, Picker, PickerItem};
@@ -70,28 +70,25 @@ impl Workspace {
         }
     }
 
-    /// Open a picker of existing Codex facts, canonical fields, and events so
-    /// the writer can select one to track in the Knowledge Matrix (without
-    /// creating standalone custom facts).
+    /// Selecting a saved row is navigation. A field or event requires a
+    /// separate decision before writing to the project (docs/spec/story.md#story-013).
     pub(super) fn open_promote_field_fact_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         enum MatrixFactPick {
             Existing(Slug),
-            Field { entity: Slug, key: String, change_from: Option<SpanAnchor> },
+            Field(Box<FieldFactCandidate>),
         }
-        let mut choices: Vec<(MatrixFactPick, String, String)> = Vec::new();
+        let mut choices = Vec::new();
         for cand in self.project.all_canonical_field_facts() {
             if cand.fact_id.is_some() {
                 continue;
             }
-            choices.push((
-                MatrixFactPick::Field { entity: cand.entity, key: cand.key, change_from: cand.change_from },
-                cand.statement,
-                format!("{} · {}", cand.entity_name, cand.label),
-            ));
+            let item = PickerItem::new(format!("Create fact…  {}", cand.statement))
+                .detail(format!("{} · {}", cand.entity_name, cand.label));
+            choices.push((MatrixFactPick::Field(Box::new(cand)), item));
         }
         for fact in self.project.records::<Fact>().values() {
             let detail = format!("{} · in matrix", self.fact_picker_detail(fact));
-            choices.push((MatrixFactPick::Existing(fact.id.clone()), fact.statement.clone(), detail));
+            choices.push((MatrixFactPick::Existing(fact.id.clone()), PickerItem::new(fact.statement.clone()).detail(detail)));
         }
         if choices.is_empty() {
             self.report_info(
@@ -101,39 +98,18 @@ impl Workspace {
             );
             return;
         }
-        choices.sort_by_key(|(_, statement, _)| statement.to_lowercase());
-        let items: Vec<PickerItem> = choices
-            .iter()
-            .map(|(_, statement, detail)| PickerItem::new(statement.clone()).detail(detail.clone()))
-            .collect();
+        choices.sort_by_cached_key(|(pick, item)| (matches!(pick, MatrixFactPick::Field(_)), item.label.to_lowercase()));
+        let (choices, items): (Vec<_>, Vec<_>) = choices.into_iter().unzip();
         let this = cx.entity().downgrade();
         Picker::open(
-            "Select an existing Codex fact, field or event…",
+            "Find a fact, Codex field or event…",
             items,
-            move |ix, _window, cx| {
+            move |ix, window, cx| {
+                let Some(pick) = choices.into_iter().nth(ix) else { return };
                 this.update(cx, |ws, cx| {
-                    let Some((pick, _, _)) = choices.get(ix) else { return };
-                    let fact_id = match pick {
-                        MatrixFactPick::Existing(id) => id.clone(),
-                        MatrixFactPick::Field { entity, key, change_from } => {
-                            let already = ws.project.field_fact_for(entity, key, change_from.as_ref()).is_some();
-                            match ws.project.find_or_create_field_fact(entity, key, change_from.clone()) {
-                                Ok(id) => {
-                                    if !already {
-                                        ws.story_changed(cx);
-                                        ws.schedule_commit(cx);
-                                    }
-                                    id
-                                }
-                                Err(e) => {
-                                    ws.report_error(e, cx);
-                                    return;
-                                }
-                            }
-                        }
-                    };
-                    if let Some(Doc::Knowledge(view)) = ws.pane.open.as_ref().map(|open| &open.doc) {
-                        view.update(cx, |v, cx| v.reveal(&fact_id, cx));
+                    match pick {
+                        MatrixFactPick::Existing(id) => ws.reveal_matrix_fact(&id, cx),
+                        MatrixFactPick::Field(field) => Self::confirm_matrix_fact(*field, window, cx),
                     }
                 })
                 .ok(); // gone with its window
@@ -141,6 +117,46 @@ impl Workspace {
             window,
             cx,
         );
+    }
+
+    fn confirm_matrix_fact(field: FieldFactCandidate, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let this = this.clone();
+            let field = field.clone();
+            alert.confirm()
+                .title("Create a fact in the Knowledge Matrix?")
+                .description(field.statement.clone())
+                .ok_text("Create fact")
+                .on_ok(move |_, _, cx| {
+                    this.update(cx, |ws, cx| ws.create_matrix_fact(&field, cx)).ok(); // gone with its window
+                    true
+                })
+        });
+    }
+
+    fn create_matrix_fact(&mut self, field: &FieldFactCandidate, cx: &mut Context<Self>) {
+        let from = field.change_from.as_ref();
+        if let Some(existing) = self.project.field_fact_for(&field.entity, &field.key, from) {
+            return self.reveal_matrix_fact(&existing.id, cx);
+        }
+        if !self.project.canonical_field_facts(&field.entity).contains(field) {
+            return self.report("This Codex entry changed. Select the field or event again.".into(), cx);
+        }
+        match self.project.find_or_create_field_fact(&field.entity, &field.key, field.change_from.clone()) {
+            Ok(id) => {
+                self.story_changed(cx);
+                self.schedule_commit(cx);
+                self.reveal_matrix_fact(&id, cx);
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
+    fn reveal_matrix_fact(&self, id: &Slug, cx: &mut Context<Self>) {
+        if let Some(Doc::Knowledge(view)) = self.pane.open.as_ref().map(|open| &open.doc) {
+            view.update(cx, |v, cx| v.reveal(id, cx));
+        }
     }
 
     /// Pick a character (or the Reader) from the Codex and open the knowledge

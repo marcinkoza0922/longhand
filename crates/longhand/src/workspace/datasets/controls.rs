@@ -34,6 +34,9 @@ impl Browser {
         choose("Dataset", choices, window, cx, |view, (source, id), _, cx| {
             let level = (source == Source::Sections).then(|| id.clone()).flatten();
             let entry_type = (source == Source::Codex).then_some(id).flatten();
+            if source == view.query.source && level == view.query.level && entry_type == view.query.entry_type {
+                return;
+            }
             view.query = Query {
                 level, entry_type, scope: view.query.scope, book: view.query.book.clone(), ..super::initial(source)
             };

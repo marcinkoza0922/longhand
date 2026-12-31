@@ -10,6 +10,10 @@ the selected scene to an event it depicts or an event to its scene. Prefer
 the same lane, then the first visible counterpart. If there is none, select
 the lane title. Keep event spacing and zoom when returning to Events.
 
+Rename and Delete in the graph follow its selection. Highlight the matching
+binder row when visible. Keep the chapter as the graph's scope even as the
+selection moves.
+
 ## Scenes
 
 - Keep one column for every scene in the current section or manuscript,
