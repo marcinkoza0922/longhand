@@ -117,6 +117,58 @@ impl Item {
     }
 }
 
+pub(super) fn preview_column(
+    selector: &str,
+    quote: String,
+    body: String,
+    meta: String,
+    accent: Option<Hsla>,
+    c: Colors,
+) -> Div {
+    v_flex()
+        .w_full()
+        .min_w_0()
+        .gap_0p5()
+        .when(!quote.is_empty(), |col| {
+            col.child(
+                div()
+                    .debug_selector(|| format!("{selector}-quote"))
+                    .relative()
+                    .pl_2()
+                    .text_sm()
+                    .text_color(c.fg.blend(c.muted.opacity(0.4)))
+                    .truncate()
+                    .child(quote)
+                    .when_some(accent, |line, color| {
+                        line.child(
+                            div()
+                                .debug_selector(|| format!("{selector}-quote-line"))
+                                .absolute()
+                                .left_0()
+                                .top_0()
+                                .bottom_0()
+                                .w(px(2.))
+                                .bg(color),
+                        )
+                    }),
+            )
+        })
+        .when(!body.is_empty(), |col| {
+            col.child(
+                div()
+                    .pl_2()
+                    .text_sm()
+                    .text_color(c.fg)
+                    .whitespace_normal()
+                    .line_clamp(2)
+                    .child(body),
+            )
+        })
+        .when(!meta.is_empty(), |col| {
+            col.child(div().pl_2().text_xs().text_color(c.muted).truncate().child(meta))
+        })
+}
+
 impl Inspector {
     pub(super) fn review_detail(&mut self, item: &Item, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let mut body = v_flex().px_1().gap_1().text_sm();

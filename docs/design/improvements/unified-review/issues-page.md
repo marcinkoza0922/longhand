@@ -151,8 +151,13 @@ empty search. Indicate automatic checks still running as described in
   for the current document independently of page filters. Include the
   active scene in Continuous draft. Selecting an item opens its detail and
   jumps to its first placed passage in the current document. Clicking a mark
-  selects its detail. Highlight the open item's header with `list_active`
-  and run a 2 px primary accent along the left edge of the whole item.
+  selects its detail. In collapsed rows, mark the quoted passage with a
+  2 px line in the group icon's color. Use the existing inset so the text
+  stays aligned even when a row has no quote. Soften the quote and row
+  separators to give the feedback or replacement the most contrast. Keep
+  the author and reply count small and muted. When a row opens, replace
+  the short line with a 2 px primary accent along the whole item's left
+  edge and highlight its header with `list_active`.
   **Show in Issues** reveals the same key, adjusting
   filters explicitly. Keep the editor selection when borrowing focus.
 

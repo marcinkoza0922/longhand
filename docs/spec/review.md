@@ -10,6 +10,11 @@ the current scene or Codex entry. Review MUST be available without a
 stage choice, prior review or agent. Open items MUST NOT prevent ordinary
 editing or export.
 
+In **Review**, a collapsed item with a quoted passage MUST show a short
+line beside the quote in the color of its group icon. An item without a
+quote MUST omit the short line. The expanded item MUST show only the
+full-height selection line and a highlighted header.
+
 ### REVIEW-002
 
 Each root MUST produce one item with its own identity,

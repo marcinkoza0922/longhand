@@ -207,7 +207,8 @@ impl Inspector {
         }
         let groups = self.review.groups.clone();
         for (&fold, items) in groups.iter() {
-            rows.push(self.fold_header(fold, items.len(), c, cx));
+            let (header, accent) = self.fold_header(fold, items.len(), c, cx);
+            rows.push(header);
             if self.review.collapsed(fold) {
                 continue;
             }
@@ -216,7 +217,7 @@ impl Inspector {
                     self.review.scroll.scroll_to_item(rows.len());
                     self.review.reveal = None;
                 }
-                rows.push(self.review_item(item, index > 0, c, cx));
+                rows.push(self.review_item(item, index > 0, accent, c, cx));
             }
         }
         if !self.review.ignored.is_empty() {
@@ -267,7 +268,7 @@ impl Inspector {
             .into_any_element()
     }
 
-    fn fold_header(&mut self, fold: Fold, count: usize, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn fold_header(&mut self, fold: Fold, count: usize, c: Colors, cx: &mut Context<Self>) -> (AnyElement, Hsla) {
         let theme = cx.theme();
         let (label, icon, color) = match fold {
             Fold::Comments => ("Comments", IconName::MessageSquareText, theme.blue),
@@ -294,7 +295,7 @@ impl Inspector {
             .entry(fold)
             .or_insert_with(|| cx.focus_handle().tab_stop(true))
             .clone();
-        Button::new(id)
+        let header = Button::new(id)
             .ghost()
             .small()
             .w_full()
@@ -336,10 +337,18 @@ impl Inspector {
                 }
                 cx.notify();
             }))
-            .into_any_element()
+            .into_any_element();
+        (header, color)
     }
 
-    fn review_item(&mut self, item: &Item, separated: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn review_item(
+        &mut self,
+        item: &Item,
+        separated: bool,
+        accent: Hsla,
+        c: Colors,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let key = item.key.clone();
         let expanded = self.review.expanded.as_ref() == Some(&key);
         let id = SharedString::from(format!("review-{key:?}"));
@@ -375,32 +384,14 @@ impl Inspector {
             .small()
             .h_auto()
             .py_1()
+            // The button clips its content. Give the preview its left inset
+            // so the quote line fits without taking space from the text.
+            .pl_0()
             .w_full()
             .track_focus(&handle)
             .accessibility_label(name.trim().to_owned())
             .aria_expanded(expanded)
-            .child(
-                v_flex()
-                    .w_full()
-                    .min_w_0()
-                    .gap_0p5()
-                    .when(!quote.is_empty(), |col| {
-                        col.child(div().text_sm().text_color(c.fg).truncate().child(quote))
-                    })
-                    .when(!body.is_empty(), |col| {
-                        col.child(
-                            div()
-                                .text_sm()
-                                .text_color(c.fg)
-                                .whitespace_normal()
-                                .line_clamp(2)
-                                .child(body),
-                        )
-                    })
-                    .when(!meta.is_empty(), |col| {
-                        col.child(div().text_xs().text_color(c.muted).truncate().child(meta))
-                    }),
-            )
+            .child(detail::preview_column(&selector, quote, body, meta, (!expanded).then_some(accent), c))
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.review.expanded = (!expanded).then(|| key.clone());
                 if !expanded && let Some(jump) = &jump {
@@ -415,7 +406,7 @@ impl Inspector {
             .relative()
             .gap_1()
             .pl_3()
-            .when(separated, |col| col.border_t_1().border_color(c.border).pt_1())
+            .when(separated, |col| col.border_t_1().border_color(c.border.opacity(0.55)).pt_1())
             .when(expanded, |col| {
                 let theme = cx.theme();
                 col.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(theme.primary))

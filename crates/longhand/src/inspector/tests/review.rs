@@ -6,6 +6,43 @@ use longhand_core::{
     review::ReviewKey,
 };
 
+// The short line identifies the passage. Only the open item gets a
+// full-height accent (docs/spec/review.md#review-001).
+#[gpui::test]
+fn quote_line_tracks_the_passage_and_yields_to_the_open_item(cx: &mut TestAppContext) {
+    let (inspector, cx, _) = setup(cx, Subject::Scene(scene("quay", "Quay")));
+    let mut notes = SceneAnnotations::default();
+    let mut comment = Annotation::new(Kind::Comment, "reader");
+    comment.body = "Who is here?\nIs the boat still at the quay?".into();
+    notes.add(comment, Some(0..4), "Here we are.");
+    let mut list = AnnotationList::new(&notes, "Here we are.");
+    list.open[0].id = "note".into();
+    click(cx, "inspector-tab-review");
+    inspector.update(cx, |i, cx| i.set_annotations(Some(list.clone()), cx));
+    redraw(cx);
+    let quote = cx.debug_bounds("annotation-note-quote").unwrap();
+    let line = cx.debug_bounds("annotation-note-quote-line").unwrap();
+    assert_eq!(line.top(), quote.top());
+    assert_eq!(line.bottom(), quote.bottom());
+    assert!(line.size.height > gpui::px(0.));
+    assert!(line.bottom() < cx.debug_bounds("annotation-note").unwrap().bottom());
+
+    click(cx, "annotation-note");
+    redraw(cx);
+    assert!(cx.debug_bounds("review-detail").is_some());
+    assert!(cx.debug_bounds("annotation-note-quote-line").is_none());
+    assert_eq!(cx.debug_bounds("annotation-note-quote").unwrap().size, quote.size);
+    click(cx, "annotation-note-quote");
+    redraw(cx);
+    assert_eq!(cx.debug_bounds("annotation-note-quote-line"), Some(line));
+
+    list.open[0].excerpt.clear();
+    inspector.update(cx, |i, cx| i.set_annotations(Some(list), cx));
+    redraw(cx);
+    assert!(cx.debug_bounds("annotation-note").is_some());
+    assert!(cx.debug_bounds("annotation-note-quote-line").is_none());
+}
+
 #[gpui::test]
 fn folds_are_independent_and_reveal_opens_one_detail(cx: &mut TestAppContext) {
     let (inspector, cx, events) = setup(cx, Subject::Scene(scene("quay", "Quay")));
