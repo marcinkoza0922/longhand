@@ -21,6 +21,7 @@ fn related_page_and_dirty_scene_in_both_directions(cx: &mut TestAppContext) {
         .update_in(n.cx, |ws, w, cx| ws.set_inspector_shown(true, w, cx));
     n.cx.run_until_parked();
     assert!(n.cx.debug_bounds("inspector-hide").is_some());
+    assert!(n.cx.debug_bounds("related-heading").is_some());
     n.cx.simulate_resize(size(px(620.), px(800.)));
     n.cx.run_until_parked();
     n.cx.dispatch_action(RelatedItems);
@@ -43,6 +44,38 @@ fn related_page_and_dirty_scene_in_both_directions(cx: &mut TestAppContext) {
     n.keys("down enter");
     assert!(Relations::read(&n.root).unwrap().rows().is_empty());
     assert!(!n.workspace.read_with(n.cx, |ws, _| ws.has_related()));
+}
+
+#[gpui::test]
+fn related_material_follows_the_inspected_owner(cx: &mut TestAppContext) {
+    let mut n = setup(cx);
+    n.workspace.update_in(n.cx, |ws, w, cx| {
+        ws.project.create_note(None, "Map", None).unwrap();
+        ws.set_inspector_shown(true, w, cx);
+    });
+    n.cx.run_until_parked();
+    n.cx.dispatch_action(Relate);
+    n.keys("enter");
+    n.keys("enter");
+    assert!(n.cx.debug_bounds("section-related-material").is_some());
+    assert!(n.cx.debug_bounds("related-heading").is_none());
+    n.click("section-related-material");
+    assert!(n.workspace.read_with(n.cx, |ws, cx| {
+        ws.inspector.read(cx).collapsed_overrides().iter().any(|key| key == "+related-material")
+    }));
+    n.go(entity("mara"));
+    assert!(n.cx.debug_bounds("section-related-material").is_none());
+    n.cx.dispatch_action(Relate);
+    n.keys("enter");
+    n.keys("enter");
+    assert!(n.cx.debug_bounds("section-related-material").is_some());
+    n.click("section-related-material");
+    assert!(n.workspace.read_with(n.cx, |ws, cx| {
+        ws.inspector.read(cx).collapsed_overrides().iter().any(|key| key == "related-material")
+    }));
+    n.cx.dispatch_action(RelatedItems);
+    n.keys("down enter");
+    assert!(n.cx.debug_bounds("section-related-material").is_none());
 }
 
 #[gpui::test]

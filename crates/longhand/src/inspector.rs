@@ -42,6 +42,7 @@ mod review;
 mod section_threads;
 mod story;
 mod subjects;
+pub(crate) mod related;
 mod tabs;
 mod threads;
 mod time;
@@ -70,22 +71,6 @@ pub enum Subject {
     /// An event, fact or thread.
     Record(RecordInfo),
     Finding(FindingInfo),
-}
-
-impl Subject {
-    pub(crate) fn same_identity(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::None, Self::None) => true,
-            (Self::Section(a), Self::Section(b)) => a.id == b.id,
-            (Self::Scene(a), Self::Scene(b)) => a.meta.id == b.meta.id,
-            (Self::Entity(a), Self::Entity(b)) => a.id == b.id,
-            (Self::Record(a), Self::Record(b)) => a.target == b.target,
-            (Self::Finding(a), Self::Finding(b)) => a.id == b.id,
-            (Self::None | Self::Section(_) | Self::Scene(_) | Self::Entity(_) | Self::Record(_) | Self::Finding(_), _) => {
-                false
-            }
-        }
-    }
 }
 
 #[derive(Clone)]
@@ -143,6 +128,8 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
+    OpenRelated(longhand_core::related::Relation),
+    RemoveRelated(longhand_core::related::Relation),
     ReviewPreview(Option<(longhand_core::review::ReviewKey, ReviewTarget)>),
     ReviewSelection(Option<ReviewTarget>),
     RevealAnnotation(String),
@@ -244,6 +231,7 @@ pub struct Inspector {
     /// Explicit section collapse overrides (true = collapsed, false = expanded).
     section_overrides: HashMap<Section, bool>,
     subject: Subject,
+    related: Vec<related::Material>,
     cards: Cards,
     focus: FocusHandle,
     title: Entity<InputState>,
@@ -318,6 +306,7 @@ impl Inspector {
         ];
         Self {
             subject: Subject::None,
+            related: Vec::new(),
             all_facts: false,
             expanded_facts: HashSet::new(),
             expanded_lists: HashSet::new(),

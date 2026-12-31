@@ -70,6 +70,7 @@ pub(super) enum Section {
     Scene,
     Continuity,
     Mentions,
+    RelatedMaterial,
     Ambiguous,
     MentionedIn,
     ReferencedBy,
@@ -88,6 +89,7 @@ impl Section {
             Self::Scene => "Scene",
             Self::Continuity => "Continuity",
             Self::Mentions => "Mentioned in this scene",
+            Self::RelatedMaterial => "Related Material",
             Self::Ambiguous => "Ambiguous names",
             Self::MentionedIn => "Mentioned in",
             Self::ReferencedBy => "Referenced by",
@@ -105,6 +107,7 @@ impl Section {
             Self::Scene => "scene",
             Self::Continuity => "continuity",
             Self::Mentions => "mentions",
+            Self::RelatedMaterial => "related-material",
             Self::Ambiguous => "ambiguous",
             Self::MentionedIn => "mentioned-in",
             Self::ReferencedBy => "referenced-by",
@@ -118,7 +121,8 @@ impl Section {
     }
 
     pub(super) fn from_key(key: &str) -> Option<Self> {
-        const ALL: [Section; 12] = [
+        const ALL: [Section; 13] = [
+            Section::RelatedMaterial,
             Section::Scene,
             Section::Continuity,
             Section::Mentions,
@@ -138,7 +142,7 @@ impl Section {
     /// Low-frequency or bookkeeping sections start collapsed so high-signal
     /// content stays above the fold.
     pub(super) fn default_collapsed(self) -> bool {
-        matches!(self, Self::BasedOn)
+        matches!(self, Self::BasedOn | Self::RelatedMaterial)
     }
 }
 

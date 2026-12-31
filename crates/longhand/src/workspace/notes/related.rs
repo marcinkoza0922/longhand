@@ -213,6 +213,8 @@ impl Workspace {
         let mut cache = Cache::load(self.root());
         cache.collapsed = self.related.collapsed;
         self.related = cache;
+        let rows = self.related_material(self.inspector.read(cx).subject());
+        self.inspector.update(cx, |inspector, cx| inspector.set_related(rows, cx));
         cx.notify();
     }
     pub(super) fn on_relate(&mut self, _: &Relate, w: &mut Window, cx: &mut Context<Self>) {

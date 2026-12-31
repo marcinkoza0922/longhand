@@ -14,7 +14,9 @@ When the two items are open side by side, press Enter to choose **Other pane** a
 
 The first link upgrades the project to format 16. Older versions cannot open it. If you're upgrading from before format 14, back up reference files first. New snapshots and pushes leave out the original files. A project archive can include them.
 
-Open **Related** in the inspector on either side or choose **Edit → Related notes or research…**. Select a row and press Enter to open it in the other pane. Press F6 to return. To disconnect the two, choose **Remove link** for that row. Both items stay in the project.
+In a scene, open **Details → Related Material** in the inspector. For a Codex entry, open **Related Material** above **Mentioned in**. Click a link to open it in the other pane. To disconnect the two, right-click the link and choose **Remove link**. Both items stay in the project.
+
+In a note or research item, open **Related** to see the scenes and Codex entries that link to it. On either side, choose **Edit → Related notes or research…** to open or remove a link with the keyboard. Select a row and press Enter. After opening a link, press F6 to return.
 
 Splitting keeps links on the first scene. Merging brings both sets together. If an item or detail goes missing, restore it with the same ID or link a replacement and remove the old link. A different edition can show the saved text without jumping to a position.
 

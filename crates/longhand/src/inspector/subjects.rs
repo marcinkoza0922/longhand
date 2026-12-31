@@ -21,6 +21,22 @@ const ENTITY_MENTION_LIMIT: usize = 10;
 /// Show an inline filter input on entities/records once total rows exceed this.
 pub(super) const FILTER_THRESHOLD: usize = 12;
 
+impl super::Subject {
+    pub(crate) fn same_identity(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::None, Self::None) => true,
+            (Self::Section(a), Self::Section(b)) => a.id == b.id,
+            (Self::Scene(a), Self::Scene(b)) => a.meta.id == b.meta.id,
+            (Self::Entity(a), Self::Entity(b)) => a.id == b.id,
+            (Self::Record(a), Self::Record(b)) => a.target == b.target,
+            (Self::Finding(a), Self::Finding(b)) => a.id == b.id,
+            (Self::None | Self::Section(_) | Self::Scene(_) | Self::Entity(_) | Self::Record(_) | Self::Finding(_), _) => {
+                false
+            }
+        }
+    }
+}
+
 impl Inspector {
     pub(super) fn render_scene(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         match self.tab {
@@ -31,7 +47,9 @@ impl Inspector {
     }
 
     fn render_scene_details(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        section_stack(vec![self.render_form(info, c, cx)], c)
+        let mut sections = vec![self.render_form(info, c, cx)];
+        sections.extend(self.related_material(c, cx));
+        section_stack(sections, c)
     }
 
     fn render_scene_story_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
@@ -188,6 +206,7 @@ impl Inspector {
             sections.push(stale);
         }
 
+        sections.extend(self.related_material(c, cx));
         let filtered_mentions: Vec<&(Slug, String, usize)> = if query.is_empty() {
             info.mentioned_in.iter().collect()
         } else {
