@@ -176,7 +176,7 @@ paragraph_spacing = 0.5    # space between paragraphs, in lines
 
 - **Settings › Appearance › Prose font** lists Source Serif 4 first, then
   **The system's serif** (`font = "system-serif"`) and your installed fonts.
-  The default is Source Serif 4. Book PDFs keep their own typeface.
+  Longhand bundles Source Serif 4 (the default), Tinos and Courier Prime. Book PDFs keep their own typeface.
 - **Settings › Appearance › Line length** starts on **Auto**. The page
   widens with the window, aiming for 70 to 140 characters per line.
   Enter a number to keep the same line length wherever it fits. Clear
