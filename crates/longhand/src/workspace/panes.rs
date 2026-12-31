@@ -289,7 +289,6 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_pick_anything))
             .on_action(cx.listener(Self::on_pick_recent))
             .on_action(cx.listener(Self::on_pick_annotation))
-            .on_action(cx.listener(Self::on_import_theme))
             .on_action(cx.listener(Self::on_export))
             .on_action(cx.listener(Self::on_open_agent))
             .on_action(cx.listener(Self::on_choose_agent))

@@ -94,7 +94,6 @@ pub const MENUS: &[Menu] = &[
                     cmd("Files…", "workspace::AddFiles"),
                     cmd("Web Bookmark…", "workspace::AddWebPage"),
                     app("Scrivener Project…", "longhand::ImportScrivener"),
-                    cmd("Theme…", "workspace::ImportTheme"),
                 ],
             },
             cmd("Collate…", "workspace::OpenCollate"),

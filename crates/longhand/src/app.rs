@@ -85,7 +85,7 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
     cx.set_global(config);
     let user_keymap = config_dir.as_ref().map(|d| d.join("keymap.toml"));
     cx.set_global(ConfigDir(config_dir.clone()));
-    crate::theme::init(config_dir.as_deref(), cx);
+    crate::theme::init(cx);
     // Tests keep no recent projects on disk.
     if !cx.has_global::<crate::recent_projects::RecentProjects>() {
         cx.set_global(crate::recent_projects::RecentProjects::default());

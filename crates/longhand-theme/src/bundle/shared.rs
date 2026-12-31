@@ -21,7 +21,7 @@ impl Renamed {
             Collection::Helix => Some(self.helix),
             Collection::Kitty => Some(self.kitty),
             Collection::Ghostty => Some(self.ghostty),
-            Collection::Longhand | Collection::User => None,
+            Collection::Longhand | Collection::Zenbones | Collection::Oxocarbon => None,
         }
     }
 }

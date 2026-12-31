@@ -135,7 +135,7 @@ fn custom_color_rejects_partial_input_and_applies_to_the_original_selection(
     cx.run_until_parked();
     // A theme change with the picker open must leave partial input and focus alone.
     cx.update(|_, cx| {
-        let dark = crate::theme::find("Longhand Dark", cx).unwrap();
+        let dark = crate::theme::find("Longhand Dark").unwrap();
         crate::theme::apply(&dark, cx);
     });
     cx.simulate_keystrokes("enter");
@@ -287,7 +287,7 @@ fn page_commands_keep_the_selection_and_switch_only_adaptive_ink(cx: &mut TestAp
     let white = snapshot(cx);
     assert_eq!(white, ("#ffffff".into(), "#244989".into()));
     cx.update(|_, cx| {
-        let mut dark = theme::find("Longhand Dark", cx).unwrap();
+        let mut dark = theme::find("Longhand Dark").unwrap();
         let mut palette = longhand_theme::DocumentPalette {
             text: [longhand_theme::Color::WHITE; 8],
             background: [longhand_theme::Color::BLACK; 8],

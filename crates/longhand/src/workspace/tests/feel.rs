@@ -343,7 +343,7 @@ fn caret_blink_setting_updates_global_policy(cx: &mut TestAppContext) {
         assert_eq!(gpui_base::Theme::global(cx).cursor_blink, slow);
 
         // Switching color themes must not wipe out the configured caret blink.
-        let dark = crate::theme::find(longhand_theme::LONGHAND_DARK_NAME, cx).expect("Longhand Dark");
+        let dark = crate::theme::find(longhand_theme::LONGHAND_DARK_NAME).expect("Longhand Dark");
         crate::theme::apply(&dark, cx);
         assert_eq!(gpui_base::Theme::global(cx).cursor_blink, slow);
     });

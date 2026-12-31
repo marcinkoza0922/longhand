@@ -132,7 +132,7 @@ fn authored(page: Color) -> Option<DocumentPalette> {
     let (text, background) = match page.to_hex().as_str() {
         "#ffffff" | "#fafafa" | "#fcfbf9" | "#fffcf0" => return Some(white()),
         // Sepia, Gruvbox, Solarized, Everforest and Rose Pine Dawn.
-        "#f5ead3" | "#fbf1c7" | "#f9f5d7" | "#fdf6e3" | "#faf4ed" => (
+        "#f5ead3" | "#fbf1c7" | "#f9f5d7" | "#fdf6e3" | "#faf4ed" | "#faf3e1" | "#f0f0ca" | "#f0edec" => (
             [
                 "#28416E", "#812C42", "#693F85", "#3C591C", "#754900", "#09594B", "#155675",
                 "#98244B",
@@ -143,7 +143,7 @@ fn authored(page: Color) -> Option<DocumentPalette> {
             ],
         ),
         // Cool light pages.
-        "#eff1f5" | "#e1e2e7" => (
+        "#eff1f5" | "#e1e2e7" | "#eeeeee" => (
             [
                 "#213D81", "#782446", "#613998", "#2D5818", "#744900", "#00584A", "#005573",
                 "#9B174C",
@@ -155,7 +155,7 @@ fn authored(page: Color) -> Option<DocumentPalette> {
         ),
         // Charcoal and warm blacks.
         "#1c1d1f" | "#1c1c1f" | "#161616" | "#100f0f" | "#282828" | "#1d2021" | "#151515"
-        | "#181616" | "#161617" | "#1b1d1e" | "#191919" | "#101010" => (
+        | "#181616" | "#161617" | "#1b1d1e" | "#191919" | "#101010" | "#1c1917" => (
             [
                 "#97ACFF", "#EE8C99", "#CE9EF8", "#A2CB77", "#F4CB62", "#74D6B3", "#79CFFF",
                 "#FF9FCB",
@@ -167,7 +167,7 @@ fn authored(page: Color) -> Option<DocumentPalette> {
         ),
         // Slate and blue-black.
         "#0f1419" | "#1f2430" | "#282c34" | "#2d353b" | "#0d1117" | "#22272e" | "#0a0c10"
-        | "#011627" | "#192330" | "#2e3440" | "#002b36" => (
+        | "#011627" | "#192330" | "#2e3440" | "#002b36" | "#0e101a" | "#2c343a" | "#2f3541" => (
             [
                 "#A4B6FF", "#FD98A4", "#DCA5FF", "#B4DE83", "#FFD574", "#81E5C2", "#83DAFF",
                 "#FFAADF",
@@ -176,6 +176,10 @@ fn authored(page: Color) -> Option<DocumentPalette> {
                 "#31467B", "#68313F", "#52336F", "#384E23", "#635019", "#175043", "#184866",
                 "#803161",
             ],
+        ),
+        "#4b4b4b" => (
+            ["#c3ceff", "#ffb8c2", "#e5c6ff", "#c5ec9d", "#ffdf8f", "#99ebd1", "#9ee1ff", "#ffbce1"],
+            ["#31467b", "#68313f", "#52336f", "#384e23", "#635019", "#175043", "#184866", "#803161"],
         ),
         // Indigo and plum pages.
         "#303446" | "#24273a" | "#1e1e2e" | "#282a36" | "#1f1f28" | "#191724" | "#232136"

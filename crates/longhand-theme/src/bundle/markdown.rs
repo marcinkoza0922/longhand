@@ -24,7 +24,7 @@ pub fn excluded_markdown(selection: &Selection, sources: &SourcesFile) -> String
     // Writing to a `String` can't fail.
     writeln!(
         md,
-        "Longhand bundles the color themes that Helix, kitty and Ghostty all ship: {} themes are in all three, and \
+        "The snapshot updater checks the overlap between Helix, kitty and Ghostty: {} themes are in all three, and \
          {} of them are bundled. The collections have many more:\n",
         selection.bundled.len() + selection.excluded.len(),
         selection.bundled.len(),
@@ -82,14 +82,14 @@ pub fn about_markdown(bundled: &[AboutRow], sources: &SourcesFile, excluded_md: 
     // Writing to a `String` can't fail.
     writeln!(
         md,
-        "Besides its own Longhand Light and Longhand Dark, Longhand comes with {} color themes: the ones that \
-         Helix, kitty and Ghostty all have, converted to Longhand themes when Longhand was built. Each keeps its \
+        "Besides its own Longhand Light and Longhand Dark, Longhand comes with {} color themes, including themes from \
+         Helix, Zenbones and Oxocarbon. Each keeps its \
          upstream name, author and license. Choose one with {{picker::Themes}}.\n",
         bundled.len(),
     )
     .ok();
     md.push_str(
-        "Any other theme from these collections can be imported with {workspace::ImportTheme}.\n\n\
+        "Zenbones and Oxocarbon are selected separately. Both use the MIT license.\n\n\
          ## Collections\n\n",
     );
     for (collection, what) in [

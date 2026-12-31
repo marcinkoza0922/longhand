@@ -120,7 +120,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         );
         assert_eq!(
             labels(submenu(find(&menus, "File"), "Import")),
-            ["Document…", "Files…", "Web Bookmark…", "Scrivener Project…", "Theme…"]
+            ["Document…", "Files…", "Web Bookmark…", "Scrivener Project…"]
         );
         for old in [
             "New Note…", "New Page…", "New Research Page…", "New Notes or Research Folder…",

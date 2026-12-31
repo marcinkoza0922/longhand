@@ -262,7 +262,7 @@ fn preview_theme(key: &str, name: Option<&str>, cx: &mut App) {
             crate::theme::configured_name(&config, cx.window_appearance())
         }
     };
-    if let Some(theme) = crate::theme::find(&name, cx)
+    if let Some(theme) = crate::theme::find(&name)
         && *crate::theme::active(cx) != theme
     {
         crate::theme::apply(&theme, cx);

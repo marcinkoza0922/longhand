@@ -71,8 +71,7 @@ light when the system is light, dark when it's dark.
 
 To choose a theme, run **Choose theme…** ({picker::Themes}). The list opens
 on your current choice. Choose **Follow system** to switch themes with your system’s light or dark appearance. The list has
-every theme, with whether it's light or dark, its author, and whether it's
-one of yours; type to filter it. As you move through the list, the window
+every theme, with whether it's light or dark, and its author. Type to filter the list. As you move through it, the window
 changes to show each theme. Press `Enter` to keep the one you're on, or
 `Escape` to go back to the theme you had. Your choice is saved in
 `config.toml`.
@@ -80,8 +79,7 @@ changes to show each theme. Press `Enter` to keep the one you're on, or
 Besides Longhand's own, the list has well-known color themes such as
 Gruvbox, Dracula, Catppuccin, Nord, Solarized and Tokyo Night. They are
 built in, so nothing is downloaded. See [About themes](about-themes.md) for
-the full list, with their authors and licenses. You can also
-[import a theme](#importing-a-theme).
+the full list, with their authors and licenses. Longhand uses only bundled themes.
 
 <!-- m7: check against implementation -->
 ### Following the system with your own pair
@@ -100,45 +98,6 @@ With `name` set, that one theme is always used. See
 [Configuration](configuration.md#configtoml).
 
 <!-- m7: check against implementation -->
-### Importing a theme
-<!-- keywords: custom theme, helix theme -->
-
-If you have a theme file from Helix (`.toml`), kitty (`.conf`) or Ghostty,
-run **Import theme…** ({workspace::ImportTheme}) and pick the file.
-Longhand works out which kind it is, converts it, saves it in
-`~/.config/longhand/themes/`, and switches to it. If a Helix theme builds on
-another (`inherits`) that Longhand doesn't have, put that theme's file in the
-same folder first.
-
-You can also put Longhand theme files in `~/.config/longhand/themes/`
-yourself. A theme of yours with the same name as a built-in one replaces
-it. A file that can't be read is reported and skipped.
-
-### The page's colors in a theme file
-<!-- keywords: page color, desk color, theme file, write a theme -->
-
-A Longhand theme file can set the colors of the page and what is around it,
-in its `[colors]`:
-
-```toml
-[colors]
-page = "#fcfbf9"         # the page, and views that fill the editor area
-desk = "#edeae4"         # around the page
-page_border = "#e1ded8"  # the page's left and right edges
-panel = "#edeae4"        # the binder, the inspector and the bars
-```
-
-All of them are optional. Without them, the page has the theme's
-`background`, the panels are a little darker, and the desk is the panels'
-color. A `panel` or `desk` too close to the page to tell apart isn't used.
-
-With **Follow theme**, a theme can also supply its own **Longhand colors**.
-Add a `[document]` table with `text` and `background` arrays, each with
-eight hex colors in this order — Ink, Wine, Violet, Forest, Gold, Mint,
-Sky and Rose. Without these arrays Longhand uses a palette for the page
-color, generating shades for unfamiliar backgrounds.
-
-<!-- m7: check against implementation -->
 ### Thread colors and other signals
 <!-- keywords: palette, accessibility, color blind -->
 
@@ -149,16 +108,8 @@ background. Longhand never relies on color alone: there is always an icon,
 a word or a pattern too.
 
 The binder's Project and Codex rows have a color each, made from the same
-set and adjusted to be readable on the theme's panels. A theme file can set
-its own:
+set and adjusted to be readable on the theme's panels.
 
-```toml
-[semantic]
-manuscript = "#1f6fb2"
-codex = "#a0457f"
-```
-
-<!-- m7: check against implementation -->
 ## Prose typography
 <!-- keywords: typeface, line height, line spacing, text width -->
 

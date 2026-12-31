@@ -1,0 +1,17 @@
+name = "Oxocarbon Dark"
+mode = "dark"
+author = "Shaun Singh"
+license = "MIT"
+source = "oxocarbon:oxocarbon_dark"
+upstream = "https://github.com/nyoom-engineering/oxocarbon.nvim/blob/cd6523a0836d6e8ee823d343149fd06c7b71fdde/fnl/oxocarbon/init.fnl"
+
+[colors]
+background = "#161616"
+foreground = "#f3f3f3"
+accent = "#78a9ff"
+red = "#ee5396"
+green = "#42be65"
+yellow = "#ff7eb6"
+blue = "#78a9ff"
+magenta = "#be95ff"
+cyan = "#3ddbd9"

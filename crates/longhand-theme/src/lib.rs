@@ -75,8 +75,8 @@ pub enum Collection {
     Helix,
     Kitty,
     Ghostty,
-    /// Imported or written by the writer.
-    User,
+    Zenbones,
+    Oxocarbon,
 }
 
 impl Collection {
@@ -87,7 +87,8 @@ impl Collection {
             Collection::Helix => "helix",
             Collection::Kitty => "kitty",
             Collection::Ghostty => "ghostty",
-            Collection::User => "user",
+            Collection::Zenbones => "zenbones",
+            Collection::Oxocarbon => "oxocarbon",
         }
     }
 
@@ -97,7 +98,8 @@ impl Collection {
             Collection::Helix => "Helix",
             Collection::Kitty => "kitty",
             Collection::Ghostty => "Ghostty",
-            Collection::User => "Your themes",
+            Collection::Zenbones => "Zenbones",
+            Collection::Oxocarbon => "Oxocarbon",
         }
     }
 }
@@ -284,7 +286,7 @@ impl Theme {
     /// The collection in [`Self::source`], if any.
     pub fn collection(&self) -> Option<Collection> {
         let key = self.source.as_deref()?.split_once(':')?.0;
-        [Collection::Longhand, Collection::Helix, Collection::Kitty, Collection::Ghostty, Collection::User]
+        [Collection::Longhand, Collection::Helix, Collection::Kitty, Collection::Ghostty, Collection::Zenbones, Collection::Oxocarbon]
             .into_iter()
             .find(|c| c.key() == key)
     }

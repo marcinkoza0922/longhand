@@ -161,6 +161,7 @@ keys intact. Shortcut guidance MUST reflect active bindings.
 
 ### UI-016
 
+Longhand MUST offer only bundled themes and MUST ignore local theme files.
 With Follow system, changing system appearance MUST select the
 configured light or dark theme, defaulting to Longhand Light or Dark.
 A fixed theme MUST take precedence. An unknown name MUST produce a diagnostic
@@ -172,7 +173,8 @@ Evidence for UI-014 through UI-016 includes [configuration](../../crates/longhan
 [sections_apply_after_their_preset](../../crates/longhand/src/keymap/layers.rs),
 [conflicts_are_shown_and_escape_saves_nothing](../../crates/longhand/src/settings/bindings/tests.rs),
 [theme selection](../../crates/longhand/src/theme.rs)
-and [following_the_system_appearance](../../crates/longhand/src/theme/tests.rs).
+and [local_files_cannot_override_bundled_themes](../../crates/longhand/src/theme/tests.rs) and
+[following_the_system_appearance](../../crates/longhand/src/theme/tests.rs).
 
 ## Manual
 

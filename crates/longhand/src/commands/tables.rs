@@ -236,7 +236,6 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("picker::Recent", "Go to recent…"),
     ("picker::Annotations", "Go to annotation…"),
     ("picker::Themes", "Choose theme…"),
-    ("workspace::ImportTheme", "Import theme…"),
     ("workspace::Export", "Export…"),
     ("workspace::ExportArchive", "Export project archive…"),
     ("workspace::ImportManuscript", "Import document…"),

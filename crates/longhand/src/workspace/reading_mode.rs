@@ -71,7 +71,7 @@ struct ReadingColors {
 impl ReadingColors {
     fn resolve(theme_name: Option<&str>, cx: &App) -> Self {
         if let Some(name) = theme_name
-            && let Some(theme) = crate::theme::find(name, cx)
+            && let Some(theme) = crate::theme::find(name)
         {
             let r = longhand_theme::derive::Resolved::new(&theme);
             let bg = crate::theme::hsla(r.page);

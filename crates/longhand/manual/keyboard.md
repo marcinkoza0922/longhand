@@ -356,7 +356,6 @@ Every command, with its key in your keymap.
 | **Hide all marks** | {workspace::ToggleCleanPage} |
 | **Toggle typewriter scrolling** | {workspace::ToggleTypewriterScrolling} |
 | **Choose theme…** | {picker::Themes} |
-| **Import theme…** | {workspace::ImportTheme} |
 | **Open progress** | {workspace::OpenProgress} |
 | **Set session goal…** | {workspace::SetSessionGoal} |
 | **Mark scene reviewed** | {workspace::FinishSceneReview} |
