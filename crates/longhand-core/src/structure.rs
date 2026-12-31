@@ -68,6 +68,10 @@ pub struct Section {
     /// Optional non-enforcing collation hint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hint: Option<CollationHint>,
+    #[serde(default, skip_serializing_if = "Opening::is_default")]
+    pub opening: Opening,
+    #[serde(default = "visible", skip_serializing_if = "is_visible")]
+    pub show_in_contents: bool,
     /// Field definition target (`folder` or `document` on new items). Also supplies defaults for legacy sections.
     pub level: Slug,
     pub id: Slug,
@@ -87,6 +91,32 @@ pub struct Section {
     /// Optional author override for this folder and its descendants.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
+}
+
+const fn visible() -> bool { true }
+const fn is_visible(value: &bool) -> bool { *value }
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Opening {
+    #[default]
+    Edition,
+    Continue,
+    NewPage,
+    Recto,
+}
+
+impl Opening {
+    pub const fn is_default(&self) -> bool { matches!(self, Self::Edition) }
+
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Edition => "Use edition default",
+            Self::Continue => "Continue",
+            Self::NewPage => "New page",
+            Self::Recto => "Recto",
+        }
+    }
 }
 
 /// Something in `structure.toml` that the schema doesn't allow. The section
@@ -161,6 +191,8 @@ impl Structure {
                         role: None,
                         excluded: false,
                         hint: None,
+                        opening: Default::default(),
+                        show_in_contents: true,
                         level: leaf.id.clone(),
                         id,
                         parent: Some(parent_id.clone()),

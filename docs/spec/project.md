@@ -172,6 +172,13 @@ append MUST retain the target’s ID and retarget references. Consolidating a
 folder MUST require readable direct documents without subfolders and keep the
 first scene’s ID under the folder title.
 
+### PROJECT-023
+
+Folders and documents MUST persist `opening` and `show_in_contents` in
+the structure. Missing fields mean edition default and visible. Copies
+inherit both choices. Splitting keeps the opening on the original.
+Merging keeps the opening of the first text in the result.
+
 ## Works sharing a project
 
 ### PROJECT-017

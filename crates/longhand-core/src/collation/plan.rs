@@ -4,6 +4,9 @@
 
 use std::collections::HashMap;
 
+mod navigation;
+pub use navigation::Navigation;
+
 use super::{
     CollatedChapter, CollatedItem, CollatedScene, CollationOverrides, CollationPlan, CollationRole, CollationRule,
     DesignationSource, compute_draft_marks,

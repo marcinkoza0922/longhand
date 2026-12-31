@@ -193,6 +193,8 @@ fn hand_made_lists_keep_everything() {
                 role: None,
                 excluded: false,
                 hint: None,
+                opening: Default::default(),
+                show_in_contents: true,
                 template: None,
                 author: None,
                 level: slug(&format!("l{}", random.below(5))),

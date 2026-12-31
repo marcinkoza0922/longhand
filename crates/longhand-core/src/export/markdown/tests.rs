@@ -29,6 +29,7 @@ fn book(chapters: Vec<Chapter>, notes: Vec<Note>) -> Book {
         language: "en-GB".into(),
         scene_break: "* * *".into(),
         divisions: Vec::new(),
+        navigation: Default::default(),
         chapters,
         notes,
         assets: std::collections::BTreeMap::new(),

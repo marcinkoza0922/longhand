@@ -272,5 +272,9 @@ fn a_document_chapter_becomes_a_folder_without_moving_the_prose_file() {
     let p = Project::open(p.root()).unwrap();
     assert_eq!(std::fs::read(path).unwrap(), before);
     assert_eq!(p.chapter_place(&doc).unwrap().section.id, id);
-    assert_eq!(export(&p, None).chapters[1].scenes.len(), 2);
+    // The empty starter chapter contributes no pages (docs/spec/interchange.md#io-029).
+    let book = export(&p, None);
+    assert_eq!(book.chapters.len(), 1);
+    assert_eq!(book.chapters[0].id, id);
+    assert_eq!(book.chapters[0].scenes.len(), 2);
 }

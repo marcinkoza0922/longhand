@@ -61,12 +61,12 @@
 #let lh-contents(names) = {
   align(center, text(size: 17pt, "Contents"))
   v(1.5em)
-  context for (i, h) in query(heading).enumerate() {
+  context for (i, h) in query(heading).filter(h => h.outlined).enumerate() {
     let loc = h.location()
     let title = names.at(i, default: "")
     block(width: 100%, breakable: false, link(loc,
       grid(columns: (1fr, auto), gutter: 1em,
-        pad(left: (h.level - 1) * 1em, title),
+        pad(left: title.at(0) * 1em, title.at(1)),
         str(counter(page).at(loc).first()))))
   }
 }

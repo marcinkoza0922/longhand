@@ -15,6 +15,7 @@ use crate::structure::CollationHint;
 use crate::{Project, Slug};
 
 mod plan;
+pub use plan::Navigation;
 #[cfg(test)]
 mod tests;
 

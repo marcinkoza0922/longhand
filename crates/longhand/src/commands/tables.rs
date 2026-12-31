@@ -47,6 +47,8 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::ChangeRole", "Collation hint…"),
     ("workspace::ToggleExcluded", "Exclude or include in draft"),
     ("workspace::SetHint", "Collation hint…"),
+    ("workspace::SetOpening", "Opening…"),
+    ("workspace::ToggleContents", "Show in contents"),
     ("workspace::OpenCollate", "Collate manuscript…"),
     ("workspace::MakeFolder", "Convert to folder"),
     ("workspace::ConsolidateFolder", "Combine folder into one file…"),

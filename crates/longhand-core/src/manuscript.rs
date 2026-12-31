@@ -29,6 +29,7 @@ pub use parse::images::prose_has_images;
 /// The book to export.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Book {
+    pub navigation: crate::collation::Navigation,
     pub id: Uuid,
     pub title: String,
     /// The manifest's `author`.
@@ -260,11 +261,13 @@ impl Book {
             scene_break: settings.scene_break.clone().unwrap_or_else(|| "* * *".into()),
             chapters: Vec::new(),
             divisions: Vec::new(),
+            navigation: Default::default(),
             notes: Vec::new(),
             assets: std::collections::BTreeMap::new(),
             missing_assets: Vec::new(),
         };
         let mut depths: Vec<usize> = Vec::new();
+        let mut boundaries = Vec::new();
         for collated in &plan.chapters {
             if let Some(sample) = &mut sample && !sample.includes(&collated.id) {
                 continue;
@@ -322,6 +325,11 @@ impl Book {
                         .then(|| scene.marker.as_ref().unwrap_or(&book.scene_break).clone());
                     sources.push(cut.included(&scene, separator, &book.notes, offset));
                 }
+                if !scene.blocks.is_empty() {
+                    let joined = scenes.last().filter(|_| item.continue_prev);
+                    let (host, offset) = joined.map_or((id, 0), |prev| (&prev.id, prev.blocks.len()));
+                    boundaries.push((book.chapters.len(), id.clone(), host.clone(), offset));
+                }
                 if item.continue_prev && let Some(prev) = scenes.last_mut() {
                     prev.blocks.extend(scene.blocks);
                     prev.words += words;
@@ -329,7 +337,8 @@ impl Book {
                     scenes.push(scene);
                 }
             }
-            if !scenes.is_empty() {
+            // An empty subtree cannot consume an opening or generate a page.
+            if scenes.iter().any(|scene| !scene.blocks.is_empty()) {
                 if let Some(sample) = &mut sample {
                     sample.sources.push(sources);
                 }
@@ -362,6 +371,7 @@ impl Book {
                 }
             }
         }
+        book.navigation = plan.navigation(&project.structure, &book, boundaries);
         let used: std::collections::BTreeSet<usize> = depths.iter().copied().collect();
         for (division, depth) in book.divisions.iter_mut().zip(depths) {
             division.level = u8::try_from(used.range(..=depth).count()).unwrap_or(u8::MAX);
@@ -396,6 +406,24 @@ impl Book {
             out.push((around, Item::Chapter(chapter)));
         }
         out
+    }
+
+    /// Generated navigation promotes children past hidden divisions.
+    pub fn navigation_contents(&self) -> Vec<(usize, Item<'_>)> {
+        let mut entries = Vec::new();
+        for (index, chapter) in self.chapters.iter().enumerate() {
+            let mut depth = 0;
+            for division in self.divisions.iter().filter(|d| d.chapters.contains(&index) && self.navigation.visible(&d.id)) {
+                if division.chapters.start == index {
+                    entries.push((depth, Item::Division(division)));
+                }
+                depth += 1;
+            }
+            if self.navigation.visible(&chapter.id) {
+                entries.push((depth, Item::Chapter(chapter)));
+            }
+        }
+        entries
     }
 
     /// The level of the chapters' headings: 1, or below the divisions'.

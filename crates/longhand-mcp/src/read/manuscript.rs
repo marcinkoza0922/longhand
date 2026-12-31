@@ -60,6 +60,12 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
         ).ok();
         let kind = if section.is_file(levels) { "document" } else { "folder" };
         let mut flags = Vec::new();
+        if !section.opening.is_default() {
+            flags.push(format!("opening `{}`", section.opening.label()));
+        }
+        if !section.show_in_contents {
+            flags.push("hidden from contents".into());
+        }
         if let Some(hint) = section.hint {
             flags.push(format!("hint `{}`", hint.name().to_lowercase()));
         } else if let Some(role) = section.role {

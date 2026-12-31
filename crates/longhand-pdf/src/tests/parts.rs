@@ -12,6 +12,24 @@ fn in_a_part() -> Book {
 }
 
 #[test]
+fn explicit_pages_follow_front_matter_and_reuse_an_eligible_recto() {
+    use longhand_core::structure::Opening;
+    use longhand_core::project::edition::{Edition, Matter};
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = longhand_core::Project::create(dir.path(), "Pagination").unwrap();
+    let id = p.new_document("New start", None, None, None, "First line.", |_| {}).unwrap();
+    p.set_navigation(&id, Opening::Recto, false).unwrap();
+    let book = Book::from_project(&p, None, &Default::default()).unwrap();
+    for count in [1, 2] {
+        let edition = Edition { recto: false, front: vec![Matter::Blank; count], ..Default::default() };
+        let layout = Layout::Edition(Box::new(edition));
+        let document = compile(&book, &layout).unwrap();
+        let page = (0..document.pages().len()).find(|&i| page_text(&document, i).contains("First line.")).unwrap();
+        assert_eq!(page, 2, "front matter pages {count}");
+    }
+}
+
+#[test]
 fn markup_puts_parts_above_the_chapters() {
     for layout in [book_layout(), Layout::Manuscript(manuscript_options())] {
         let source = typst_source(&in_a_part(), &layout);

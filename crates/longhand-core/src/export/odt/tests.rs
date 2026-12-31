@@ -385,6 +385,7 @@ fn an_empty_book_is_a_cover_and_end() {
         language: String::new(),
         scene_break: "* * *".into(),
         divisions: Vec::new(),
+        navigation: Default::default(),
         chapters: Vec::new(),
         notes: Vec::new(),
         assets: BTreeMap::new(),

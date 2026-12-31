@@ -68,6 +68,21 @@ For a series' **Whole manuscript**, Export MUST preview and write the selected *
 
 Reading mode MUST save both panes, refresh and compile the chosen book with default selection. It MUST omit empty and excluded scenes, allow selection and copying without editing, support paging, scrolling, contents and footnote return, and restore the previous workspace on exit. Position and display choices MUST be local per book. A disk refresh MUST attempt to resume the updated text and report compilation failure.
 
+### IO-029
+
+After selection, each explicit opening MUST apply to the first surviving
+heading or text in its subtree. The nearest explicit choice wins at a
+shared boundary. Joined scenes MUST retain interior openings and source
+IDs. Print editions MUST allow continuous flow, start a fresh page or
+advance to recto as requested, reusing eligible empty pages. EPUB MUST
+request a page break for New page and Recto and the preview MUST explain
+that the reader controls parity. Reading mode MUST flow continuously.
+
+Generated print contents, bookmarks and EPUB navigation MUST omit hidden
+entries and promote visible descendants. The full reading order, headings
+and link targets MUST remain available. See the
+[collation tests](../../crates/longhand-core/src/collation/tests.rs).
+
 ## Selection and delivery
 
 ### IO-013

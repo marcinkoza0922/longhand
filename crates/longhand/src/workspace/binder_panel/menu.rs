@@ -26,6 +26,7 @@ struct RowContext {
     schema: String,
     placed: bool,
     excluded: bool,
+    show_in_contents: bool,
     codex_type_name: Option<String>,
     is_event_type: bool,
     calendar_renamable: bool,
@@ -77,6 +78,11 @@ impl RowMenu {
                 schema,
                 placed,
                 excluded,
+                show_in_contents: match &parsed {
+                    Some(BinderRef::Section(id)) => ws.project.structure.section(id),
+                    Some(BinderRef::Scene(id)) => ws.project.structure.section_of(id),
+                    _ => None,
+                }.is_none_or(|s| s.show_in_contents),
                 codex_type_name,
                 is_event_type,
                 calendar_renamable,
@@ -88,6 +94,7 @@ impl RowMenu {
             schema: "Edit fields…".into(),
             placed: false,
             excluded: false,
+            show_in_contents: true,
             codex_type_name: None,
             is_event_type: false,
             calendar_renamable: false,
@@ -142,6 +149,7 @@ fn row_menu(
         false => menu,
     };
     let exclude_label = if ctx.excluded { "Include in draft" } else { "Exclude from draft" };
+    let contents = if ctx.show_in_contents { "Hide from contents" } else { "Show in contents" };
     let menu = match ctx.consolidate {
         Some(Ok(())) => menu.menu("Consolidate folder…", Box::new(super::combine::ConsolidateFolder)).separator(),
         Some(Err(error)) => {
@@ -164,6 +172,8 @@ fn row_menu(
             let menu = if ctx.placed {
                 menu.menu(exclude_label, Box::new(ToggleExcluded))
                     .menu("Collation hint…", Box::new(SetHint))
+                    .menu("Opening…", Box::new(crate::workspace::SetOpening))
+                    .menu(contents, Box::new(crate::workspace::ToggleContents))
                     .menu("Convert to folder", Box::new(MakeFolder))
             } else {
                 menu
@@ -177,6 +187,8 @@ fn row_menu(
             .separator()
             .menu(exclude_label, Box::new(ToggleExcluded))
             .menu("Collation hint…", Box::new(SetHint))
+            .menu("Opening…", Box::new(crate::workspace::SetOpening))
+            .menu(contents, Box::new(crate::workspace::ToggleContents))
             .separator()
             .menu("Rename…", Box::new(RenameItem))
             .menu("Move to…", Box::new(MoveTo))

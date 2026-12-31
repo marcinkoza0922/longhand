@@ -5,6 +5,26 @@ use std::collections::HashSet;
 use super::*;
 
 #[test]
+fn hidden_chapters_stay_in_the_spine_and_keep_their_page_breaks() {
+    use crate::structure::Opening;
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = crate::Project::create(dir.path(), "Navigation").unwrap();
+    let id = p.new_document("Hidden", None, None, None, "Still here.", |_| {}).unwrap();
+    p.set_navigation(&id, Opening::Recto, false).unwrap();
+    let book = Book::from_project(&p, None, &Default::default()).unwrap();
+    let files = files(&write(&book, &options()).unwrap());
+    assert!(!files["OEBPS/nav.xhtml"].contains("Hidden"));
+    assert!(!files["OEBPS/toc.ncx"].contains("Hidden"));
+    let page = files.iter().find(|(_, text)| text.contains("Still here.")).unwrap();
+    assert!(page.1.contains("page-start"));
+    let href = page.0.strip_prefix("OEBPS/").unwrap();
+    let package = files.values().find(|text| text.contains("<spine")).unwrap();
+    let opf = parse(package);
+    let item = find(&opf, OPF_NS, "item").into_iter().find(|n| n.attribute("href") == Some(href)).unwrap();
+    assert!(find(&opf, OPF_NS, "itemref").iter().any(|n| n.attribute("idref") == item.attribute("id")));
+}
+
+#[test]
 fn navigation_lists_the_chapters() {
     let files = files(&write(&sample_book(), &options()).unwrap());
     let doc = parse(&files["OEBPS/nav.xhtml"]);

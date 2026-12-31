@@ -228,6 +228,37 @@ fn ephemeral_overrides_and_continue_joins_do_not_mutate_structure() {
 }
 
 #[test]
+fn sample_resolves_openings_and_promotes_visible_children() {
+    use crate::structure::Opening;
+    use crate::manuscript::sample::{Sample, Selection};
+    let (dir, mut p) = empty_project();
+    let part = p.new_folder("Part", None, None, Some(CollationHint::Part)).unwrap();
+    let first = p.new_document("First", Some(&part), None, None, "First.", |_| {}).unwrap();
+    let second = p.new_folder("Second", Some(&part), None, Some(CollationHint::Chapter)).unwrap();
+    let a = p.new_document("A", Some(&second), None, None, "A.", |_| {}).unwrap();
+    let b = p.new_document("B", Some(&second), None, None, "B.", |_| {}).unwrap();
+    p.set_navigation(&part, Opening::Recto, false).unwrap();
+    p.set_navigation(&second, Opening::Continue, true).unwrap();
+    p.set_navigation(&b, Opening::NewPage, true).unwrap();
+    let p = Project::open(dir.path()).unwrap();
+    let selection = Selection { chapters: "2".into(), ..Default::default() };
+    let sample = Sample::new(&p, None, &selection).unwrap();
+    let book = sample.book;
+    assert_eq!(book.navigation.heading(&part), Opening::Recto);
+    assert_eq!(book.navigation.heading(&second), Opening::Continue);
+    assert_eq!(book.navigation.block(&b, 0), Opening::NewPage);
+    assert_eq!(book.navigation_contents().len(), 1);
+    assert_eq!(book.navigation_contents()[0].0, 0);
+    assert_eq!(book.contents().len(), 2);
+    assert!(p.structure.section(&first).unwrap().show_in_contents);
+    let mut overrides = CollationOverrides::default();
+    overrides.designations.insert(b.clone(), CollationRole::Continue);
+    let plan = CollationPlan::build(&p, &overrides);
+    let book = crate::manuscript::Book::from_collation(&p, &plan, &BookOptions::default(), false).unwrap();
+    assert_eq!(book.navigation.block(&a, 1), Opening::NewPage);
+}
+
+#[test]
 fn group_hint_is_transparent() {
     let (_dir, mut p) = empty_project();
     let seq = p.new_folder("Heist Sequence", None, None, Some(CollationHint::Group)).unwrap();

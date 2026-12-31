@@ -38,7 +38,7 @@ and four chapters. Whole manuscript gives Prologue 1 and 2 and chapters
 and 1–4. Both show Act 1 and Act 2. An organizational folder creates
 another direct-parent scope.
 
-## 2. Carry opening and navigation intent through collation
+## 2. Carry opening and navigation intent through collation (implemented)
 
 Extend folder and document metadata and the binder menu near
 **Collation hint…**. Add **Opening** with **Use edition default**,

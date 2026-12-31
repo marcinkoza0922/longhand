@@ -14,6 +14,7 @@ use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 
 mod hint_prompt;
+mod navigation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum NewItem {

@@ -79,6 +79,7 @@ fn sample() -> Book {
         language: "en-US".into(),
         scene_break: "* * *".into(),
         divisions: Vec::new(),
+        navigation: Default::default(),
         assets: std::collections::BTreeMap::new(),
         missing_assets: Vec::new(),
         chapters: vec![

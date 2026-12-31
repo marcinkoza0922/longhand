@@ -25,4 +25,5 @@ typst-svg = "0.15.1"
 typst-assets = { version = "0.15.1", features = ["fonts"] }
 
 [dev-dependencies]
+tempfile = "3"
 uuid.workspace = true

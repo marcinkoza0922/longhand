@@ -260,7 +260,7 @@ Press **Ctrl+Z** in the binder or choose **Undo** in the status bar to reverse t
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for the roles or entry type it can contain, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
 - **Manuscript** offers **New document…**, **New folder…**, **Collate…**, and links to **Corkboard**, **Outline**, **Threads** and **Draft**.
-- A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with previous file…** and **Merge with next file…** (on documents) and **Delete…**.
+- A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Opening…**, **Hide from contents** / **Show in contents**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with previous file…** and **Merge with next file…** (on documents) and **Delete…**.
 - **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** (and **Delete…** on subtypes; **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Issues** below the scrolling tree.
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).

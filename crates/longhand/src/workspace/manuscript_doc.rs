@@ -381,49 +381,6 @@ impl Workspace {
         self.created_scene(result, window, cx);
     }
 
-    /// Duplicate a scene (prose and metadata) right after it in its section.
-    pub(super) fn duplicate_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
-        self.save_now(cx);
-        let Some(orig) = self.project.scene(scene) else { return };
-        let orig_meta = orig.meta().clone();
-        let prose = orig.prose().to_owned();
-        let structure = &self.project.structure;
-        let levels = self.project.levels();
-        let Some(sec) = structure.section_of(scene) else { return };
-        let (parent, at) = if sec.is_file(levels) {
-            let parent = sec.parent.clone();
-            let children = structure.direct_children(parent.as_ref());
-            let pos = structure
-                .section_index(&sec.id)
-                .and_then(|ix| children.iter().position(|c| *c == ix))
-                .map_or(children.len(), |p| p + 1);
-            (parent, pos)
-        } else {
-            let pos = sec.scenes.iter().position(|id| id == scene).map_or(sec.scenes.len(), |p| p + 1);
-            (Some(sec.id.clone()), pos)
-        };
-        let copy_title = if orig_meta.title == longhand_core::scene::UNTITLED {
-            orig_meta.title.clone()
-        } else {
-            format!("{} (copy)", orig_meta.title)
-        };
-        let role = if sec.is_file(levels) { sec.role(levels) } else { longhand_core::structure::SectionRole::Scene };
-        let created = self.project.create_document(role, &copy_title, parent.as_ref(), Some(at), &prose, |_| {});
-        match created {
-            Ok(new_id) => {
-                let mut meta = orig_meta;
-                meta.id = new_id.clone();
-                meta.title = copy_title;
-                if let Err(e) = self.project.set_scene_meta(meta) {
-                    self.report_error(e, cx);
-                }
-                self.structure_changed(cx);
-                self.reveal_created_scene(&new_id, cx);
-                self.schedule_commit(cx);
-            }
-            Err(e) => self.report_error(e, cx),
-        }
-    }
 
     /// Move several scenes together into `section` starting at `at`, keeping
     /// their relative manuscript order and respecting continuity checks via the

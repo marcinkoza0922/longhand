@@ -62,6 +62,12 @@ and recalculate on structural changes. Manuscript settings MUST offer
 **Numbering scope** with **Whole manuscript** and **Direct parent**.
 Changes MUST refresh the binder immediately and support binder undo.
 
+The row menu MUST offer **Opening…** with **Use edition default**,
+**Continue**, **New page** and **Recto**, and a contents visibility
+toggle. Cancel MUST leave the item untouched. Both changes MUST support
+binder undo. The merge preview MUST warn about losing interior openings.
+See the [binder tests](../../crates/longhand/src/workspace/tests/collate.rs).
+
 ### UI-014
 
 An explicit folder toggle SHOULD turn the chevron and reveal or cover the

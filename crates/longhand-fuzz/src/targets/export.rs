@@ -108,6 +108,7 @@ fn book(prose: &str, title: &str) -> Book {
         language: "en-US".to_owned(),
         scene_break: "* * *".to_owned(),
         divisions: Vec::new(),
+        navigation: Default::default(),
         notes: notes.collect(),
         assets: std::collections::BTreeMap::new(),
         missing_assets: Vec::new(),

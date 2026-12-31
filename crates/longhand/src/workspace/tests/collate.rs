@@ -58,6 +58,32 @@ fn exclude_toggle_updates_word_counts_preserves_hints_and_undoes(cx: &mut TestAp
 }
 
 #[gpui::test]
+fn opening_picker_and_contents_toggle_support_undo(cx: &mut TestAppContext) {
+    use longhand_core::structure::Opening;
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    let id = ws.update(cx, |ws, cx| {
+        let id = ws.project.new_folder("Outer", None, None, None).unwrap();
+        ws.structure_changed(cx);
+        ws.select_in_binder(&BinderRef::Section(id.clone()), cx);
+        id
+    });
+    cx.dispatch_action(crate::workspace::SetOpening);
+    cx.run_until_parked();
+    cx.simulate_input("Recto");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    cx.dispatch_action(crate::workspace::ToggleContents);
+    cx.run_until_parked();
+    let saved = Project::open(&root).unwrap();
+    let section = saved.structure.section(&id).unwrap();
+    assert_eq!(section.opening, Opening::Recto);
+    assert!(!section.show_in_contents);
+    cx.dispatch_action(UndoBinder);
+    cx.run_until_parked();
+    assert!(Project::open(&root).unwrap().structure.section(&id).unwrap().show_in_contents);
+}
+
+#[gpui::test]
 fn set_hint_allows_volume_and_nested_act_inside_act(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
     ws.update_in(cx, |ws, _, cx| {

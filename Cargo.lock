@@ -7445,6 +7445,7 @@ version = "0.1.0"
 dependencies = [
  "jiff 1.1.1",
  "longhand-core",
+ "tempfile",
  "typst",
  "typst-assets",
  "typst-layout",

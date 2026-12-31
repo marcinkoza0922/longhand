@@ -88,6 +88,7 @@ fn sample_book() -> Book {
         language: "en-GB".into(),
         scene_break: "~ ❦ ~".into(),
         divisions: Vec::new(),
+        navigation: Default::default(),
         chapters: vec![one, two],
         assets: BTreeMap::new(),
         missing_assets: Vec::new(),

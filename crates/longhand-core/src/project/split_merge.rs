@@ -171,6 +171,13 @@ impl Project {
         let findings = self.placed_in(&[first, second]);
 
         self.write_scene(first, scene)?;
+        if prepend
+            && let Some(source) = self.structure.section_of(second)
+            && let Some(target) = self.structure.section_of(first)
+            && source.id != target.id
+        {
+            self.set_navigation(&target.id.clone(), source.opening, target.show_in_contents)?;
+        }
         self.set_annotations(first, notes)?;
         for mut finding in findings {
             let here = [(target, first), (source, second)].map(|(source, scene)| (source, passages_in(&finding, scene)));

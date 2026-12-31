@@ -150,6 +150,19 @@ and style definitions.
 ### Parts in the book
 <!-- keywords: part title, acts, divider page -->
 
+Right-click a folder or document in the binder and choose **Opening…**.
+In a print edition, **Continue** lets the text flow, **New page** starts
+a fresh page and **Recto** starts on the next available right-hand page.
+**Use edition default** restores the edition's choice. An opening applies
+to the first heading or text that survives the selection. If several
+choices meet there, the closest one wins. EPUB readers control page sides,
+so **Recto** requests a new page. Reading mode flows continuously.
+
+Choose **Hide from contents** to omit an entry from print contents,
+bookmarks and EPUB navigation. Its heading and text stay in the book.
+Visible children move up in the contents. **Show in contents** restores
+the entry.
+
 A part's title comes before its first chapter: on a page of its own, centered, in Word, OpenDocument and PDF; as a page of its own, with its chapters under it in the table of contents, in EPUB; and as a heading above the chapters' in Markdown. **Volume**, **Book** and **Act** also print their titles. To group documents without adding a heading, choose [Collation hint…](structure.md#levels) on the folder and select **Group**.
 
 ### The exports folder

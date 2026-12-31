@@ -253,21 +253,26 @@ impl Writer<'_> {
             }
             if self.drop_cap && sc_idx == 0 && let [Block::Paragraph(first), rest @ ..] = scene.blocks.as_slice()
                 && self.initial(first) {
-                self.chapter_blocks(ch_idx, sc_idx, rest, 1, false);
+                self.chapter_blocks(ch_idx, sc_idx, &scene.id, rest, 1, false);
             } else {
                 let skip_first = skip_first_plate && !skipped && sc_idx == 0;
                 if skip_first {
                     skipped = true;
                 }
-                self.chapter_blocks(ch_idx, sc_idx, &scene.blocks, 0, skip_first);
+                self.chapter_blocks(ch_idx, sc_idx, &scene.id, &scene.blocks, 0, skip_first);
             }
         }
     }
 
-    fn chapter_blocks(&mut self, ch_idx: usize, sc_idx: usize, blocks: &[Block], start_idx: usize, skip_first: bool) {
+    fn chapter_blocks(&mut self, ch_idx: usize, sc_idx: usize, id: &longhand_core::Slug, blocks: &[Block], start_idx: usize, skip_first: bool) {
         let emit_markers = self.float_plan.probe;
         for (offset, block) in blocks.iter().enumerate() {
             let b_idx = start_idx + offset;
+            match self.book.navigation.block(id, b_idx) {
+                longhand_core::structure::Opening::NewPage => self.line("\n#pagebreak(weak: true)"),
+                longhand_core::structure::Opening::Recto => self.line("\n#pagebreak(to: \"odd\", weak: true)"),
+                longhand_core::structure::Opening::Edition | longhand_core::structure::Opening::Continue => {}
+            }
             if skip_first && offset == 0 {
                 continue;
             }

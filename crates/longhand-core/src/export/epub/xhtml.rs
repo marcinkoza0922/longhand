@@ -118,7 +118,12 @@ pub(super) fn chapter_page(
     let title = super::chapter_title(book, index);
     let mut writer = ChapterWriter { book, index, notes, assets, out: String::new(), refs: HashMap::new() };
 
-    writer.out.push_str("<section epub:type=\"chapter\" class=\"chapter\">\n");
+    let class = match chapter.map(|c| book.navigation.heading(&c.id)) {
+        Some(crate::structure::Opening::Continue) => "chapter continuous",
+        Some(crate::structure::Opening::NewPage | crate::structure::Opening::Recto) => "chapter page-start",
+        Some(crate::structure::Opening::Edition) | None => "chapter",
+    };
+    writeln!(writer.out, "<section epub:type=\"chapter\" class=\"{class}\">").ok();
     if !heading.is_empty() {
         let style = chapter.and_then(|c| c.opening.as_ref()?.style())
             .map(|p| format!(" style=\"{}\"", esc(&p.css()))).unwrap_or_default();
@@ -131,7 +136,13 @@ pub(super) fn chapter_page(
             writer.scene_break(scene.marker.as_deref());
         }
         first = false;
-        writer.blocks(&scene.blocks);
+        for (offset, block) in scene.blocks.iter().enumerate() {
+            if matches!(book.navigation.block(&scene.id, offset),
+                crate::structure::Opening::NewPage | crate::structure::Opening::Recto) {
+                writer.out.push_str("<div class=\"page-start\"></div>\n");
+            }
+            writer.block(block, false);
+        }
     }
     writer.out.push_str("</section>\n");
     writer.endnotes();
@@ -157,12 +168,6 @@ impl ChapterWriter<'_> {
             None => scene_break_text(self.book),
         };
         writeln!(self.out, "<p class=\"break\" role=\"separator\">{}</p>", esc(&text)).ok();
-    }
-
-    fn blocks(&mut self, blocks: &[Block]) {
-        for block in blocks {
-            self.block(block, false);
-        }
     }
 
     /// `in_note` is set inside a note's text, where a note reference is
