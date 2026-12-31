@@ -189,13 +189,17 @@ and the split-pane case in the [UX review](../design/ui/ux-review/checks.md).
 
 ### UI-018
 
-An explicit binder toggle SHOULD briefly slide the binder between its
-chosen width and the rail. The editor MUST preserve the reading position
-on reflow. Hiding the binder MUST remove its controls from interaction
-immediately. Reduced motion MUST settle the layout immediately. Dragging
-to collapse MUST follow the pointer without a second transition on release.
+An explicit toggle SHOULD briefly slide the binder or inspector between
+its chosen width and the rail, or the bottom panel between its chosen
+height and the status bar. The editor MUST preserve the reading position
+on sidebar reflow. Hiding a panel MUST remove its controls from interaction
+immediately. Closing the inspector MUST clear the Review connector and
+passage highlight immediately. A command that focuses a panel MUST reveal
+the focused control immediately. Automatic visibility changes and reduced
+motion MUST settle the layout immediately. Dragging to collapse MUST
+follow the pointer without a second transition on release.
 
-See the [binder transition tests](../../crates/longhand/src/workspace/tests/panels.rs).
+See the [panel transition tests](../../crates/longhand/src/workspace/tests/panels/motion.rs).
 
 ## Design history
 

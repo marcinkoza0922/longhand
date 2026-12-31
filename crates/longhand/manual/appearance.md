@@ -32,8 +32,9 @@ drag back before letting go to keep it. When you open it again, it has the
 size it had before.
 
 Longhand remembers which panels were shown and their sizes for each project.
-The binder slides open and closed when you toggle it. With reduced motion
-enabled in your system settings, it opens and closes immediately.
+The binder, inspector and bottom panel slide open and closed when you
+toggle them. With reduced motion enabled in your system settings, they
+open and close immediately.
 
 ## The page
 <!-- keywords: sheet, paper, desk, margins, background -->

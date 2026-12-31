@@ -128,6 +128,29 @@ fn selecting_feedback_jumps_once_and_keeps_the_detail_open(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn closing_review_clears_the_preview_on_the_first_frame(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
+    click(cx, "inspector-tab-review");
+    let editor = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    for _ in 0..16 {
+        run(cx, "tab");
+        if workspace.read_with(cx, |ws, _| ws.review_hover.is_some()) {
+            break;
+        }
+    }
+    assert!(!editor.read_with(cx, |e, cx| e.review_highlights(cx)).is_empty());
+    cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    redraw(cx);
+    run(cx, "ctrl-alt-i");
+    assert!(workspace.read_with(cx, |ws, _| ws.review_hover.is_none() && ws.review_selection.is_none()));
+    assert!(editor.read_with(cx, |e, cx| e.review_highlights(cx)).is_empty());
+}
+
+#[gpui::test]
 fn tab_previews_and_enter_dismisses_the_connector(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));

@@ -52,22 +52,34 @@ fn shoot() {
     let (mut cx, window) = launch();
     let wait = Duration::from_secs_f32(number(WAIT, 4.));
     advance(&mut cx, window, wait, env::var_os(WATCH).is_some()).expect("the window is open");
-    if env::var_os("LONGHAND_SHOT_BINDER_MOTION").is_some() {
-        binder_frames(&mut cx, window, &png).expect("capture binder transitions");
+    for (flag, shortcut, directions) in [
+        ("LONGHAND_SHOT_BINDER_MOTION", "ctrl-alt-b", ["close", "open"]),
+        ("LONGHAND_SHOT_INSPECTOR_MOTION", "ctrl-alt-i", ["close", "open"]),
+        ("LONGHAND_SHOT_BOTTOM_MOTION", "ctrl-alt-j", ["open", "close"]),
+    ] {
+        if env::var_os(flag).is_some() {
+            panel_frames(&mut cx, window, &png, shortcut, directions).expect("capture panel transitions");
+        }
     }
     capture(&mut cx, window, &png).expect("save the screenshot");
 }
 
 /// Capture the same workspace before and during each toggle on GPUI's test clock.
-fn binder_frames(cx: &mut HeadlessAppContext, window: AnyWindowHandle, png: &std::path::Path) -> anyhow::Result<()> {
+fn panel_frames(
+    cx: &mut HeadlessAppContext,
+    window: AnyWindowHandle,
+    png: &std::path::Path,
+    shortcut: &'static str,
+    directions: [&str; 2],
+) -> anyhow::Result<()> {
     cx.update_window(window, |_, window, cx| {
         cx.set_reduce_motion(false);
         window.refresh();
     })?;
     capture(cx, window, &png.with_extension("before.png"))?;
-    for direction in ["close", "open"] {
+    for direction in directions {
         cx.update_window(window, |_, window, cx| {
-            window.dispatch_keystroke(gpui::Keystroke::parse("ctrl-alt-b").expect("binder shortcut"), cx);
+            window.dispatch_keystroke(gpui::Keystroke::parse(shortcut).expect("panel shortcut"), cx);
         })?;
         for ms in [0, 20, 40, 60, 80, 100, 120, 140, 160] {
             if ms > 0 {

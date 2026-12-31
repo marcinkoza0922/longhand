@@ -110,7 +110,14 @@ Keep the instant change wherever it is easier to follow.
 
 ## 2. Apply the panel treatment
 
-Mirror the binder treatment for the inspector. Exercise `Ctrl+Alt+I`,
+The inspector and bottom panel share the binder's 150 ms transition.
+The inspector moves from the right rail and the bottom panel moves from
+the status bar. The editor uses its final dimensions from the first frame.
+To capture both directions, substitute `LONGHAND_SHOT_INSPECTOR_MOTION`
+or `LONGHAND_SHOT_BOTTOM_MOTION` in the command above. Run each capture
+separately with a fresh sample and a different output path.
+
+Exercise `Ctrl+Alt+I`,
 the hide button and the rail. Keep automatic inspector visibility immediate.
 Check that closing Review clears its connector and passage highlight
 immediately under [REVIEW-001](../../spec/review.md#review-001).

@@ -69,7 +69,7 @@ impl Workspace {
     }
 
     fn on_toggle_inspector(&mut self, _: &ToggleInspector, window: &mut Window, cx: &mut Context<Self>) {
-        self.set_inspector_shown(!self.inspector_shown(), window, cx);
+        self.toggle_inspector(window, cx);
     }
 
     fn on_focus_inspector(&mut self, _: &FocusInspector, window: &mut Window, cx: &mut Context<Self>) {
