@@ -189,3 +189,29 @@ fn check_free(root: &Path, path: &str) -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn binder_undo_checks_all_files_before_restoring_any() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    gix::init(root).unwrap();
+    let one = root.join("one");
+    let two = root.join("two");
+    fs::write(&one, "first").unwrap();
+    fs::write(&two, "second").unwrap();
+    let mut edit = Edit::rewriting(root, "one".into()).unwrap();
+    edit.include(Edit::rewriting(root, "two".into()).unwrap());
+    fs::write(&one, "moved first").unwrap();
+    fs::write(&two, "moved second").unwrap();
+    edit.rewritten(root).unwrap();
+
+    // docs/spec/project.md#project-014 protects the whole change.
+    fs::write(&two, "outside edit").unwrap();
+    assert!(matches!(edit.restore(root), Err(Error::ChangedOnDisk(path)) if path == two));
+    assert_eq!(fs::read_to_string(&one).unwrap(), "moved first");
+    assert_eq!(fs::read_to_string(&two).unwrap(), "outside edit");
+    fs::write(&two, "moved second").unwrap();
+    edit.restore(root).unwrap();
+    assert_eq!(fs::read_to_string(one).unwrap(), "first");
+    assert_eq!(fs::read_to_string(two).unwrap(), "second");
+}

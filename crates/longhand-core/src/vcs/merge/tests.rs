@@ -8,6 +8,8 @@ use crate::structure::STRUCTURE_FILE;
 use crate::vcs::snapshot;
 use crate::{Project, Slug};
 
+mod interruption;
+
 const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 const NOTES: &str = "annotations/untitled-scene.jsonl";
 const ORIGINAL: &str = "The sea.\n\nThe quay.\n\nThe boat.";

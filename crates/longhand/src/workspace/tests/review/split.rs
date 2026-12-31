@@ -1,5 +1,45 @@
 //! Issues selection across navigation and split panes.
 use super::{ReviewKey,TestAppContext,setup,run,slug,reveal,selected};
+
+#[gpui::test]
+fn issues_lists_all_open_roots_and_preserves_selection(cx: &mut TestAppContext) {
+    use super::{Outcome, PROPOSED, panel_focused, propose, redraw, rows};
+
+    let (_dir, root, workspace, cx) = setup(cx);
+    assert_eq!(rows(&workspace, cx).len(), 5);
+    run(cx, "ctrl-shift-r");
+    assert!(panel_focused(&workspace, cx));
+    redraw(cx);
+    let before = cx.debug_bounds("suggestion-before").unwrap();
+    let after = cx.debug_bounds("suggestion-after").unwrap();
+    let accept = cx.debug_bounds("proposal-accept").unwrap();
+    let reject = cx.debug_bounds("proposal-reject").unwrap();
+    let reason = cx.debug_bounds("suggestion-reason").unwrap();
+    assert!(before.bottom() <= after.top() && after.bottom() <= reason.top() && reason.bottom() <= accept.top());
+    assert_eq!((accept.top(), accept.size.width), (reject.top(), reject.size.width));
+    let comparison = cx.debug_bounds("suggestion-comparison").unwrap();
+    assert_eq!((comparison.left(), comparison.right()), (accept.left(), reject.right()));
+    for passage in [before, after] {
+        assert!(comparison.left() < passage.left() && passage.right() < comparison.right());
+        assert!(comparison.top() < passage.top() && passage.bottom() < comparison.bottom());
+    }
+    assert!(comparison.bottom() <= reason.top());
+    let first = ReviewKey::Scene(slug("untitled-scene"), "h1".into());
+    assert_eq!(selected(&workspace, cx).summary.key, first);
+    run(cx, "end");
+    assert_eq!(selected(&workspace, cx).proposal.as_ref().unwrap().record, "Mara Voss");
+    redraw(cx);
+    assert!(cx.debug_bounds("diff-field-role").is_some());
+    propose(&root, "p-0000", PROPOSED);
+    workspace.update(cx, |ws, cx| ws.review_changed(cx));
+    assert_eq!(rows(&workspace, cx).len(), 6);
+    assert_eq!(selected(&workspace, cx).summary.key, ReviewKey::Record("p-1a2b".into()));
+    run(cx, "s");
+    assert_eq!(selected(&workspace, cx).summary.outcome, Outcome::Resolved);
+    run(cx, "s s");
+    assert_eq!(selected(&workspace, cx).summary.outcome, Outcome::Open);
+}
+
 #[gpui::test]
 fn issues_dividers_follow_pointer_displacement(cx: &mut TestAppContext) {
     use super::redraw;

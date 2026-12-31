@@ -338,3 +338,85 @@ fn switch_works_before_editor_focus(cx: &mut TestAppContext) {
         assert_eq!(ws.annotated_editor(cx), Some(editor));
     });
 }
+
+#[gpui::test]
+fn formatting_recedes_while_suggesting_is_active(cx: &mut TestAppContext) {
+    let (_dir, _, workspace, cx) = setup(cx);
+    cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    cx.run_until_parked();
+    let height = cx.debug_bounds("format-reveal").unwrap().size.height;
+    cx.dispatch_action(Suggesting);
+    cx.run_until_parked();
+    assert!(workspace.read_with(cx, |ws, cx| ws.annotated_editor(cx).unwrap().read(cx).suggesting()));
+    cx.executor().advance_clock(std::time::Duration::from_millis(25));
+    cx.update(|window, cx| window.simulate_next_frame(cx));
+    cx.run_until_parked();
+    let middle = cx.debug_bounds("format-reveal").unwrap().size.height;
+    assert!(middle > gpui::px(0.) && middle < height);
+    cx.dispatch_action(Suggesting);
+    cx.run_until_parked();
+    let reversed = cx.debug_bounds("format-reveal").unwrap().size.height;
+    assert!((reversed - middle).abs() <= gpui::px(1.));
+}
+
+#[gpui::test]
+fn wrapped_toolbar_keeps_the_document_edge_continuous(cx: &mut TestAppContext) {
+    let (_dir, _, _, cx) = setup(cx);
+    cx.simulate_resize(gpui::size(gpui::px(1280.), gpui::px(900.)));
+    cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    cx.run_until_parked();
+    let edge = |cx: &mut VisualTestContext| cx.debug_bounds("toolbar-stack").unwrap().bottom();
+    let start = edge(cx);
+    let button = cx.debug_bounds("suggesting").unwrap().left();
+    cx.dispatch_action(Suggesting);
+    cx.run_until_parked();
+    assert_eq!(edge(cx), start);
+    assert_eq!(cx.debug_bounds("suggesting").unwrap().left(), button);
+    let mut frames = Vec::new();
+    for _ in 0..5 {
+        cx.executor().advance_clock(std::time::Duration::from_millis(20));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+        let editorial = cx.debug_bounds("editorial-toolbar").unwrap();
+        assert!(editorial.bottom() <= edge(cx) + gpui::px(1.));
+        frames.push(edge(cx));
+    }
+    let end = edge(cx);
+    for pos in frames {
+        assert!(pos >= start.min(end) - gpui::px(1.) && pos <= start.max(end) + gpui::px(1.), "{start:?} to {pos:?} to {end:?}");
+    }
+    cx.dispatch_action(Suggesting);
+    cx.run_until_parked();
+    assert_eq!(edge(cx), end);
+}
+
+#[gpui::test]
+fn notes_controls_fade_in_both_directions(cx: &mut TestAppContext) {
+    let (_dir, _, workspace, cx) = setup(cx);
+    workspace.update_in(cx, |ws, window, cx| ws.open_entity(slug("mara-voss"), true, window, cx));
+    run(cx, "ctrl-alt-p");
+    cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    for _ in 0..2 {
+        cx.dispatch_action(Suggesting);
+        cx.run_until_parked();
+        cx.executor().advance_clock(std::time::Duration::from_millis(20));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+        let opacity = workspace.read_with(cx, |ws, cx| {
+            ws.suggesting_source(cx).unwrap().1.read(cx).toolbar_motion.inline_opacity()
+        });
+        assert!(opacity > 0. && opacity < 1.);
+        cx.executor().advance_clock(std::time::Duration::from_millis(120));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+    }
+}

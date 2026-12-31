@@ -161,7 +161,9 @@ impl Workspace {
             self.clear_review_hover(cx);
             self.clear_review_selection(cx);
         }
+        let related = self.related_material(&subject);
         self.inspector.update(cx, |inspector, cx| {
+            inspector.set_related(related, cx);
             inspector.set_scene_review(scene_review);
             inspector.set_comparisons(comparisons);
             inspector.set_subject(subject, cards, window, cx);
@@ -313,6 +315,8 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match event {
+            InspectorEvent::OpenRelated(link) => self.open_material(link, window, cx),
+            InspectorEvent::RemoveRelated(link) => self.remove_related(link, cx),
             InspectorEvent::SceneMetaChanged(meta) => {
                 if self.inspected_scene().as_ref() == Some(&meta.id) {
                     if self.planning.filters.missing_synopsis && self.inspector.read(cx).editing_synopsis(window, cx) {

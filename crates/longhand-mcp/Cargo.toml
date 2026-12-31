@@ -20,5 +20,6 @@ toml.workspace = true
 jiff.workspace = true
 
 [dev-dependencies]
+proptest = "1.12"
 gix.workspace = true
 tempfile = "3"

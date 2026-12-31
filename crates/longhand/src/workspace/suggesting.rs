@@ -40,6 +40,7 @@ impl Workspace {
         }
         let session = (!editor.read(cx).suggesting()).then(|| (doc, cx.weak_entity()));
         editor.update(cx, |editor, cx| {
+            editor.toolbar_motion.toggle(session.is_none(), window, cx);
             editor.set_suggesting(session, cx);
             editor.focus(window, cx);
         });

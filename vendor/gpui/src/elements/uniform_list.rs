@@ -39,6 +39,8 @@ where
     };
 
     UniformList {
+        positioned: None,
+        row_paint: None,
         item_count,
         item_to_measure_index: 0,
         render_items: Box::new(render_range),
@@ -56,6 +58,18 @@ where
 
 /// A list element for efficiently laying out and displaying a list of uniform-height elements.
 pub struct UniformList {
+    row_paint: Option<Box<dyn Fn(usize, Range<usize>)>>,
+    // longhand: allow a tree to position a transient band of rows independently
+    // of the logical scroll extent.
+    positioned: Option<
+        Box<
+            dyn Fn(
+                (Bounds<Pixels>, Pixels, Point<Pixels>),
+                &mut Window,
+                &mut App,
+            ) -> Option<Vec<PositionedRow>>,
+        >,
+    >,
     item_count: usize,
     item_to_measure_index: usize,
     render_items: Box<
@@ -68,8 +82,45 @@ pub struct UniformList {
     horizontal_sizing_behavior: ListHorizontalSizingBehavior,
 }
 
+/// A uniform row at a viewport-relative offset with an optional additional clip.
+pub struct PositionedRow {
+    /// Logical index, absent for a departing drawing.
+    pub index: Option<usize>,
+    /// Row content.
+    pub item: AnyElement,
+    /// Vertical offset from the padded viewport.
+    pub top: Pixels,
+    /// Clip in window coordinates.
+    pub clip: Option<ContentMask<Pixels>>,
+}
+
+impl UniformList {
+    /// Record the drawing commands for each visible row in paint order.
+    pub fn record_row_paint(mut self, record: impl Fn(usize, Range<usize>) + 'static) -> Self {
+        self.row_paint = Some(Box::new(record));
+        self
+    }
+
+    /// Override visible rows after measuring and clamping scroll. Return None
+    /// to use normal virtualization. Intended for non-flipped vertical lists.
+    pub fn positioned_rows(
+        mut self,
+        rows: impl Fn(
+            (Bounds<Pixels>, Pixels, Point<Pixels>),
+            &mut Window,
+            &mut App,
+        ) -> Option<Vec<PositionedRow>>
+        + 'static,
+    ) -> Self {
+        self.positioned = Some(Box::new(rows));
+        self
+    }
+}
+
 /// Frame state used by the [UniformList].
 pub struct UniformListFrameState {
+    first: usize,
+    positioned: Vec<PositionedRow>,
     items: SmallVec<[AnyElement; 32]>,
     decorations: SmallVec<[AnyElement; 2]>,
 }
@@ -323,6 +374,8 @@ impl Element for UniformList {
         (
             layout_id,
             UniformListFrameState {
+                first: 0,
+                positioned: Vec::new(),
                 items: SmallVec::new(),
                 decorations: SmallVec::new(),
             },
@@ -482,8 +535,14 @@ impl Element for UniformList {
 
                     let visible_range = first_visible_element_ix
                         ..cmp::min(last_visible_element_ix, self.item_count);
+                    frame_state.first = visible_range.start;
 
-                    let items = if y_flipped {
+                    let positioned = self.positioned.as_ref().and_then(|rows| {
+                        rows((padded_bounds, item_height, scroll_offset), window, cx)
+                    });
+                    let items = if positioned.is_some() {
+                        SmallVec::new()
+                    } else if y_flipped {
                         let flipped_range = self.item_count.saturating_sub(visible_range.end)
                             ..self.item_count.saturating_sub(visible_range.start);
                         let mut items = (self.render_items)(flipped_range, window, cx);
@@ -495,6 +554,23 @@ impl Element for UniformList {
 
                     let content_mask = ContentMask { bounds };
                     window.with_content_mask(Some(content_mask), |window| {
+                        if let Some(mut rows) = positioned {
+                            for row in &mut rows {
+                                row.item.layout_as_root(
+                                    size(
+                                        AvailableSpace::Definite(content_width),
+                                        AvailableSpace::Definite(item_height),
+                                    ),
+                                    window,
+                                    cx,
+                                );
+                                let origin = padded_bounds.origin + point(scroll_offset.x, row.top);
+                                window.with_content_mask(row.clip.clone(), |window| {
+                                    row.item.prepaint_at(origin, window, cx)
+                                });
+                            }
+                            frame_state.positioned = rows;
+                        }
                         for (mut item, ix) in items.into_iter().zip(visible_range.clone()) {
                             let item_top = item_height_f64 * ix as f64 - scroll_top;
                             let item_origin = padded_bounds.origin
@@ -560,8 +636,19 @@ impl Element for UniformList {
             window,
             cx,
             |_, window, cx| {
-                for item in &mut request_layout.items {
+                for (i, item) in request_layout.items.iter_mut().enumerate() {
+                    let start = window.paint_marker();
                     item.paint(window, cx);
+                    if let Some(record) = &self.row_paint {
+                        record(request_layout.first + i, start..window.paint_marker());
+                    }
+                }
+                for row in &mut request_layout.positioned {
+                    let start = window.paint_marker();
+                    window.with_content_mask(row.clip.clone(), |window| row.item.paint(window, cx));
+                    if let (Some(record), Some(ix)) = (&self.row_paint, row.index) {
+                        record(ix, start..window.paint_marker());
+                    }
                 }
                 for decoration in &mut request_layout.decorations {
                     decoration.paint(window, cx);

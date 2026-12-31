@@ -21,6 +21,19 @@ use super::{
 
 
 impl SceneEditor {
+    pub(crate) fn prepare_panel_reflow(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        self.toolbar_width_hint = Some(width);
+        self.prepare_zoom(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn move_sheet(&mut self, offset: Pixels, cx: &mut Context<Self>) {
+        if self.sheet_offset != offset {
+            self.sheet_offset = offset;
+            cx.notify();
+        }
+    }
+
     /// Auto-size vertically to full wrapped content inside a parent combined
     /// view (with Up/Down boundary crossing for multi-scene reading views).
     /// Implies `embedded = true`.
@@ -269,10 +282,10 @@ impl Render for SceneEditor {
                     .capture_any_mouse_down(cx.listener(Self::on_typewriter_mouse_down))
                     .capture_any_mouse_up(cx.listener(Self::on_typewriter_mouse_up))
                     .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_typewriter_mouse_up))
-                    .when(!self.embedded, |this| this.child(crate::page::writing_page(column, cx)))
+                    .when(!self.embedded, |this| this.child(crate::page::writing_page_at(column, self.sheet_offset, cx)))
                     .child(self.desk_side("desk-left", cx))
                     .child(
-                    div().debug_selector(|| "sheet".into()).when(self.embedded, |d| d.bg(paper)).relative().h_full().w_full().max_w(column).child(
+                    div().debug_selector(|| "sheet".into()).when(self.embedded, |d| d.bg(paper)).relative().left(self.sheet_offset).h_full().w_full().max_w(column).child(
                         prose.child(Editor::new(&self.state)
                             .readonly(self.read_only)
                             .selection_color(stroke)

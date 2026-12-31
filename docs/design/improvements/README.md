@@ -2,6 +2,8 @@
 
 ## Workspace usability
 
+- [Workspace transitions](workspace-transitions.md) plans quiet movement for panels, binder folders, editor panes and inspector sections.
+- [Inspector, pane header and toolbar motion](workspace-motion-followup.md) extends the transition plan to Story and Review sections, sidebar reflow and editing modes.
 - [Suggestion previews](suggestion-previews.md) plans Before and After passages and aligned decision buttons in Review and Issues.
 
 - [Removing Previous Edits](remove-previous-edits.md) records the removal of revision marks, review actions and tracking code while keeping the current manuscript intact.

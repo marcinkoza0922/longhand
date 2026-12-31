@@ -32,7 +32,7 @@ pub(crate) fn measure_width<T: 'static, F: FnOnce(&mut T, Pixels) + 'static>(
 
 /// The desk that must show on each side for the sheet to have edges; in a
 /// narrower pane the sheet fills it.
-const MIN_DESK: Pixels = px(24.);
+pub(crate) const MIN_DESK: Pixels = px(24.);
 
 /// Where the sheet is in its pane, and whether the desk shows beside it.
 fn sheet_bounds(pane: Bounds<Pixels>, width: Pixels) -> (Bounds<Pixels>, bool) {
@@ -46,19 +46,24 @@ fn sheet_bounds(pane: Bounds<Pixels>, width: Pixels) -> (Bounds<Pixels>, bool) {
 /// The desk and, on it, a sheet `width` wide, filling the (relative) parent.
 /// The parent's first child, so the document is drawn over it.
 pub(crate) fn backdrop(width: Pixels, cx: &App) -> impl IntoElement + use<> {
-    colored_backdrop(width, cx.theme().background, cx)
+    colored_backdrop(width, px(0.), cx.theme().background, cx)
 }
 
 pub(crate) fn writing_page(width: Pixels, cx: &App) -> impl IntoElement + use<> {
-    colored_backdrop(width, crate::theme::document::theme(cx).background, cx)
+    writing_page_at(width, px(0.), cx)
 }
 
-fn colored_backdrop(width: Pixels, page: Hsla, cx: &App) -> impl IntoElement + use<> {
+pub(crate) fn writing_page_at(width: Pixels, offset: Pixels, cx: &App) -> impl IntoElement + use<> {
+    colored_backdrop(width, offset, crate::theme::document::theme(cx).background, cx)
+}
+
+fn colored_backdrop(width: Pixels, offset: Pixels, page: Hsla, cx: &App) -> impl IntoElement + use<> {
     let crate::theme::PageColors { desk, border } = crate::theme::page_colors(cx);
     canvas(
         |_, _, _| {},
         move |pane, (), window, _| {
-            let (sheet, on_desk) = sheet_bounds(pane, width);
+            let (mut sheet, on_desk) = sheet_bounds(pane, width);
+            sheet.origin.x += offset;
             if on_desk {
                 window.paint_quad(fill(pane, desk));
             }

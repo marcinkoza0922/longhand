@@ -3,6 +3,59 @@ use super::*;
 use crate::workspace::notes::{Relate, RelatedItems};
 use longhand_core::related::Relations;
 
+fn frame(n: &mut Novel<'_>, ms: u64) -> gpui::Pixels {
+    n.cx.executor().advance_clock(std::time::Duration::from_millis(ms));
+    n.cx.update(|window, cx| window.simulate_next_frame(cx));
+    n.cx.run_until_parked();
+    n.cx.debug_bounds("related-reveal").map_or(px(0.), |bounds| bounds.size.height)
+}
+
+#[gpui::test]
+fn related_material_reverses_and_drops_closed_rows_immediately(cx: &mut TestAppContext) {
+    let mut n = setup(cx);
+    n.workspace.update_in(n.cx, |ws, window, cx| {
+        ws.project.create_note(None, "Map", None).unwrap();
+        ws.set_inspector_shown(true, window, cx);
+    });
+    n.cx.run_until_parked();
+    n.cx.dispatch_action(Relate);
+    n.keys("enter enter");
+    n.cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    assert_eq!(frame(&mut n, 0), px(0.));
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), px(0.));
+    let middle = frame(&mut n, 30);
+    assert!(middle > px(0.));
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), middle);
+    assert!(frame(&mut n, 10) < middle);
+    n.click("section-related-material");
+    let full = frame(&mut n, 150);
+    assert!(full > middle);
+    let row = n.cx.debug_bounds("related-reveal").unwrap().center();
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), full);
+    n.cx.simulate_click(row, Modifiers::none());
+    n.cx.run_until_parked();
+    assert!(n.panes().1.is_none());
+    let closing = frame(&mut n, 30);
+    assert!(closing > px(0.) && closing < full);
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), closing);
+    assert!(frame(&mut n, 10) > closing);
+    n.click("section-related-material");
+    n.cx.update(|window, cx| {
+        cx.set_reduce_motion(true);
+        window.refresh();
+    });
+    assert_eq!(frame(&mut n, 0), px(0.));
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), full);
+}
+
 #[gpui::test]
 fn related_page_and_dirty_scene_in_both_directions(cx: &mut TestAppContext) {
     let mut n = setup(cx);
@@ -21,6 +74,7 @@ fn related_page_and_dirty_scene_in_both_directions(cx: &mut TestAppContext) {
         .update_in(n.cx, |ws, w, cx| ws.set_inspector_shown(true, w, cx));
     n.cx.run_until_parked();
     assert!(n.cx.debug_bounds("inspector-hide").is_some());
+    assert!(n.cx.debug_bounds("related-heading").is_some());
     n.cx.simulate_resize(size(px(620.), px(800.)));
     n.cx.run_until_parked();
     n.cx.dispatch_action(RelatedItems);
@@ -43,6 +97,38 @@ fn related_page_and_dirty_scene_in_both_directions(cx: &mut TestAppContext) {
     n.keys("down enter");
     assert!(Relations::read(&n.root).unwrap().rows().is_empty());
     assert!(!n.workspace.read_with(n.cx, |ws, _| ws.has_related()));
+}
+
+#[gpui::test]
+fn related_material_follows_the_inspected_owner(cx: &mut TestAppContext) {
+    let mut n = setup(cx);
+    n.workspace.update_in(n.cx, |ws, w, cx| {
+        ws.project.create_note(None, "Map", None).unwrap();
+        ws.set_inspector_shown(true, w, cx);
+    });
+    n.cx.run_until_parked();
+    n.cx.dispatch_action(Relate);
+    n.keys("enter");
+    n.keys("enter");
+    assert!(n.cx.debug_bounds("section-related-material").is_some());
+    assert!(n.cx.debug_bounds("related-heading").is_none());
+    n.click("section-related-material");
+    assert!(n.workspace.read_with(n.cx, |ws, cx| {
+        ws.inspector.read(cx).collapsed_overrides().iter().any(|key| key == "+related-material")
+    }));
+    n.go(entity("mara"));
+    assert!(n.cx.debug_bounds("section-related-material").is_none());
+    n.cx.dispatch_action(Relate);
+    n.keys("enter");
+    n.keys("enter");
+    assert!(n.cx.debug_bounds("section-related-material").is_some());
+    n.click("section-related-material");
+    assert!(n.workspace.read_with(n.cx, |ws, cx| {
+        ws.inspector.read(cx).collapsed_overrides().iter().any(|key| key == "related-material")
+    }));
+    n.cx.dispatch_action(RelatedItems);
+    n.keys("down enter");
+    assert!(n.cx.debug_bounds("section-related-material").is_none());
 }
 
 #[gpui::test]
@@ -114,4 +200,36 @@ fn other_pane_page_is_first_and_listed_once(cx: &mut TestAppContext) {
     assert_eq!(rows[0], format!("Other pane · {}", path.to_project()));
     n.keys("escape");
     assert!(!n.root.join("related.toml").exists());
+}
+
+#[gpui::test]
+fn story_and_review_disclosures_move_and_reverse(cx: &mut TestAppContext) {
+    let mut n = setup(cx);
+    n.cx.dispatch_action(crate::workspace::suggesting::Suggesting);
+    n.type_text("A");
+    n.cx.dispatch_action(crate::workspace::suggesting::Suggesting);
+    n.cx.run_until_parked();
+    n.workspace.update_in(n.cx, |ws, window, cx| {
+        ws.set_inspector_shown(true, window, cx);
+    });
+    n.cx.run_until_parked();
+    n.cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    for (header, body) in [
+        ("section-mentions", "mentions-reveal"),
+        ("review-Suggestions", "review-reveal-Suggestions"),
+    ] {
+        n.click(if header == "section-mentions" { "inspector-tab-story" } else { "inspector-tab-review" });
+        frame(&mut n, 0);
+        n.click(header);
+        frame(&mut n, 30);
+        let middle = n.cx.debug_bounds(body).unwrap().size.height;
+        assert!(middle > px(0.));
+        n.click(header);
+        frame(&mut n, 0);
+        assert_eq!(n.cx.debug_bounds(body).unwrap().size.height, middle);
+        frame(&mut n, 150);
+    }
 }

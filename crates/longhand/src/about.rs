@@ -20,6 +20,11 @@ actions!(
 /// `0.1.0 (commit 1a2b3c4d5e6f)`.
 pub fn version() -> String {
     let version = env!("CARGO_PKG_VERSION");
+    // A comparison must survive the commit that adds its reference image.
+    #[cfg(test)]
+    if std::env::var_os("LONGHAND_SHOT_EXPECT").is_some() {
+        return format!("{version} (commit 000000000000)");
+    }
     match option_env!("LONGHAND_COMMIT") {
         Some(commit) => format!("{version} (commit {commit})"),
         None => version.to_owned(),

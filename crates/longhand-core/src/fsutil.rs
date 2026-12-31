@@ -1,18 +1,33 @@
 //! File system helpers: atomic writes and copies.
 use std::fs;
+#[cfg(not(any(test, feature = "test-support")))]
 use std::io::Write as _;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::{Error, Result};
+#[cfg(any(test, feature = "test-support"))]
+use crate::test_support::{self, Effect, Op};
+
+#[cfg(test)]
+mod tests;
 
 /// Write `contents` to `path` atomically: write a temporary file in the same
 /// directory, flush it to disk, then rename it over the target.
 pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> Result<()> {
-    replace_atomic(path, |mut file| {
-        file.write_all(contents)?;
+    replace_atomic(path, |mut file| write_synced(path, &mut file, contents))
+}
+
+fn write_synced(_path: &Path, file: &mut fs::File, bytes: &[u8]) -> std::io::Result<()> {
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        test_support::write(_path, file, bytes)
+    }
+    #[cfg(not(any(test, feature = "test-support")))]
+    {
+        file.write_all(bytes)?;
         file.sync_all()
-    })
+    }
 }
 
 /// Only replace the file we edited. Check again after syncing the temporary
@@ -20,12 +35,19 @@ pub(crate) fn write_atomic(path: &Path, contents: &[u8]) -> Result<()> {
 pub(crate) fn write_checked(path: &Path, before: Option<&str>, text: &str) -> Result<()> {
     let mut conflict = false;
     let result = replace_atomic(path, |mut file| {
-        file.write_all(text.as_bytes())?;
-        file.sync_all()?;
-        let same = match fs::symlink_metadata(path) {
+        write_synced(path, &mut file, text.as_bytes())?;
+        #[cfg(any(test, feature = "test-support"))]
+        let metadata = test_support::io(path, Op::Compare, |_| fs::symlink_metadata(path));
+        #[cfg(not(any(test, feature = "test-support")))]
+        let metadata = fs::symlink_metadata(path);
+        let same = match metadata {
             Ok(meta) if meta.is_file() => {
                 file.set_permissions(meta.permissions())?;
-                before == Some(fs::read_to_string(path)?.as_str())
+                #[cfg(any(test, feature = "test-support"))]
+                let text = test_support::io(path, Op::Read, |_| fs::read_to_string(path))?;
+                #[cfg(not(any(test, feature = "test-support")))]
+                let text = fs::read_to_string(path)?;
+                before == Some(text.as_str())
             }
             Ok(_) => false,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => before.is_none(),
@@ -64,13 +86,30 @@ fn replace_atomic(path: &Path, fill: impl FnOnce(fs::File) -> std::io::Result<()
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     let tmp = dir.join(format!(".{name}.{}.{n}.tmp", std::process::id()));
     // Never follow or clean up a pre-existing file or link from the project.
-    let file = fs::File::create_new(&tmp).map_err(|e| Error::io(path, e))?;
+    #[cfg(any(test, feature = "test-support"))]
+    let file = test_support::io(path, Op::Create, |effect| {
+        if matches!(effect, Some(Effect::Collision)) {
+            fs::write(&tmp, "sentinel")?;
+        }
+        fs::File::create_new(&tmp)
+    });
+    #[cfg(not(any(test, feature = "test-support")))]
+    let file = fs::File::create_new(&tmp);
+    let file = file.map_err(|e| Error::io(path, e))?;
+    #[cfg(any(test, feature = "test-support"))]
+    let result = fill(file).and_then(|()| test_support::io(path, Op::Rename, |_| fs::rename(&tmp, path)));
+    #[cfg(not(any(test, feature = "test-support")))]
     let result = fill(file).and_then(|()| fs::rename(&tmp, path));
     if let Err(e) = result {
         // Best-effort cleanup: the write's error is the one to report.
+        #[cfg(any(test, feature = "test-support"))]
+        test_support::io(path, Op::Cleanup, |_| fs::remove_file(&tmp)).ok();
+        #[cfg(not(any(test, feature = "test-support")))]
         fs::remove_file(&tmp).ok();
         return Err(Error::io(path, e));
     }
+    #[cfg(test)]
+    test_support::io(path, Op::Installed, |_| Ok(())).map_err(|e| Error::io(path, e))?;
     Ok(())
 }
 

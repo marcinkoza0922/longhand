@@ -7,12 +7,30 @@ use gpui_kit::component::{
 };
 
 impl Workspace {
-    fn related_rows(&self) -> impl Iterator<Item = &Row> {
-        self.inspected()
-            .and_then(|target| self.related.by_document.get(&target.id()))
-            .into_iter()
-            .flatten()
+    pub(in crate::workspace) fn related_material(
+        &self,
+        subject: &crate::inspector::Subject,
+    ) -> Vec<crate::inspector::related::Material> {
+        use crate::inspector::{Subject, related::Material};
+        let target = match subject {
+            Subject::Scene(info) => BinderRef::Scene(info.meta.id.clone()),
+            Subject::Entity(info) => BinderRef::Entity(info.id.clone()),
+            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => return Vec::new(),
+        };
+        self.rows_for(&target).map(|row| Material {
+            relation: row.relation.clone(),
+            path: row.label.clone(),
+            detail: row.detail.clone(),
+        }).collect()
+    }
+
+    fn rows_for(&self, target: &BinderRef) -> impl Iterator<Item = &Row> + use<'_> {
+        self.related.by_document.get(&target.id()).into_iter().flatten()
             .filter_map(|i| self.related.rows.get(*i))
+    }
+
+    fn related_rows(&self) -> impl Iterator<Item = &Row> + use<'_> {
+        self.inspected().into_iter().flat_map(|target| self.rows_for(&target))
     }
     pub(in crate::workspace) fn has_related(&self) -> bool {
         self.related_rows().next().is_some()
@@ -23,7 +41,7 @@ impl Workspace {
     ) -> AnyElement {
         let attachments = self.attachments_panel(cx);
         let count = self.related_rows().count();
-        if count == 0 {
+        if count == 0 || self.inspected().as_ref().and_then(owner).is_some() {
             return attachments.unwrap_or_else(|| self.inspector.clone().into_any_element());
         }
         let file_only = attachments.is_none() && self.inspected().as_ref().and_then(file).is_some();
@@ -31,6 +49,7 @@ impl Workspace {
         let arrow = if collapsed { "▸" } else { "▾" };
         let mut group = v_flex().flex_none().p_2().gap_1().child(
             Button::new("related-heading")
+                .debug_selector(|| "related-heading".into())
                 .small()
                 .ghost()
                 .label(format!("{arrow} Related ({count})"))
@@ -40,9 +59,8 @@ impl Workspace {
                 })),
         );
         if !collapsed {
-            let forward = self.inspected().as_ref().and_then(owner).is_some();
             for row in self.related_rows().take(4) {
-                let label = row.label(self, forward);
+                let label = row.label(self, false);
                 let row = row.clone();
                 group = group.child(
                     Button::new(SharedString::from(format!("relation-{:?}", row.relation)))
@@ -51,7 +69,7 @@ impl Workspace {
                         .label(label.clone())
                         .tooltip(label)
                         .on_click(
-                            cx.listener(move |ws, _, w, cx| ws.open_related(&row, forward, w, cx)),
+                            cx.listener(move |ws, _, w, cx| ws.open_related(&row.relation, false, w, cx)),
                         ),
                 );
             }
@@ -112,31 +130,37 @@ impl Workspace {
             cx,
             move |ws, (row, remove), w, cx| {
                 if !remove {
-                    return ws.open_related(&row, forward, w, cx);
+                    return ws.open_related(&row.relation, forward, w, cx);
                 }
-                if !ws.prepare_related(cx) {
-                    return;
-                }
-                match Relations::read(ws.root())
-                    .and_then(|data| data.remove(ws.root(), &row.relation))
-                {
-                    Ok(()) => {
-                        ws.reload_related(cx);
-                        ws.schedule_commit(cx);
-                        ws.report("Link removed.".into(), cx)
-                    }
-                    Err(e) => ws.report_error(e, cx),
-                }
+                ws.remove_related(&row.relation, cx);
             },
         );
     }
-    fn open_related(&mut self, row: &Row, forward: bool, w: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn remove_related(&mut self, link: &Relation, cx: &mut Context<Self>) {
+        if !self.prepare_related(cx) {
+            return;
+        }
+        match Relations::read(self.root()).and_then(|data| data.remove(self.root(), link)) {
+            Ok(()) => {
+                self.reload_related(cx);
+                self.schedule_commit(cx);
+                self.report("Link removed.".into(), cx)
+            }
+            Err(e) => self.report_error(e, cx),
+        }
+    }
+
+    pub(in crate::workspace) fn open_material(&mut self, link: &Relation, w: &mut Window, cx: &mut Context<Self>) {
+        self.open_related(link, true, w, cx);
+    }
+
+    fn open_related(&mut self, link: &Relation, forward: bool, w: &mut Window, cx: &mut Context<Self>) {
         self.reload_related(cx);
         let Some(current) = self
             .related
             .rows
             .iter()
-            .find(|r| r.relation == row.relation)
+            .find(|r| &r.relation == link)
         else {
             return self.report(
                 "This link changed. Open Related notes or research… again.".into(),
@@ -177,9 +201,9 @@ impl Workspace {
         self.open_to_side(target.clone(), w, cx);
         if forward
             && self.is_open(&target)
-            && let Some(id) = row.relation.detail
+            && let Some(id) = link.detail
             && let Some(Doc::Research(view)) = self.pane.open.as_ref().map(|o| &o.doc)
-            && !view.update(cx, |v, cx| v.show_related(row.relation.item, id, cx))
+            && !view.update(cx, |v, cx| v.show_related(link.item, id, cx))
         {
             self.report(
                 "The saved detail is missing. Choose Link Note or Research… to add a replacement.".into(),

@@ -489,6 +489,7 @@ impl PrimitiveKind {
     }
 }
 
+#[derive(Clone)]
 pub(crate) enum PaintOperation {
     Primitive(Primitive),
     StartLayer,
@@ -529,7 +530,7 @@ impl PaintScale {
         ContentMask { bounds: self.bounds(mask.bounds).intersect(&self.clip) }
     }
 
-    fn apply(self, primitive: &mut Primitive) {
+    pub(crate) fn apply(self, primitive: &mut Primitive) {
         let (bounds, mask) = match primitive {
             Primitive::Quad(q) => {
                 q.corner_radii = q.corner_radii.map(|v| *v * self.factor);

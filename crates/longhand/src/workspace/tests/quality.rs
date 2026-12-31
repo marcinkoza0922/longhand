@@ -94,6 +94,8 @@ fn a_reused_path_blocks_the_whole_restore(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     let scene = root.join(SCENE);
     let order = root.join(STRUCTURE_FILE);
+    let original = fs::read(&scene).unwrap();
+    let before = fs::read(&order).unwrap();
     workspace.update(cx, |ws, cx| ws.delete_scene(&Slug::new("untitled-scene").unwrap(), cx));
     let after = fs::read(&order).unwrap();
     fs::write(&scene, "My replacement").unwrap();
@@ -101,6 +103,17 @@ fn a_reused_path_blocks_the_whole_restore(cx: &mut TestAppContext) {
     assert_eq!(fs::read_to_string(&scene).unwrap(), "My replacement");
     assert_eq!(fs::read(&order).unwrap(), after);
     workspace.read_with(cx, |ws, _| assert!(ws.notice.as_ref().unwrap().contains("changed")));
+
+    // docs/spec/workspace.md#ui-008: a failed restore stays available for retry.
+    fs::remove_file(&scene).unwrap();
+    workspace.update_in(cx, |ws, w, cx| ws.on_undo_binder(&UndoBinder, w, cx));
+    cx.run_until_parked();
+    assert_eq!(fs::read(&scene).unwrap(), original);
+    assert_eq!(fs::read(&order).unwrap(), before);
+    workspace.read_with(cx, |ws, _| {
+        assert!(ws.binder_undo.is_empty());
+        assert!(ws.project.scene(&Slug::new("untitled-scene").unwrap()).is_some());
+    });
 }
 
 #[gpui::test]

@@ -4616,9 +4616,12 @@ impl<M: InputModeKind> InputBaseState<M> {
     /// changes wrapping or spacing. If scrolled away, follow the text in
     /// the middle of the viewport instead. An explicit scroll wins.
     pub fn keep_place_on_reflow(&mut self) {
-        let (Some(bounds), Some(height)) = (self.last_bounds, self.line_height()) else {
+        let (Some(_), Some(height)) = (self.last_bounds, self.line_height()) else {
             return;
         };
+        // longhand: last_bounds follows the scrolled text. Find the passage
+        // at the center of the visible viewport instead.
+        let bounds = self.input_bounds;
         let line = f64::from(f32::from(height));
         let viewport = f64::from(f32::from(bounds.size.height));
         if line <= 0.0 || viewport <= 0.0 {
@@ -4633,8 +4636,10 @@ impl<M: InputModeKind> InputBaseState<M> {
             Some((cursor, self.cursor_line_end_affinity, y))
         } else {
             let (offset, affinity) = self.index_for_mouse_position(bounds.center());
-            let row = map.offset_to_display_row(offset, affinity);
-            Some((offset, affinity, map.display_row_top(row) * line + scroll))
+            // Use the shaped line's actual top, including the title spacer.
+            // The display map can assign a boundary to the adjacent row.
+            let (_, _, position) = self.line_and_position_for_offset(offset);
+            position.map(|point| (offset, affinity, f64::from(point.y)))
         };
     }
 

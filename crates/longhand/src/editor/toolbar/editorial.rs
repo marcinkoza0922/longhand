@@ -38,6 +38,7 @@ impl SceneEditor {
         let focus = self.state.read(cx).focus_handle(cx);
         let active = self.suggesting();
         crate::choice_button::toolbar_toggle("suggesting", if active { "Suggesting" } else { "Editing" }, active)
+            .w(rems(8.))
             .debug_selector(|| "suggesting".into())
             .tab_stop(false)
             .disabled(!self.can_suggest())
@@ -48,7 +49,11 @@ impl SceneEditor {
             })
     }
 
-    pub(super) fn editorial_toolbar(&self, compact: bool, cx: &Context<Self>) -> Div {
+    pub(super) fn editorial_toolbar(&self, available: f32, cx: &Context<Self>) -> Div {
+        let compact = available < super::NARROW;
+        // Center the space reserved for the controls so wrapping either mode
+        // leaves the mode button at the same horizontal position.
+        const EDITORIAL_WIDTH: f32 = 48.;
         let focus = self.state.read(cx).focus_handle(cx);
         let enabled = self.annotations.enabled() && !self.read_only;
         let prose = self.selected_prose(cx);
@@ -62,31 +67,34 @@ impl SceneEditor {
             .flex_none()
             .w_full()
             .flex_wrap()
-            .justify_center()
+            .justify_start()
             .gap_1()
             .p_1()
+            .pl(rems(((available - EDITORIAL_WIDTH) / 2.).max(0.25)))
             .border_b_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().sidebar)
             .child(self.suggesting_button(cx))
             .child(control("editorial-comment", comment));
+        let opacity = self.toolbar_motion.appearance();
         let bar = if self.suggesting() {
             let feedback = |id, icon, (title, action): (&'static str, &dyn Action)| {
                 control(id, button(id, icon, title, action, &focus, cx).label(title).disabled(!enabled))
             };
-            bar.child(feedback("editorial-suggest", MarkKind::Suggestion.icon(), SUGGEST))
-                .child(feedback("editorial-report", IconName::CircleAlert, REPORT))
-                .child(feedback("editorial-add", IconName::Plus, ADD))
+            bar.child(feedback("editorial-suggest", MarkKind::Suggestion.icon(), SUGGEST).opacity(opacity))
+                .child(feedback("editorial-report", IconName::CircleAlert, REPORT).opacity(opacity))
+                .child(feedback("editorial-add", IconName::Plus, ADD).opacity(opacity))
         } else {
-            self.editing_controls(bar, &focus, enabled, selected, compact, cx)
+            self.editing_controls(bar, opacity, &focus, selected, compact, cx)
         };
         bar.child(group(cx).child(self.highlight_controls(focus, enabled, compact, cx)))
     }
 
-    fn editing_controls(&self, bar: Div, focus: &FocusHandle, enabled: bool, selected: bool, compact: bool, cx: &Context<Self>) -> Div {
+    fn editing_controls(&self, bar: Div, opacity: f32, focus: &FocusHandle, selected: bool, compact: bool, cx: &Context<Self>) -> Div {
+        let enabled = self.annotations.enabled() && !self.read_only;
         let editor=cx.weak_entity();
         let target=focus.clone();
-        let more=Button::new("editorial-more").small().ghost().label("More").dropdown_caret(true)
+        let more=Button::new("editorial-more").small().ghost().label("More").opacity(opacity).dropdown_caret(true)
             .disabled(!enabled)
             .dropdown_menu(move |menu,_,cx|{
                 let handle=menu.focus_handle(cx);
@@ -133,6 +141,6 @@ impl SceneEditor {
                 .child(mark("editorial-todo", MarkKind::Todo, "TODO…", todo))
                 .child(mark("editorial-provisional", MarkKind::Provisional, "Provisional…", provisional))
         };
-        bar.child(marks).child(more)
+        bar.child(marks.opacity(opacity)).child(more)
     }
 }

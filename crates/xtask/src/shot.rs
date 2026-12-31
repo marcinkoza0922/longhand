@@ -12,6 +12,7 @@ use longhand_core::Project;
 use crate::{Result, import, new_project, sample_project};
 
 mod args;
+pub(crate) mod compare;
 mod headless;
 #[cfg(test)]
 mod tests;
@@ -20,8 +21,10 @@ mod window;
 
 use ui_state::{ui_state, with_layout};
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ShotArgs {
+    compare: bool,
+    binary: Option<PathBuf>,
     items: Vec<String>,
     beside: Option<String>,
     hide_navigation: bool,
@@ -103,12 +106,15 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
     let app = if args.window {
         Some(window::build()?)
     } else {
-        headless::build()?;
+        if args.binary.is_none() {
+            headless::build()?;
+        }
         None
     };
 
     let project = match &args.project {
         Some(dir) => dir.canonicalize()?,
+        None if args.compare => compare::fixture(&out.join("Harbour"))?,
         None if args.new_novel => new_project(&out.join("New"))?,
         None => sample_project(&out.join("Harbour"))?,
     };
@@ -164,10 +170,17 @@ pub(crate) fn run(args: ShotArgs) -> Result<()> {
         let open = (!welcome && item != "welcome").then_some(project.as_path());
         let mut command = match &app {
             Some(app) => window::command(app, open),
-            None => headless::command(open),
+            None => headless::command(open, args.binary.as_deref()),
         };
         if let Some(id) = &args.annotation {
             command.env("LONGHAND_SHOW_ANNOTATION", id);
+        }
+        if args.compare {
+            command.env("VK_DRIVER_FILES", compare::lavapipe()?);
+            command.env_remove("VK_ADD_DRIVER_FILES");
+            command.env("LONGHAND_SHOT_EXPECT", item);
+            command.env("LANG", "C.UTF-8").env("LC_ALL", "C.UTF-8").env("TZ", "UTC");
+            command.env("XDG_DATA_HOME", out.join("data"));
         }
         if let Some(keys) = &args.collapse {
             command.env("LONGHAND_INSPECTOR_COLLAPSE", keys);

@@ -193,3 +193,46 @@ fn reopened_reviews_link_to_the_saved_scene_without_writes() {
     assert_eq!(saved.unwrap(), t);
     assert!(!p.root().join("AGENTS.md").exists());
 }
+
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(8))]
+
+    // docs/spec/datasets.md#data-002 gives each scene its own row even when counts tie.
+    #[test]
+    fn scene_rows_preserve_membership_and_duplicates(
+        counts in proptest::collection::vec(1usize..=5, 1..=8),
+        wanted in 1usize..=6,
+    ) {
+        let root = tempfile::tempdir().unwrap();
+        let mut project = Project::create(root.path(), "Test").unwrap();
+        let chapter = project.chapters().next().unwrap().id.clone();
+        let initial = project.structure.scenes().next().unwrap().clone();
+        let mut expected = Vec::new();
+        for (i, &count) in counts.iter().enumerate() {
+            let id = if i == 0 { initial.clone() } else { project.create_scene(&chapter, "Again").unwrap() };
+            project.save_scene_prose(&id, &vec!["sea"; count].join(" ")).unwrap();
+            expected.push((id.to_string(), count));
+        }
+        let project = Project::open(root.path()).unwrap();
+        let mut q = Query { source: Source::Scenes, scope: Scope::Project, ..Query::default() };
+        let read = |q: &Query| {
+            table(&project, q).rows.into_iter().map(|row| (
+                row.values["scene"].as_str().unwrap().to_owned(),
+                row.values["words"].as_u64().unwrap() as usize,
+            )).collect::<Vec<_>>()
+        };
+        expected.sort();
+        for order in ["words", "-words"] {
+            q.order = Some(order.into());
+            let mut rows = read(&q);
+            assert!(rows.windows(2).all(|w| if order == "words" { w[0].1 <= w[1].1 } else { w[0].1 >= w[1].1 }));
+            rows.sort();
+            assert_eq!(rows, expected);
+        }
+        q.filter.push(Condition { field: "words".into(), op: Op::Eq, value: json!(wanted) });
+        let mut filtered = read(&q);
+        filtered.sort();
+        expected.retain(|(_, count)| *count == wanted);
+        assert_eq!(filtered, expected);
+    }
+}

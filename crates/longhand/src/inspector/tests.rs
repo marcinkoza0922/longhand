@@ -93,6 +93,7 @@ fn setup(cx: &mut TestAppContext, subject: Subject) -> (Entity<Inspector>, &mut 
     let events = Events::default();
     let sink = events.clone();
     cx.update(|_, cx| {
+        cx.set_reduce_motion(true);
         cx.subscribe(&inspector, move |_, event: &InspectorEvent, _| sink.borrow_mut().push(event.clone())).detach();
     });
     show(&inspector, subject, cx);

@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 base64 = "0.23"
+image = { version = "0.25", default-features = false, features = ["png"] }
+jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 longhand-core.workspace = true

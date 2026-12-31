@@ -120,3 +120,46 @@ fn upgrade_rejects_unsafe_and_malformed_copies() {
     assert!(upgrade(&source, &dest).is_err());
     assert!(!dest.exists());
 }
+
+// docs/spec/project.md#project-022 requires a separate, validated copy.
+#[test]
+fn interrupted_upgrade_never_publishes_the_staging_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("legacy");
+    let dest = dir.path().join("converted");
+    legacy(&source);
+    let snapshot = || {
+        let mut files = std::collections::BTreeMap::new();
+        let mut pending = vec![source.clone()];
+        while let Some(folder) = pending.pop() {
+            for entry in fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else {
+                    files.insert(path.clone(), fs::read(path).unwrap());
+                }
+            }
+        }
+        files
+    };
+    let original = snapshot();
+    let args = [source.display().to_string(), dest.display().to_string()];
+    for complete in [false, true] {
+        let failure = crate::upgrade_review::run_with(&args, |copy| {
+            if complete {
+                crate::upgrade_review::convert(copy)?;
+            } else {
+                fs::rename(copy.join("findings"), copy.join("issues"))?;
+            }
+            Err("interrupted conversion".into())
+        });
+        assert_eq!(failure.unwrap_err().to_string(), "interrupted conversion");
+        assert_eq!(snapshot(), original);
+        assert!(!dest.exists());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+    upgrade(&source, &dest).unwrap();
+    check(&Project::open(&dest).unwrap());
+    assert_eq!(snapshot(), original);
+}

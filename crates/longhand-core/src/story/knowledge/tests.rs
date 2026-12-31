@@ -172,3 +172,5 @@ fn characters_are_listed_once_with_the_reader_last() {
     let b = fact("b", "[[state]]\nwho = \"tobin\"\n[[state]]\nwho = \"mara\"");
     assert_eq!(characters([&a, &b]), ["mara", "tobin", "@reader"]);
 }
+
+mod properties;

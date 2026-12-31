@@ -79,6 +79,8 @@ Creating a relation MUST validate endpoints and requested detail before upgradin
 
 ### RESEARCH-015
 
+The inspector MUST show all forward links in a collapsible **Related Material** section on the scene’s **Details** tab or in the Codex entry inspector. The section MUST start collapsed by default and remember the writer’s choice across both kinds of item. It MUST be absent when there are no links. Notes and research MUST show reverse links under **Related**.
+
 Opening a related item MUST use the other pane and prefer the requested available detail over ordinary resume. Missing targets MUST remain identifiable and removable. Removing a link MUST preserve both endpoints.
 
 ### RESEARCH-016

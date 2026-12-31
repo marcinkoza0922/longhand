@@ -7,7 +7,7 @@ use gpui_kit::component::tree::{TreeEntry, TreeState, tree};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::num::LossyFrom;
+use self::labels::indent;
 
 use super::notes::divider;
 use super::{
@@ -87,7 +87,10 @@ impl Workspace {
             &self.expanded_notes.rows,
             self.show_empty_types,
         );
-        self.binder.update(cx, |tree, cx| tree.set_items(items, cx));
+        self.binder.update(cx, |tree, cx| {
+            tree.set_branch_motion(filter.trim().is_empty());
+            tree.set_items(items, cx);
+        });
         if let Some(id) = selected {
             self.select_row(&id, cx);
         }
@@ -348,8 +351,8 @@ impl Workspace {
                         );
                     }
                     let chevron = if entry.is_folder() {
-                        let icon = if entry.is_expanded() { IconName::ChevronDown } else { IconName::ChevronRight };
-                        Icon::new(icon).xsmall().into_any_element()
+                        let turn = entry.disclosure().unwrap_or(if entry.is_expanded() { 1. } else { 0. });
+                        Icon::new(IconName::ChevronRight).xsmall().rotate(radians(turn * std::f32::consts::FRAC_PI_2)).into_any_element()
                     } else {
                         div().w_3().into_any_element()
                     };
@@ -491,9 +494,4 @@ impl Workspace {
             ))
             .child(self.editorial_row(cx))
     }
-}
-
-/// How far in a row at this depth of the tree is.
-fn indent(depth: usize) -> Pixels {
-    px(f32::lossy_from(depth) * 14.)
 }

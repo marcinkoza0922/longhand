@@ -159,6 +159,15 @@ Each is marked with a `// longhand:` comment.
    shrunk to its minimum.
    Longhand's tests (`crates/longhand/src/workspace/tests/panels.rs`) cover
    it. Files: `src/resizable/mod.rs`, `src/resizable/panel.rs`.
+
+   Reflow anchoring in `src/input/base/state.rs` and `src/input/base/element.rs`
+   uses the visible input bounds for the reading position and toolbar
+   displacement. The text bounds already include the scroll offset.
+The binder opts into branch transitions in `src/tree.rs` and
+`src/tree/branch.rs`. A single disclosure sample drives the chevron,
+the clipped children and the following rows. Collapsing replays only
+visible drawing commands so removed entries cannot receive input.
+
 13. **The tree's arrow keys skip disabled rows.** Up and Down went onto a
    disabled item, which a click can't select; now they go to the next
    enabled one (`next_enabled`). Longhand's binder has a disabled row as

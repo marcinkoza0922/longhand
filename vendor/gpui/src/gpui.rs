@@ -149,6 +149,9 @@ pub use util::{FutureExt, Timeout};
 pub use view::*;
 pub use window::*;
 
+/// Static drawing commands for a short-lived exit, without interaction state.
+pub struct PreviousPaint(Vec<scene::PaintOperation>);
+
 #[cfg(not(target_family = "wasm"))]
 pub use pollster::block_on;
 

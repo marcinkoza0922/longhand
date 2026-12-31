@@ -24,3 +24,7 @@ mod scenes;
 mod settings;
 mod split_merge;
 mod templates;
+
+mod properties;
+
+mod compatibility;

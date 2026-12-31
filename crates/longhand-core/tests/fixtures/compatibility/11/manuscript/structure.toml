@@ -1,0 +1,20 @@
+[[section]]
+id = "pier"
+title = "The Pier"
+level = "chapter"
+hint = "chapter"
+excluded = true
+
+[[section]]
+id = "tide"
+title = "Tide"
+level = "scene"
+in = "pier"
+scenes = ["tide"]
+
+[[section]]
+id = "return"
+title = "Return"
+level = "scene"
+in = "pier"
+scenes = ["return"]

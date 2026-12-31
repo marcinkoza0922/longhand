@@ -134,6 +134,11 @@ pub fn create(dir: &Path) -> Result<Project> {
 
 /// Like [`create`], with the problems the development tools need to show.
 pub fn create_with_problems(dir: &Path) -> Result<Project> {
+    create_with_problems_at(dir, Timestamp::now(), &TimeZone::system())
+}
+
+/// Reproduce the sample's goals and writing sessions on a specified day.
+pub fn create_with_problems_at(dir: &Path, now: Timestamp, tz: &TimeZone) -> Result<Project> {
     let root = Project::create(dir, TITLE)?.root().to_path_buf();
     for (path, text) in FILES {
         let path = root.join(path);
@@ -149,10 +154,8 @@ pub fn create_with_problems(dir: &Path) -> Result<Project> {
         }
         write_atomic(&path, bytes)?;
     }
-    let tz = TimeZone::system();
-    let now = Timestamp::now();
-    write_settings(&root.join(MANIFEST_FILE), now, &tz)?;
-    move_sessions(&root, now, &tz)?;
+    write_settings(&root.join(MANIFEST_FILE), now, tz)?;
+    move_sessions(&root, now, tz)?;
     Project::open(&root)
 }
 

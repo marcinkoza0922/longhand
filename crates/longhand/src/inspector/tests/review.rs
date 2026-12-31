@@ -112,3 +112,43 @@ fn folds_are_independent_and_reveal_opens_one_detail(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("annotation-closed").is_none());
     assert!(cx.debug_bounds("annotation-comment").is_some());
 }
+
+#[gpui::test]
+fn review_reveals_one_continuous_group_and_scrolls_to_a_row(cx: &mut TestAppContext) {
+    let (inspector, cx, _) = setup(cx, Subject::Scene(scene("quay", "Quay")));
+    let mut notes = SceneAnnotations::default();
+    let text = "Here we are.";
+    for index in 0..12 {
+        let mut note = Annotation::new(Kind::Comment, "reader");
+        note.body = format!("Comment {index}");
+        notes.add(note, Some(0..4), text);
+    }
+    let mut list = AnnotationList::new(&notes, text);
+    for (index, item) in list.open.iter_mut().enumerate() {
+        item.id = format!("note-{index}");
+    }
+    click(cx, "inspector-tab-review");
+    inspector.update(cx, |i, cx| i.set_annotations(Some(list), cx));
+    cx.simulate_resize(gpui::size(gpui::px(400.), gpui::px(360.)));
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    redraw(cx);
+    let group = cx.debug_bounds("review-reveal-Comments").unwrap();
+    click(cx, "review-Comments");
+    cx.executor().advance_clock(std::time::Duration::from_millis(30));
+    redraw(cx);
+    let middle = cx.debug_bounds("review-reveal-Comments").unwrap();
+    assert!(middle.size.height > gpui::px(0.) && middle.size.height < group.size.height);
+    assert!(cx.debug_bounds("annotation-note-0").is_none());
+    click(cx, "review-Comments");
+    redraw(cx);
+    assert_eq!(cx.debug_bounds("review-reveal-Comments").unwrap().size.height, middle.size.height);
+    let first = cx.debug_bounds("annotation-note-0").unwrap();
+    let last = cx.debug_bounds("annotation-note-11").unwrap();
+    assert!(first.bottom() < middle.bottom() && last.top() > middle.bottom());
+    inspector.update(cx, |i, cx| {
+        i.reveal_review(&ReviewKey::Scene(slug("quay"), "note-11".into()), cx);
+    });
+    redraw(cx);
+    redraw(cx);
+    assert!(cx.debug_bounds("annotation-note-11").unwrap().top() < gpui::px(360.));
+}

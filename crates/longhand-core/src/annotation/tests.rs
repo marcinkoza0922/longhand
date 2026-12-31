@@ -459,3 +459,5 @@ fn repeated_paragraphs_require_context_after_external_edits() {
     reopened.attach(&paragraph.repeat(2));
     assert!(reopened.is_empty());
 }
+
+mod properties;

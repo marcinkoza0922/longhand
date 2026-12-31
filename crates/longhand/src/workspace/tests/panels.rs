@@ -69,6 +69,8 @@ fn x(x: Pixels) -> Point<Pixels> {
     point(x, px(400.))
 }
 
+mod motion;
+
 #[gpui::test]
 fn buttons_hide_the_panels_and_rails_bring_them_back(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);

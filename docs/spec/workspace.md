@@ -57,6 +57,17 @@ The binder MUST provide Manuscript, Codex and Notes tabs, filtering
 across tabs, and a separate Issues destination. Opening a row's context menu
 MUST leave the current page in place. A menu action MUST target that row.
 
+### UI-014
+
+An explicit folder toggle SHOULD turn the chevron and reveal or cover the
+children together, keeping the folder in place unless scrolling must clamp.
+Disclosure, selection and keyboard navigation MUST use the new tree immediately.
+Scrolling, moving into the branch, dragging, replacing the tree or enabling
+reduced motion MUST settle the transition. Filtering, restoring state,
+revealing ancestors and opening a folder during a drag MUST be immediate.
+
+See the [binder mouse and keyboard tests](../../crates/longhand/src/workspace/tests/binder_mouse.rs).
+
 ### UI-006
 
 When the binder has focus, a group without a Delete action or an
@@ -186,6 +197,61 @@ the manual MUST give the article or search results the full pane width.
 Resizing MUST preserve the current section, search and navigation history.
 Check the [manual tests](../../crates/longhand/src/workspace/tests/manual.rs)
 and the split-pane case in the [UX review](../design/ui/ux-review/checks.md).
+
+### UI-018
+
+An explicit toggle SHOULD briefly slide the binder or inspector between
+its chosen width and the rail, or the bottom panel between its chosen
+height and the status bar. The editor MUST preserve the reading position
+on sidebar reflow. Hiding a panel MUST remove its controls from interaction
+immediately. Closing the inspector MUST clear the Review connector and
+passage highlight immediately. A command that focuses a panel MUST reveal
+the focused control immediately. Automatic visibility changes and reduced
+motion MUST settle the layout immediately. Dragging to collapse MUST
+follow the pointer without a second transition on release.
+
+See the [panel transition tests](../../crates/longhand/src/workspace/tests/panels/motion.rs).
+
+### UI-019
+
+When both panes fit, a successful split or close SHOULD move the divider
+from or toward the affected outer edge over 150 ms. The surviving prose
+MUST use its final width and preserve its reading position from the first
+frame. Focus and keyboard input MUST follow the destination immediately.
+Only the drawing of a closed pane may remain during the transition.
+Reduced motion, layout changes and the single-pane fallback MUST settle
+immediately. Switching focus or replacing a document MUST NOT start motion.
+
+See the [pane transition tests](../../crates/longhand/src/workspace/tests/panes/motion.rs).
+
+### UI-020
+
+An explicit toggle of **Related Material**, a Story section or a Review group SHOULD reveal or cover the rows
+and the gap below the heading together. A second toggle SHOULD reverse the
+transition from its current height. The saved choice MUST change immediately.
+Closing MUST remove the rows from keyboard navigation and hit testing at once.
+Reduced motion and changes of subject or tab MUST settle the section immediately.
+
+Review SHOULD reveal each group from the top with one moving edge.
+Review MUST preserve individual scroll targets and clear the preview and
+selection on group collapse.
+
+See the [inspector tests](../../crates/longhand/src/inspector/tests/review.rs)
+and [section motion tests](../../crates/longhand/src/workspace/tests/panes/related.rs).
+
+### UI-021
+
+Pane headers SHOULD follow the sliding sidebar edges, including the divider
+position calculated from the current split and minimum pane widths. Switching
+between Editing and Suggesting SHOULD reveal or cover formatting tools over
+100 ms. The toolbar stack SHOULD move directly between its measured heights
+even when the editorial controls wrap. The compact Notes controls SHOULD
+fade in both directions.
+The new mode and its commands MUST take effect immediately. Reduced motion
+MUST settle both changes immediately.
+
+See the [pane tests](../../crates/longhand/src/workspace/tests/panes/motion.rs)
+and [Suggesting tests](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs).
 
 ## Design history
 

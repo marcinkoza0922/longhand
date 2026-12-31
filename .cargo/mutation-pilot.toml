@@ -1,0 +1,19 @@
+# Opt in with cargo mutants --config .cargo/mutation-pilot.toml -p longhand-core
+test_tool = "nextest"
+output = "target"
+examine_globs = [
+    "crates/longhand-core/src/fsutil.rs",
+    "crates/longhand-core/src/agent/entities.rs",
+    "crates/longhand-core/src/record_suggestion/entry.rs",
+    "crates/longhand-core/src/vcs/binder.rs",
+]
+examine_re = [
+    'delete ! in write_checked$',
+    'replace != with == in Project::agent_upsert_entity$',
+    'replace != with == in apply_change$',
+    'replace != with == in Edit::restore$',
+]
+additional_cargo_test_args = [
+    "-E",
+    "test(refuses_to_overwrite_changes_made_on_disk) | test(human_and_confirmed_entities_get_proposals) | test(independent_fields_merge_and_overlapping_changes_stay_pending) | test(binder_undo_checks_all_files) | test(conflicting_field_blocks_entire_proposal)",
+]

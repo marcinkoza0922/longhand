@@ -233,7 +233,7 @@ impl Workspace {
     }
 
     pub(super) fn on_toggle_bottom_panel(&mut self, _: &ToggleBottomPanel, window: &mut Window, cx: &mut Context<Self>) {
-        self.set_bottom_panel_shown(!self.show_bottom_panel, window, cx);
+        self.toggle_bottom(window, cx);
     }
 
     /// Show or hide the bottom panel. The keyboard doesn't stay in a hidden one.

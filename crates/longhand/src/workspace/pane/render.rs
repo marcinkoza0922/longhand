@@ -21,36 +21,63 @@ use crate::view_switcher::DocumentView as _;
 const MAX_SPLIT: f32 = 0.85;
 
 impl Workspace {
+    pub(in crate::workspace) fn left_width(&self, width: Pixels) -> Pixels {
+        let split = self.panels.pane_split().clamp(1. - MAX_SPLIT, MAX_SPLIT);
+        let min = MIN_EDITOR_WIDTH.min(width / 2.);
+        (width * split).clamp(min, width - min)
+    }
+
+    /// The divider is measured from the moving left edge. Apply the same
+    /// minimum pane widths as the live layout at both widths.
+    pub(in crate::workspace) fn header_offsets(
+        &self, width: Pixels, start: Pixels, end: Pixels,
+    ) -> (Pixels, Pixels, Pixels) {
+        let middle = start + self.left_width(width + end - start) - self.left_width(width);
+        (start, middle, end)
+    }
+
     pub(in crate::workspace) fn render_panes(
         &self,
         width: Pixels,
+        motion: Option<(bool, Pixels)>,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let Some(beside) = self.beside.as_deref().filter(|_| self.shows_both()) else {
-            return self.render_pane(&self.pane, "single", width, window, cx);
+            let single = self.render_pane(&self.pane, "single", width, window, cx);
+            return self.panels.pane_motion.single(single, motion);
         };
         let (left, right) = if self.lead_right {
             (beside, &self.pane)
         } else {
             (&self.pane, beside)
         };
-        let split = self.panels.pane_split().clamp(1. - MAX_SPLIT, MAX_SPLIT);
         let this = cx.entity().downgrade();
         let min = MIN_EDITOR_WIDTH.min(width / 2.);
-        let left_width = (width * split).clamp(min, width - min);
-        h_resizable("panes")
+        let left_width = self.left_width(width);
+        let pane = |pane, side, width, right, cx: &mut Context<Self>| {
+            let content = self.render_pane(pane, side, width, window, cx);
+            self.panels.pane_motion.content(content, right, width, motion, cx)
+        };
+        let mut group = h_resizable("panes");
+        if let Some((right, edge)) = motion {
+            let offset = if right { width - left_width - edge } else { edge - left_width };
+            group = group.with_handle_appearance(std::rc::Rc::new(move |_, _, cx| {
+                Some(div().relative().left(offset).w(px(1.)).h_full().bg(cx.theme().border).into_any_element())
+            }));
+        }
+        group
             .with_state(self.panels.pane_columns())
             .child(
                 resizable_panel()
                     .size(left_width)
                     .size_range(min..Pixels::MAX)
-                    .child(self.render_pane(left, "left", left_width, window, cx)),
+                    .child(pane(left, "left", left_width, false, cx)),
             )
             .child(
                 resizable_panel()
                     .size_range(min..Pixels::MAX)
-                    .child(self.render_pane(right, "right", width - left_width, window, cx)),
+                    .child(pane(right, "right", width - left_width, true, cx)),
             )
             .on_resize(move |_, _, cx| {
                 this.update(cx, |this, cx| this.on_panes_dragged(cx)).ok(); // closing
@@ -204,10 +231,18 @@ impl Workspace {
         let compact = width < if prose.is_some() { px(850.) } else { px(560.) };
         let icons_only = prose.is_some() && width < px(575.);
         let divider_color = theme.border;
+        let (start, middle, end) = self.panels.header_edges;
+        let (start, end) = match side {
+            "left" => (start, middle),
+            "right" => (middle, end),
+            _ => (start, end),
+        };
         let header = h_flex()
             .debug_selector(move || format!("pane-header-{side}"))
             .flex_none()
-            .w_full()
+            .when(start != px(0.) || end != px(0.), |row| {
+                row.relative().left(start).w(width + end - start)
+            }).when(start == px(0.) && end == px(0.), |row| row.w_full())
             .h(px(36.))
             .px_1p5()
             .gap_1p5()

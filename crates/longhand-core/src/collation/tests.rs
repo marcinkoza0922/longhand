@@ -254,3 +254,5 @@ fn plate_hint_opens_unnumbered_untitled_chapter_and_upgrades_format() {
     assert_eq!(plan.chapters[0].numbered, None);
     assert!(!plan.chapters[0].print_title);
 }
+
+mod properties;

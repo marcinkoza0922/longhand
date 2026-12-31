@@ -17,3 +17,7 @@ failure-output = "final"
 success-output = "never"
 # Don't let a hung test stall the run.
 slow-timeout = { period = "20s", terminate-after = 3 }
+
+[profile.session]
+# The long session monitors its worker independently and writes a trace on timeout.
+slow-timeout = { period = "30m", terminate-after = 2 }

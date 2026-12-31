@@ -1,0 +1,5 @@
+id = "signal"
+statement = "The tide is turning."
+[[state]]
+who = "@reader"
+changes = [{ state = "knows", at_scene = "tide" }]

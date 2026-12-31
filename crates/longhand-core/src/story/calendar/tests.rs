@@ -444,3 +444,5 @@ fn gaps_in_words() {
     assert_eq!(gap(-5 * 365 * DAY), "5 years earlier");
     assert_eq!(gap(25 * 366 * DAY), "25 years later");
 }
+
+mod properties;

@@ -3,6 +3,9 @@
 //! times a temporary copy of the optional project, excluding its history and exports.
 #![expect(clippy::unwrap_used, reason = "benchmark harness; a panic is its failure report")]
 
+#[path = "../../longhand-core/examples/perf/report.rs"]
+mod report;
+
 use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -68,6 +71,8 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     let t0 = Instant::now();
     let project = Project::open(project_root).unwrap();
     let open_dur = t0.elapsed();
+    let mut report = report::Report::new(label, &project);
+    report.timings("open", &[open_dur]);
     let scene_ids: Vec<Slug> = project.structure.scenes().cloned().collect();
     let longest_scene = project
         .scenes()
@@ -101,6 +106,8 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     cx.update_window(window, |_, window, _| window.activate_window()).unwrap();
 
     let first_draw = draw_frame(cx, window);
+    report.timings("workspace", &[ws_new_dur]);
+    report.timings("first_draw", &[first_draw]);
     println!("  Workspace::new (open_window):     {:7.2} ms", ms(ws_new_dur));
     println!("  Workspace first draw:             {:7.2} ms", ms(first_draw));
     print_mem("after Workspace first draw");
@@ -265,6 +272,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
         .unwrap();
         let logic = t0.elapsed();
         let draw = draw_frame(cx, window);
+        report.timings(name, &[logic + draw]);
         println!("  View {name:<12}                 {:7.2} ms logic + {:7.2} ms draw = {:7.2} ms",
             ms(logic), ms(draw), ms(logic + draw));
     }
@@ -373,11 +381,16 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     let (avg, p95, max) = stats_ms(&styled);
     println!("  [Real 1-draw] Type with style:    avg={avg:6.2} ms  p95={p95:6.2} ms  max={max:6.2} ms");
     drop(editor);
+    report.timings("typing", &real_type);
+    report.timings("cursor", &real_move);
+    report.timings("styled_typing", &styled);
 
     // Close window
     cx.update_window(window, |_, window, _| window.remove_window()).unwrap();
+    drop(ws);
     cx.run_until_parked();
     print_mem("after closing window");
+    report.finish();
 }
 
 #[test]
@@ -438,15 +451,27 @@ fn profile_app() {
     let tmp = tempfile::tempdir().unwrap();
     let sample_dir = tmp.path().join("sample");
     sample::create_with_problems(&sample_dir).unwrap();
-    run_project_bench("Sample Novel (Harbour)", &sample_dir, &mut cx);
+    let rounds = env::var("LONGHAND_PERF_ROUNDS").map_or(1, |s| s.parse::<usize>().expect("positive repeat count"));
+    assert!(rounds > 0);
+    let repeat = |cx: &mut HeadlessAppContext, label: &str, path: &Path| {
+        let snapshot_dir = tempfile::tempdir().unwrap();
+        let snapshot = snapshot_dir.path().join("benchmark.longhand.zip");
+        let summary = archive::write(path, &snapshot, archive::ArchiveOptions::default()).unwrap();
+        assert!(summary.skipped.is_empty(), "benchmark copy skipped {:?}", summary.skipped);
+        for _ in 0..rounds {
+            let trial = tempfile::tempdir().unwrap();
+            let copy = archive::unpack(&snapshot, &trial.path().join("project")).unwrap();
+            run_project_bench(label, &copy, cx);
+        }
+    };
+    let large = env::var_os("LONGHAND_PERF_PROJECT").map(PathBuf::from);
+    report::begin(1 + usize::from(large.is_some()), rounds);
+    repeat(&mut cx, "Sample Novel (Harbour)", &sample_dir);
 
     // Typing, switching scenes and closing the workspace can save edits.
     // Snapshot the project outside the measured interval.
-    if let Some(path) = env::var_os("LONGHAND_PERF_PROJECT").map(PathBuf::from) {
-        let snapshot = tmp.path().join("benchmark.longhand.zip");
-        let summary = archive::write(&path, &snapshot, archive::ArchiveOptions::default()).unwrap();
-        assert!(summary.skipped.is_empty(), "benchmark copy skipped {:?}", summary.skipped);
-        let copy = archive::unpack(&snapshot, &tmp.path().join("large")).unwrap();
-        run_project_bench("Large Novel", &copy, &mut cx);
+    if let Some(path) = large {
+        repeat(&mut cx, "Large Novel", &path);
     }
+    report::end();
 }

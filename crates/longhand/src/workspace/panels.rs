@@ -11,6 +11,9 @@ use gpui_kit::*;
 use super::{Doc, FocusEditor, ToggleBinder, ToggleInspector, Workspace};
 use crate::ui_state::UiState;
 
+mod slide;
+pub(super) use slide::Panel;
+
 /// The width of the strip left where a panel is hidden.
 const RAIL: Pixels = px(28.);
 /// What the panels leave the editor, or each of two panes, in a window with room for their
@@ -48,6 +51,9 @@ const BOTTOM: Limits = Limits { default: px(300.), min: px(120.), max: px(900.) 
 
 /// The sizes of the panels.
 pub(super) struct Panels {
+    slide: slide::Slide,
+    pub(super) header_edges: (Pixels, Pixels, Pixels),
+    pub(super) pane_motion: slide::PaneMotion,
     /// The binder, the editor area and the inspector.
     columns: Entity<ResizableState>,
     /// The editor and the bottom panel.
@@ -55,7 +61,7 @@ pub(super) struct Panels {
     /// The two panes of the editor area.
     panes: Entity<ResizableState>,
     /// How much of their width the left one has, if the writer dragged it.
-    pane_split: Option<f32>,
+    pub(super) pane_split: Option<f32>,
     /// There was room for both when the window was last drawn.
     both_fit: bool,
     /// Show both panes by borrowing sidebar space until the window grows.
@@ -75,6 +81,9 @@ impl Panels {
         cx.observe(&columns, |_, _, cx| cx.notify()).detach();
         cx.observe(&rows, |_, _, cx| cx.notify()).detach();
         Self {
+            slide: Default::default(),
+            header_edges: Default::default(),
+            pane_motion: Default::default(),
             columns,
             rows,
             panes,
@@ -135,8 +144,16 @@ enum Side {
 impl Workspace {
     /// Show or hide the binder. The keyboard doesn't stay in a hidden panel.
     pub(super) fn set_binder_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if shown != self.show_binder {
+            self.start_slide(Panel::Binder, shown, window, cx);
+        }
+        self.change_binder(shown, window, cx);
+    }
+
+    fn change_binder(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.panels.prefer_panes = false;
         self.show_binder = shown;
+        self.prepare_sidebar_reflow(window, cx);
         let focused = self.binder.focus_handle(cx).contains_focused(window, cx)
             || self.binder_filter.focus_handle(cx).contains_focused(window, cx);
         if !shown && focused {
@@ -179,6 +196,18 @@ impl Workspace {
         if self.has_details() { self.show_inspector } else { self.pane.inspector_anyway }
     }
 
+    pub(super) fn toggle_inspector(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = !self.inspector_shown();
+        self.start_slide(Panel::Inspector, shown, window, cx);
+        self.set_inspector_shown(shown, window, cx);
+    }
+
+    pub(super) fn toggle_bottom(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let shown = !self.show_bottom_panel;
+        self.start_slide(Panel::Bottom, shown, window, cx);
+        self.set_bottom_panel_shown(shown, window, cx);
+    }
+
     /// Show or hide the inspector, as [`Self::set_binder_shown`]. Where there
     /// is nothing to inspect, that is for this page only, not a choice to keep.
     pub(super) fn set_inspector_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -192,6 +221,7 @@ impl Workspace {
         } else {
             self.pane.inspector_anyway = shown;
         }
+        self.prepare_sidebar_reflow(window, cx);
         self.inspector_dirty = true;
         if !shown && self.inspector.read(cx).contains_focus(window, cx) {
             self.on_focus_editor(&FocusEditor, window, cx);
@@ -295,8 +325,7 @@ impl Workspace {
         let [show_binder, show_inspector] = self.sidebars(window);
         let ([binder_width, inspector_width], spare) = self.column_widths(window);
         let rail = self.rail_width();
-        let rails = [show_binder, show_inspector].map(|shown| if shown { px(0.) } else { rail });
-        let editor_width = window.viewport_size().width - binder_width - inspector_width - rails[0] - rails[1];
+        let (left, editor_width) = self.editor_geometry(window, [binder_width, inspector_width]);
         self.panels.both_fit = editor_width >= MIN_EDITOR_WIDTH * 2.;
         let has_rails = !self.in_focus_mode();
         // Dragged past its threshold, a panel already looks collapsed.
@@ -309,17 +338,27 @@ impl Workspace {
                 .collapsible(limits.collapse_below(), rail)
                 .visible(shown)
         };
+        let edge = self.panel_edge(Panel::Binder, editor_width, window, cx);
+        let right = self.panel_edge(Panel::Inspector, editor_width, window, cx);
+        let right_extent = if show_inspector { inspector_width } else { rail };
+        let start = edge.map_or(px(0.), |x| x - left);
+        let end = right.map_or(px(0.), |x| right_extent - x);
+        let displacement = edge.map(|_| start).or_else(|| right.map(|_| end));
+        self.panels.header_edges = self.header_offsets(editor_width, start, end);
+        self.position_sheet(displacement, editor_width, window, cx);
         let mut binder = panel(&BINDER, show_binder, binder_width);
         if collapsing == Some(BINDER_IX) {
             binder = binder.when(has_rails, |this| this.child(self.render_rail(Side::Left, cx)));
         } else if show_binder {
-            binder = binder.child(self.render_binder(cx));
+            let content = self.render_binder(cx).into_any_element();
+            binder = binder.child(self.panels.slide.content(Panel::Binder, content, edge, binder_width, cx));
         }
         let mut inspector = panel(&INSPECTOR, show_inspector, inspector_width);
         if collapsing == Some(INSPECTOR_IX) {
             inspector = inspector.when(has_rails, |this| this.child(self.render_rail(Side::Right, cx)));
         } else if show_inspector {
-            inspector = inspector.child(self.inspector_with_related(cx));
+            let content = self.inspector_with_related(cx);
+            inspector = inspector.child(self.panels.slide.content(Panel::Inspector, content, right, inspector_width, cx));
         }
         let this = cx.entity().downgrade();
         let columns = h_resizable("workspace")
@@ -335,6 +374,8 @@ impl Workspace {
             .size_full()
             .when(has_rails && !show_binder, |this| this.child(self.render_rail(Side::Left, cx)))
             .child(div().flex_1().min_w_0().h_full().child(columns))
+            .children(self.panels.slide.exit(edge, show_binder))
+            .children(self.panels.slide.exit(right, show_inspector))
             .when(has_rails && !show_inspector, |this| this.child(self.render_rail(Side::Right, cx)))
             .into_any_element()
     }
@@ -343,7 +384,9 @@ impl Workspace {
     fn render_center(&mut self, width: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         self.history_view.update(cx, |view, cx| view.set_width(width, cx));
         let (height, max) = self.bottom_height(window);
-        let top = self.zoomable(self.render_panes(width, window, cx), cx);
+        let edge = self.panel_edge(Panel::Bottom, width, window, cx);
+        let motion = self.pane_frame(width, window, cx);
+        let top = self.zoomable(self.render_panes(width, motion, window, cx), cx);
         let collapsing = self.panels.rows.read(cx).collapsing_panel() == Some(BOTTOM_IX);
         let bottom = resizable_panel()
             .size(height)
@@ -351,15 +394,21 @@ impl Workspace {
             .fixed()
             .collapsible(BOTTOM.collapse_below(), px(0.))
             .visible(self.show_bottom_panel)
-            .when(self.show_bottom_panel && !collapsing, |this| this.child(self.bottom_panel.clone()));
+            .when(self.show_bottom_panel && !collapsing, |this| {
+                let content = self.bottom_panel.clone().into_any_element();
+                this.child(self.panels.slide.content(Panel::Bottom, content, edge, height, cx))
+            });
         let this = cx.entity().downgrade();
-        v_resizable("editor-area")
+        let rows = v_resizable("editor-area")
             .with_state(&self.panels.rows)
             .child(resizable_panel().child(top))
             .child(bottom)
             .on_resize(move |_, window, cx| {
                 this.update(cx, |this, cx| this.on_rows_dragged(window, cx)).ok(); // closing
             })
+            .into_any_element();
+        div().relative().size_full().child(rows)
+            .children(self.panels.slide.exit(edge, self.show_bottom_panel))
             .into_any_element()
     }
 
@@ -402,15 +451,18 @@ impl Workspace {
             .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
             .on_click(cx.listener(move |this, _, window, cx| match side {
                 Side::Left => this.set_binder_shown(true, window, cx),
-                Side::Right => this.set_inspector_shown(true, window, cx),
+                Side::Right => this.toggle_inspector(window, cx),
             }))
     }
 
     /// A drag between the columns ended: hide the panel it collapsed, or
     /// keep the new widths.
     fn on_columns_dragged(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.panels.slide.cancel();
         match self.panels.columns.update(cx, |columns, _| columns.take_collapsed()) {
-            Some(BINDER_IX) => self.set_binder_shown(false, window, cx),
+            Some(BINDER_IX) => {
+                self.change_binder(false, window, cx);
+            }
             Some(INSPECTOR_IX) => self.set_inspector_shown(false, window, cx),
             _ => {
                 let ([binder, inspector], _) = self.column_widths(window);
@@ -431,6 +483,7 @@ impl Workspace {
 
     /// The same for the bottom panel.
     fn on_rows_dragged(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.panels.slide.cancel();
         if self.panels.rows.update(cx, |rows, _| rows.take_collapsed()) == Some(BOTTOM_IX) {
             self.set_bottom_panel_shown(false, window, cx);
             return;
@@ -444,24 +497,4 @@ impl Workspace {
 }
 
 #[cfg(test)]
-mod tests {
-    // Not `use super::*`: GPUI's `test` attribute would come with it.
-    use super::{BINDER, fit, px};
-
-    #[test]
-    fn panels_give_up_room_in_proportion() {
-        let min = [px(160.), px(220.)];
-        assert_eq!(fit([px(260.), px(300.)], min, px(560.)), [px(260.), px(300.)], "they fit");
-        assert_eq!(fit([px(260.), px(320.)], min, px(480.)), [px(210.), px(270.)]);
-        assert_eq!(fit([px(260.), px(320.)], min, px(100.)), min, "no less than their minimums");
-    }
-
-    #[test]
-    fn sizes_from_the_ui_state_are_kept_in_range() {
-        assert_eq!(BINDER.size(None), px(260.));
-        assert_eq!(BINDER.size(Some(333.)), px(333.));
-        assert_eq!(BINDER.size(Some(5.)), px(160.));
-        assert_eq!(BINDER.size(Some(9000.)), px(520.));
-        assert_eq!(BINDER.size(Some(f32::NAN)), px(260.));
-    }
-}
+mod tests;

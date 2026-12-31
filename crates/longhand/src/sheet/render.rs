@@ -393,7 +393,7 @@ impl Render for EntitySheet {
             });
 
             let notes_toolbar = (!focus_mode).then(|| {
-                self.body.update(cx, |body, cx| body.inline_toolbar(cx)).into_any_element()
+                self.body.update(cx, |body, cx| body.inline_toolbar(window, cx)).into_any_element()
             });
             let notes_header = card::section_header("Notes", None, notes_toolbar, true, cx);
             let notes_body = div()

@@ -29,6 +29,7 @@ mod create;
 mod date_panel;
 mod desktop;
 mod env_keys;
+mod disclosure;
 mod editor;
 mod empty_state;
 mod export;
