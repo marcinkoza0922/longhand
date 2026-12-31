@@ -18,7 +18,6 @@ use super::layout::{Pt, Selection};
 use super::{GUTTER_W, HEADER_H, ThreadGraph};
 use crate::binder::BinderRef;
 use crate::story::StoryEvent;
-use crate::story::toolbar::HEADER_H as TOOLBAR_H;
 
 type Events = Rc<RefCell<Vec<StoryEvent>>>;
 
@@ -151,7 +150,7 @@ fn node_center(graph: &Entity<ThreadGraph>, event: &str, cx: &mut VisualTestCont
     graph.read_with(cx, |g, _| {
         let n = g.model.graph.find(&slug(event), None).unwrap();
         let rect = g.model.graph.nodes[n].rect;
-        point(px(GUTTER_W + rect.center_x() - g.scroll.x), px(TOOLBAR_H + HEADER_H + rect.center_y() - g.scroll.y))
+        g.viewport.get().origin + point(px(GUTTER_W + rect.center_x() - g.scroll.x), px(HEADER_H + rect.center_y() - g.scroll.y))
     })
 }
 
@@ -306,7 +305,8 @@ fn a_click_selects_and_a_double_click_opens(cx: &mut TestAppContext) {
     assert_eq!(opened(&events), [BinderRef::Event(slug("born"))]);
 
     // A lane's title.
-    cx.simulate_click(point(px(40.), px(TOOLBAR_H + HEADER_H + 88. + 40.)), Modifiers::none());
+    let origin = graph.read_with(cx, |g, _| g.viewport.get().origin);
+    cx.simulate_click(origin + point(px(40.), px(HEADER_H + 88. + 40.)), Modifiers::none());
     assert_eq!(selected(&graph, cx), thread("smuggling"));
 }
 

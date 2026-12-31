@@ -481,18 +481,19 @@ Choose **Threads** above the manuscript or use **Open the thread graph**
 New thread…** to start one. Select its title to see its summary and
 where it last appears. A warning mark means the thread is stale.
 
-**Show** ({thread_graph::ToggleMode}) switches between **Scenes** in
-manuscript order and **Events** in story order. Try selecting *The Summer
+Choose **Scenes** for manuscript order or **Events** for story order.
+Switch between them with {thread_graph::ToggleMode}. Try selecting *The Summer
 House* in the sample novel and switching to Events. The selection follows
 the event the scene shows, decades earlier. If several items match, Longhand
 prefers the same thread. If none match, look at the lane title.
 
 ### See where a subplot disappears
 
-Choose **Overview** ({thread_graph::ZoomFit}) to fit the manuscript.
-**Compact** shows scene titles and **Cards** adds word counts and POV.
+Open **Display** to the right of the filters. Choose **Overview**
+({thread_graph::ZoomFit}) to fit the manuscript. **Compact** shows scene
+titles and **Cards** adds word counts and POV.
 Use {thread_graph::ZoomIn} and {thread_graph::ZoomOut} or hold `Ctrl` and
-turn the wheel. Under **Spacing**, choose **Equal** for equal columns
+turn the wheel. In **Display**, choose **Equal** for equal columns
 or **By words** to give long scenes more room. Short scenes keep a minimum
 width. {thread_graph::ToggleSpacing} switches between the two.
 
@@ -548,11 +549,10 @@ sideways) or drag the background. When the graph extends past the right edge, dr
 ### To scale
 <!-- keywords: time gaps, proportional -->
 
-By order, every event takes the same room, so the graph shows the order
-of events but not how far apart they are. **To scale** spaces them out
-along story time instead: the gap between two nodes shows how much time
-passes. Switch with the **Spacing** chips in the header, or
-{thread_graph::ToggleSpacing}.
+In **Events**, open **Display** and choose **By order** for one column
+per event or **To scale** to space events along story time. The gap
+between two nodes then shows how much time passes. Switch between the
+two with {thread_graph::ToggleSpacing}.
 
 - A node starts at its event's time. An event known only to a year, a
   month, a day or a range is a bar as long as that time, when it's longer
@@ -569,9 +569,10 @@ passes. Switch with the **Spacing** chips in the header, or
 - Undated events come after the dated ones, past the dashed line, as by
   order.
 
-{thread_graph::ZoomIn} and {thread_graph::ZoomOut} zoom in and out around
-the selected event, and {thread_graph::ZoomFit} fits all of story time in
-the view (the graph opens fitted). `Ctrl` with the wheel zooms around the
+In **To scale**, use **+** ({thread_graph::ZoomIn}) and **−**
+({thread_graph::ZoomOut}) to zoom around the selected event. **Fit**
+({thread_graph::ZoomFit}) fits all of story time in the view.
+`Ctrl` with the wheel zooms around the
 pointer. The spacing and the zoom are remembered with the project's view
 state.
 

@@ -16,6 +16,7 @@ pub(crate) enum Kind {
     Field(&'static str),
     Details,
     Options,
+    Lanes,
     Columns,
     Content,
     Heading(Column),
@@ -48,7 +49,7 @@ pub(crate) trait Host: Focusable + Sized + 'static {
         let placeholder = match kind {
             Kind::Field(_) => "Find a value…",
             Kind::Content | Kind::Details => "Find a field…",
-            Kind::Options => "Find an option…",
+            Kind::Options | Kind::Lanes => "Find an option…",
             Kind::Columns => "Find a column…",
             Kind::Heading(_) => "Find an action…",
         };
@@ -196,7 +197,7 @@ impl Dropdown {
                     .checked(selected)
                     .disabled(row.disabled)
                     .accessibility_label(format!("{} {}", row.detail, row.name).trim().to_owned())
-                    .when(self.kind != Kind::Options, |control| {
+                    .when(!matches!(self.kind, Kind::Options | Kind::Lanes), |control| {
                         control.tooltip(format!("{}  {}  {}", row.name, row.detail, row.key))
                     })
                     .small()
@@ -212,7 +213,7 @@ impl Dropdown {
                     .checked(checked)
                     .disabled(row.disabled)
                     .accessibility_label(row.name.clone())
-                    .when(self.kind != Kind::Options, |control| {
+                    .when(!matches!(self.kind, Kind::Options | Kind::Lanes), |control| {
                         control.tooltip(format!("{}  {}  {}", row.name, row.detail, row.key))
                     })
                     .small()
@@ -258,7 +259,7 @@ impl Dropdown {
         let confirm = activate.clone();
         let room = self.viewport.width - px(16.);
         let width = match self.kind {
-            Kind::Options => px(312.),
+            Kind::Options | Kind::Lanes => px(312.),
             Kind::Field(_) => px(348.),
             Kind::Content | Kind::Details | Kind::Columns | Kind::Heading(_) => px(238.),
         }.min(room);
@@ -268,7 +269,7 @@ impl Dropdown {
             .id("planning-choices")
             .w_full()
             .min_h_0()
-            .when(self.kind != Kind::Options, |list| list.max_h(px(326.)))
+            .when(!matches!(self.kind, Kind::Options | Kind::Lanes), |list| list.max_h(px(326.)))
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .when(rows.is_empty(), |this| {

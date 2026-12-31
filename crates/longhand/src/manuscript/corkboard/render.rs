@@ -1,10 +1,8 @@
 //! Drawing the corkboard shell: the desk surface, display options trigger,
 //! row dispatcher, action handlers, and layout switcher.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -75,27 +73,7 @@ impl Corkboard {
             || self.layout != LayoutMode::Grid
             || self.size != CardSize::Medium
             || self.legend;
-        div()
-            .debug_selector(|| "corkboard-display".into())
-            .flex_none()
-            .child(
-                Button::new("corkboard-display")
-                    .xsmall()
-                    .outline()
-                    .selected(active)
-                    .icon(IconName::SlidersHorizontal)
-                    .label("Display")
-                    .dropdown_caret(true)
-                    .tooltip("Card size, details, color stripe, grouping, layout and legend")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        if this.dropdown.as_ref().is_some_and(|d| matches!(d.kind, Kind::Options | Kind::Details)) {
-                            this.dismiss(window, cx);
-                        } else {
-                            this.show(Kind::Options, window, cx);
-                        }
-                    })),
-            )
-            .into_any_element()
+        controls::display_button("corkboard-display", "Card size, details, color stripe, grouping, layout and legend", active, cx)
     }
 
     fn actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -234,7 +212,7 @@ impl Render for Corkboard {
             Kind::Field(_) => None,
             Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
             Kind::Options => Some((menu.kind, self.options_menu(menu, cx))),
-            Kind::Heading(_) | Kind::Columns => None,
+            Kind::Heading(_) | Kind::Columns | Kind::Lanes => None,
         });
         let header = controls::Header {
             unplaced: self.unplaced,

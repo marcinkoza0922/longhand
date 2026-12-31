@@ -79,15 +79,23 @@ order for duplicate IDs.
 
 Threads MUST support Scenes and Events modes. Scenes MUST
 represent manuscript sequence, with equal or word-based spacing.
-[Planning filters](planning.md#shared-filters) apply in Scenes. Adding a
-scene to a lane MUST leave manuscript order unchanged. Removing a direct
+[Planning filters](planning.md#shared-filters) apply in Scenes.
+
+The Threads toolbar MUST wrap in narrow panes and place Display after
+the filters in Scenes. Display MUST offer independent radio groups for
+scene detail (Overview, Compact, Cards) and spacing (Equal, By words).
+In Events, Display MUST offer By order and To scale. The toolbar MUST
+show zoom buttons only in To scale. Switching modes MUST retain each
+mode's display choices.
+
+Adding a scene to a lane MUST leave manuscript order unchanged. Removing a direct
 assignment MUST leave other sources of membership intact. Reordering or
 pinning lanes MUST NOT reorder the draft.
 
 Evidence for STORY-005 through STORY-008 includes [project membership](../../crates/longhand-core/src/project/story/timeline.rs),
 [timeline ordering](../../crates/longhand-core/src/story/timeline.rs),
 [reading_order_follows_the_manuscript_then_lists_the_rest](../../crates/longhand/src/story/timeline_view/tests/model.rs)
-and [empty_cells_and_dragging_change_only_membership](../../crates/longhand/src/workspace/tests/manuscript/threads.rs).
+and the [Threads display and membership tests](../../crates/longhand/src/workspace/tests/manuscript/threads.rs).
 
 ## What each person knows
 

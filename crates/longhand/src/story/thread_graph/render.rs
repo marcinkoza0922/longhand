@@ -48,7 +48,7 @@ impl Render for ThreadGraph {
             .min_h_0();
         // The keys are the graph's, not the header's: its dropdown is typed in.
         let keys = self.keys(keys, cx);
-        let toolbar = self.render_toolbar(c, window, cx);
+        let toolbar = self.render_toolbar(c, cx);
         let bar = if self.mode == ThreadMode::Manuscript {
             self.model.book.filter_bar(crate::manuscript::controls::FilterScope::Threads, &self.focus, cx)
         } else {

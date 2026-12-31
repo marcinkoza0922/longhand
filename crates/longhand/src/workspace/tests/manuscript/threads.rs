@@ -37,6 +37,63 @@ fn entering_threads_keeps_inspector_visibility(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn display_choices_follow_the_mode_and_survive_switching_views(cx: &mut TestAppContext) {
+    let mut book = sample(cx);
+    let state = |book: &mut Novel<'_>| {
+        book.workspace.read_with(book.cx, |ws, cx| ws.manuscript().unwrap().view_state(cx))
+    };
+    book.click(ARRIVAL);
+    book.click("thread-display");
+    assert!(book.drawn("planning-choice-Compact"));
+    assert!(!book.drawn("planning-choice-To scale"));
+    book.click("planning-choice-Cards");
+    book.keys("down down enter escape");
+    assert_eq!(book.at().1, Some(scene("untitled-scene")));
+    assert_eq!(state(&mut book)["display"]["detail"].as_str(), Some("cards"));
+    assert_eq!(state(&mut book)["display"]["words"].as_bool(), Some(true));
+
+    book.keys("m");
+    assert!(!book.drawn("filter-missing"));
+    assert!(!book.drawn("thread-graph-zoom-fit"));
+    book.click("thread-display");
+    assert!(!book.drawn("planning-choice-Cards"));
+    book.type_text("scale");
+    book.keys("enter escape");
+    assert!(book.drawn("thread-graph-zoom-fit"));
+    book.click("thread-graph-zoom-in");
+    book.keys("m");
+    assert_eq!(state(&mut book)["mode"].as_str(), Some("manuscript"));
+    book.keys("ctrl-alt-v o ctrl-alt-v g");
+    let restored = state(&mut book);
+    assert_eq!(restored["display"]["detail"].as_str(), Some("cards"));
+    assert_eq!(restored["display"]["words"].as_bool(), Some(true));
+    assert_eq!(restored["spacing"].as_str(), Some("scale"));
+    assert!(!book.drawn("thread-graph-zoom-fit"));
+    book.keys("m s");
+    assert!(!book.drawn("thread-graph-zoom-fit"));
+}
+
+#[gpui::test]
+fn filters_and_display_wrap_inside_a_narrow_threads_pane(cx: &mut TestAppContext) {
+    let mut book = sample(cx);
+    book.cx.simulate_resize(gpui::size(gpui::px(900.), gpui::px(640.)));
+    book.workspace.update_in(book.cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
+    book.cx.run_until_parked();
+    let display = book.cx.debug_bounds("thread-display").unwrap();
+    let filters = book.cx.debug_bounds("filter-missing").unwrap();
+    let mode = book.cx.debug_bounds("thread-graph-mode-events").unwrap();
+    assert!(display.top() > mode.bottom());
+    assert!(display.top() >= filters.bottom() || display.left() >= filters.right());
+    assert!(display.right() < book.cx.debug_bounds("inspector-hide").unwrap().left());
+    book.click("thread-display");
+    assert!(book.drawn("planning-choice-Overview"));
+    book.keys("escape");
+    book.click("thread-lanes");
+    assert!(book.drawn("planning-choice-Reset lane layout"));
+    assert!(!book.drawn("planning-choice-Overview"));
+}
+
+#[gpui::test]
 fn filters_leave_the_full_space_and_can_be_cleared_in_threads(cx: &mut TestAppContext) {
     let mut book = sample(cx);
     book.keys("=");

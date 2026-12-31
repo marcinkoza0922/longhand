@@ -1,6 +1,7 @@
 //! Shared planning controls, the filter dropdown and the gaps between matches.
 
 mod header;
+pub(crate) use header::{display_button, toolbar, filter_group};
 pub(super) use header::{Content, Header, row_action, delete_button, details, drill_button, section_add_button};
 
 use gpui_kit::component::button::Button;

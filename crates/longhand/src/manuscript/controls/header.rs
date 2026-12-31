@@ -1,4 +1,4 @@
-//! The planning header for Corkboard and Outline: parent/breadcrumb
+//! Shared planning controls and the Corkboard and Outline header: parent/breadcrumb
 //! navigation, context-aware "+ New …" controls, expand/collapse all, filters,
 //! layout controls, and section custom details.
 
@@ -36,6 +36,51 @@ pub(in crate::manuscript) struct Header {
     pub view_options: Option<AnyElement>,
     pub content: Content,
     pub filters: Vec<AnyElement>,
+}
+
+pub(crate) fn toolbar(cx: &App) -> Div {
+    h_flex()
+        .flex_none()
+        .flex_wrap()
+        .w_full()
+        .px_2()
+        .py_1p5()
+        .gap_1p5()
+        .border_b_1()
+        .border_color(cx.theme().border)
+}
+
+pub(crate) fn filter_group(filters: Vec<AnyElement>) -> Div {
+    h_flex().ml_auto().max_w_full().flex_wrap().justify_end().gap_1p5().children(filters)
+}
+
+pub(crate) fn display_button<V: Host>(
+    id: &'static str,
+    tooltip: &'static str,
+    active: bool,
+    cx: &mut Context<V>,
+) -> AnyElement {
+    div()
+        .debug_selector(move || id.into())
+        .flex_none()
+        .child(
+            Button::new(id)
+                .xsmall()
+                .outline()
+                .selected(active)
+                .icon(IconName::SlidersHorizontal)
+                .label("Display")
+                .dropdown_caret(true)
+                .tooltip(tooltip)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    if this.dropdown().as_ref().is_some_and(|d| matches!(d.kind, Kind::Options | Kind::Details)) {
+                        this.dismiss(window, cx);
+                    } else {
+                        this.show(Kind::Options, window, cx);
+                    }
+                })),
+        )
+        .into_any_element()
 }
 
 impl Manuscript {
@@ -179,15 +224,7 @@ impl Header {
             .w_full()
             .children(render_nav_bar(book, focus, has_columns || offer_table, cx))
             .child(
-                h_flex()
-                    .flex_none()
-                    .flex_wrap()
-                    .w_full()
-                    .px_2()
-                    .py_1p5()
-                    .gap_1p5()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
+                toolbar(cx)
                     .child(content)
                     .when(offer_table, |row| row.child(button(
                         "planning-table", "Table", "Show this outline as an expanded table",
@@ -207,7 +244,7 @@ impl Header {
                     )
                     .children(reading_tools)
                     .child(extras)
-                    .child(h_flex().ml_auto().max_w_full().flex_wrap().justify_end().gap_1p5().children(filters).children(view_menu)),
+                    .child(filter_group(filters).children(view_menu)),
             )
             .children(book.filter_bar(super::FilterScope::planning(unplaced), focus, cx))
             .when(legend, |this| this.child(book.legend(cx)))

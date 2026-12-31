@@ -1,18 +1,24 @@
-//! The thread graph's header: Events vs. Scenes mode switch, spacing chips
-//! (by order, to scale) and zoom buttons (shown in To scale mode),
-//! `+ New thread`, and thread/item counts.
+//! The Threads toolbar, mode switch, display options and event zoom controls.
 
-use gpui_kit::component::{IconName, h_flex};
+use gpui_kit::component::IconName;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::preferences::Detail;
-use super::{Colors, LaneActions, ThreadGraph, ThreadMode, ToggleMode, ToggleSpacing, ZoomFit, ZoomIn, ZoomOut};
-use crate::manuscript::controls::{FilterScope, button};
-use crate::story::toolbar::{ChipColors, Controls, chip, header, new_threads_button};
+use super::{Colors, LaneActions, ThreadGraph, ThreadMode, ToggleMode, ZoomFit, ZoomIn, ZoomOut};
+use crate::manuscript::controls::{FilterScope, button, display_button, filter_group, toolbar};
+use crate::manuscript::dropdown::{Kind, Row};
+use crate::story::toolbar::{ChipColors, Controls, chip, new_threads_button};
+
+#[derive(Clone)]
+enum DisplayChoice {
+    Detail(Detail),
+    ByWords(bool),
+    ToScale(bool),
+}
 
 impl ThreadGraph {
-    pub(super) fn render_toolbar(&self, c: Colors, _window: &Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_toolbar(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let chips = ChipColors::of(cx);
         let mode = self.mode;
         let mode_chips: Vec<AnyElement> = [
@@ -35,91 +41,6 @@ impl ThreadGraph {
         .collect();
 
         let events_mode = mode == ThreadMode::Events;
-        let to_scale = self.to_scale && events_mode;
-        let spacing: Vec<AnyElement> = [
-            (false, "By order", "One column per event, in story order"),
-            (true, "To scale", "Spaced out along story time"),
-        ]
-        .into_iter()
-        .map(|(scale, label, tip)| {
-            chip(("thread-graph-spacing", usize::from(scale)), label, scale == to_scale, events_mode, chips)
-                .debug_selector(move || format!("thread-graph-spacing-{}", if scale { "scale" } else { "order" }))
-                .tooltip(crate::keys::tip(crate::keys::tooltip(tip, &ToggleSpacing, cx)))
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.focus.focus(window, cx);
-                    this.set_to_scale(scale, cx);
-                }))
-                .into_any_element()
-        })
-        .collect();
-        let zoom_button = |id: &'static str, label: &'static str, tip: &'static str, action: &dyn Action| {
-            chip(id, label, false, to_scale, chips)
-                .debug_selector(move || id.to_owned())
-                .tooltip(crate::keys::tip(crate::keys::tooltip(tip, action, cx)))
-        };
-        let zoom = h_flex()
-            .p(px(2.))
-            .gap(px(2.))
-            .rounded_md()
-            .border_1()
-            .border_color(c.border)
-            .child(
-                zoom_button("thread-graph-zoom-out", "−", "Zoom out", &ZoomOut)
-                    .on_click(cx.listener(|this, _, _, cx| this.zoom(-1., None, cx))),
-            )
-            .child(
-                zoom_button("thread-graph-zoom-in", "+", "Zoom in", &ZoomIn)
-                    .on_click(cx.listener(|this, _, _, cx| this.zoom(1., None, cx))),
-            )
-            .child(
-                zoom_button("thread-graph-zoom-fit", "Fit", "Fit the dated events to the view", &ZoomFit)
-                    .on_click(cx.listener(|this, _, _, cx| this.zoom_fit(cx))),
-            );
-
-        let mut controls = Controls::default().segmented("Show", mode_chips, chips);
-        if events_mode {
-            controls = controls.segmented("Spacing", spacing, chips);
-            if to_scale {
-                controls = controls.label(div().text_xs().text_color(c.muted).child("Zoom")).control(zoom);
-            }
-        } else {
-            let detail = [
-                (Detail::Overview, "Overview", "Fit manuscript"),
-                (Detail::Compact, "Compact", "Show scene titles"),
-                (Detail::Cards, "Cards", "Show words and POV"),
-            ]
-            .into_iter()
-            .map(|(level, name, tip)| {
-                chip(name, name, self.prefs.detail == level, true, chips)
-                    .debug_selector(move || format!("thread-{name}"))
-                    .tooltip(crate::keys::tip(if level == Detail::Overview {
-                        crate::keys::tooltip(tip, &ZoomFit, cx)
-                    } else {
-                        tip.into()
-                    }))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.focus.focus(window, cx);
-                        this.scene_detail(level, cx);
-                    }))
-                    .into_any_element()
-            })
-            .collect::<Vec<_>>();
-            let by = [(false, "Equal", "Equal scene widths"), (true, "By words", "Give longer scenes more room")]
-                .into_iter()
-                .map(|(words, name, tip)| {
-                    chip(if words { "by-words" } else { "by-scenes" }, name, self.prefs.words == words, true, chips)
-                        .tooltip(crate::keys::tip(crate::keys::tooltip(tip, &ToggleSpacing, cx)))
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.focus.focus(window, cx);
-                            this.space_by_words(words, cx);
-                        }))
-                        .into_any_element()
-                })
-                .collect::<Vec<_>>();
-            controls = controls.segmented("Zoom", detail, chips).segmented("Spacing", by, chips);
-        }
-        let controls = controls.summary(self.summary(), c.muted, IconName::Info);
-
         let filters = if events_mode {
             Vec::new()
         } else {
@@ -140,15 +61,108 @@ impl ThreadGraph {
                 cx,
             ))
             .children(menu);
-        header(cx)
+        let summary = Controls::default().summary(self.summary(), c.muted, IconName::Info);
+        toolbar(cx)
             .when_some(self.model.scope_title.clone(), |el, title| {
-                el.child(div().flex_none().text_xs().text_color(c.muted).child(title))
+                el.child(div().max_w_full().truncate().text_xs().text_color(c.muted).child(title))
             })
             .child(new_threads_button(&self.focus, cx))
             .child(lanes)
-            .child(controls)
-            .child(h_flex().ml_auto().flex_none().gap_1p5().children(filters))
+            .child(crate::choice_button::segments(c.border).flex_none().children(mode_chips))
+            .when(events_mode && self.to_scale, |row| row.child(self.event_zoom(chips, cx)))
+            .child(div().flex().flex_1().min_w_4().h_6().child(summary))
+            .child(filter_group(filters).child(self.display(cx)))
             .into_any_element()
+    }
+
+    fn display(&self, cx: &mut Context<Self>) -> Div {
+        let menu = self.dropdown.as_ref().filter(|menu| menu.kind == Kind::Options);
+        let (active, tooltip) = match self.mode {
+            ThreadMode::Manuscript => (self.prefs.detail != Detail::Compact || self.prefs.words, "Scene detail and spacing"),
+            ThreadMode::Events => (self.to_scale, "Event spacing"),
+        };
+        div()
+            .relative()
+            .flex_none()
+            .child(display_button("thread-display", tooltip, active || menu.is_some(), cx))
+            .children(menu.map(|menu| {
+                menu.render(
+                    Some("Threads display".into()),
+                    self.display_choices(),
+                    |this, choice, _, cx| match choice {
+                        DisplayChoice::Detail(detail) => this.scene_detail(detail, cx),
+                        DisplayChoice::ByWords(words) => this.space_by_words(words, cx),
+                        DisplayChoice::ToScale(scale) => this.set_to_scale(scale, cx),
+                    },
+                    cx,
+                )
+            }))
+    }
+
+    // Each group has one checked choice. Keep both groups available while the
+    // writer adjusts the graph (docs/spec/story.md#story-008).
+    fn display_choices(&self) -> Vec<Row<DisplayChoice>> {
+        let mut rows = Vec::new();
+        if self.mode == ThreadMode::Manuscript {
+            for (detail, name, description) in [
+                (Detail::Overview, "Overview", "Fit manuscript"),
+                (Detail::Compact, "Compact", "Scene titles"),
+                (Detail::Cards, "Cards", "Words and POV"),
+            ] {
+                let mut row = Row::new(name, DisplayChoice::Detail(detail)).radio(self.prefs.detail == detail);
+                row.key = "Zoom".into();
+                row.detail = description.into();
+                rows.push(row);
+            }
+        }
+        let spacing = match self.mode {
+            ThreadMode::Manuscript => [
+                ("Equal", DisplayChoice::ByWords(false), !self.prefs.words, "Equal widths"),
+                ("By words", DisplayChoice::ByWords(true), self.prefs.words, "Wider for longer scenes"),
+            ],
+            ThreadMode::Events => [
+                ("By order", DisplayChoice::ToScale(false), !self.to_scale, "One column per event"),
+                ("To scale", DisplayChoice::ToScale(true), self.to_scale, "By story time"),
+            ],
+        };
+        for (index, (name, choice, selected, description)) in spacing.into_iter().enumerate() {
+            let mut row = Row::new(name, choice).radio(selected);
+            row.key = "Spacing".into();
+            row.detail = description.into();
+            row.separator = index == 0 && self.mode == ThreadMode::Manuscript;
+            rows.push(row);
+        }
+        rows
+    }
+
+    fn event_zoom(&self, chips: ChipColors, cx: &mut Context<Self>) -> Div {
+        let zoom_button = |id: &'static str, label: &'static str, tip: &'static str, action: &dyn Action| {
+            chip(id, label, false, true, chips)
+                .debug_selector(move || id.to_owned())
+                .tooltip(crate::keys::tip(crate::keys::tooltip(tip, action, cx)))
+        };
+        crate::choice_button::segments(chips.border).flex_none()
+            .child(
+                zoom_button("thread-graph-zoom-out", "−", "Zoom out", &ZoomOut)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.focus.focus(window, cx);
+                        this.zoom(-1., None, cx);
+                    })),
+            )
+            .child(
+                zoom_button("thread-graph-zoom-in", "+", "Zoom in", &ZoomIn)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.focus.focus(window, cx);
+                        this.zoom(1., None, cx);
+                    })),
+            )
+            .child(
+                zoom_button("thread-graph-zoom-fit", "Fit", "Fit the dated events to the view", &ZoomFit)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.focus.focus(window, cx);
+                        this.zoom_fit(cx);
+                    })),
+            )
     }
 
     /// "3 threads · 12 events · 2 undated" or "3 threads · 12 scenes".

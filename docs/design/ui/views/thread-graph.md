@@ -1,9 +1,11 @@
 # Thread graph
 
 Threads is a manuscript view. The first visit opens **Scenes** at **Compact**.
-Opening Threads keeps both sidebars as they are. In Scenes mode the shared
-planning filters sit at the right end of the toolbar.
-**Show** (`M`) switches between manuscript scenes and story events. Follow
+Opening Threads keeps both sidebars as they are. The toolbar wraps like
+Corkboard and Outline. **Display** sits at the right end, after the shared
+planning filters in Scenes. Use the same searchable menu as Corkboard.
+Keep it open while the writer adjusts the graph. **Lanes** has its own menu.
+The **Scenes** and **Events** switch (`M`) stays in the toolbar. Follow
 the selected scene to an event it depicts or an event to its scene. Prefer
 the same lane, then the first visible counterpart. If there is none, select
 the lane title. Keep event spacing and zoom when returning to Events.
@@ -15,9 +17,9 @@ the lane title. Keep event spacing and zoom when returning to Events.
   and events as on the corkboard. Use a hollow mark or dashed border and
   the word “Inherited” when a scene has no direct tag in that lane.
   Name the source sections and events in its tooltip.
-- **Overview** fits the width with points, **Compact** shows scene titles
+- In **Display**, **Overview** fits the width with points, **Compact** shows scene titles
   and **Cards** adds words and POV. Use `+`, `-` or Ctrl with the wheel
-  to change detail, `=` to fit. **Spacing** (`S`) switches between
+  to change detail, `=` to fit. A second radio group sets spacing. `S` switches between
   **Equal** and **By words**. Leave a minimum width for
   unwritten scenes and legibility at each level.
 - Share **Filter** and **Clear** with the [other planning
@@ -104,9 +106,9 @@ A second way to space the graph out: along story time, so the distance
 between two events shows how far apart they happen. The one-column-per-event
 layout above stays the default.
 
-- **Switching.** A toolbar over the graph has a **Spacing** chip pair, **By
-  order** and **To scale**; `s` switches between them in every keymap. The
-  toolbar also has the zoom buttons (to scale only) and a summary
+- **Switching.** **Display** offers **By order** and **To scale** as radio
+  choices. `s` switches between them in every keymap. The toolbar has
+  **−**, **+** and **Fit** in To scale and a summary
   ("3 threads · 12 events · 2 undated"). The spacing and the zoom are kept
   in UI state with the selection and the scroll position. Switching keeps
   the selection, and scrolls to it.

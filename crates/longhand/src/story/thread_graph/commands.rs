@@ -121,7 +121,7 @@ impl ThreadGraph {
     }
 
     pub(super) fn lane_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let menu = self.dropdown.as_ref().filter(|m| m.kind == Kind::Options)?;
+        let menu = self.dropdown.as_ref().filter(|m| m.kind == Kind::Lanes)?;
         let mut rows = self.choices(self.selected);
         if self.prefs.only.is_none() {
             for (kind, label) in
@@ -249,7 +249,7 @@ impl ThreadGraph {
                 cx.emit(StoryEvent::FilterScenes(Default::default()))
             }
         }))
-        .on_action(cx.listener(|this, _: &LaneActions, w, cx| this.show(Kind::Options, w, cx)))
+        .on_action(cx.listener(|this, _: &LaneActions, w, cx| this.show(Kind::Lanes, w, cx)))
         .on_action(cx.listener(move |this, _: &PinThread, w, cx| lane_command(this, Command::Pin, w, cx)))
         .on_action(cx.listener(move |this, _: &OnlyThread, w, cx| lane_command(this, Command::Only, w, cx)))
         .on_action(

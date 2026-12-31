@@ -323,7 +323,7 @@ impl Render for OutlineView {
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
             Kind::Columns => Some((menu.kind, self.column_menu(menu, cx))),
-            Kind::Field(_) | Kind::Heading(_) | Kind::Details | Kind::Options => None,
+            Kind::Field(_) | Kind::Heading(_) | Kind::Details | Kind::Options | Kind::Lanes => None,
         });
         let foldable = self.foldable();
         let has_sections = !foldable.is_empty();
