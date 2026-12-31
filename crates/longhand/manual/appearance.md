@@ -33,7 +33,8 @@ size it had before.
 
 Longhand remembers which panels were shown and their sizes for each project.
 The binder, inspector and bottom panel slide open and closed when you
-toggle them. With reduced motion enabled in your system settings, they
+toggle them. Binder folders also open and close with a short animation.
+With reduced motion enabled in your system settings, panels and folders
 open and close immediately.
 
 ## The page

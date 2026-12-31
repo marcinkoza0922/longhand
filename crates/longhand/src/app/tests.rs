@@ -4,6 +4,13 @@ use gpui::TestAppContext;
 
 use super::{LonghandApp, Screen, is_archive};
 
+impl LonghandApp {
+    pub(crate) fn shot_binder(&self, cx: &gpui::App) -> gpui::Entity<gpui_kit::component::tree::TreeState> {
+        let Screen::Workspace(workspace) = &self.screen else { panic!("open a project first") };
+        workspace.read(cx).shot_binder()
+    }
+}
+
 #[cfg(target_os = "linux")]
 impl LonghandApp {
     pub(crate) fn walkthrough_state(&self, dialog: bool, window: &gpui::Window, cx: &gpui::App) -> serde_json::Value {

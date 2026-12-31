@@ -57,6 +57,17 @@ The binder MUST provide Manuscript, Codex and Notes tabs, filtering
 across tabs, and a separate Issues destination. Opening a row's context menu
 MUST leave the current page in place. A menu action MUST target that row.
 
+### UI-014
+
+An explicit folder toggle SHOULD turn the chevron and reveal or cover the
+children together, keeping the folder in place unless scrolling must clamp.
+Disclosure, selection and keyboard navigation MUST use the new tree immediately.
+Scrolling, moving into the branch, dragging, replacing the tree or enabling
+reduced motion MUST settle the transition. Filtering, restoring state,
+revealing ancestors and opening a folder during a drag MUST be immediate.
+
+See the [binder mouse and keyboard tests](../../crates/longhand/src/workspace/tests/binder_mouse.rs).
+
 ### UI-006
 
 When the binder has focus, a group without a Delete action or an

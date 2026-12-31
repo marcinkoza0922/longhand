@@ -58,8 +58,24 @@ fn shoot() {
         ("LONGHAND_SHOT_BOTTOM_MOTION", "ctrl-alt-j", ["open", "close"]),
     ] {
         if env::var_os(flag).is_some() {
-            panel_frames(&mut cx, window, &png, shortcut, directions).expect("capture panel transitions");
+            panel_frames(&mut cx, window, &png, [shortcut; 2], directions).expect("capture panel transitions");
         }
+    }
+    if let Ok(id) = env::var("LONGHAND_SHOT_BRANCH_MOTION") {
+        let expanded = cx.update_window(window, |root, window, cx| {
+            let root = root.downcast::<gpui_kit::base::Root>().expect("headless root");
+            let app = root.read(cx).view().clone().downcast::<LonghandApp>().expect("Longhand root view");
+            let binder = app.read(cx).shot_binder(cx);
+            binder.update(cx, |tree, cx| {
+                let ix = tree.index_of(&id.into()).expect("visible binder folder");
+                tree.set_selected_index(Some(ix), cx);
+                tree.focus(window, cx);
+                tree.entry(ix).expect("selected folder").is_expanded()
+            })
+        }).expect("select folder");
+        let directions = if expanded { ["close", "open"] } else { ["open", "close"] };
+        let keys = if expanded { ["left", "right"] } else { ["right", "left"] };
+        panel_frames(&mut cx, window, &png, keys, directions).expect("capture branch transitions");
     }
     capture(&mut cx, window, &png).expect("save the screenshot");
 }
@@ -69,7 +85,7 @@ fn panel_frames(
     cx: &mut HeadlessAppContext,
     window: AnyWindowHandle,
     png: &std::path::Path,
-    shortcut: &'static str,
+    shortcuts: [&'static str; 2],
     directions: [&str; 2],
 ) -> anyhow::Result<()> {
     cx.update_window(window, |_, window, cx| {
@@ -77,7 +93,7 @@ fn panel_frames(
         window.refresh();
     })?;
     capture(cx, window, &png.with_extension("before.png"))?;
-    for direction in directions {
+    for (direction, shortcut) in directions.into_iter().zip(shortcuts) {
         cx.update_window(window, |_, window, cx| {
             window.dispatch_keystroke(gpui::Keystroke::parse(shortcut).expect("panel shortcut"), cx);
         })?;

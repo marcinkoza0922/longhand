@@ -14,6 +14,12 @@ use super::super::{OpenNovelSettings, ToggleBinder, Workspace};
 use crate::assets::type_icon;
 use crate::binder::{self, BinderRef};
 use crate::ui_state::BinderTab;
+use longhand_core::num::LossyFrom;
+
+/// How far in a row at this depth of the tree is.
+pub(super) fn indent(depth: usize) -> Pixels {
+    px(f32::lossy_from(depth) * 14.)
+}
 
 /// Shared across draws and tabs until `refresh_binder` replaces the tree.
 /// Selection, drag state, theme colors and cover settings remain live.

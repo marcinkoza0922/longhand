@@ -190,6 +190,10 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    #[cfg(test)]
+    pub(crate) fn shot_binder(&self) -> Entity<TreeState> {
+        self.binder.clone()
+    }
     /// The workspace for `project`, its UI state kept in `store`, following
     /// changes to its folder (not in tests: [`crate::app::WatchFiles`]).
     pub fn new(project: Project, store: UiStateStore, start: Start, window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -212,7 +216,7 @@ impl Workspace {
         }
         let restored = ui_state.load();
         let rows = binder::items_for_tab(&project, restored.binder_tab, "", &HashMap::new(), restored.show_empty_types);
-        let binder = cx.new(|cx| TreeState::new(cx).items(rows));
+        let binder = cx.new(|cx| TreeState::new(cx).animate_branches().items(rows));
         let binder_filter = cx.new(|cx| InputState::new(window, cx).placeholder("Filter"));
         let cards = codex_data::cards(&project);
         let (tab_in, collapsed) = (restored.inspector_tab_or_default(), &restored.inspector_collapsed);

@@ -1,3 +1,4 @@
+mod branch;
 use crate::TestSupportExt as _;
 use gpui::StatefulInteractiveElement as _;
 use std::{cell::RefCell, ops::Range, rc::Rc};
@@ -66,13 +67,22 @@ pub struct TreeItem {
 /// A flat representation of a tree item with its depth.
 #[derive(Clone)]
 pub struct TreeEntry {
+    disclosure: Option<f32>,
     item: TreeItem,
     depth: usize,
 }
 
 impl TreeEntry {
+    /// Fraction of the disclosure turn, from closed to open.
+    pub fn disclosure(&self) -> Option<f32> {
+        self.disclosure
+    }
     pub fn new(item: TreeItem, depth: usize) -> Self {
-        Self { item, depth }
+        Self {
+            item,
+            depth,
+            disclosure: None,
+        }
     }
 
     #[inline]
@@ -249,6 +259,10 @@ impl SelectionSource for TreeRows<'_> {
 
 /// Behavior and interaction state for a virtualized tree.
 pub struct TreeState {
+    animate_branches: bool,
+    branch: Option<branch::Branch>,
+    geometry: Option<(gpui::Pixels, gpui::Pixels, gpui::Pixels)>,
+    drawings: Rc<RefCell<Vec<(usize, Range<usize>)>>>,
     focus_handle: FocusHandle,
     entries: Vec<TreeEntry>,
     scroll_handle: UniformListScrollHandle,
@@ -275,6 +289,10 @@ impl TreeState {
     pub fn new(cx: &mut App) -> Self {
         Self {
             focus_handle: cx.focus_handle(),
+            animate_branches: false,
+            branch: None,
+            geometry: None,
+            drawings: Rc::default(),
             entries: Vec::new(),
             scroll_handle: UniformListScrollHandle::default(),
             selected_ix: None,
@@ -495,6 +513,7 @@ impl TreeState {
         strategy: gpui::ScrollStrategy,
         cx: &mut Context<Self>,
     ) {
+        self.branch = None;
         self.expand_ancestors(id.clone(), cx);
         if let Some(ix) = self.index_of(id) {
             self.scroll_to_item(ix, strategy);
@@ -506,6 +525,7 @@ impl TreeState {
     }
 
     fn replace_items(&mut self, items: Vec<TreeItem>) {
+        self.branch = None;
         self.entries.clear();
         for item in items {
             self.push_root(item);
@@ -567,11 +587,14 @@ impl TreeState {
     /// Expands the item with this id, if it is shown and collapsed, without
     /// selecting it.
     pub fn expand(&mut self, id: &SharedString, cx: &mut Context<Self>) {
-        let collapsed = self
-            .index_of(id)
-            .filter(|ix| self.entries.get(*ix).is_some_and(|e| e.is_folder() && !e.is_expanded()));
+        let collapsed = self.index_of(id).filter(|ix| {
+            self.entries
+                .get(*ix)
+                .is_some_and(|e| e.is_folder() && !e.is_expanded())
+        });
         if let Some(ix) = collapsed {
             self.toggle_expand(ix, cx);
+            self.branch = None;
             cx.notify();
         }
     }
@@ -589,13 +612,16 @@ impl TreeState {
         let expanded = !entry.is_expanded();
         let id = entry.item.id.clone();
         entry.item.state.borrow_mut().expanded = expanded;
-        cx.emit(if expanded {
+        let event = if expanded {
             TreeEvent::Expanded(id)
         } else {
             TreeEvent::Collapsed(id)
-        });
+        };
+        let branch = self.prepare_branch(ix, &event, cx);
+        cx.emit(event);
         self.right_clicked_ix = None;
         self.rebuild_entries();
+        self.branch = branch;
     }
 
     fn rebuild_entries(&mut self) {
@@ -661,7 +687,9 @@ impl TreeState {
 
     fn move_toward_start(&mut self, cx: &mut Context<Self>) {
         let Some(ix) = self.selected_ix else { return };
-        let Some(entry) = self.entries.get(ix) else { return };
+        let Some(entry) = self.entries.get(ix) else {
+            return;
+        };
         if entry.is_folder() && entry.is_expanded() {
             self.toggle_expand(ix, cx);
             cx.notify();
@@ -671,10 +699,11 @@ impl TreeState {
         if depth == 0 {
             return;
         }
-        if let Some(parent) = (0..ix)
-            .rev()
-            .find(|&i| self.entries.get(i).is_some_and(|e| e.depth() < depth && !e.is_disabled()))
-        {
+        if let Some(parent) = (0..ix).rev().find(|&i| {
+            self.entries
+                .get(i)
+                .is_some_and(|e| e.depth() < depth && !e.is_disabled())
+        }) {
             self.selected_ix = Some(parent);
             self.scroll_handle
                 .scroll_to_item(parent, gpui::ScrollStrategy::Top);
@@ -684,7 +713,9 @@ impl TreeState {
 
     fn move_toward_end(&mut self, cx: &mut Context<Self>) {
         let Some(ix) = self.selected_ix else { return };
-        let Some(entry) = self.entries.get(ix) else { return };
+        let Some(entry) = self.entries.get(ix) else {
+            return;
+        };
         if !entry.is_folder() {
             return;
         }
@@ -851,54 +882,64 @@ impl TreeState {
 
 impl Render for TreeState {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let render_item = self.render_item.clone();
         uniform_list("entries", self.entries.len(), {
             cx.processor(move |state, visible_range: Range<usize>, window, cx| {
                 visible_range
-                    .map(|ix| {
-                        let entry = &state.entries[ix];
-                        let selected = state.is_entry_selected(ix);
-                        let joined = selected && state.is_multiple();
-                        let entry_state = TreeEntryState {
-                            selected,
-                            previous_selected: joined && ix > 0 && state.is_entry_selected(ix - 1),
-                            next_selected: joined
-                                && ix + 1 < state.entries.len()
-                                && state.is_entry_selected(ix + 1),
-                            right_clicked: Some(ix) == state.right_clicked_ix,
-                        };
-                        div()
-                            .id(ix)
-                            .test_support()
-                            .role(gpui::Role::TreeItem)
-                            .aria_label(entry.item().label.clone())
-                            .aria_selected(entry_state.selected)
-                            .when(entry.is_folder(), |this| {
-                                this.aria_expanded(entry.is_expanded())
-                            })
-                            .child((render_item)(ix, entry, entry_state, window, cx))
-                            .when(!entry.is_disabled(), |this| {
-                                // Select and toggle on a full click, like `List` and `Table`
-                                // rows, so a press that is dragged away leaves the entry alone.
-                                this.on_click(cx.listener(
-                                    move |state, event: &ClickEvent, _, cx| {
-                                        state.on_entry_click(ix, event.modifiers(), cx);
-                                    },
-                                ))
-                                .on_mouse_down(
-                                    MouseButton::Right,
-                                    cx.listener(move |state, _, _, cx| {
-                                        state.right_clicked_ix = Some(ix);
-                                        cx.notify();
-                                    }),
-                                )
-                            })
-                    })
+                    .map(|ix| state.row(ix, &state.entries[ix], window, cx))
                     .collect()
             })
         })
+        .when(self.animate_branches, |list| {
+            let drawings = self.drawings.clone();
+            list.positioned_rows(cx.processor(Self::positioned))
+                .record_row_paint(move |ix, range| drawings.borrow_mut().push((ix, range)))
+        })
         .track_scroll(&self.scroll_handle)
         .refine_style(&self.list_style)
+    }
+}
+
+impl TreeState {
+    fn row(
+        &self,
+        ix: usize,
+        entry: &TreeEntry,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let selected = self.is_entry_selected(ix);
+        let joined = selected && self.is_multiple();
+        let entry_state = TreeEntryState {
+            selected,
+            previous_selected: joined && ix > 0 && self.is_entry_selected(ix - 1),
+            next_selected: joined && ix + 1 < self.entries.len() && self.is_entry_selected(ix + 1),
+            right_clicked: Some(ix) == self.right_clicked_ix,
+        };
+        div()
+            .id(ix)
+            .test_support()
+            .role(gpui::Role::TreeItem)
+            .aria_label(entry.item().label.clone())
+            .aria_selected(entry_state.selected)
+            .when(entry.is_folder(), |this| {
+                this.aria_expanded(entry.is_expanded())
+            })
+            .child((self.render_item)(ix, entry, entry_state, window, cx))
+            .when(!entry.is_disabled(), |this| {
+                // Select and toggle on a full click, like `List` and `Table`
+                // rows, so a press that is dragged away leaves the entry alone.
+                this.on_click(cx.listener(move |state, event: &ClickEvent, _, cx| {
+                    state.on_entry_click(ix, event.modifiers(), cx);
+                }))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |state, _, _, cx| {
+                        state.right_clicked_ix = Some(ix);
+                        cx.notify();
+                    }),
+                )
+            })
+            .into_any_element()
     }
 }
 

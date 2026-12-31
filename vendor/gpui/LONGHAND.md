@@ -1,5 +1,9 @@
 # Longhand changes to 0.3.0
 
+The uniform list offers optional visible row placement and drawing ranges
+in `src/elements/uniform_list.rs`. The binder tree uses these to clip a
+branch and move siblings while the scroll extent tracks the final entries.
+
 The binder exit uses `Window::paint_marker`, `previous_paint` and
 `paint_previous` to translate a short-lived range of static drawing
 commands without retaining the controls. The clip follows the moving edge.

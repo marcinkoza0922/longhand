@@ -130,6 +130,12 @@ Preserve [panel sizing and drag behavior](../ui/page-and-panels.md#collapsible-s
 
 ## 3. Reveal binder folders
 
+Implemented in [UI-014](../../spec/workspace.md#ui-014). The binder opts
+into a single clipped band in the virtual tree. The outgoing children use
+the previous frame's drawing commands. Set `LONGHAND_SHOT_BRANCH_MOTION`
+to a visible folder ID such as `section:chapter-1` in the shot command
+above to capture both directions.
+
 Start with **Port Calder** in *Harbour*. When it closes, **Arrival** and
 **The Lantern** disappear together and **The Night Boat** moves up two
 rows. Keep **Port Calder** under the pointer unless the list must clamp its
