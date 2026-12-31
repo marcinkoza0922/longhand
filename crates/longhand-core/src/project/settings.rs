@@ -205,6 +205,29 @@ impl Project {
         self.write_manifest_text(&edited)
     }
 
+    // Only replace known generated CSS (docs/spec/persistence.md#save-020).
+    // A writer may have edited even a file marked as generated.
+    pub(super) fn stylesheet_problem(&self, previous: Option<&str>) -> Option<super::Problem> {
+        self.sync_stylesheet(previous).err().map(|e| super::Problem {
+            path: self.root.join("manuscript/longhand.css"), message: e.to_string(),
+        })
+    }
+
+    pub(super) fn sync_stylesheet(&self, previous: Option<&str>) -> Result<()> {
+        let path = self.root.join("manuscript/longhand.css");
+        let css = crate::scene::stylesheet(&self.manifest.styles);
+        let old = crate::fsutil::read_optional(&self.root, "manuscript/longhand.css")?;
+        if old.as_deref() != Some(&css) {
+            if old.is_some() && old.as_deref() != previous {
+                return Err(Error::Invalid(
+                    "The browser stylesheet was edited outside Longhand. Move manuscript/longhand.css aside to regenerate it from project styles.".into(),
+                ));
+            }
+            crate::fsutil::write_checked(&path, old.as_deref(), &css)?;
+        }
+        Ok(())
+    }
+
     pub fn set_style(&mut self, id: &str, style: crate::draft::Style) -> Result<()> {
         self.update_style(id, Some(style))
     }
@@ -261,8 +284,17 @@ impl Project {
             )));
         }
         write_atomic(&path, text.as_bytes())?;
+        let previous = (manifest.styles != self.manifest.styles)
+            .then(|| crate::scene::stylesheet(&self.manifest.styles));
         let calendar = manifest.timeline.calendar != self.manifest.timeline.calendar;
         self.replace_manifest(manifest);
+        if let Some(old) = previous {
+            // The manifest is already saved. A problem with the browser copy
+            // must not make the editor roll back the style definition.
+            let path = self.root.join("manuscript/longhand.css");
+            let issue = self.stylesheet_problem(Some(&old));
+            self.replace_problems(&path, issue);
+        }
         if calendar {
             self.rebuild_calendars();
         }

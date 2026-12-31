@@ -88,7 +88,7 @@ pub fn files() -> Seeds {
         format!("0{SCENE}"),
         "0[]{.para style=letter first=-14}[Mára [🪶 *nest*]{.run size=17}]{.run color=#1256AB}".into(),
         "0[half *cross]{.run font=Source+Serif+4}* [bad]{.run color=<bad>}".into(),
-        "0<body><p data-format=\".para align=center\"><span data-format=\".run strike=yes\">水</span></p></body>".into(),
+        "0<body><p style=\"text-align:center;\"><span style=\"--lh-strike:0.06em;\">水</span></p></body>".into(),
         format!("1{ENTITY}"),
         format!("2{EVENT}"),
         format!("3{FACT}"),

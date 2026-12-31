@@ -26,6 +26,7 @@ pub mod dataset;
 pub mod diff;
 pub mod document;
 pub mod draft;
+pub mod cells;
 pub mod entity;
 pub mod error;
 pub mod export;

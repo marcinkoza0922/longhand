@@ -91,7 +91,16 @@ in the body and XML-escaped YAML metadata in the `longhand` template.
 Prose-only editing MUST preserve the YAML including comments. Editing details
 MUST preserve unknown metadata fields. A supported body or article without
 details MUST use the filename stem for its initial ID and title. Malformed
-or unsupported body markup MUST produce a file problem.
+or unsupported markup MUST produce a file problem.
+
+Newly written scenes MUST use the HTML doctype, `data-longhand-version="1"`
+on `head`, semantic body elements,
+the project stylesheet and the [static formatting subset](../design/file-formats/scenes.md).
+Readers MUST reject unknown HTML profile versions. Unversioned scenes MAY open
+if they meet the same rules. Project reads and writes MUST validate elements, attributes, style references,
+CSS declarations and resource paths. An incompatible external change MUST
+remain on disk, including during autosave. The writer MAY repair and reload
+that scene independently of the others.
 
 ## Order and membership
 

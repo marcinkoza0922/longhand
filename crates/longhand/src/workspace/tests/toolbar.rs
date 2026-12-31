@@ -4,6 +4,8 @@ use super::{editor_text, select, setup_with_root};
 use gpui::{Modifiers, TestAppContext, VisualTestContext, px, size};
 
 mod colors;
+mod cells;
+mod typing;
 
 pub(super) fn click(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();

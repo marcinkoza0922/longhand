@@ -8,6 +8,18 @@ use super::SceneEditor;
 use crate::navigation::{Screen, Scroll, pixels};
 
 impl SceneEditor {
+    /// Current vertical scroll offset in pixels (`<= 0.0`).
+    pub fn scroll_y(&self, cx: &App) -> f64 {
+        self.state.read(cx).scroll_y_f64()
+    }
+
+    /// Restore a saved vertical scroll offset (`<= 0.0`).
+    pub fn set_scroll_y(&self, y: f64, cx: &mut Context<Self>) {
+        if y.is_finite() && y <= 0. {
+            self.state.update(cx, |state, cx| state.set_scroll_y_f64(y, cx));
+        }
+    }
+
     pub(crate) fn screen(&self, cx: &App) -> Screen {
         let state = self.state.read(cx);
         let Some(bounds) = state.text_bounds() else { return Screen::default() };

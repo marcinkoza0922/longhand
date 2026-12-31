@@ -198,6 +198,8 @@ pub const MENUS: &[Menu] = &[
             SEP,
             cmd("Quote", "scene_editor::ToggleQuote"),
             cmd("Image…", "scene_editor::InsertImage"),
+            cmd("Table…", "scene_editor::InsertTable"),
+            cmd("Grid…", "scene_editor::InsertGrid"),
             cmd("Scene Break", "scene_editor::InsertSceneBreak"),
         ],
     },

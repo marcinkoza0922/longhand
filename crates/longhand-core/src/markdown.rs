@@ -119,6 +119,14 @@ fn collect_spans(text: &str, mut web: Option<&mut web::Input>) -> Vec<Span> {
             push(range, SpanKind::Marker);
         }
     }
+    for span in crate::draft::spans(text).into_iter().filter(|s| s.paragraph) {
+        let start = span.outer.end;
+        if let Some(body) = text.get(start..).filter(|s| s.starts_with("> ")) {
+            let end = start + body.find("\n\n").unwrap_or(body.len());
+            push(start..end, SpanKind::BlockQuote);
+            quote_markers(text, &(start..end), &mut push);
+        }
+    }
     for range in crate::draft::markers(text) {
         push(range, SpanKind::Marker);
     }

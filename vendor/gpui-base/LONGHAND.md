@@ -318,6 +318,15 @@ visible drawing commands so removed entries cannot receive input.
     highlights even when a hidden formatting marker or an inline image
     selects this layout path. File: `src/input/base/element.rs`.
 
+32. **Lay out manuscript tables and grids.** A rich paragraph can specify
+    equal columns and a rule color. Measure each cell at its column width
+    and map source-ordered fragments to visual rows for painting, selection
+    and hit testing. The display map and shaped layout share each fragment's
+    column and visual line. Count only the tallest cell for scrolling, row
+    spacing and rules, including empty cells.
+    Files in `src/input/` include `rich.rs`, `base/element.rs` and
+    `editor/display_map/text_wrapper.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

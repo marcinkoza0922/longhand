@@ -219,6 +219,7 @@ pub fn spans(text: &str) -> Vec<Span> {
                 chars.next();
             }
             '\n' if chars.as_str().starts_with('\n') => opens.clear(),
+            '⟪' | '⟫' => opens.clear(),
             '[' => opens.push(at),
             ']' => {
                 let Some(start) = opens.pop() else { continue };
@@ -258,7 +259,7 @@ pub fn uses(prose: &str, id: &str) -> usize {
 }
 
 pub fn markers(text: &str) -> Vec<Range<usize>> {
-    let mut markers = Vec::new();
+    let mut markers = crate::cells::markers(text);
     for span in spans(text) {
         if span.paragraph {
             markers.push(span.outer);

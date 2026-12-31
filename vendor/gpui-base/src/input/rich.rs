@@ -5,6 +5,10 @@ use unicode_segmentation::UnicodeSegmentation as _;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParagraphLayout {
+    /// longhand: equal-width cell lines, or zero for ordinary prose.
+    pub columns: usize,
+    /// longhand: the separator color and whether to draw a ruled table.
+    pub cell_border: Option<(gpui::Hsla, bool)>,
     pub left: Pixels,
     pub right: Pixels,
     pub first: Pixels,
@@ -60,6 +64,14 @@ pub(crate) fn pieces(
     }
 }
 
+/// longhand: one entry per source fragment, in byte order. The column
+/// changes at a divider and the visual line starts over in the next cell.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CellPiece {
+    pub column: usize,
+    pub row: usize,
+}
+
 pub(crate) fn wrap(
     text: &str,
     start: usize,
@@ -70,7 +82,27 @@ pub(crate) fn wrap(
     font: &Font,
     size: Pixels,
     para: &ParagraphLayout,
+    cells: &mut Vec<CellPiece>,
 ) -> Vec<gpui::Boundary> {
+    if para.columns > 0 {
+        let mut boundaries = Vec::new();
+        let column_width = width / f32::from(u16::try_from(para.columns).unwrap_or(u16::MAX));
+        let mut offset = 0;
+        for (column, cell) in text.split_inclusive("⟫⟪").enumerate() {
+            let mut wraps = wrap(cell, start + offset, column_width, runs, tokens, system, font, size,
+                &ParagraphLayout::default(), cells);
+            cells.extend((0..=wraps.len()).map(|row| CellPiece { column, row }));
+            for boundary in &mut wraps { boundary.ix += offset; }
+            boundaries.extend(wraps);
+            offset += cell.len();
+            // longhand: the following cell starts at the top of the row.
+            // Keep source ranges contiguous even when their y positions reset.
+            if offset < text.len() {
+                boundaries.push(gpui::Boundary { ix: offset, next_indent: 0 });
+            }
+        }
+        return boundaries;
+    }
     let first = tokens.partition_point(|(r, _)| r.end <= start);
     let tokens: Vec<_> = tokens
         .iter()

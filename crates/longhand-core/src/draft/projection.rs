@@ -49,6 +49,9 @@ impl<'a> Projection<'a> {
         let mut at = 0;
         for marker in markers {
             text.push_str(source.get(at..marker.start).expect("ordered draft markers"));
+            if source.get(marker.clone()) == Some(crate::cells::DIVIDER) {
+                text.push(' ');
+            }
             at = marker.end;
             gaps.push((text.len(), at - text.len()));
         }

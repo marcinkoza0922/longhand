@@ -8,6 +8,9 @@ use std::path::Path;
 use super::SceneMeta;
 use crate::{Error, Result};
 
+mod cells;
+mod css;
+pub(crate) use css::stylesheet;
 mod images;
 mod read;
 #[cfg(test)]
@@ -55,6 +58,32 @@ impl SceneFile {
             prose,
             source: Some(text),
         })
+    }
+
+    pub(crate) fn validate_styles(&self, path: &Path, styles: &crate::draft::Styles) -> Result<()> {
+        for span in crate::draft::spans(&self.prose) {
+            if let Some(id) = span.props.get("style")
+                && !styles.get(id).is_some_and(|style| style.paragraph == span.paragraph)
+            {
+                return Err(Error::parse(path, format!("unknown or incompatible style class lh-{id}")));
+            }
+        }
+        Ok(())
+    }
+
+    pub(crate) fn checked_text(&self, path: &Path, styles: &crate::draft::Styles) -> Result<String> {
+        self.validate_styles(path, styles)?;
+        for paragraph in self.prose.split("\n\n") {
+            if (paragraph.starts_with("⟪grid:") || paragraph.starts_with("⟪table:")) && crate::cells::block(paragraph).is_none() {
+                return Err(Error::parse(path, "incomplete table or grid"));
+            }
+        }
+        let text = self.to_text();
+        let (yaml, prose) = read::decode(&text).map_err(|e| Error::parse(path, e))?;
+        if prose != self.prose || yaml.as_deref() != Some(&self.yaml) {
+            return Err(Error::parse(path, "the scene cannot be saved without changing its text or details"));
+        }
+        Ok(text)
     }
 
     pub fn meta(&self) -> &SceneMeta {

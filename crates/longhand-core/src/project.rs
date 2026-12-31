@@ -312,6 +312,7 @@ impl Project {
         // date (`docs/design/agents/milestone-5.md`, "Generated files"),
         // so new projects get them too.
         if initialize {
+            problems.extend(project.stylesheet_problem(None));
             problems.extend(crate::generated::update_client_files(&project.root));
         }
         problems.extend(project.structure_problems());

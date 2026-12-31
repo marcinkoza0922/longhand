@@ -55,6 +55,7 @@ const FILES: &[(&str, &str)] = &[
     sample!("issues/whose-letter-it-is.toml"),
     sample!("codex/facts/admiral-is-maras-father.toml"),
     sample!("codex/facts/tobin-owes-the-guild.toml"),
+    sample!("manuscript/longhand.css"),
     sample!("manuscript/scenes/the-audience.html"),
     sample!("manuscript/scenes/the-counterfoil.html"),
     sample!("manuscript/scenes/the-crossing.html"),

@@ -113,7 +113,11 @@ or change the rules above.
   folders, the manuscript byline, or the project author. Use the text
   returned by the tools for suggestions, passages and offsets.
   It uses Markdown conventions such as `*italic*` for formatting. Tools
-  count paragraphs from 1, separated by blank lines.
+  count paragraphs from 1, separated by blank lines. A table or grid is
+  one paragraph of consecutive rows. The row starts with `⟪table:2⟫` or
+  `⟪grid:2⟫`, with the column count in place of 2. Cells are separated by
+  `⟫⟪` and the row ends with `⟪/⟫`. Quote the cell text for annotations.
+  Leave the generated `manuscript/longhand.css` to Longhand.
 - **Codex entries**: YAML frontmatter (`id`, `type`, `name`, `aliases`,
   `provenance`, then the type's effective fields) and free Markdown prose
   below. Together they are the **Codex**: the story bible.

@@ -44,6 +44,8 @@ actions!(
         Paragraph,
         /// Swallow a key that would indent or outdent.
         NoIndent,
+        NextCell,
+        PreviousCell,
     ]
 );
 
@@ -142,12 +144,21 @@ impl SceneEditor {
             cx.propagate();
             return;
         }
+        if self.move_cell(false, cx) { return; }
         let text = if self.formatted_scene() { formatted } else { "\n" };
         self.state.update(cx, |state, cx| state.replace_text_in_range(None, text, window, cx));
     }
 
     fn on_no_indent(&mut self, _: &NoIndent, window: &mut Window, cx: &mut Context<Self>) {
         if !self.text_focused(window, cx) {
+            cx.propagate();
+        }
+    }
+
+    fn on_cell_key(&mut self, previous: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.text_focused(window, cx) {
+            self.move_cell(previous, cx);
+        } else {
             cx.propagate();
         }
     }
@@ -161,6 +172,8 @@ impl SceneEditor {
             .on_action(cx.listener(Self::on_newline))
             .on_action(cx.listener(Self::on_paragraph))
             .on_action(cx.listener(Self::on_no_indent))
+            .on_action(cx.listener(|this, _: &NextCell, w, cx| this.on_cell_key(false, w, cx)))
+            .on_action(cx.listener(|this, _: &PreviousCell, w, cx| this.on_cell_key(true, w, cx)))
     }
 }
 

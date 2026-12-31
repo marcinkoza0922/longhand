@@ -177,6 +177,14 @@ choice may recreate the original.
 allow leaving. Include edited scenes in combined Draft, pending scene
 metadata and scene annotations. The folder MUST travel in project archives.
 
+### SAVE-020
+
+Opening or refreshing a project MUST generate a missing `manuscript/longhand.css`
+from project styles. A style change MUST update an unchanged generated copy.
+Longhand MUST report and preserve an externally modified stylesheet until
+the writer moves it aside or restores the expected content. Background
+snapshots MUST leave the stylesheet alone.
+
 ## Evidence
 
 | SAVE | Implementation | Representative tests |
@@ -187,3 +195,4 @@ metadata and scene annotations. The folder MUST travel in project archives.
 | 014–015 | [Merge](../../crates/longhand-core/src/annotation/merge.rs), [save checks](../../crates/longhand-core/src/project/annotations.rs) | [moving_in_our_prose_is_not_a_change](../../crates/longhand-core/src/annotation/merge/tests.rs), [an_annotation_written_between_refreshes_merges_on_save](../../crates/longhand/src/workspace/tests/external.rs) |
 | 016–018 | [Leaving](../../crates/longhand/src/workspace/leave.rs), [window](../../crates/longhand/src/app/leave.rs), [sessions](../../crates/longhand/src/workspace/writing.rs) | [closing_with_unsaved_edits_asks_first](../../crates/longhand/src/app/tests.rs), [a_conflict_found_at_the_last_moment_stops_it](../../crates/longhand/src/workspace/tests/deleting.rs), [a_session_left_by_a_crash_is_written_on_open](../../crates/longhand/src/workspace/tests/writing.rs) |
 | 019 | [Recovery](../../crates/longhand/src/workspace/save/recovery.rs) | [deleted_scene_keeps_edits_until_recovered and autosave_before_refresh_also_requires_recovery](../../crates/longhand/src/workspace/tests/external.rs) |
+| 020 | [Project styles](../../crates/longhand-core/src/project/settings.rs) | [External edits and background snapshots](../../crates/longhand-core/src/project/tests/on_disk.rs) |

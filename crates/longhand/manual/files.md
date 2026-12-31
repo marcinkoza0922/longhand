@@ -14,6 +14,12 @@ Longhand opens formats 4 through 16. Opening a project or changing your
 screen font leaves the format alone. Saving an issue, suggestion or text
 suggestion upgrades an older project to format 13.
 
+To read a scene in a browser, open its HTML file in `manuscript/scenes/`.
+Keep the project folder together so the browser can find the images and
+`manuscript/longhand.css`. Change shared styles in Longhand. If you edited
+the stylesheet elsewhere, move it aside and reopen the project to generate
+a fresh copy from your project styles.
+
 Formats 4 and 5 use HTML scenes, with [series](structure.md#writing-a-series)
 support in format 5. Format 6 adds [draft formatting](writing.md#draft-formatting),
 format 7 adds [templates](structure.md#templates) and format 8 added

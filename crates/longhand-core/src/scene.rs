@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::Slug;
 mod html;
 pub use html::SceneFile;
+pub(crate) use html::stylesheet;
 
 pub(crate) mod compose;
 
