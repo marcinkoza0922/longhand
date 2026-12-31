@@ -189,6 +189,8 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("scene_editor::ToggleItalic", "Italic"),
     ("scene_editor::ToggleBold", "Bold"),
     ("scene_editor::ToggleQuote", "Block quote"),
+    ("scene_editor::InsertTable", "Insert table…"),
+    ("scene_editor::InsertGrid", "Insert grid…"),
     ("scene_editor::AddComment", "Add comment…"),
     ("scene_editor::MarkAsTodo", "Mark as TODO…"),
     ("scene_editor::MarkAsProvisional", "Mark as provisional…"),

@@ -99,6 +99,11 @@ pub fn runs_from_spans(
             }
             let direct = properties(spans, range.start);
             let mut effective = resolve(styles, &paragraph, &direct);
+            if md.iter().any(|s| s.kind == SpanKind::BlockQuote && s.range.contains(&range.start)) {
+                for key in ["left", "right"] {
+                    if effective.get(key).is_none() { effective.set(key, "24"); }
+                }
+            }
             for s in md.iter().filter(|s| s.range.contains(&range.start)) {
                 if s.kind == SpanKind::Emphasis {
                     effective.set("italic", "yes");
@@ -207,7 +212,7 @@ pub fn plan(text: &str, selection: Range<usize>, change: &Change) -> Plan {
             continue;
         }
         let source = text.get(p.clone()).unwrap_or_default();
-        if note_prefix(source).is_some() || matches!(source, "***" | "---" | "* * *" | "#") {
+        if crate::cells::block(source).is_some() || note_prefix(source).is_some() || matches!(source, "***" | "---" | "* * *" | "#") {
             continue;
         }
         let prefix = within(&spans, &p, |s| s.outer.start).first().filter(|s| s.paragraph && s.outer.start == p.start);
@@ -231,6 +236,9 @@ pub fn plan(text: &str, selection: Range<usize>, change: &Change) -> Plan {
         && selection.is_empty()
         && !add.is_empty()
     {
+        if crate::cells::markers(text).iter().any(|r| r.contains(&selection.start)) {
+            return Plan { edits, selection };
+        }
         // The buffer permits the caret before or inside a paragraph prefix.
         // Place the typing position after it, even when also replacing it.
         let at = spans

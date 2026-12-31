@@ -1,5 +1,6 @@
 # Editor
 
+- [Longhand HTML](longhand-html.md) plans browser rendering, validation, tables, grids and quote layout.
 - [Automatic entity links](entity-links.md): matching entity names in the prose, hover cards, overrides.
 - [Language tools](language-tools.md): spelling and grammar with Harper, and the project dictionary.
 - [Writing aids](writing-aids.md): word counts, goals, sessions and Progress, focus mode, typewriter scrolling, autocorrect.

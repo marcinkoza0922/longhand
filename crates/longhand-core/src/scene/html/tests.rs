@@ -94,3 +94,70 @@ fn unknown_or_broken_markup_is_reported() {
         assert!(SceneFile::parse(Path::new("a.html"), text, || unreachable!()).is_err());
     }
 }
+
+#[test]
+fn cells_survive_html_and_reading_in_row_order() {
+    for (kind, tag) in [(crate::cells::Kind::Table, "<table>"), (crate::cells::Kind::Grid, "<div class=\"grid columns-2\">")] {
+        let edit = crate::cells::insert("Before", 3, kind, 2, 2).unwrap();
+        let mut text = edit.apply("Before");
+        let cells = crate::cells::ranges(&text);
+        assert_eq!(cells.first(), Some(&edit.selection));
+        for (r, value) in cells.into_iter().zip(["First", "Two & three", "*four*", "Five"]).rev() {
+            text.replace_range(r, value);
+        }
+        let scene = SceneFile::new(SceneMeta::new(Slug::new("a").unwrap(), "A"), text.clone()).unwrap();
+        let html = scene.to_text();
+        assert!(html.contains(tag), "{html}");
+        assert_eq!(read(&html).prose(), text);
+        assert_eq!(crate::text::word_count(&text), 6);
+        let parsed = crate::manuscript::parse(&text);
+        assert_eq!(parsed.blocks.len(), 5, "{parsed:?}");
+    }
+}
+
+#[test]
+fn static_subset_rejects_active_or_ambiguous_content() {
+    for text in [
+        "<html><head data-longhand-version='99'></head><body></body></html>",
+        "<body><canvas></canvas></body>",
+        "<body><p><em></em></p></body>",
+        "<body><aside data-note='A ]'>note</aside></body>",
+        "<body onload='go()'><p>Words</p></body>",
+        "<body><p style='transition:all 1s'>Words</p></body>",
+        "<body><p style='background-image:url(https://example.org)'>Words</p></body>",
+        "<body><p style='font-size:999pt'>Words</p></body>",
+        "<body><p style='font-weight:bold;font-weight:normal'>Words</p></body>",
+        "<body><p><span style='margin-left:5pt'>Words</span></p></body>",
+        "<body><p><img src='../../media/../private.png' alt='x'/></p></body>",
+        "<html><head><meta http-equiv='refresh' content='0'/></head><body></body></html>",
+        "<html><head><link rel='stylesheet' href='https://example.org/x'/></head><body></body></html>",
+        "<body><div class='grid columns-2'><div class='cell'>A</div></div></body>",
+        "<body><table><tbody><tr><td>A</td></tr><tr><td>B</td><td>C</td></tr></tbody></table></body>",
+    ] {
+        assert!(SceneFile::parse(Path::new("a.html"), text, || unreachable!()).is_err(), "{text}");
+    }
+}
+
+#[test]
+fn explicit_css_overrides_and_quoted_paragraphs_round_trip() {
+    let prose = "[]{.para above=2 align=justify below=3 first=-4 left=8 line=1.5 right=7 style=block-quote}> [Mára]{.run bold=no caps=yes color=palette-0 font=Source+Serif+4 highlight=auto italic=no size=12 strike=no underline=yes}\\\nsecond line";
+    let scene = SceneFile::new(SceneMeta::new(Slug::new("a").unwrap(), "A"), prose).unwrap();
+    let html = scene.to_text();
+    assert!(html.starts_with("<!DOCTYPE html>"));
+    assert!(html.contains(r#"<head data-longhand-version="1">"#));
+    assert!(html.contains("<blockquote><p class=\"lh-block-quote\" style="));
+    assert!(html.contains("font-style:normal;"));
+    assert!(html.contains("color:var(--color-palette-0);"));
+    assert_eq!(read(&html).prose(), prose);
+}
+
+#[test]
+fn browser_image_urls_preserve_file_names_and_stay_in_media() {
+    let prose = "![Pier](media/100% #1 café.png)";
+    let scene = SceneFile::new(SceneMeta::new(Slug::new("a").unwrap(), "A"), prose).unwrap();
+    let html = scene.to_text();
+    assert!(html.contains("../../media/100%25%20%231%20caf%C3%A9.png"));
+    assert_eq!(read(&html).prose(), prose);
+    let bad = html.replace("100%25%20%231%20caf%C3%A9.png", "%2e%2e/x.png");
+    assert!(SceneFile::parse(Path::new("a.html"), &bad, || unreachable!()).is_err());
+}

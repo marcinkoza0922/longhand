@@ -362,16 +362,13 @@ impl SceneEditor {
                     .tooltip("Line spacing and paragraph indents")
                     .accessibility_label("Paragraph"),
             ));
-        let inserts = if available < NARROW {
-            group(cx).child(menu(
-                "fmt-insert",
-                "insert",
-                Button::new("fmt-insert").small().ghost().icon(IconName::Plus)
-                    .tooltip("Block quote, image or scene break").accessibility_label("Insert"),
-            ))
-        } else {
-            inserts
-        };
+        let inserts = if available < NARROW { group(cx) } else { inserts };
+        let inserts = inserts.child(menu(
+            "fmt-insert",
+            "insert",
+            Button::new("fmt-insert").small().ghost().icon(IconName::Plus)
+                .tooltip("Block quote, image, table, grid or scene break").accessibility_label("Insert"),
+        ));
         bar.child(styles).child(fonts).child(emphasis).child(colors).child(paragraphs).child(inserts)
     }
 }
@@ -417,6 +414,8 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
         "insert" => menu
             .menu_with_icon("Block quote", IconName::TextQuote, Box::new(ToggleQuote))
             .menu_with_icon("Insert image…", IconName::Image, Box::new(InsertImage))
+            .menu("Insert table…", Box::new(super::InsertTable))
+            .menu("Insert grid…", Box::new(super::InsertGrid))
             .menu_with_icon("Insert a scene break", IconName::SeparatorHorizontal, Box::new(InsertSceneBreak)),
         "align" => menu
             .menu_with_check("Align left", matches!(selected, "" | "left"), Box::new(AlignLeft))

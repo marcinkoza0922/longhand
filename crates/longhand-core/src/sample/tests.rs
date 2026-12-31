@@ -153,3 +153,11 @@ fn the_tools_copy_opens_cleanly() {
     let last = sessions.iter().map(|s| crate::stats::local_date(s.start, &tz)).max();
     assert_eq!(last, Some(today));
 }
+
+#[test]
+fn sample_scenes_use_the_current_browser_stylesheet() {
+    assert_eq!(
+        include_str!("../../sample/manuscript/longhand.css"),
+        crate::scene::stylesheet(&crate::draft::Styles::new())
+    );
+}

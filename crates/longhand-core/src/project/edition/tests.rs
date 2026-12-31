@@ -56,11 +56,11 @@ fn print_mapping_precedes_direct_formatting_and_keeps_highlights_private() {
     let mut p = Project::create(dir.path(), "Novel").unwrap();
     let id = Slug::new("untitled-scene").unwrap();
     let prose = "[]{.para style=letter}Once [again]{.run size=17}.[^1]\n\n[^1]: End.";
-    p.save_scene_prose(&id, prose).unwrap();
     let mut properties = draft::Properties::default();
     properties.set("font", "Old");
     properties.set("highlight", "#ABCDEF");
     p.set_style("letter", draft::Style { name: "Letter".into(), paragraph: true, properties }).unwrap();
+    p.save_scene_prose(&id, prose).unwrap();
     let original = Sample::new(&p, None, &Selection::default()).unwrap();
     let mut edition = Edition::default();
     edition.styles.insert("letter".into(), PrintStyle { reset: false, font: "New".into(), size: "14".into() });

@@ -44,7 +44,7 @@ Enabled autocorrect MUST transform straight quotes contextually, two hyphens int
 
 ### EDIT-010
 
-Character formatting MUST affect the selected range or subsequent typing at an empty caret. Paragraph formatting MUST affect touched paragraphs. The editor MUST indicate mixed values and support named styles, family, 6–144 point size, emphasis, underline, strikeout, small caps, foreground and background, alignment, indents, paragraph gaps and line spacing from 1 to 4. Each application MUST undo as one change.
+Character formatting MUST affect the selected range or subsequent typing at an empty caret. At an empty caret, character choices MUST combine without inserting placeholders or changing the document until typing begins. Paragraph formatting MUST affect touched paragraphs immediately and preserve pending character choices. The editor MUST indicate mixed values and support named styles, family, 6–144 point size, emphasis, underline, strikeout, small caps, foreground and background, alignment, indents, paragraph gaps and line spacing from 1 to 4. Each application MUST undo as one change.
 
 ### EDIT-011
 
@@ -53,6 +53,20 @@ Direct formatting MUST override named styles. Clearing direct formatting MUST pr
 ### EDIT-012
 
 Inserting supported artwork MUST reuse a project media path or copy original bytes to a collision-free path under `media/`, including when the source is in Research. Insertion on a blank line MUST produce a figure and insertion within prose an inline image. The editor MUST support inline, figure, plate, panoramic and paired spread roles. Removing an occurrence MUST keep the asset.
+
+
+### EDIT-027
+
+Block quote MUST toggle whole touched paragraphs, including wrapped rows
+and hard breaks. A selection ending at the start of the next paragraph
+MUST leave it unchanged. Indentation MUST use paragraph geometry.
+
+### EDIT-028
+
+Insert table and Insert grid MUST allow 1–32 rows and 1–6 columns of
+editable cells. The editor MUST conceal structural markers, align cells
+in equal columns and support undo and reopening. Reading and export
+MUST retain cell contents in row order.
 
 ## Marks, placement and decisions
 

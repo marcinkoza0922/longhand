@@ -5,6 +5,10 @@ use unicode_segmentation::UnicodeSegmentation as _;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ParagraphLayout {
+    /// longhand: equal-width cell lines, or zero for ordinary prose.
+    pub columns: usize,
+    /// longhand: the separator color and whether to draw a ruled table.
+    pub cell_border: Option<(gpui::Hsla, bool)>,
     pub left: Pixels,
     pub right: Pixels,
     pub first: Pixels,
@@ -71,6 +75,25 @@ pub(crate) fn wrap(
     size: Pixels,
     para: &ParagraphLayout,
 ) -> Vec<gpui::Boundary> {
+    if para.columns > 0 {
+        let mut boundaries = Vec::new();
+        let column_width = width / f32::from(u16::try_from(para.columns).unwrap_or(u16::MAX));
+        let mut offset = 0;
+        for cell in text.split_inclusive("⟫⟪") {
+            let mut wraps = wrap(cell, start + offset, column_width, runs, tokens, system, font, size,
+                &ParagraphLayout::default());
+            let wrapped = !wraps.is_empty();
+            for boundary in &mut wraps { boundary.ix += offset; }
+            boundaries.extend(wraps);
+            offset += cell.len();
+            // longhand: the following cell starts at the top of the row.
+            // Keep source ranges contiguous even when their y positions reset.
+            if wrapped && offset < text.len() {
+                boundaries.push(gpui::Boundary { ix: offset, next_indent: 0 });
+            }
+        }
+        return boundaries;
+    }
     let first = tokens.partition_point(|(r, _)| r.end <= start);
     let tokens: Vec<_> = tokens
         .iter()

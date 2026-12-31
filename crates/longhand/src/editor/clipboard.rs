@@ -24,6 +24,9 @@ pub(super) fn visible_text(text: &str, range: std::ops::Range<usize>, concealed:
             && matches!(marker.kind, longhand_core::markdown::ConcealKind::Marker)
         {
             plain.push_str(text.get(start..r.start).unwrap_or_default());
+            if text.get(r.clone()) == Some(longhand_core::cells::DIVIDER) {
+                plain.push('\t');
+            }
             start = r.end;
         }
     }

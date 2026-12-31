@@ -37,6 +37,11 @@ impl Project {
     }
 
     pub(super) fn refresh_manifest(&mut self, changes: &mut ExternalChanges) {
+        let css = self.root.join("manuscript/longhand.css");
+        if self.disk.check(&css) == Seen::Changed || !css.exists() {
+            self.replace_problems(&css, []);
+            if let Err(e) = self.sync_stylesheet(None) { self.report(&css, e.to_string()); }
+        }
         let path = self.root.join(MANIFEST_FILE);
         if self.disk.check(&path) != Seen::Changed {
             return;
@@ -53,7 +58,10 @@ impl Project {
         };
         self.replace_problems(&path, []);
         if !same_toml(&manifest, &self.manifest) {
+            let old = crate::scene::stylesheet(&self.manifest.styles);
             self.replace_manifest(manifest);
+            self.replace_problems(&css, []);
+            if let Err(e) = self.sync_stylesheet(Some(&old)) { self.report(&css, e.to_string()); }
             changes.manifest = true;
         }
     }
@@ -123,10 +131,11 @@ impl Project {
                 continue;
             }
             let Some(text) = self.read_or_report(&path) else { continue };
-            if self.scenes.get(&id).is_some_and(|scene| scene.file_text() == text) {
+            if self.scenes.get(&id).is_some_and(|scene| scene.file_text() == text)
+                && !self.problems.iter().any(|p| p.path == path) {
                 continue;
             }
-            let (scene, wrong_id) = match parse_scene(&id, &path, text) {
+            let (scene, wrong_id) = match parse_scene(&id, &path, text, &crate::draft::effective_styles(&self.manifest.styles)) {
                 Ok(parsed) => parsed,
                 Err(e) => {
                     self.report(&path, e.to_string());

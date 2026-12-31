@@ -8,8 +8,10 @@ keeps the YAML including comments. Editing the details retains unknown
 fields.
 
 ```html
+<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
-<head><meta charset="utf-8"/><title>Longhand</title>
+<head data-longhand-version="1"><meta charset="utf-8"/><title>Longhand</title>
+<link rel="stylesheet" href="../longhand.css"/>
 <template id="longhand">id: dockside
 title: Dockside
 pov: mara-voss
@@ -24,6 +26,10 @@ goal_words: 2500
 </body>
 </html>
 ```
+
+The `.html` extension lets browsers open scenes directly. The version on
+`head` identifies the Longhand HTML profile independently of the project
+format. An absent version still requires full validation.
 
 Blocks are paragraphs (`p`, optionally `class="centered"`), headings,
 `blockquote`, groups of centered paragraphs (`div class="centered"`),
@@ -50,12 +56,14 @@ Format 7 adds an optional `template` key in the YAML metadata. It is the stable 
 
 ## Draft formatting
 
-Format 6 adds an optional `data-format` attribute on a paragraph or an
-inline `span`. Each carries one validated list of properties. Longhand
-leaves unstyled scenes in the same HTML subset as before.
+Named styles use the class `lh-<style-id>` on a paragraph or inline span.
+Longhand generates `manuscript/longhand.css` from the manifest and built-in
+styles. Scene files link only to this stylesheet. Direct formatting uses
+CSS declarations on the same element. The declaration takes precedence over
+the class.
 
 ```html
-<p data-format=".para style=letter first=-8">Dear <span data-format=".run color=#2456AB font=Source+Serif+4">Mára</span></p>
+<p class="lh-letter" style="text-indent:-8pt;">Dear <span style="font-family:'Source Serif 4';color:#2456AB;">Mára</span></p>
 ```
 
 In the internal editor buffer the same paragraph reads
@@ -70,8 +78,7 @@ as `+` and a literal plus as `%2B`. A style reference is a stable slug
 in the project's `[styles]` table. Each definition has a display name,
 a paragraph flag and a properties table. Without an explicit paragraph
 style, use `body` if defined. Resolve paragraph properties first, followed
-by character style and direct character properties. A missing definition
-leaves the ID intact.
+by character style and direct character properties. The project checks the class against its effective style definitions and requires the appropriate paragraph or character type.
 
 - Character properties include `font`, `size` (6–144 points), `color` and
   `highlight` (text background). Both accept `auto`, literal `#RRGGBB` or
@@ -81,6 +88,44 @@ leaves the ID intact.
 - Paragraphs also accept `align` (left, center, right or justify), a line
   spacing multiplier `line` (1–4), and `left`, `right`, `first`, `above` and
   `below` (0–288 points). A negative `first` gives a hanging indent.
+
+CSS accepts the following declarations with the ranges above.
+
+| Property | Values |
+|---|---|
+| `font-family` | One single-quoted family name using letters, digits, spaces, hyphens, periods, plus signs and underscores |
+| `font-size`, `margin-left`, `margin-right`, `text-indent`, `margin-top`, `margin-bottom` | Decimal points with a `pt` suffix |
+| `font-weight`, `font-style`, `font-variant-caps` | Respectively `bold`, `italic`, `small-caps` or `normal` |
+| `--lh-underline`, `--lh-strike` | `0.06em` to draw the line or `0` to suppress it |
+| `color`, `background-color` | RGB hex, `var(--color-palette-0)` or `var(--highlight-palette-0)` through slot 7, respectively `CanvasText` or `transparent` for automatic |
+| `text-align`, `line-height` | Alignment and unitless spacing multiplier |
+
+An optional `data-lh-order` lists property keys in the original editor order
+when needed to keep annotation offsets stable. Values come from CSS and the
+style class. Every key must appear exactly once.
+
+Use each property once. Paragraph-only declarations belong on `p`.
+Unsupported elements, attributes, classes, resources and declarations cause
+a file problem. Scripts, event handlers, custom stylesheets, comments and
+other declarations are outside the subset. Artwork paths start with
+`../../media/` and point to supported project images. Percent-encode spaces, URL delimiters and non-ASCII characters. Use explicit closing
+tags for non-void elements. Repair the source and reload the scene.
+
+## Tables and grids
+
+A table contains one `tbody` of `tr` rows with `td` cells. A grid uses
+`<div class="grid columns-2">` with one `<div class="cell">` per cell.
+Both are rectangular with 1–32 rows and 1–6 columns. Cells contain one
+line of inline prose. Reading and export preserve row order as paragraphs.
+
+In the buffer, rows are consecutive lines with a kind and column count,
+a separator between cells and a closing marker. The following table has
+two rows. The grid uses `grid` in the same position.
+
+```text
+⟪table:2⟫Place⟫⟪Time⟪/⟫
+⟪table:2⟫Dockside⟫⟪Dusk⟪/⟫
+```
 
 ## Markdown dialect
 

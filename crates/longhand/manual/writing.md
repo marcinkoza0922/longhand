@@ -36,7 +36,21 @@ The body holds the prose. For example, a paragraph with one italic word looks li
 
 Longhand understands a small set of HTML elements. When editing a file
 outside the app, keep tags balanced and write `&amp;` for an ampersand.
-The app reports unsupported elements when it reads the scene.
+Open the file in a browser to see the prose and formatting. Longhand
+generates the shared stylesheet in `manuscript/longhand.css`. If a scene
+contains unsupported elements, attributes or CSS, repair the file and
+reload it. Longhand keeps the external edit on disk.
+
+### Tables and grids
+<!-- keywords: cells, columns, rows, table, grid -->
+
+Open **Insert** (the **+** on the formatting toolbar). Choose **Insert table…** for
+tabular data or **Insert grid…** for independent cells. Choose 1–32 rows
+and 1–6 columns. The block goes after the current paragraph.
+
+Use Tab and Shift+Tab to move between cells. Each cell holds one
+line of text. Reading and export follow the cells from left to right,
+one row at a time.
 
 ### Going back to a scene
 <!-- keywords: undo history, cursor position, switch scenes, return -->
@@ -78,7 +92,7 @@ show or hide each row. In the command palette, use **Toggle formatting
 toolbar** or **Toggle editorial toolbar**. Longhand remembers your choices
 for this project.
 In narrow panes, open the alignment menu to change alignment and **+** for
-a block quote, image or scene break.
+a block quote, image, table, grid or scene break.
 [Focus mode](appearance.md#focus-mode) temporarily hides both.
 
 Codex entries and Markdown notes have a shorter toolbar for emphasis,
@@ -125,12 +139,12 @@ Quotes and dashes are stored as the real characters (“ ” ’ —), which [au
 
 | Command | Key | What it does |
 |---|---|---|
-| **Italic** | {scene_editor::ToggleItalic} | Wraps the selection in `*`, or removes the italics the cursor is in. With no selection, inserts an empty pair to type into. |
-| **Bold** | {scene_editor::ToggleBold} | The same with `**`. |
-| **Block quote** | {scene_editor::ToggleQuote} | Quotes the paragraphs the selection touches, or unquotes them if they are all quoted. |
-| **Insert scene break** | {scene_editor::InsertSceneBreak} | Puts `***` at the cursor as its own paragraph, with blank lines around it. |
+| **Italic** | {scene_editor::ToggleItalic} | Turns italics on or off for the selection or the text you type next. |
+| **Bold** | {scene_editor::ToggleBold} | Turns bold on or off for the selection or the text you type next. |
+| **Block quote** | {scene_editor::ToggleQuote} | Indents every line of the touched paragraphs, including wrapped lines. Toggle again to remove the quote. |
+| **Insert scene break** | {scene_editor::InsertSceneBreak} | Inserts a centered ornament between paragraphs. |
 
-Each is one step to undo. In Vim and Helix, formatting a passage selected
+Each edit is one step to undo. In Vim and Helix, formatting a passage selected
 with a motion includes the character under the block cursor.
 
 ## Draft formatting
@@ -138,9 +152,10 @@ with a motion includes the character under the block cursor.
 
 Select a passage and choose a style, font or point size from the toolbar.
 The buttons beside them toggle bold, italic, underline, strikethrough and
-small caps. With no selection, character formatting applies to what you
-type next. Choose an alignment to change the paragraphs you touch. Each
-choice takes effect immediately and undoes in one step.
+small caps. With no selection, choose any combination of character settings
+before you type. The toolbar shows your choices and the page stays unchanged
+until you type. Paragraph settings such as alignment take effect immediately
+and keep your character choices.
 
 - The first dropdown shows the current style (marked with a ¶ icon).
   Longhand includes default paragraph styles (**Body**, **Heading**,
@@ -162,7 +177,7 @@ choice takes effect immediately and undoes in one step.
   to the text, choose **Format › Characters › Text Background…**.
 
   **Longhand colors** adapt to the page. For example, Ink becomes
-  lighter on a dark page. Exports use the shades for white paper.
+  lighter on a dark page. Browsers and exports use the shades for white paper.
   Older versions may not recognize these adaptive colors. When sharing
   a project with someone using an older version, choose a custom shade.
   **Project colors** and colors you enter by hand keep their exact

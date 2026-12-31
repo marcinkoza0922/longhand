@@ -1990,6 +1990,9 @@ impl WrapDisplayPoint {
 
 /// The layout info of a line with soft wrapped lines.
 pub(crate) struct LineLayout {
+    // longhand: source-ordered runs can share a visual row in a table or grid.
+    cell_rows: Vec<(usize, Pixels)>,
+    cell_border: Option<(usize, Pixels, gpui::Hsla, bool)>,
     /// Total bytes length of this line.
     len: usize,
     /// The soft wrapped lines of this line (Include the first line).
@@ -2015,6 +2018,8 @@ pub(crate) struct LineLayout {
 impl LineLayout {
     pub(crate) fn new() -> Self {
         Self {
+            cell_rows: Vec::new(),
+            cell_border: None,
             len: 0,
             longest_width: px(0.),
             align: TextAlign::Left,
@@ -2121,6 +2126,18 @@ impl LineLayout {
         self
     }
 
+    // longhand: store the continuation number and the left edge of the
+    // first column in each piece. Adjacent short cells share one piece.
+    pub(crate) fn with_cell_rows(mut self, rows: Vec<(usize, Pixels)>, para: Option<&crate::input::rich::ParagraphLayout>, width: Option<Pixels>) -> Self {
+        self.cell_rows = rows;
+        self.cell_border = para.and_then(|p| p.cell_border.map(|(color, ruled)| (p.columns, width.unwrap_or(self.longest_width), color, ruled)));
+        self
+    }
+
+    pub(crate) fn visual_row(&self, index: usize) -> usize {
+        self.cell_rows.get(index).map_or(index, |(row, _)| *row)
+    }
+
     pub(crate) fn with_whitespaces(mut self, indicators: Option<WhitespaceIndicators>) -> Self {
         self.whitespace_indicators = indicators;
         let Some(indicators) = self.whitespace_indicators.as_ref() else {
@@ -2182,7 +2199,6 @@ impl LineLayout {
         line_end_affinity: bool,
     ) -> Option<Point<Pixels>> {
         let mut acc_len = 0;
-        let mut offset_y = px(0.);
 
         for (i, line) in self.wrapped_lines.iter().enumerate() {
             let is_last = i + 1 == self.wrapped_lines.len();
@@ -2201,14 +2217,12 @@ impl LineLayout {
             if matches {
                 let x = line.x_for_index(offset.saturating_sub(acc_len))
                     + self.row_x(i, last_layout.content_width);
-                return Some(point(x, offset_y));
+                return Some(point(x, self.visual_row(i) * self.row_height(last_layout.line_height)));
             }
 
             // Always advance by actual line length. The last line gets +1 so the
             // cursor can be placed after the final character.
             acc_len += if is_last { line.len + 1 } else { line.len };
-            // longhand: at this line's row height.
-            offset_y += self.row_height(last_layout.line_height);
         }
 
         None
@@ -2243,6 +2257,20 @@ impl LineLayout {
         last_layout: &LastLayout,
     ) -> Option<(usize, usize, Pixels)> {
         let mut offset = 0;
+        if !self.cell_rows.is_empty() {
+            let height = self.row_height(last_layout.line_height);
+            let mut closest = None;
+            for (i, (line, &(row, left))) in self.wrapped_lines.iter().zip(&self.cell_rows).enumerate() {
+                if left <= pos.x || closest.is_none() {
+                    let top = row * height;
+                    if top <= pos.y || row == 0 {
+                        closest = Some((i, offset, pos.x));
+                    }
+                }
+                offset += line.len;
+            }
+            return closest;
+        }
         let mut line_top = px(0.);
 
         for (i, line) in self.wrapped_lines.iter().enumerate() {
@@ -2358,7 +2386,7 @@ impl LineLayout {
 
         for (ix, line) in self.wrapped_lines.iter().enumerate() {
             _ = line.paint_background(
-                pos + point(self.row_x(ix, content_width), ix * line_height),
+                pos + point(self.row_x(ix, content_width), self.visual_row(ix) * line_height),
                 line_height,
                 TextAlign::Left,
                 None,
@@ -2378,9 +2406,31 @@ impl LineLayout {
     ) {
         // longhand: at this line's row height.
         let line_height = self.row_height(line_height);
+        // longhand: paint the boundaries once per row, including empty
+        // columns and the full height of wrapped cells.
+        if let Some((columns, total, color, ruled)) = self.cell_border.filter(|(n, _, _, _)| *n > 0) {
+            let height = self.wrapped_lines.len() * line_height;
+            let width = total / f32::from(u16::try_from(columns).unwrap_or(u16::MAX));
+            let mut rule = |x, y, w, h| {
+                window.paint_quad(gpui::fill(gpui::Bounds::new(pos + point(x, y), size(w, h)), color));
+            };
+            for column in 1..columns {
+                rule(column * width - px(6.), px(0.), px(1.), height);
+            }
+            if ruled {
+                rule(px(-4.), px(0.), px(1.), height);
+                rule(total - px(4.), px(0.), px(1.), height);
+                rule(px(-4.), px(0.), total, px(1.));
+                rule(px(-4.), height - px(1.), total, px(1.));
+            } else {
+                for column in 0..columns {
+                    rule(column * width, height - px(2.), (width - px(12.)).max(px(1.)), px(1.));
+                }
+            }
+        }
         for (ix, line) in self.wrapped_lines.iter().enumerate() {
             _ = line.paint(
-                pos + point(self.row_x(ix, content_width), ix * line_height),
+                pos + point(self.row_x(ix, content_width), self.visual_row(ix) * line_height),
                 line_height,
                 TextAlign::Left,
                 None,

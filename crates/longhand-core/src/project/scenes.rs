@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::{Problem, StoryTarget, check_file_unchanged, no_scene, remove_file_if_exists};
-use crate::fsutil::{read_to_string, write_atomic};
+use crate::fsutil::read_to_string;
 use crate::structure::SectionRole;
 use crate::scene::{SCENES_DIR, SceneFile, SceneMeta};
 use crate::structure::Section;
@@ -95,14 +95,20 @@ impl Project {
     fn write_scene_checked(&mut self, id: &Slug, updated: SceneFile, checked: bool) -> Result<()> {
         self.ensure_draft_format(updated.prose())?;
         let path = self.scene_path(id);
+        let styles = crate::draft::effective_styles(&self.manifest.styles);
+        let text = updated.checked_text(&path, &styles)?;
         let scene = self.scenes.get_mut(id).ok_or_else(|| no_scene(id))?;
         // Memory changes only once the file has: after a failed write, the
         // next save must see that the prose still isn't on disk.
-        if checked {
-            crate::fsutil::write_checked(&path, Some(&scene.file_text()), &updated.to_text())?;
+        let disk = if checked {
+            scene.file_text()
         } else {
-            write_atomic(&path, updated.to_text().as_bytes())?;
-        }
+            // Even an explicit overwrite must preserve an incompatible external edit.
+            let disk = read_to_string(&path)?;
+            parse_scene(id, &path, disk.clone(), &styles)?;
+            std::borrow::Cow::Owned(disk)
+        };
+        crate::fsutil::write_checked(&path, Some(&disk), &text)?;
         let prose = updated.prose();
         if let Some(annotations) = self.annotations.get_mut(id) {
             annotations.reanchor(scene.prose());
@@ -122,7 +128,7 @@ impl Project {
     pub fn reload_scene(&mut self, id: &Slug) -> Result<()> {
         let path = self.scene_path(id);
         let text = read_to_string(&path)?;
-        let (scene, wrong_id) = parse_scene(id, &path, text)?;
+        let (scene, wrong_id) = parse_scene(id, &path, text, &crate::draft::effective_styles(&self.manifest.styles))?;
         self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
         self.scenes.insert(id.clone(), scene);
         self.replace_scene_passages(id);
@@ -156,7 +162,7 @@ impl Project {
         let mut meta = updated.meta().clone();
         meta.title = title.to_owned();
         updated.set_meta(meta)?;
-        write_atomic(&path, updated.to_text().as_bytes())?;
+        crate::fsutil::write_checked(&path, Some(&scene.file_text()), &updated.checked_text(&path, &crate::draft::effective_styles(&self.manifest.styles))?)?;
         *scene = updated;
         self.sync_leaf_title(id, title)?;
         Ok(())
@@ -203,15 +209,15 @@ impl Project {
         let mut plan = self.plan_retarget(&StoryTarget::Scene(id.clone()), new_id);
         self.check_retarget(&plan)?;
         let old_path = self.scene_path(id);
-        let mut scene = self.scenes.remove(id).ok_or_else(|| no_scene(id))?;
+        let mut scene = self.scenes.get(id).ok_or_else(|| no_scene(id))?.clone();
         // The scene's own time may be relative to itself.
         let mut meta = plan.take_scene(id).unwrap_or_else(|| scene.meta().clone());
         meta.id = new_id.clone();
         scene.set_meta(meta)?;
-        if let Err(e) = write_atomic(&self.scene_path(new_id), scene.to_text().as_bytes()) {
-            self.scenes.insert(id.clone(), scene);
-            return Err(e);
-        }
+        let path = self.scene_path(new_id);
+        let text = scene.checked_text(&path, &crate::draft::effective_styles(&self.manifest.styles))?;
+        crate::fsutil::write_checked(&path, None, &text)?;
+        self.scenes.remove(id);
         self.scenes.insert(new_id.clone(), scene);
         if let Some(words) = self.words.remove(id) {
             self.words.insert(new_id.clone(), words);
@@ -360,7 +366,9 @@ impl Project {
         if meta.template.is_some() { self.ensure_format(crate::manifest::TEMPLATE_FORMAT)?; }
         let scene = SceneFile::new(meta, prose)?;
         self.ensure_draft_format(prose)?;
-        write_atomic(&self.scene_path(&id), scene.to_text().as_bytes())?;
+        let path = self.scene_path(&id);
+        let text = scene.checked_text(&path, &crate::draft::effective_styles(&self.manifest.styles))?;
+        crate::fsutil::write_checked(&path, None, &text)?;
         self.scenes.insert(id.clone(), scene);
         self.words.insert(id.clone(), crate::text::word_count(prose));
         self.update_scene_mentions(&id);
@@ -417,7 +425,7 @@ impl Project {
         let title = meta.title.clone();
         let mut updated = scene.clone();
         updated.set_meta(meta)?;
-        crate::fsutil::write_checked(&path, Some(&scene.file_text()), &updated.to_text())?;
+        crate::fsutil::write_checked(&path, Some(&scene.file_text()), &updated.checked_text(&path, &crate::draft::effective_styles(&self.manifest.styles))?)?;
         *scene = updated;
         self.sync_leaf_title(&id, &title)?;
         Ok(())

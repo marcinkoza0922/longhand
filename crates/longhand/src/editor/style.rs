@@ -34,12 +34,8 @@ pub(super) fn render_token(token: &InlineTokenContext, _: &mut Window, cx: &mut 
             .text_color(theme.muted_foreground)
             .child("⁂")
             .into_any_element(),
-        TOKEN_QUOTE => div()
-            .w(px(18.))
-            .h(token.line_height())
-            .py(px(3.))
-            .child(div().h_full().w(px(3.)).rounded(px(1.5)).bg(theme.border))
-            .into_any_element(),
+        TOKEN_MARKER if token.token().text().as_ref() == longhand_core::cells::DIVIDER => div()
+            .w(px(12.)).h(token.line_height()).into_any_element(),
         TOKEN_FOOTNOTE => div()
             .px(px(1.))
             .text_xs()

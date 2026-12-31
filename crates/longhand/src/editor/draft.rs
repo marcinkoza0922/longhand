@@ -1,6 +1,7 @@
 //! Scene-only formatting commands, typography and personal display choices.
 
 mod screen;
+mod typography;
 pub use screen::Screen;
 
 use super::{SceneEditor, ProseKind, prose_font, prose_size};
@@ -146,7 +147,7 @@ impl SceneEditor {
         (selection.is_empty() && selection.start == *at).then_some(props)
     }
 
-    fn samples(&self, cx: &App) -> std::borrow::Cow<'_, [Run]> {
+    pub(super) fn samples(&self, cx: &App) -> std::borrow::Cow<'_, [Run]> {
         let selection = self.passage_range(cx);
         let base = edit::sample_runs(&self.text, selection.clone(), &self.styles, self.runs());
         let Some(pending) = self.pending_at(&selection) else { return base };
@@ -199,6 +200,10 @@ impl SceneEditor {
         if !replay && range.is_empty() && range.start == at && new_len > 0 && !inserted.contains('\n') {
             self.pending_style.apply = Some((range.start..range.start + new_len, props));
         }
+    }
+
+    pub(super) fn move_pending_style(&mut self, cursor: usize) {
+        if let Some((at, _)) = self.pending_style.waiting.as_mut() { *at = cursor; }
     }
 
     pub(super) fn has_pending_style(&self) -> bool {
@@ -256,9 +261,6 @@ impl SceneEditor {
                         }
                     } else if self.defer_pending(&selection, add, cx) {
                         self.apply_format_plan(&Change::Paragraph(para.clone()), window, cx);
-                        if let Some((at, _)) = &mut self.pending_style.waiting {
-                            *at = self.state.read(cx).selected_range().start;
-                        }
                         return;
                     }
                 }
@@ -288,6 +290,10 @@ impl SceneEditor {
             // Empty content of the same length always accepts zero tokens.
             state.set_tokens(InputContent::new(state.value()), cx).ok();
             state.replace_ranges(&plan.edits, window, cx);
+            if let Some((at, _)) = &mut self.pending_style.waiting {
+                // Paragraph prefixes move the typing position with the words.
+                *at = plan.selection.start;
+            }
             state.set_selected_range(plan.selection, cx);
         });
         self.text_changed(cx);
@@ -297,7 +303,7 @@ impl SceneEditor {
         }
     }
 
-    fn draft_action(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn draft_action(&mut self, key: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         let mut props = Properties::default();
         let change = match key {
             "clear" => Change::Clear,
@@ -306,7 +312,7 @@ impl SceneEditor {
                 props.set("align", key);
                 Change::Paragraph(props)
             }
-            "underline" | "caps" | "strike" => {
+            "bold" | "italic" | "underline" | "caps" | "strike" => {
                 let set = self.samples(cx).iter().all(|r| r.effective.on(key));
                 props.set(key, if set { "no" } else { "yes" });
                 Change::Character(props)
@@ -344,7 +350,7 @@ impl SceneEditor {
     }
 
     pub(super) fn draft_runs(&self) -> Vec<&Run> {
-        if self.kind == ProseKind::PlainText || (self.styles.is_empty() && !self.text.contains("]{.")) {
+        if self.kind == ProseKind::PlainText || (self.styles.is_empty() && !self.text.contains("]{.") && !self.text.contains("> ")) {
             return Vec::new();
         }
         self.runs().iter().filter(|r| !r.effective.is_empty()).collect()
@@ -354,79 +360,7 @@ impl SceneEditor {
         self.draft_runs().iter().map(|r| TextDecoration::new(r.range.clone(), highlight(&r.effective, cx))).collect()
     }
 
-    pub(super) fn typography(&mut self, heights: &mut Vec<LineHeight>, cx: &mut Context<Self>) {
-        let mut rich = Vec::new();
-        let (base, spacing) = prose_size(cx);
-        self.draft_size = (base, spacing.to_bits(), prose_font(cx));
-        let runs = self.draft_runs();
-        if !runs.is_empty() {
-            let mut faces = std::collections::BTreeMap::new();
-            let mut offset = 0;
-            let mut gaps = std::collections::BTreeMap::<usize, f32>::new();
-            let leading = f32::from(base) * spacing;
-            for (line, text) in self.text.split_inclusive('\n').enumerate() {
-                let start = offset;
-                offset += text.len();
-                let mut height = 0_f32;
-                let first = runs.partition_point(|r| r.range.end <= start);
-                for (i, r) in runs.iter().skip(first).take_while(|r| r.range.start < offset).enumerate() {
-                    if i == 0 {
-                        for (at, key) in [(line.checked_sub(1), "above"), (Some(line + 1), "below")] {
-                            if let (Some(at), Some(n)) = (at, r.effective.number(key)) {
-                                *gaps.entry(at).or_default() += n * point(cx) / leading;
-                            }
-                        }
-                    }
-                    let p = &r.effective;
-                    let pt = |key| px(p.number(key).unwrap_or_default() * point(cx));
-                    let size = p.number("size").map_or(base, |v| px(v * point(cx)));
-                    height = height.max(
-                        f32::from(size.max(base)) * p.number("line").unwrap_or(spacing) / (f32::from(base) * spacing),
-                    );
-                    let family = faces.entry(p.get("font")).or_insert_with(|| face(p, cx).0);
-                    let mut font = font(family.clone());
-                    if p.on("bold") {
-                        font.weight = FontWeight::BOLD;
-                    }
-                    if p.on("italic") {
-                        font.style = FontStyle::Italic;
-                    }
-                    if p.on("caps") {
-                        font.features = FontFeatures(std::sync::Arc::new(vec![("smcp".into(), 1)]));
-                    }
-                    let para = ParagraphLayout {
-                        left: pt("left"),
-                        right: pt("right"),
-                        first: pt("first"),
-                        align: p.get("align").unwrap_or("left").to_owned().into(),
-                    };
-                    rich.push(RichRun {
-                        range: r.range.start.max(start)..r.range.end.min(offset),
-                        font,
-                        size,
-                        paragraph: para,
-                    });
-                }
-                if height > 0. {
-                    heights.push(LineHeight::new(line, height));
-                }
-            }
-            // Only blank separator rows receive paragraph spacing.
-            for (line, text) in self.text.split('\n').enumerate() {
-                if !text.trim().is_empty() {
-                    continue;
-                }
-                let Some(&extra) = gaps.get(&line) else { continue };
-                if let Some(h) = heights.iter_mut().find(|h| h.line() == line) {
-                    *h = LineHeight::new(line, h.height() + extra);
-                } else {
-                    heights.push(LineHeight::new(line, 1. + extra));
-                }
-            }
-            heights.sort_by_key(LineHeight::line);
-        }
-        self.state.update(cx, |state, cx| state.set_rich_runs(rich, cx));
-    }
+
 }
 
 /// The same selection summary drives the toolbar and the custom value dialogs.

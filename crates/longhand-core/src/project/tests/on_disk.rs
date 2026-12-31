@@ -138,3 +138,30 @@ fn other_formats_are_refused() {
     fs::write(&path, with_format(FORMAT_VERSION + 1)).unwrap();
     assert!(Project::open(project.root()).unwrap_err().to_string().contains("please update Longhand"));
 }
+
+#[test]
+fn external_stylesheet_is_preserved_until_the_writer_moves_it_aside() {
+    let (_dir, mut project) = temp_project();
+    let path = project.root().join("manuscript/longhand.css");
+    let original = fs::read_to_string(&path).unwrap();
+    let edited = format!("{original}\np {{ transition: all 1s; }}");
+    fs::write(&path, &edited).unwrap();
+    project.refresh();
+    assert!(project.problems.iter().any(|p| p.path == path));
+    let mut reopened = Project::open(project.root()).unwrap();
+    assert!(reopened.problems.iter().any(|p| p.path == path));
+    assert_eq!(fs::read_to_string(&path).unwrap(), edited);
+    fs::rename(&path, path.with_extension("css.backup")).unwrap();
+    reopened.refresh();
+    assert!(!reopened.problems.iter().any(|p| p.path == path));
+    assert_eq!(fs::read_to_string(&path).unwrap(), original);
+}
+
+#[test]
+fn background_snapshot_does_not_create_browser_files() {
+    let (_dir, project) = temp_project();
+    let path = project.root().join("manuscript/longhand.css");
+    fs::remove_file(&path).unwrap();
+    Project::saved_snapshot(project.root()).unwrap();
+    assert!(!path.exists());
+}

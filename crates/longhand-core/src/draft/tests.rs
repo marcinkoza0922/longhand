@@ -21,6 +21,7 @@ fn nested_spans_and_unsupported_markup_are_reversible() {
         LETTER,
         "[a [🌳 *n*]{.run size=18} day]{.run font=Source+Serif+4}",
         "[]{.para first=-10 align=center}",
+        "[Mara]{.run underline=yes  color=#AABBCC }",
         "x [*bad]{.run color=#22448A} cross* [oops]{.run size=0}",
         "[]please[\\[run\\]]{.run strike=yes}",
         "a [word]{.run color=url(bad)}",
@@ -32,7 +33,7 @@ fn nested_spans_and_unsupported_markup_are_reversible() {
         let reread = SceneFile::parse(std::path::Path::new("a.html"), &xml, || meta).unwrap();
         assert_eq!(reread.prose(), prose, "{xml}");
         if prose == LETTER {
-            assert!(xml.contains("<p data-format=\".para style=letter\">Dear <span data-format="), "{xml}");
+            assert!(xml.contains("<p class=\"lh-letter\">Dear <span style="), "{xml}");
         }
     }
     assert!(Properties::parse(".run font=foo\"").is_none());
@@ -132,14 +133,14 @@ fn save_split_merge_and_reopen_with_a_missing_font() {
     project.save_scene_prose(&id, "Plain.").unwrap();
     let mut project = crate::project::older_format(project);
     assert_eq!(project.manifest.format, 4);
-    let prose = "[]{.para style=letter}[Mára waited]{.run font=Uninstalled+Serif}.";
+    let prose = "[]{.para style=heading}[Mára waited]{.run font=Uninstalled+Serif}.";
     project.save_scene_prose(&id, prose).unwrap();
     assert_eq!(project.manifest.format, 6);
     let b = project.split_scene(&id, prose.find("waited").unwrap(), "Later").unwrap();
-    assert_eq!(project.scene(&b).unwrap().prose(), "[]{.para style=letter}[waited]{.run font=Uninstalled+Serif}.");
+    assert_eq!(project.scene(&b).unwrap().prose(), "[]{.para style=heading}[waited]{.run font=Uninstalled+Serif}.");
     project.merge_scenes(&id, &b, false).unwrap();
     let project = Project::open(&root).unwrap();
-    assert_eq!(project.style_uses("letter"), 2);
+    assert_eq!(project.style_uses("heading"), 2);
     assert_eq!(project.scene(&id).unwrap().prose().matches("Uninstalled+Serif").count(), 2);
 }
 
@@ -149,11 +150,11 @@ fn change_a_style_once_and_keep_highlights_private() {
     let root = dir.path().join("novel");
     let mut project = Project::create(&root, "Letters").unwrap();
     let id = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&id, LETTER).unwrap();
     for size in [14, 17] {
         let properties = props(&format!(".para font=Missing+Face size={size} color=#3456AB left=20 first=-8 line=1.5"));
         project.set_style("letter", Style { name: "Letter".into(), paragraph: true, properties }).unwrap();
     }
+    project.save_scene_prose(&id, LETTER).unwrap();
     let project = Project::open(root).unwrap();
     let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     let markdown = export::markdown(&book);

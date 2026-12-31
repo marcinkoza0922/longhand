@@ -8,7 +8,6 @@
 use std::ops::Range;
 
 use crate::markdown::{self, SpanKind};
-use crate::num::LossyFrom;
 
 pub mod prose;
 
@@ -36,7 +35,7 @@ impl Edit {
 
     /// Change nothing and keep `selection`: for a selection that doesn't fit
     /// the text (out of range, or not on character boundaries).
-    fn unchanged(selection: Range<usize>) -> Self {
+    pub(crate) fn unchanged(selection: Range<usize>) -> Self {
         Edit { range: selection.start..selection.start, text: String::new(), selection }
     }
 }
@@ -72,6 +71,11 @@ impl Inline {
 /// - With just a cursor, an empty pair is inserted and the cursor placed
 ///   between the markers.
 pub fn toggle_inline(text: &str, selection: Range<usize>, style: Inline) -> Edit {
+    if let Some(selected) = text.get(selection.clone())
+        && (selected.contains(['⟪', '⟫']) || crate::cells::markers(text).iter().any(|r| r.contains(&selection.start)))
+    {
+        return Edit::unchanged(selection);
+    }
     let marker = style.marker();
     let n = marker.len();
 
@@ -118,6 +122,9 @@ pub fn toggle_inline(text: &str, selection: Range<usize>, style: Inline) -> Edit
 /// whitespace around the cursor is replaced by blank lines, so the break
 /// never runs into the surrounding text.
 pub fn insert_scene_break(text: &str, cursor: usize) -> Edit {
+    if crate::cells::ranges(text).iter().any(|r| r.start <= cursor && cursor <= r.end) {
+        return Edit::unchanged(cursor..cursor);
+    }
     let Some((head, tail)) = text.split_at_checked(cursor) else { return Edit::unchanged(cursor..cursor) };
     let before = head.trim_end_matches([' ', '\t', '\n', '\r']).len();
     let after = cursor + (tail.len() - tail.trim_start_matches([' ', '\t', '\n', '\r']).len());
@@ -128,60 +135,59 @@ pub fn insert_scene_break(text: &str, cursor: usize) -> Edit {
     Edit { range: before..after, text: replacement, selection: end..end }
 }
 
-/// Toggle a block quote on the lines the selection touches. If every
-/// non-blank line is already quoted, the `> ` markers are removed; otherwise
-/// they're added to the lines that lack them.
+/// Toggle whole touched paragraphs, preserving their existing paragraph properties.
+/// A selection ending at the next paragraph's start leaves that paragraph alone.
 pub fn toggle_quote(text: &str, selection: Range<usize>) -> Edit {
-    let (Some(head), Some(tail)) = (text.get(..selection.start), text.get(selection.end..)) else {
+    if text.get(selection.clone()).is_none() {
+        return Edit::unchanged(selection);
+    }
+    if text.is_empty() {
+        return Edit { range: 0..0, text: "> ".into(), selection: 2..2 };
+    }
+    let paragraphs: Vec<_> = crate::text::paragraphs(text).into_iter().filter(|p| {
+        if text.get(p.clone()).is_some_and(|s| crate::cells::block(s).is_some() || matches!(s, "***" | "---" | "* * *" | "#")) { return false; }
+        if selection.is_empty() {
+            p.start <= selection.start && selection.start <= p.end
+        } else {
+            p.start < selection.end && selection.start < p.end
+        }
+    }).collect();
+    let (Some(first), Some(last)) = (paragraphs.first(), paragraphs.last()) else {
         return Edit::unchanged(selection);
     };
-    let start = head.rfind('\n').map_or(0, |i| i + 1);
-    let end = tail.find('\n').map_or(text.len(), |i| selection.end + i);
-    let Some(block) = text.get(start..end) else { return Edit::unchanged(selection) };
-
-    let is_quoted = |line: &str| line.trim_start().starts_with('>');
-    let all_quoted = block.lines().filter(|l| !l.trim().is_empty()).all(is_quoted)
-        && block.lines().any(|l| !l.trim().is_empty());
-
-    let mut out = String::with_capacity(block.len() + 16);
-    // Track how the selection's ends move: (original offset, shift so far).
-    let mut shift_start: isize = 0;
-    let mut shift_end: isize = 0;
-    let mut offset = start;
-    for (i, line) in block.split('\n').enumerate() {
-        if i > 0 {
-            out.push('\n');
-            offset += 1;
+    let range = first.start..last.end;
+    let mut output = text.get(range.clone()).unwrap_or_default().to_owned();
+    let mut changes = Vec::new();
+    let starts: Vec<_> = paragraphs.iter().map(|p| {
+        let at = p.start + crate::draft::edit::paragraph_prefix(text, p.end).len();
+        (at, text.get(at..p.end).unwrap_or_default())
+    }).collect();
+    let remove = starts.iter().all(|(_, body)| body.starts_with("> "));
+    for (at, body) in starts {
+        if remove {
+            let mut offset = at;
+            for line in body.split_inclusive('\n') {
+                if line.starts_with("> ") {
+                    changes.push((offset..offset + 2, ""));
+                }
+                offset += line.len();
+            }
+        } else if !body.starts_with("> ") {
+            changes.push((at..at, "> "));
         }
-        let delta: isize = if line.trim().is_empty() {
-            out.push_str(line);
-            0
-        } else if all_quoted {
-            let (indent, quoted) = line.split_at_checked(line.len() - line.trim_start().len()).unwrap_or(("", line));
-            let rest = quoted.strip_prefix('>').unwrap_or(quoted);
-            let rest = rest.strip_prefix(' ').unwrap_or(rest);
-            out.push_str(indent);
-            out.push_str(rest);
-            -isize::lossy_from(quoted.len() - rest.len())
-        } else if is_quoted(line) {
-            out.push_str(line);
-            0
-        } else {
-            out.push_str("> ");
-            out.push_str(line);
-            2
-        };
-        if offset <= selection.start {
-            shift_start += delta;
-        }
-        if offset <= selection.end {
-            shift_end += delta;
-        }
-        offset += line.len();
     }
-    let new_end = start + out.len();
-    let fix = |x: usize, shift: isize| x.saturating_add_signed(shift).clamp(start, new_end);
-    Edit { range: start..end, selection: fix(selection.start, shift_start)..fix(selection.end, shift_end), text: out }
+    let map = |at: usize| {
+        let mut result = at;
+        for (r, value) in &changes {
+            if r.start > at { break; }
+            result = result.saturating_sub(r.end.min(at) - r.start) + value.len();
+        }
+        result
+    };
+    for (r, value) in changes.iter().rev() {
+        output.replace_range(r.start - range.start..r.end - range.start, value);
+    }
+    Edit { range, selection: map(selection.start)..map(selection.end), text: output }
 }
 
 #[cfg(test)]
@@ -247,10 +253,13 @@ mod tests {
     }
 
     #[test]
-    fn quote_toggles_lines() {
+    fn quote_toggles_paragraphs() {
+        assert_eq!(run("One.\n\nDear Mara,\\\ncome [home.]\n\nLast.", toggle_quote),
+            "One.\n\n> Dear Mara,\\\ncome [home.]\n\nLast.");
+        assert_eq!(run("[One.\n\n]Two.", toggle_quote), "> [One.\n\n]Two.");
         assert_eq!(run("Intro.\n\nDear [Mara],\ncome home.", toggle_quote), "Intro.\n\n> Dear [Mara],\ncome home.");
-        assert_eq!(run("Dear [Mara,\ncome] home.", toggle_quote), "> Dear [Mara,\n> come] home.");
-        assert_eq!(run("> Dear [Mara,\n> come] home.", toggle_quote), "Dear [Mara,\ncome] home.");
+        assert_eq!(run("Dear [Mara,\ncome] home.", toggle_quote), "> Dear [Mara,\ncome] home.");
+        assert_eq!(run("> Dear [Mara,\ncome] home.", toggle_quote), "Dear [Mara,\ncome] home.");
         assert_eq!(run("> Dear Mara,\n[]\nplain", toggle_quote), "> Dear Mara,\n[]\nplain");
     }
 }

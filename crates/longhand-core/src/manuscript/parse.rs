@@ -84,6 +84,7 @@ pub(super) fn parse(source: &str) -> SceneContent {
 pub(super) fn mapped(source: &str, mut cut: Option<&mut super::sample::Cut>) -> SceneContent {
     let mut text = source.as_bytes().to_vec();
     let divs = find_divs(source, &mut text);
+    crate::cells::reading_copy(source, &mut text);
     // Raw syntax is cut from here, so a fence never ends up inside it.
     let blanked = String::from_utf8(text.clone()).expect("only ASCII bytes were replaced");
     let spans = if source.bytes().any(|b| (SPAN_OPEN..=SPAN_FILL).contains(&b)) {

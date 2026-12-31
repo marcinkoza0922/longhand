@@ -2029,6 +2029,8 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 // A wrap boundary is not a newline and must not get such a cell.
                 let newline = is_last && range.start <= end && range.end > end;
                 if start_ix < end_ix || newline {
+                    // longhand: cell continuations share a visual row.
+                    let y = y - row * row_height + line.visual_row(row) * row_height;
                     let row_x = line.row_x(row, last_layout.content_width);
                     let left = row_x + shaped.x_for_index(start_ix.min(end) - offset);
                     let right = row_x
@@ -3508,6 +3510,8 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 // longhand: place all fragments in the same coordinates as
                 // the caret, hit testing, selection and vertical movement.
                 let para = crate::input::rich::paragraph(rich, line_start..line_start+text.len());
+                let mut cell_rows = Vec::new();
+                let mut continuation = 0;
                 for range in ranges {
                     let justify = para.is_some_and(|p| p.align.as_ref() == "justify") && range.end < text.len();
                     let mut fragments = Vec::new();
@@ -3558,6 +3562,9 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                         .take_while(|s| s.range().start < line_start + range.end)
                     {
                         let local = span.range().start - line_start..span.range().end - line_start;
+                        // longhand: a stale wrap may still split a newly
+                        // installed token until the next measurement.
+                        if local.start < offset || local.end > range.end { continue; }
                         if offset < local.start {
                             shape(offset..local.start, &mut fragments, &mut x);
                         }
@@ -3579,7 +3586,31 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                     if offset < range.end {
                         shape(offset..range.end, &mut fragments, &mut x);
                     }
-                    if let Some(para) = para {
+                    // longhand: keep each cell's fragments and hit targets in
+                    // its own equal-width column, including continuation rows.
+                    if let Some(para) = para.filter(|p| p.columns > 0) {
+                        let width = state.display_map.wrap_width().unwrap_or(x)
+                            / f32::from(u16::try_from(para.columns).unwrap_or(u16::MAX));
+                        let head = text.get(..range.start).unwrap_or_default();
+                        let mut column = head.matches("⟫⟪").count();
+                        let mut shift = width * f32::from(u16::try_from(column).unwrap_or(u16::MAX));
+                        if head.ends_with("⟫⟪") {
+                            continuation = 0;
+                        }
+                        cell_rows.push((continuation, shift));
+                        continuation += 1;
+                        for f in &mut fragments {
+                            let original = f.x;
+                            f.x += shift;
+                            let part = text.get(range.start + f.range.start..range.start + f.range.end);
+                            if part == Some("⟫⟪") {
+                                continuation = 1;
+                                column += 1;
+                                f.x = width * f32::from(u16::try_from(column).unwrap_or(u16::MAX)) - f.width;
+                                shift = f.x - original;
+                            }
+                        }
+                    } else if let Some(para) = para {
                         let (left, width) = para.edges(
                             state.display_map.wrap_width().unwrap_or(x),
                             range.start == 0,
@@ -3618,6 +3649,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 run_offset += text.len() + 1;
                 LineLayout::new()
                     .inline_lines(lines)
+                    .with_cell_rows(cell_rows, para, state.display_map.wrap_width())
                     .wrap_indent(wrap_indent)
                     .with_background(line_has_background)
             })

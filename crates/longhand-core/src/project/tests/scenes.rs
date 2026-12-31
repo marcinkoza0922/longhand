@@ -274,3 +274,30 @@ fn scene_location_and_author_inheritance_and_rename_cascade() {
     assert_eq!(reopened.scene(&scene).unwrap().meta().author.as_deref(), Some("Scene Author"));
     assert_eq!(reopened.structure.section(&chapter).unwrap().author.as_deref(), Some("Chapter Author"));
 }
+
+#[test]
+fn invalid_external_markup_survives_save_rename_and_repair() {
+    let (_dir, mut project) = temp_project();
+    let id = first_scene(&project);
+    project.save_scene_prose(&id, "Mara.").unwrap();
+    let path = project.scene_path(&id);
+    for invalid in [
+        "<body><canvas></canvas></body>",
+        "<body><p style='transition:all 1s'>Bad.</p></body>",
+        "<body><p class='lh-unknown'>Bad.</p></body>",
+    ] {
+        fs::write(&path, invalid).unwrap();
+        project.refresh();
+        assert!(project.problems.iter().any(|p| p.path == path));
+        assert!(project.save_scene_prose(&id, "Eve.").is_err());
+        assert!(project.overwrite_scene_prose(&id, "Eve.").is_err());
+        assert!(project.rename_scene(&id, "Later").is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), invalid);
+        assert_eq!(project.scene(&id).unwrap().prose(), "Mara.");
+        fs::write(&path, "<body><p>Repaired.</p></body>").unwrap();
+        project.reload_scene(&id).unwrap();
+        assert!(!project.problems.iter().any(|p| p.path == path));
+        assert_eq!(project.scene(&id).unwrap().prose(), "Repaired.");
+        project.save_scene_prose(&id, "Mara.").unwrap();
+    }
+}

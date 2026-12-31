@@ -8,7 +8,7 @@ use crate::markdown::{self, SpanKind};
 
 pub(super) fn encode(yaml: &str, prose: &str) -> String {
     let mut out = String::from(
-        "<html xmlns=\"http://www.w3.org/1999/xhtml\">\n<head><meta charset=\"utf-8\"/><title>Longhand</title>\n<template id=\"longhand\">",
+        "<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\">\n<head data-longhand-version=\"1\"><meta charset=\"utf-8\"/><title>Longhand</title><link rel=\"stylesheet\" href=\"../longhand.css\"/>\n<template id=\"longhand\">",
     );
     out.push_str(&escape(yaml));
     out.push_str("</template></head>\n");
@@ -39,7 +39,7 @@ pub(super) fn encode(yaml: &str, prose: &str) -> String {
                 && sides.len() == 2
             {
                 let side_refs: Vec<&str> = sides.iter().map(String::as_str).collect();
-                if super::images::encode_paired_spread(&mut out, &attrs, &side_refs, block, inlines) {
+                if super::images::encode_paired_spread(&mut out, &attrs, &side_refs, block) {
                     paragraphs = saved;
                     out.push('\n');
                     continue;
@@ -92,14 +92,19 @@ fn escape(s: &str) -> String {
 }
 
 fn block(out: &mut String, paragraph: &str) {
+    if super::cells::encode(out, paragraph) { return; }
     if super::images::encode_standalone_figure(out, paragraph) {
         return;
     }
     if let Some(span) = crate::draft::spans(paragraph).first().filter(|s| s.paragraph && s.outer.start == 0) {
-        let attrs = paragraph.get(3..span.outer.end - 1).expect("validated paragraph");
-        write!(out, "<p data-format=\"{attrs}\">").ok();
-        inlines(out, paragraph.get(span.outer.end..).expect("validated paragraph"));
+        let attrs = super::css::attributes(paragraph, span);
+        let body = paragraph.get(span.outer.end..).expect("validated paragraph");
+        let quote = body.strip_prefix("> ");
+        if quote.is_some() { out.push_str("<blockquote>"); }
+        write!(out, "<p{attrs}>").ok();
+        inlines(out, quote.unwrap_or(body));
         out.push_str("</p>");
+        if quote.is_some() { out.push_str("</blockquote>"); }
         return;
     }
     let (open, close, content) = if matches!(paragraph, "***" | "---" | "* * *" | "#") {
@@ -144,11 +149,11 @@ fn block(out: &mut String, paragraph: &str) {
     write!(out, "</{close}>").ok();
 }
 
-fn label_ok(label: &str) -> bool {
+pub(super) fn label_ok(label: &str) -> bool {
     !label.is_empty() && label.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
 }
 
-fn inlines(out: &mut String, text: &str) {
+pub(super) fn inlines(out: &mut String, text: &str) {
     // Disjoint or nested spans. Replace only the delimiter bytes, leaving
     // literal punctuation and unfinished typing alone.
     let mut tags = Vec::new();
@@ -192,8 +197,8 @@ fn inlines(out: &mut String, text: &str) {
         if crossed || depth != 0 {
             continue;
         }
-        let attrs = text.get(s.inner.end + 2..s.outer.end - 1).expect("validated span");
-        tags.push((s.outer.start, 1, format!("<span data-format=\"{attrs}\">")));
+        let attrs = super::css::attributes(text, &s);
+        tags.push((s.outer.start, 1, format!("<span{attrs}>")));
         tags.push((s.inner.end, s.outer.end - s.inner.end, "</span>".into()));
     }
     tags.sort_by_key(|t| t.0);

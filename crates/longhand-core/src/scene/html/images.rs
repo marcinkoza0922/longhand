@@ -9,6 +9,8 @@ use crate::manuscript::parse::images::{
 };
 use crate::manuscript::{FitMode, ImageAlign, Placement, SpreadSpine};
 
+mod resource;
+use resource::{path, safe, src};
 type Parsed<T> = Result<T, String>;
 
 /// Try to encode a standalone image paragraph (`![alt](path){attrs}`) as `<figure>`.
@@ -28,7 +30,7 @@ pub(super) fn encode_standalone_figure(out: &mut String, paragraph: &str) -> boo
         write!(
             out,
             "><img src=\"{}\" alt=\"{}\"/>",
-            escape_html_attr(&path),
+            escape_html_attr(&src(&path)),
             escape_html_attr(&alt)
         )
         .ok();
@@ -42,7 +44,7 @@ pub(super) fn encode_standalone_figure(out: &mut String, paragraph: &str) -> boo
         write!(
             out,
             "><img src=\"{}\" alt=\"{}\"/>",
-            escape_html_attr(&path),
+            escape_html_attr(&src(&path)),
             escape_html_attr(&alt)
         )
         .ok();
@@ -64,7 +66,7 @@ pub(super) fn encode_standalone_figure(out: &mut String, paragraph: &str) -> boo
         write!(
             out,
             "><img src=\"{}\" alt=\"{}\"/>",
-            escape_html_attr(&path),
+            escape_html_attr(&src(&path)),
             escape_html_attr(&alt)
         )
         .ok();
@@ -80,7 +82,7 @@ pub(super) fn encode_inline_image(text: &str) -> Option<(String, usize)> {
     let (alt, path, attrs, consumed) = parse_image_syntax(text)?;
     let mut html = format!(
         "<img src=\"{}\" alt=\"{}\"",
-        escape_html_attr(&path),
+        escape_html_attr(&src(&path)),
         escape_html_attr(&alt)
     );
     if let Some(h) = attrs.and_then(|a| a.height_em)
@@ -98,7 +100,6 @@ pub(super) fn encode_paired_spread(
     attrs: &ImageAttrs,
     sides: &[&str],
     encode_block: impl Fn(&mut String, &str),
-    encode_inlines: impl Fn(&mut String, &str),
 ) -> bool {
     if sides.len() != 2 {
         return false;
@@ -114,7 +115,7 @@ pub(super) fn encode_paired_spread(
             write!(
                 out,
                 "<img src=\"{}\" alt=\"{}\"",
-                escape_html_attr(&path),
+                escape_html_attr(&src(&path)),
                 escape_html_attr(&alt)
             )
             .ok();
@@ -132,7 +133,6 @@ pub(super) fn encode_paired_spread(
                     continue;
                 }
                 if !encode_standalone_figure(out, p) {
-                    let _ = &encode_inlines;
                     encode_block(out, p);
                 }
             }
@@ -287,16 +287,16 @@ pub(super) fn decode_figure(
                     .children()
                     .filter(|n| !n.is_text() || !n.text().unwrap_or_default().trim().is_empty())
                     .collect();
-                if let [only] = inner.as_slice() && only.has_tag_name("img") {
+                if let [only] = inner.as_slice() && only.has_tag_name("img") && !only.has_children() {
                     check_attrs(*only, &["src", "alt", "data-fit", "data-bleed", "data-caption"])?;
-                    let src = only.attribute("src").ok_or("missing src on <img>")?;
+                    let src = path(*only)?;
                     let alt = only.attribute("alt").unwrap_or_default();
                     let mut attrs = Vec::new();
                     push_plate_md_attrs(*only, &mut attrs)?;
                     if let Some(cap) = only.attribute("data-caption") && !cap.is_empty() {
                         attrs.push(format!("caption={}", format_attr_value(cap)));
                     }
-                    write_md_image(out, alt, src, &attrs);
+                    write_md_image(out, alt, &src, &attrs);
                 } else {
                     let fence = if idx == 0 { "left" } else { "right" };
                     writeln!(out, "::: {fence}").ok();
@@ -345,7 +345,7 @@ pub(super) fn decode_inline_img(node: Node<'_, '_>, out: &mut String) -> Parsed<
         return Err("<img> must be empty".into());
     }
     check_attrs(node, &["src", "alt", "data-height"])?;
-    let src = node.attribute("src").ok_or("missing src on <img>")?;
+    let src = path(node)?;
     let alt = node.attribute("alt").unwrap_or_default();
     let mut attrs = Vec::new();
     if let Some(h) = node.attribute("data-height") {
@@ -354,7 +354,7 @@ pub(super) fn decode_inline_img(node: Node<'_, '_>, out: &mut String) -> Parsed<
         }
         attrs.push(format!("height={h}"));
     }
-    write_md_image(out, alt, src, &attrs);
+    write_md_image(out, alt, &src, &attrs);
     Ok(())
 }
 
@@ -376,7 +376,7 @@ fn extract_img_and_caption(node: Node<'_, '_>) -> Parsed<(ImgData, Option<String
         match child.tag_name().name() {
             "img" if img.is_none() && !child.has_children() => {
                 check_attrs(child, &["src", "alt"])?;
-                let src = child.attribute("src").ok_or("missing src on <img>")?.to_owned();
+                let src = path(child)?;
                 let alt = child.attribute("alt").unwrap_or_default().to_owned();
                 img = Some(ImgData { src, alt });
             }
@@ -484,7 +484,7 @@ fn parse_image_syntax(text: &str) -> Option<(String, String, Option<ImageAttrs>,
     let after_paren = after_bracket.strip_prefix('(')?;
     let path_end = after_paren.find(')')?;
     let path = after_paren.get(..path_end)?;
-    if path.is_empty() || path.contains('\n') {
+    if !safe(path) {
         return None;
     }
     let mut consumed = 2 + alt_end + 1 + 1 + path_end + 1;

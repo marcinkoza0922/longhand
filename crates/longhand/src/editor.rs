@@ -26,6 +26,7 @@ pub mod annotations;
 pub(crate) mod arrival;
 mod autocorrect;
 mod clipboard;
+mod cells;
 mod context_menu;
 mod web;
 pub(crate) mod cuts;
@@ -76,6 +77,8 @@ actions!(
         ToggleBold,
         InsertSceneBreak,
         InsertImage,
+        InsertTable,
+        InsertGrid,
         ToggleQuote,
         /// Open the entity whose name is under the cursor.
         GoToEntity,
@@ -460,18 +463,6 @@ impl SceneEditor {
     /// The cursor, as a byte offset into the Markdown source.
     pub fn cursor(&self, cx: &App) -> usize {
         self.state.read(cx).cursor()
-    }
-
-    /// Current vertical scroll offset in pixels (`<= 0.0`).
-    pub fn scroll_y(&self, cx: &App) -> f64 {
-        self.state.read(cx).scroll_y_f64()
-    }
-
-    /// Restore a saved vertical scroll offset (`<= 0.0`).
-    pub fn set_scroll_y(&self, y: f64, cx: &mut Context<Self>) {
-        if y.is_finite() && y <= 0. {
-            self.state.update(cx, |state, cx| state.set_scroll_y_f64(y, cx));
-        }
     }
 
     pub(crate) fn go_to_beginning(&mut self, window: &mut Window, cx: &mut Context<Self>) {
