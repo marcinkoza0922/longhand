@@ -58,8 +58,12 @@ fn shoot() {
         ("LONGHAND_SHOT_BOTTOM_MOTION", "ctrl-alt-j", ["open", "close"]),
     ] {
         if env::var_os(flag).is_some() {
-            panel_frames(&mut cx, window, &png, [shortcut; 2], directions).expect("capture panel transitions");
+            panel_frames(&mut cx, window, &png, [shortcut; 2], directions, None).expect("capture panel transitions");
         }
+    }
+    if let Ok(id) = env::var("LONGHAND_SHOT_PANE_MOTION") {
+        panel_frames(&mut cx, window, &png, ["ctrl-enter", "ctrl-w"], ["open", "close"], Some(id))
+            .expect("capture pane transitions");
     }
     if let Ok(id) = env::var("LONGHAND_SHOT_BRANCH_MOTION") {
         let expanded = cx.update_window(window, |root, window, cx| {
@@ -75,7 +79,7 @@ fn shoot() {
         }).expect("select folder");
         let directions = if expanded { ["close", "open"] } else { ["open", "close"] };
         let keys = if expanded { ["left", "right"] } else { ["right", "left"] };
-        panel_frames(&mut cx, window, &png, keys, directions).expect("capture branch transitions");
+        panel_frames(&mut cx, window, &png, keys, directions, None).expect("capture branch transitions");
     }
     capture(&mut cx, window, &png).expect("save the screenshot");
 }
@@ -87,12 +91,24 @@ fn panel_frames(
     png: &std::path::Path,
     shortcuts: [&'static str; 2],
     directions: [&str; 2],
+    companion: Option<String>,
 ) -> anyhow::Result<()> {
     cx.update_window(window, |_, window, cx| {
         cx.set_reduce_motion(false);
         window.refresh();
     })?;
     capture(cx, window, &png.with_extension("before.png"))?;
+    if let Some(id) = companion {
+        cx.update_window(window, |root, window, cx| {
+            let root = root.downcast::<gpui_kit::base::Root>().expect("headless root");
+            let app = root.read(cx).view().clone().downcast::<LonghandApp>().expect("Longhand root view");
+            app.read(cx).shot_binder(cx).update(cx, |tree, cx| {
+                let ix = tree.index_of(&id.into()).expect("visible companion");
+                tree.set_selected_index(Some(ix), cx);
+                tree.focus(window, cx);
+            });
+        })?;
+    }
     for (direction, shortcut) in directions.into_iter().zip(shortcuts) {
         cx.update_window(window, |_, window, cx| {
             window.dispatch_keystroke(gpui::Keystroke::parse(shortcut).expect("panel shortcut"), cx);

@@ -8,6 +8,8 @@ The binder exit uses `Window::paint_marker`, `previous_paint` and
 `paint_previous` to translate a short-lived range of static drawing
 commands without retaining the controls. The clip follows the moving edge.
 Unsupported primitives fall back to an immediate exit.
+Pane exits opt into `Window::previous_static_paint` to keep text and
+chrome around images and surfaces whose resources can expire on close.
 
 External file drags restore pointer input on entry, motion and release.
 Otherwise a preceding keystroke suppresses hit testing for the drop even

@@ -52,6 +52,7 @@ const BOTTOM: Limits = Limits { default: px(300.), min: px(120.), max: px(900.) 
 /// The sizes of the panels.
 pub(super) struct Panels {
     slide: slide::Slide,
+    pub(super) pane_motion: slide::PaneMotion,
     /// The binder, the editor area and the inspector.
     columns: Entity<ResizableState>,
     /// The editor and the bottom panel.
@@ -80,6 +81,7 @@ impl Panels {
         cx.observe(&rows, |_, _, cx| cx.notify()).detach();
         Self {
             slide: Default::default(),
+            pane_motion: Default::default(),
             columns,
             rows,
             panes,
@@ -378,7 +380,8 @@ impl Workspace {
         self.history_view.update(cx, |view, cx| view.set_width(width, cx));
         let (height, max) = self.bottom_height(window);
         let edge = self.panel_edge(Panel::Bottom, width, window, cx);
-        let top = self.zoomable(self.render_panes(width, window, cx), cx);
+        let motion = self.pane_frame(width, window, cx);
+        let top = self.zoomable(self.render_panes(width, motion, window, cx), cx);
         let collapsing = self.panels.rows.read(cx).collapsing_panel() == Some(BOTTOM_IX);
         let bottom = resizable_panel()
             .size(height)

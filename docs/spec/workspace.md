@@ -212,6 +212,18 @@ follow the pointer without a second transition on release.
 
 See the [panel transition tests](../../crates/longhand/src/workspace/tests/panels/motion.rs).
 
+### UI-019
+
+When both panes fit, a successful split or close SHOULD move the divider
+from or toward the affected outer edge over 150 ms. The surviving prose
+MUST use its final width and preserve its reading position from the first
+frame. Focus and keyboard input MUST follow the destination immediately.
+Only the drawing of a closed pane may remain during the transition.
+Reduced motion, layout changes and the single-pane fallback MUST settle
+immediately. Switching focus or replacing a document MUST NOT start motion.
+
+See the [pane transition tests](../../crates/longhand/src/workspace/tests/panes/motion.rs).
+
 ## Design history
 
 The project override in the [early startup design](../design/ui/README.md#startup)

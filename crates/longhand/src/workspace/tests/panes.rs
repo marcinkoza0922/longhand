@@ -10,8 +10,8 @@ use crate::binder::{BinderRef, ManuscriptView, StoryView};
 use crate::ui_state::UiStateStore;
 use crate::workspace::{SaveState, Workspace};
 mod navigation_tests;
+mod motion;
 mod related;
-
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }

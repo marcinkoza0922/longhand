@@ -294,7 +294,8 @@ impl Workspace {
         }
         if !self.flush_typing(cx) { return; }
         let from = self.scene_at(cx);
-        if self.beside.is_some() {
+        let splitting = self.beside.is_none();
+        if !splitting {
             self.switch_pane(window, cx);
         } else {
             if !matches!(self.pane.open.as_ref().map(|o| &o.doc), Some(super::Doc::Entity(_))) {
@@ -305,6 +306,9 @@ impl Workspace {
             self.lead_right = true;
         }
         self.open_item(item.clone(), true, window, cx);
+        if splitting && self.is_open(&item) {
+            self.start_pane_motion(true, true, window, cx);
+        }
         if self.is_open(&item) && let (Some(scene), Some(doc)) = (from, self.manuscript()) {
             doc.reveal(&scene, cx);
             self.pane.story_selection = self.view_selection(cx);
@@ -336,6 +340,8 @@ impl Workspace {
         if !self.may_open(|this, window, cx| this.close_pane(window, cx), window, cx) {
             return;
         }
+        let right = self.lead_right;
+        let visible = self.shows_both();
         self.view_states = self.current_view_states(cx);
         if let Some(left) = self.pane.open.take() {
             if left.target == BinderRef::Import {
@@ -344,6 +350,9 @@ impl Workspace {
             self.keep_left(left, cx);
         }
         self.drop_lead(cx);
+        if visible {
+            self.start_pane_motion(right, false, window, cx);
+        }
         self.focus_open(window, cx);
         self.persist_ui_state(cx);
     }

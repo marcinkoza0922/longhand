@@ -165,6 +165,14 @@ visible rows.
 
 ## 4. Open and close editor panes
 
+Implemented in [UI-019](../../spec/workspace.md#ui-019). The incoming pane
+slides at its final width and the outgoing drawing is clipped at the moving
+divider. To capture both directions in the sample, run
+
+```sh
+LONGHAND_SHOT_PANE_MOTION=scene:the-lantern cargo xtask shot --theme 'Longhand Light' scene:untitled-scene
+```
+
 In [workspace/pane.rs](../../../crates/longhand/src/workspace/pane.rs),
 record the affected side before the lead changes. Start only after opening
 succeeds or the close passes the save and leave checks. A cancelled prompt,

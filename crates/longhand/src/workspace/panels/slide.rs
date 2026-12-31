@@ -8,6 +8,9 @@ use gpui_kit::{component::ActiveTheme as _, *};
 
 use super::{RAIL, Workspace};
 
+mod panes;
+pub(in crate::workspace) use panes::PaneMotion;
+
 type Drawing = Rc<RefCell<Option<(Range<usize>, Point<Pixels>)>>>;
 
 #[derive(Clone, Copy, PartialEq)]

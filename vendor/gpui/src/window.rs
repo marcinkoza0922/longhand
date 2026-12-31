@@ -5344,15 +5344,27 @@ impl Window {
 
     /// Copies a marked range from the last completed frame for a short exit.
     pub fn previous_paint(&self, range: std::ops::Range<usize>) -> Option<crate::PreviousPaint> {
-        use crate::scene::{PaintOperation, Primitive};
         let operations = self.rendered_frame.scene.paint_operations.get(range)?;
-        if operations.iter().any(|op| matches!(op, PaintOperation::Primitive(
-            Primitive::NativeView(_) | Primitive::Surface(_) | Primitive::Path(_) |
-            Primitive::PolychromeSprite(_)
-        ))) {
+        if operations.iter().any(|op| !Self::can_replay(op)) {
             return None;
         }
         Some(crate::PreviousPaint(operations.to_vec()))
+    }
+
+    /// longhand: A pane can contain an image or a native surface whose
+    /// resources expire on close. Keep the surrounding static drawing.
+    pub fn previous_static_paint(&self, range: std::ops::Range<usize>) -> Option<crate::PreviousPaint> {
+        let operations = self.rendered_frame.scene.paint_operations.get(range)?;
+        let retained = operations.iter().filter(|op| Self::can_replay(op)).cloned().collect();
+        Some(crate::PreviousPaint(retained))
+    }
+
+    fn can_replay(op: &crate::scene::PaintOperation) -> bool {
+        use crate::scene::{PaintOperation, Primitive};
+        !matches!(op, PaintOperation::Primitive(
+            Primitive::NativeView(_) | Primitive::Surface(_) | Primitive::Path(_) |
+            Primitive::PolychromeSprite(_)
+        ))
     }
 
     /// Draws a captured region translated within the current clip.
