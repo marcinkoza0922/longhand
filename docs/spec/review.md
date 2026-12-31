@@ -12,7 +12,7 @@ editing or export.
 
 In **Review**, a collapsed item with a quoted passage MUST show a short
 line beside the quote in the color of its group icon. The line MUST sit
-under the center of that icon. Separators between items MUST start at
+under the right edge of that icon. Separators between items MUST start at
 the same inset. The quote, feedback, metadata and expanded details MUST
 align with the group label, including on rows without a quote.
 An item without a quote MUST omit the short line. The expanded item MUST show only the

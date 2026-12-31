@@ -25,9 +25,9 @@ use std::{collections::HashMap, rc::Rc};
 
 // The small header button has 0.5 rem padding, a 0.75 rem chevron and
 // 0.25 rem gaps on either side of the 1 rem badge.
-const BADGE_CENTER: Rems = rems(2.);
-const BADGE_TO_LABEL: Rems = rems(0.75);
-const CONTENT_START: Rems = rems(BADGE_CENTER.0 + BADGE_TO_LABEL.0);
+const BADGE_RIGHT: Rems = rems(2.5);
+const BADGE_TO_LABEL: Rems = rems(0.25);
+const CONTENT_START: Rems = rems(BADGE_RIGHT.0 + BADGE_TO_LABEL.0);
 
 #[derive(Default)]
 pub(super) struct Review {
@@ -415,7 +415,7 @@ impl Inspector {
             .gap_1()
             .when(separated, |col| {
                 col.child(
-                    div().ml(BADGE_CENTER).h(px(1.)).bg(c.border.opacity(0.55))
+                    div().ml(BADGE_RIGHT).h(px(1.)).bg(c.border.opacity(0.55))
                         .debug_selector(|| "review-separator".into()),
                 )
             })

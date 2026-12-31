@@ -27,8 +27,8 @@ fn quote_line_tracks_the_passage_and_yields_to_the_open_item(cx: &mut TestAppCon
     let label = cx.debug_bounds("review-Comments-label").unwrap();
     let body = cx.debug_bounds("annotation-note-body").unwrap();
     let separator = cx.debug_bounds("review-separator").unwrap();
-    assert_eq!(line.center().x, badge.center().x);
-    assert_eq!(separator.left(), badge.center().x);
+    assert_eq!(line.right(), badge.right());
+    assert_eq!(separator.left(), badge.right());
     assert_eq!(quote.left(), label.left());
     assert_eq!(body.left(), label.left());
     assert_eq!(line.top(), quote.top());

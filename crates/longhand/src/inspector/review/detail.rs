@@ -177,7 +177,7 @@ pub(super) fn preview_column(
                                 .debug_selector(|| format!("{selector}-quote-line"))
                                 .absolute()
                                 .left(-super::BADGE_TO_LABEL)
-                                .ml(px(-1.))
+                                .ml(px(-2.))
                                 .top_0()
                                 .bottom_0()
                                 .w(px(2.))
