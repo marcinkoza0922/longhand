@@ -192,6 +192,7 @@ impl Inspector {
 
     pub(crate) fn show_review_tab(&mut self, cx: &mut Context<Self>) {
         if self.tab != InspectorTab::Review {
+            self.disclosure = Default::default();
             self.tab = InspectorTab::Review;
             cx.notify();
         }
@@ -227,6 +228,7 @@ impl Inspector {
 
     pub(super) fn switch_tab(&mut self, tab: InspectorTab, cx: &mut Context<Self>) {
         if self.tab != tab {
+            self.disclosure = Default::default();
             if self.tab == InspectorTab::Review {
                 self.end_preview(cx);
                 cx.emit(InspectorEvent::ReviewSelection(None));

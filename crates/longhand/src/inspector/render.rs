@@ -69,6 +69,10 @@ impl Inspector {
         let expand_when_alert = opts.alert && opts.expand_when_alert;
         let collapsed = self.is_collapsed(section, expand_when_alert);
         let handle = self.next_stop(cx);
+        #[cfg(test)]
+        if section == Section::RelatedMaterial {
+            self.related_header = Some(handle.clone());
+        }
         let chevron = if collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
         let tip = match opts.tooltip {
             Some(extra) => extra,
@@ -96,14 +100,17 @@ impl Inspector {
             .child(Icon::new(chevron).xsmall())
             .child(div().flex_1().min_w_0().truncate().child(section.title().to_uppercase()))
             .children(opts.detail.map(|d| div().flex_none().font_normal().text_color(detail_color).child(d)))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+            .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
+                if section == Section::RelatedMaterial {
+                    this.disclosure.toggle(this.is_collapsed(section, expand_when_alert), window, cx);
+                }
                 this.toggle_section(section, expand_when_alert, cx);
             }));
-        v_flex()
-            .gap_1p5()
-            .child(header)
-            .when(!collapsed, |this| this.child(body(self, cx)))
-            .into_any_element()
+        let content = (!collapsed).then(|| body(self, cx));
+        if section == Section::RelatedMaterial {
+            return v_flex().child(header).children(self.disclosure.body(content)).into_any_element();
+        }
+        v_flex().gap_1p5().child(header).children(content).into_any_element()
     }
 
     /// A row that opens `target`: clickable, a tab stop, Enter or Space.
@@ -250,8 +257,13 @@ pub(super) fn header(c: Colors, cx: &App) -> Div {
 }
 
 impl Render for Inspector {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.disclosure.sample(self.is_collapsed(Section::RelatedMaterial, false), window, cx);
         self.next_stop = 0;
+        #[cfg(test)]
+        {
+            self.related_header = None;
+        }
         let c = Colors::new(cx);
         let subject = self.subject.clone();
         let header = match &subject {

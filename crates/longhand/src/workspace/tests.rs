@@ -12,6 +12,12 @@ use crate::ui_state::UiStateStore;
 
 const SCENE: &str = "manuscript/scenes/untitled-scene.html";
 
+impl Workspace {
+    pub(crate) fn shot_inspector(&self) -> Entity<crate::inspector::Inspector> {
+        self.inspector.clone()
+    }
+}
+
 #[cfg(target_os = "linux")]
 impl Workspace {
     /// Only the observer sees these fields. A hidden second pane doesn't count as a comparison.

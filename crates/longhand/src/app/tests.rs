@@ -5,6 +5,11 @@ use gpui::TestAppContext;
 use super::{LonghandApp, Screen, is_archive};
 
 impl LonghandApp {
+    pub(crate) fn shot_inspector(&self, cx: &gpui::App) -> gpui::Entity<crate::inspector::Inspector> {
+        let Screen::Workspace(workspace) = &self.screen else { panic!("open a project first") };
+        workspace.read(cx).shot_inspector()
+    }
+
     pub(crate) fn shot_binder(&self, cx: &gpui::App) -> gpui::Entity<gpui_kit::component::tree::TreeState> {
         let Screen::Workspace(workspace) = &self.screen else { panic!("open a project first") };
         workspace.read(cx).shot_binder()

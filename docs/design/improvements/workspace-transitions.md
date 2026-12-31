@@ -193,6 +193,12 @@ sidebar and pane animations.
 
 ## 5. Reveal inspector sections
 
+Implemented for [Related Material](../../spec/workspace.md#ui-020). Set
+`LONGHAND_SHOT_RELATED_MOTION=1` for a scene or Codex entry with linked
+items and the inspector open on **Details**. The capture focuses the heading
+and presses Enter twice. Review groups retain immediate disclosure so row
+indices stay aligned with keyboard navigation and passage previews.
+
 Start with **Related material** in `inspector/render.rs` (`section_with`).
 Use the existing section key scoped to the subject and tab. Sample the
 120 ms transition and use GPUI Base's `MotionReveal` for measured vertical

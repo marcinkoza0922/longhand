@@ -42,6 +42,7 @@ mod review;
 mod section_threads;
 mod story;
 mod subjects;
+mod disclosure;
 pub(crate) mod related;
 mod tabs;
 mod threads;
@@ -231,6 +232,9 @@ pub struct Inspector {
     /// Explicit section collapse overrides (true = collapsed, false = expanded).
     section_overrides: HashMap<Section, bool>,
     subject: Subject,
+    disclosure: disclosure::Disclosure,
+    #[cfg(test)]
+    pub(crate) related_header: Option<FocusHandle>,
     related: Vec<related::Material>,
     cards: Cards,
     focus: FocusHandle,
@@ -306,6 +310,9 @@ impl Inspector {
         ];
         Self {
             subject: Subject::None,
+            disclosure: Default::default(),
+            #[cfg(test)]
+            related_header: None,
             related: Vec::new(),
             all_facts: false,
             expanded_facts: HashSet::new(),
@@ -352,6 +359,7 @@ impl Inspector {
             self.sync_author(info.author.as_deref(), &info.inherited_author, !same, window, cx);
         }
         if !same {
+            self.disclosure = Default::default();
             self.review_field=None;
             self.end_preview(cx);
             self.review.reset();

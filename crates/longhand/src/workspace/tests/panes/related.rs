@@ -3,6 +3,59 @@ use super::*;
 use crate::workspace::notes::{Relate, RelatedItems};
 use longhand_core::related::Relations;
 
+fn frame(n: &mut Novel<'_>, ms: u64) -> gpui::Pixels {
+    n.cx.executor().advance_clock(std::time::Duration::from_millis(ms));
+    n.cx.update(|window, cx| window.simulate_next_frame(cx));
+    n.cx.run_until_parked();
+    n.cx.debug_bounds("related-reveal").map_or(px(0.), |bounds| bounds.size.height)
+}
+
+#[gpui::test]
+fn related_material_reverses_and_drops_closed_rows_immediately(cx: &mut TestAppContext) {
+    let mut n = setup(cx);
+    n.workspace.update_in(n.cx, |ws, window, cx| {
+        ws.project.create_note(None, "Map", None).unwrap();
+        ws.set_inspector_shown(true, window, cx);
+    });
+    n.cx.run_until_parked();
+    n.cx.dispatch_action(Relate);
+    n.keys("enter enter");
+    n.cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    assert_eq!(frame(&mut n, 0), px(0.));
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), px(0.));
+    let middle = frame(&mut n, 30);
+    assert!(middle > px(0.));
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), middle);
+    assert!(frame(&mut n, 10) < middle);
+    n.click("section-related-material");
+    let full = frame(&mut n, 150);
+    assert!(full > middle);
+    let row = n.cx.debug_bounds("related-reveal").unwrap().center();
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), full);
+    n.cx.simulate_click(row, Modifiers::none());
+    n.cx.run_until_parked();
+    assert!(n.panes().1.is_none());
+    let closing = frame(&mut n, 30);
+    assert!(closing > px(0.) && closing < full);
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), closing);
+    assert!(frame(&mut n, 10) > closing);
+    n.click("section-related-material");
+    n.cx.update(|window, cx| {
+        cx.set_reduce_motion(true);
+        window.refresh();
+    });
+    assert_eq!(frame(&mut n, 0), px(0.));
+    n.click("section-related-material");
+    assert_eq!(frame(&mut n, 0), full);
+}
+
 #[gpui::test]
 fn related_page_and_dirty_scene_in_both_directions(cx: &mut TestAppContext) {
     let mut n = setup(cx);

@@ -224,6 +224,16 @@ immediately. Switching focus or replacing a document MUST NOT start motion.
 
 See the [pane transition tests](../../crates/longhand/src/workspace/tests/panes/motion.rs).
 
+### UI-020
+
+An explicit toggle of **Related Material** SHOULD reveal or cover the rows
+and the gap below the heading together. A second toggle SHOULD reverse the
+transition from its current height. The saved choice MUST change immediately.
+Closing MUST remove the rows from keyboard navigation and hit testing at once.
+Reduced motion and changes of subject or tab MUST settle the section immediately.
+
+See the [related material tests](../../crates/longhand/src/workspace/tests/panes/related.rs).
+
 ## Design history
 
 The project override in the [early startup design](../design/ui/README.md#startup)

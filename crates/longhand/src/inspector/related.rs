@@ -18,6 +18,7 @@ impl Inspector {
 
     pub(super) fn related_material(&mut self, c: Colors, cx: &mut Context<Self>) -> Option<AnyElement> {
         if self.related.is_empty() {
+            self.disclosure = Default::default();
             return None;
         }
         let count = self.related.len().to_string();

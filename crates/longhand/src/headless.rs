@@ -81,6 +81,19 @@ fn shoot() {
         let keys = if expanded { ["left", "right"] } else { ["right", "left"] };
         panel_frames(&mut cx, window, &png, keys, directions, None).expect("capture branch transitions");
     }
+    if env::var_os("LONGHAND_SHOT_RELATED_MOTION").is_some() {
+        let expanded = cx.update_window(window, |root, window, cx| {
+            let root = root.downcast::<gpui_kit::base::Root>().expect("headless root");
+            let app = root.read(cx).view().clone().downcast::<LonghandApp>().expect("Longhand root view");
+            let inspector = app.read(cx).shot_inspector(cx);
+            inspector.update(cx, |inspector, cx| {
+                inspector.related_header.as_ref().expect("visible Related Material").focus(window, cx);
+                inspector.collapsed_overrides().iter().any(|key| key == "+related-material")
+            })
+        }).expect("focus Related Material");
+        let directions = if expanded { ["close", "open"] } else { ["open", "close"] };
+        panel_frames(&mut cx, window, &png, ["enter"; 2], directions, None).expect("capture Related Material");
+    }
     capture(&mut cx, window, &png).expect("save the screenshot");
 }
 
@@ -111,7 +124,8 @@ fn panel_frames(
     }
     for (direction, shortcut) in directions.into_iter().zip(shortcuts) {
         cx.update_window(window, |_, window, cx| {
-            window.dispatch_keystroke(gpui::Keystroke::parse(shortcut).expect("panel shortcut"), cx);
+            let key = gpui::Keystroke::parse(shortcut).expect("panel shortcut");
+            crate::env_keys::Step::Key(key).run(&mut None, window, cx);
         })?;
         for ms in [0, 20, 40, 60, 80, 100, 120, 140, 160] {
             if ms > 0 {
