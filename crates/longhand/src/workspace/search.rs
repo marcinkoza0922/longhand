@@ -10,6 +10,7 @@ use super::{Doc, Workspace};
 use crate::binder::BinderRef;
 use crate::bottom_panel::Tab;
 use crate::search_panel::{SEARCH_DELAY, SearchEvent, SearchPanel};
+use crate::manuscript::ManuscriptDoc;
 use crate::story::AnyRecord;
 use crate::ui_state::SearchUiState;
 
@@ -34,6 +35,7 @@ actions!(
 pub(super) struct SearchState {
     pub(super) panel: Entity<SearchPanel>,
     scheduled: Option<Task<()>>,
+    file: Option<BinderRef>,
 }
 
 impl SearchState {
@@ -41,7 +43,7 @@ impl SearchState {
         let (options, areas, show_replace, entire_project) =
             (restored.options, restored.areas, restored.show_replace, restored.entire_project);
         let panel = cx.new(|cx| SearchPanel::new(options, areas, show_replace, entire_project, window, cx));
-        Self { panel, scheduled: None }
+        Self { panel, scheduled: None, file: None }
     }
 
     /// What the UI state keeps: the options, areas and toggles.
@@ -113,6 +115,7 @@ impl Workspace {
             let panel = panel.read(cx);
             (panel.compiled(cx), panel.areas(), panel.entire_project())
         };
+        self.search.file = if entire_project { None } else { self.search_file(cx) };
         match compiled {
             Ok(Some(query)) => {
                 let corpus = self.search_corpus(areas, entire_project, cx);
@@ -123,16 +126,30 @@ impl Workspace {
         }
     }
 
+    fn search_file(&self, cx: &App) -> Option<BinderRef> {
+        if let Some(ManuscriptDoc::Reading(view)) = self.manuscript() {
+            return view.read(cx).top_scene().cloned().map(BinderRef::Scene);
+        }
+        self.pane.target().cloned()
+    }
+
+    /// Follow navigation, including pane switches and moving between inline scenes.
+    pub(super) fn sync_search_file(&mut self, cx: &mut Context<Self>) {
+        let panel = self.search.panel.read(cx);
+        if !panel.entire_project() && !panel.query_text(cx).is_empty() && self.search.file != self.search_file(cx) {
+            self.search.panel.update(cx, |p, cx| p.clear(None, cx));
+            self.run_search(cx);
+        }
+    }
+
     /// The open document as a search [`SearchDoc`], reflecting unsaved edits.
     fn open_search_doc(&self, cx: &App) -> Option<SearchDoc> {
         let open = self.pane.open.as_ref()?;
-        match (&open.target, &open.doc) {
-            (BinderRef::Scene(id), Doc::Scene(editor)) => {
-                let title = self
-                    .project
-                    .scene(id)
-                    .map(|s| s.meta().title.clone())
-                    .unwrap_or_else(|| id.to_string());
+        match (&self.search_file(cx)?, &open.doc) {
+            (BinderRef::Scene(id), Doc::Scene(_) | Doc::Manuscript(ManuscriptDoc::Reading(_))) => {
+                let scene = self.project.scene(id)?;
+                let prose = open.editor_for_scene(id, cx).map_or_else(|| scene.prose().to_owned(), |ed| ed.read(cx).text(cx));
+                let title = self.pane.pending_meta.get(id).unwrap_or(scene.meta()).title.clone();
                 let group = self
                     .project
                     .chapter_places()
@@ -143,7 +160,7 @@ impl Workspace {
                     target: DocRef::Scene(id.clone()),
                     title: title.clone(),
                     group,
-                    fields: vec![(Field::Title, title), (Field::Prose, editor.read(cx).text(cx))],
+                    fields: vec![(Field::Title, title), (Field::Prose, prose)],
                 })
             }
             (_, Doc::Entity(sheet)) => {
@@ -172,6 +189,21 @@ impl Workspace {
         let mut corpus = Corpus::build_in(&self.project, areas);
         if areas.research {
             corpus.add_research_pages(&self.project);
+        }
+        // Include edits outside the active scene (docs/spec/editor.md#edit-022).
+        if areas.manuscript {
+            for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
+                if let Doc::Manuscript(ManuscriptDoc::Reading(view)) = &open.doc {
+                    for (id, editor) in view.read(cx).dirty_editors() {
+                        let target = DocRef::Scene(id);
+                        if let Some(doc) = corpus.docs.iter_mut().find(|d| d.target == target)
+                            && let Some((_, prose)) = doc.fields.iter_mut().find(|(field, _)| *field == Field::Prose)
+                        {
+                            *prose = editor.read(cx).text(cx);
+                        }
+                    }
+                }
+            }
         }
         if let Some(doc) = self.open_search_doc(cx)
             && (!matches!(&doc.target, DocRef::Note(path) if path.starts_with("research/")) || areas.research) {
@@ -214,8 +246,8 @@ impl Workspace {
         });
         if let Some(seed) = seed {
             panel.update(cx, |panel, cx| panel.set_query(&seed, window, cx));
-            self.run_search(cx);
         }
+        self.run_search(cx);
         panel.update(cx, |panel, cx| {
             if replace && !panel.query_text(cx).is_empty() {
                 panel.focus_replace(window, cx);

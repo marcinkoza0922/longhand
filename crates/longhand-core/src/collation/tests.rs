@@ -133,6 +133,44 @@ fn excluded_folder_drops_subtree_from_counts_reading_order_and_collation_while_k
 }
 
 #[test]
+fn scoped_collation_keeps_temporary_choices_on_the_root_and_its_ancestors() {
+    let (_dir, mut p) = empty_project();
+    let series = p.new_folder("Series", None, None, None).unwrap();
+    let book = p.new_folder("First", Some(&series), None, None).unwrap();
+    p.new_document("Opening", Some(&book), None, None, "A beginning.", |_| {}).unwrap();
+    let mut scoped = CollationOverrides::for_root(Some(book.clone()));
+    scoped.include.insert(series, false);
+    assert_eq!(CollationPlan::build(&p, &scoped).total_words, 0);
+    scoped.include.insert(book.clone(), true);
+    assert_eq!(CollationPlan::build(&p, &scoped).total_words, 2);
+
+    p.set_section_excluded(&book, true).unwrap();
+    let included = CollationPlan::build(&p, &scoped);
+    assert_eq!(included.total_words, 2);
+    assert!(included.items.iter().all(|item| item.binder_excluded && !item.excluded));
+}
+
+#[test]
+fn export_uses_the_selected_book_only_when_collate_has_no_folder_scope() {
+    let (_dir, mut p) = empty_project();
+    let first = p.new_folder("First", None, None, None).unwrap();
+    let second = p.new_folder("Second", None, None, None).unwrap();
+    p.new_document("Opening", Some(&first), None, None, "First book.", |_| {}).unwrap();
+    p.new_document("Departure", Some(&second), None, None, "The second book.", |_| {}).unwrap();
+
+    let mut choices = CollationOverrides::default();
+    choices.include.insert(second.clone(), false);
+    let plan = CollationPlan::build_for_book(&p, &choices, Some(&second));
+    assert_eq!(plan.root.as_ref(), Some(&second));
+    assert_eq!(plan.total_words, 0);
+
+    choices.root = Some(first.clone());
+    let plan = CollationPlan::build_for_book(&p, &choices, Some(&second));
+    assert_eq!(plan.root, Some(first));
+    assert_eq!(plan.total_words, 2);
+}
+
+#[test]
 fn ephemeral_overrides_and_continue_joins_do_not_mutate_structure() {
     let (_dir, mut p) = empty_project();
     let ch = p.new_folder("One", None, None, None).unwrap();

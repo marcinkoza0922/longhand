@@ -147,3 +147,26 @@ the open document, a broader promise than the prose guarantee in EDIT-024.
 | UX-38 | Compare [Custom views](../../../../crates/longhand/manual/story.md#custom-views) with the [dataset tests](../../../../crates/longhand-core/src/views/tests.rs) for `custom.tension` and `custom.payoff`. |
 | UX-48 | Compare the streak with [the test for three days excluding today](../../../../crates/longhand/src/progress/tests.rs). |
 | UX-49 | Run `cargo xtask shot --theme 'Longhand Light' --size 900x640 --panel highlights view:issues` before scrolling the controls. |
+
+## After the fixes
+
+The screenshots and steps above record the original behavior. Repeat those
+steps with these expectations.
+
+- **UX-01, UX-05.** Find in the opening scene returns three matches in
+  both views. After project replacement and the next save, *Arrival* starts
+  with “Today, The boat” and retains the other two replacements.
+- **UX-02, UX-03.** Switching to *The Lantern* gives 15 matches and names
+  that scene in the prompt. Expanding the ship search to the manuscript
+  gives five matches in three scenes even when submitted immediately.
+  A changed set of edits invalidates an open confirmation.
+- **UX-04.** With Replace unchecked, both shortcuts leave the text alone.
+- **UX-06.** The prompt points to History for a title change. Undo applies
+  to the prose in each open editor. See [EDIT-024](../../../spec/editor.md#edit-024).
+- **UX-07.** From Whole manuscript, changing the book in Export updates
+  the preview and output while preserving collation choices.
+  See [IO-011](../../../spec/interchange.md#io-011).
+- **UX-24, UX-26.** The confirmation excludes documents in Suggesting.
+  When none are eligible the app asks the writer to switch to Editing.
+  The [manual](../../../../crates/longhand/manual/writing.md#find-and-replace-in-the-project)
+  explains the four search areas and the effect of enabling Replace.

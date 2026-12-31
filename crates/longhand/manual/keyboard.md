@@ -463,7 +463,7 @@ See [Planning and reading](planning.md).
 | Switch between Search and Highlights | `Left` and `Right` (`h` and `l`) |
 | Back to the editor | `Escape` |
 
-In the Search tab:
+In the Search tab, check **Replace** to enable the replacement shortcuts.
 
 | To | Press |
 |---|---|
@@ -473,7 +473,7 @@ In the Search tab:
 | Replace all… | {search::ReplaceAll} |
 | Match case, whole word, regular expression | {search::ToggleMatchCase}, {search::ToggleWholeWord}, {search::ToggleRegex} |
 | Matching case in replacements | {search::TogglePreserveCase} |
-| Search the manuscript, the Codex, everything or planning fields | {search::CycleScope} |
+| Cycle through Manuscript, Codex, Notes, Research and all four areas | {search::CycleScope} |
 | Back to the editor | `Escape` |
 
 See [Find and replace in the project](writing.md#find-and-replace-in-the-project).

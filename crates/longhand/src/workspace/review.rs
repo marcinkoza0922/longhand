@@ -67,6 +67,7 @@ impl Workspace {
     }
 
     pub(super) fn sync_bottom_panel(&mut self, cx: &mut Context<Self>) {
+        self.sync_search_file(cx);
         let current = self.annotated_scene(cx).map(|(id, _)| id);
         self.bottom_panel.update(cx, |panel, cx| panel.set_highlight_scene(current, cx));
         self.sync_checks(cx);

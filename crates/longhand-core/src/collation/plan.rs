@@ -14,21 +14,28 @@ use crate::{Project, Slug};
 impl CollationPlan {
     /// Default collation for `project`, optionally scoped to a single folder `root`.
     pub fn default_for(project: &Project, root: Option<&Slug>) -> Self {
-        Self::build(project, &CollationOverrides::for_root(root.cloned()))
+        Self::build_for_book(project, &CollationOverrides::default(), root)
     }
 
     /// Build a collation plan from `project` with optional ephemeral `overrides`.
     pub fn build(project: &Project, overrides: &CollationOverrides) -> Self {
+        Self::build_for_book(project, overrides, None)
+    }
+
+    /// An explicit Collate scope stays fixed. Otherwise follow the book selected
+    /// in Export without pinning later previews to it (docs/spec/interchange.md#io-011).
+    pub fn build_for_book(project: &Project, overrides: &CollationOverrides, book: Option<&Slug>) -> Self {
+        let root = overrides.root.as_ref().or(book);
         let levels = project.levels();
         let all = &project.structure.sections;
-        let range = match &overrides.root {
+        let range = match root {
             Some(root) => project.structure.subtree(root).unwrap_or(0..0),
             None => 0..all.len(),
         };
         let slice = all.get(range).unwrap_or_default();
-        let root_is_doc = overrides.root.is_some()
+        let root_is_doc = root.is_some()
             && slice.first().is_some_and(|s| s.is_file(levels) || !s.scenes.is_empty());
-        let root_skip = usize::from(overrides.root.is_some() && !slice.is_empty() && !root_is_doc);
+        let root_skip = usize::from(root.is_some() && !slice.is_empty() && !root_is_doc);
         let scoped = slice.get(root_skip..).unwrap_or_default();
 
         let id_to_ix: HashMap<&Slug, usize> = scoped.iter().enumerate().map(|(i, s)| (&s.id, i)).collect();
@@ -36,7 +43,18 @@ impl CollationPlan {
             scoped.iter().map(|s| s.parent.as_ref().and_then(|p| id_to_ix.get(p).copied())).collect();
         let depths = compute_depths(&parents);
 
-        let root_binder_excluded = overrides.root.as_ref().is_some_and(|r| project.structure.is_excluded(r));
+        let excluded_for = |s: &Section, inherited: bool| {
+            overrides.include.get(&s.id).map_or(s.excluded || inherited, |&include| !include)
+        };
+        // Scoping skips folder headings but keeps their exclusions and this
+        // run's choices on those folders (docs/spec/interchange.md#io-009).
+        let (mut root_binder_excluded, mut root_excluded) = (false, false);
+        if let Some(id) = root {
+            for section in project.structure.ancestors(id).into_iter().chain(slice.iter().take(root_skip)) {
+                root_binder_excluded |= section.excluded;
+                root_excluded = excluded_for(section, root_excluded);
+            }
+        }
         let mut binder_excluded = Vec::with_capacity(scoped.len());
         let mut excluded = Vec::with_capacity(scoped.len());
         for (ix, section) in scoped.iter().enumerate() {
@@ -53,13 +71,8 @@ impl CollationPlan {
                 .copied()
                 .flatten()
                 .and_then(|p| excluded.get(p).copied())
-                // Scoping skips the folder's heading, but keeps its exclusion (docs/spec/interchange.md#io-009).
-                .unwrap_or(root_binder_excluded);
-            let own_eff = match overrides.include.get(&section.id) {
-                Some(&inc) => !inc,
-                None => section.excluded || parent_eff,
-            };
-            excluded.push(own_eff);
+                .unwrap_or(root_excluded);
+            excluded.push(excluded_for(section, parent_eff));
         }
 
         let mut children: Vec<Vec<usize>> = vec![Vec::new(); scoped.len()];
@@ -162,7 +175,7 @@ impl CollationPlan {
             .collect();
 
         Self {
-            root: overrides.root.clone(),
+            root: root.cloned(),
             rule: overrides.rule,
             items,
             chapters,

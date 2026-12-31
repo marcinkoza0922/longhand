@@ -211,6 +211,21 @@ fn export_selects_the_active_book_then_follows_a_new_choice(cx: &mut TestAppCont
     ws.update_in(cx, |ws, w, cx| ws.open_scene(slug("departure"), true, w, cx));
     cx.simulate_keystrokes("ctrl-shift-x");
     cx.run_until_parked();
+    check_export_selection(&root, &ws, cx);
+}
+
+#[gpui::test]
+fn collating_the_whole_series_follows_the_book_chosen_in_export(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = series(cx);
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(960.)));
+    ws.update_in(cx, |ws, w, cx| ws.open_scene(slug("departure"), true, w, cx));
+    cx.dispatch_action(crate::workspace::OpenCollate);
+    cx.run_until_parked();
+    click(cx, "collate-export");
+    check_export_selection(&root, &ws, cx);
+}
+
+fn check_export_selection(root: &std::path::Path, ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
     let dialog = ws.read_with(cx, |ws, _| ws.export_dialog.as_ref().unwrap().upgrade().unwrap());
     dialog.update_in(cx, |dialog, w, cx| {
         assert_eq!(dialog.book_id(cx), Some(slug("open-water")));

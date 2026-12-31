@@ -1,8 +1,8 @@
 # Longhand UX review
 
 Reviewed 2026-12-30 at `e06163b3`. These are observations for triage.
-The 53 findings are ranked by how clear the problem is and what it costs a writer.
-Scores don't measure frequency or implementation effort.
+Scores reflect the original impact. [Follow-up checks](checks.md#after-the-fixes)
+cover the fixes for UX-01 through UX-07, UX-24 and UX-26.
 
 | Severity | Findings | Meaning |
 | --- | ---: | --- |

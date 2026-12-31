@@ -153,6 +153,11 @@ and scope for that session, inspect the assembled outline, and click
 to the binder. Choosing an excluded folder leaves its contents unchecked.
 Choose **Include** for the items you want in this run.
 
+In a series, leave **Scope** at **Whole manuscript** to choose a book
+under **Manuscript** in **Export**. The preview and file use that book
+with your choices from **Collate**. If you choose a folder under **Scope**,
+Export stays on that folder.
+
 To draft a chapter in one document and split it later, choose **Convert to
 folder** ({workspace::MakeFolder}). The folder keeps its title, hint and
 exclusion state, and your original text becomes its first child document.

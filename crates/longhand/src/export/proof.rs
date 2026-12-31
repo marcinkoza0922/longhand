@@ -70,7 +70,7 @@ impl Request {
             base_styles
         };
         let result = if let Some(overrides) = &self.collation {
-            let plan = longhand_core::collation::CollationPlan::build(project, overrides);
+            let plan = longhand_core::collation::CollationPlan::build_for_book(project, overrides, self.book_id.as_ref());
             Sample::from_collation_with_styles(project, &plan, &selection, &styles)
         } else {
             Sample::with_styles(project, self.book_id.as_ref(), &selection, &styles)

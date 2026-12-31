@@ -3,6 +3,8 @@
 //! a match, replacing one match (undoable) and every match (one commit,
 //! annotations of closed scenes moved).
 
+mod safety;
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -186,6 +188,7 @@ fn replace_all_asks_then_makes_one_commit(cx: &mut TestAppContext) {
     let panel = panel(&workspace, cx);
     cx.update(|window, cx| panel.update(cx, |p, cx| p.set_replacement("Kaderly", window, cx)));
 
+    panel.update(cx, |p, cx| p.set_show_replace(true, cx));
     run(cx, "ctrl-alt-enter");
     assert!(cx.update(gpui_kit::component::WindowExt::has_active_dialog), "asks first");
     run(cx, "escape");

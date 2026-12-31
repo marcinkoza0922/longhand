@@ -298,18 +298,10 @@ impl ReadingView {
                         let w = if old.editor.is_some() { old.words } else { project.scene_word_count(id) };
                         (old.prose, w, old.blocks, old.editor, false, old._subs)
                     }
-                    Some(old) => {
-                        let blocks = Rc::new(blocks::formatted(scene.prose(), &self.styles));
-                        (
-                            scene.prose().to_owned(),
-                            project.scene_word_count(id),
-                            blocks,
-                            old.editor,
-                            false,
-                            old._subs,
-                        )
-                    }
-                    None => {
+                    // A cached Draft can miss a replacement made elsewhere.
+                    // Rebuild the clean editor from the revised scene on return
+                    // (docs/spec/editor.md#edit-005). Keep dirty editors above.
+                    Some(_) | None => {
                         let blocks = Rc::new(blocks::formatted(scene.prose(), &self.styles));
                         (scene.prose().to_owned(), project.scene_word_count(id), blocks, None, false, Vec::new())
                     }

@@ -107,7 +107,7 @@ Annotations and issue passages MUST follow their text. A crossing passage MUST s
 
 ### EDIT-022
 
-Find MUST scope to the current file. Find in Project MUST offer independent Manuscript, Codex, Notes and Research areas. Desktop search MUST include applicable titles, folder names, prose and searchable record fields, with the active editor's unsaved text. It MUST exclude annotation threads and skip hidden draft formatting instructions. Showing Replace MUST clear Research until explicitly selected again.
+Find MUST follow the current file across navigation and pane changes. In a combined Draft this is the scene being edited or, before editing, the scene at the top. Find in Project MUST offer independent Manuscript, Codex, Notes and Research areas. Desktop search MUST include applicable titles, folder names, prose and searchable record fields, with unsaved prose from the active editor and edited Draft children. It MUST exclude annotation threads and skip hidden draft formatting instructions. Showing Replace MUST clear Research until explicitly selected again.
 
 ### EDIT-023
 
@@ -115,7 +115,9 @@ Search MUST support case sensitivity, whole words using alphanumeric boundaries 
 
 ### EDIT-024
 
-Replace MUST recheck the selected match and advance after success. Replace all MUST confirm counts, checkpoint first and recompute all matches beyond the display limit. It MUST skip documents in Suggesting, apply active prose changes as one undo step, process page renames before deepest-first folder renames, report failed documents and group successful changes in History.
+Replacement shortcuts MUST require a visible replacement field. Replace MUST recheck the selected match and advance after success. Replace all MUST count all editable matches in the current scope, including those beyond the display limit. It MUST skip documents in Suggesting. If only one document would change, the prompt MUST show its name when available. If the scope, query, replacement or proposed edits change after confirmation opens, it MUST stop and refresh results.
+
+Replace all MUST checkpoint first, process page renames before deepest-first folder renames, report failed documents and group successful changes in History. Replacements MUST update live scene editors in both panes, including inline Draft children. Replace all MUST be one undo step per open prose editor. For names, titles and other fields, the prompt MUST direct writers to History or say that History is unavailable.
 
 ### EDIT-025
 
@@ -133,8 +135,8 @@ Find MUST seed a nonblank single-line selection or, with an empty selection, the
 | EDIT-007–012 | [Clipboard](../../crates/longhand/src/editor/clipboard.rs), [formatting](../../crates/longhand/src/editor/draft.rs), [`balanced_cut_and_paste_each_undo_in_one_step`](../../crates/longhand/src/workspace/tests/reliability.rs), [`page_commands_keep_the_selection_and_switch_only_adaptive_ink`](../../crates/longhand/src/workspace/tests/custom_colors.rs), [`insert_inline_vs_block`](../../crates/longhand-core/src/markdown/images.rs) |
 | EDIT-013–018 | [Visibility](../../crates/longhand/src/editor/visibility.rs), [anchors](../../crates/longhand-core/src/annotation.rs), [`places_away_from_the_hint_need_context`](../../crates/longhand-core/src/annotation/attach.rs), [`failed_save_keeps_the_input_and_blocks_navigation`](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs), [`a_stale_comparison_cannot_replace_new_prose`](../../crates/longhand/src/workspace/tests/returning.rs) |
 | EDIT-019–021 | [Composition](../../crates/longhand-core/src/project/split_merge.rs), [`combinations_check_every_fragment_before_writing`](../../crates/longhand-core/src/project/tests/split_merge.rs), [`binder_undo_reunites_a_split_but_protects_subsequent_edits`](../../crates/longhand/src/workspace/tests/split_merge.rs) |
-| EDIT-022–026 | [Scopes](../../crates/longhand/src/workspace/search.rs), [replacement](../../crates/longhand/src/workspace/replace.rs), [`replace_all_renames_scenes_sections_notes_and_note_folders`](../../crates/longhand/src/workspace/tests/search.rs), [`listing_stops_at_the_limit_but_counting_doesnt`](../../crates/longhand-core/src/search/tests.rs), [`markdown_syntax_is_skipped`](../../crates/longhand-core/src/language/tests.rs) |
+| EDIT-022–026 | [Scopes](../../crates/longhand/src/workspace/search.rs), [replacement](../../crates/longhand/src/workspace/replace.rs), [confirmation and Draft tests](../../crates/longhand/src/workspace/tests/search/safety.rs), [shortcut tests](../../crates/longhand/src/search_panel/tests.rs), [`replace_all_renames_scenes_sections_notes_and_note_folders`](../../crates/longhand/src/workspace/tests/search.rs), [`listing_stops_at_the_limit_but_counting_doesnt`](../../crates/longhand-core/src/search/tests.rs), [`markdown_syntax_is_skipped`](../../crates/longhand-core/src/language/tests.rs) |
 
 ## Observations
 
-The [manual](../../crates/longhand/manual/writing.md#find-and-replace-in-the-project) describes three project scopes and a manuscript-only default. The [desktop search panel](../../crates/longhand/src/search_panel.rs) has four independent areas. [Opening Find in Project](../../crates/longhand/src/workspace/search.rs) also enables Research when starting from the manuscript-only selection.
+[Find in Project](../../crates/longhand/src/workspace/search.rs) adds Research when opening from a manuscript-only selection. [Showing Replace](../../crates/longhand/src/search_panel.rs) clears it again.
