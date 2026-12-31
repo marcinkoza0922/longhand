@@ -299,6 +299,11 @@ Each is marked with a `// longhand:` comment.
     can see a new color while the passage stays selected. Files in
     `src/input/` include `editor/decorations.rs` and `base/element.rs`.
 
+31. **Paint backgrounds in formatted prose.** Track background colors on
+    shaped text fragments in `layout_token_lines` so the editor paints
+    highlights even when a hidden formatting marker or an inline image
+    selects this layout path. File: `src/input/base/element.rs`.
+
 ## Upstream
 
 Not yet proposed upstream. A cursor-shape option would help any modal

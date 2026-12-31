@@ -17,7 +17,22 @@ use longhand_core::{
 };
 
 impl Item {
-    pub(super) fn hover_target(&self) -> Option<super::super::ReviewTarget> {
+    pub(super) fn hover_listener(&self, cx: &Context<Inspector>) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+        let key = self.key.clone();
+        let target = self.hover_target();
+        cx.listener(move |this, hovered: &bool, _, cx| {
+            if *hovered {
+                this.review.hovered = Some(key.clone());
+                cx.emit(InspectorEvent::ReviewHover(target.clone()));
+            } else if this.review.hovered.as_ref() == Some(&key) {
+                // GPUI can deliver the next row's enter before this row's exit.
+                this.review.hovered = None;
+                cx.emit(InspectorEvent::ReviewHover(None));
+            }
+        })
+    }
+
+    fn hover_target(&self) -> Option<super::super::ReviewTarget> {
         use super::super::ReviewTarget;
         if let Some(mark) = &self.mark {
             return mark.offset.map(|_| ReviewTarget::Annotation(mark.id.clone()));

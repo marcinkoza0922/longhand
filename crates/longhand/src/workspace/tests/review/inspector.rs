@@ -35,30 +35,44 @@ fn hovering_review_previews_the_passage_without_moving_the_cursor(cx: &mut TestA
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
     click(cx, "inspector-tab-review");
-    let before = cursor(&workspace, cx);
-    let painted = |cx: &mut VisualTestContext| {
+    let editor = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    editor.update_in(cx, |editor, window, cx| {
+        // A single concealed marker puts the entire document on the inline layout path.
+        let end = FIRST.len();
+        assert!(editor.replace_matches(&[(end..end, String::new(), " *Later.*".into())], window, cx));
+        editor.focus(window, cx);
+        editor.select_range(0..4, window, cx);
+    });
+    cx.run_until_parked();
+    assert!(editor.read_with(cx, |e, cx| !e.state().read(cx).tokens().is_empty()));
+    let scroll = editor.read_with(cx, |e, cx| e.scroll_y(cx));
+    let painted = |range: std::ops::Range<usize>, cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
+            let state = editor.read(cx).state().read(cx);
+            let point = state.range_to_bounds(&range).unwrap().center().scale(window.scale_factor());
             let color = crate::theme::document::theme(cx).primary.opacity(0.32);
-            window.painted_quads().into_iter().filter(|q| q.background.as_solid() == Some(color)).count()
+            window.painted_quads().iter().any(|q| {
+                q.bounds.contains(&point) && q.content_mask.bounds.contains(&point) && q.background.as_solid() == Some(color)
+            })
         })
     };
-    let resting = painted(cx);
-    let highlights = |cx: &mut VisualTestContext| {
-        workspace.update_in(cx, |ws, _, cx| ws.prose_editor(cx).unwrap().read(cx).review_highlights(cx))
-    };
-    for (row, range) in [("annotation-h1", 5..11), ("annotation-w1", 15..23)] {
+    assert!(!painted(5..11, cx));
+    assert!(!painted(15..23, cx));
+    for (row, range) in [("annotation-h1", 5..11), ("annotation-w1", 15..23), ("annotation-h1", 5..11)] {
         let point = cx.debug_bounds(row).unwrap().center();
         cx.simulate_mouse_move(point, None, Modifiers::none());
         cx.run_until_parked();
-        assert_eq!(highlights(cx), vec![range]);
-        assert!(painted(cx) > resting, "hover must paint over the existing background of {row}");
-        assert_eq!(cursor(&workspace, cx), before);
+        assert!(painted(range.clone(), cx), "hover must paint over the existing background of {row}");
+        assert_eq!(editor.read_with(cx, |e, cx| e.review_highlights(cx)), vec![range]);
+        assert!(cursor(&workspace, cx).1);
+        assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), 0..4);
+        assert_eq!(editor.read_with(cx, |e, cx| e.scroll_y(cx)), scroll);
         assert!(cx.debug_bounds("review-detail").is_none());
     }
     cx.simulate_mouse_move(gpui::point(gpui::px(1.), gpui::px(1.)), None, Modifiers::none());
     cx.run_until_parked();
-    assert_eq!(painted(cx), resting);
-    assert!(highlights(cx).is_empty());
+    assert!(!painted(5..11, cx));
+    assert!(!painted(15..23, cx));
 }
 
 #[gpui::test]

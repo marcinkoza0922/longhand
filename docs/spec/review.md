@@ -14,10 +14,11 @@ In **Review**, a collapsed item with a quoted passage MUST show a short
 line beside the quote in the color of its group icon. An item without a
 quote MUST omit the short line. The expanded item MUST show only the
 full-height selection line and a highlighted header.
-Hovering over a Review header with a placed passage MUST highlight that
-passage in the open prose editor without changing focus, selection or
-scroll position. The highlight MUST clear on pointer exit, when Review
-closes or changes document, or when the prose changes.
+Hovering anywhere over a Review item MUST highlight its visible passage
+in the active document without clicking, scrolling or changing focus or
+selection. Moving between items in either direction MUST show only the
+current preview. It MUST clear on pointer exit, closing Review, switching
+documents or editing the prose.
 
 ### REVIEW-002
 
