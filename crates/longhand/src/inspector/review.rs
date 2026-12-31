@@ -1,17 +1,19 @@
 //! Session-local Review state and the scrollable, independently folded list.
 mod detail;
+mod preview;
+use preview::Row;
 
 use super::{
     Colors, Inspector, Subject,
     groups::{self, Fold, Groups, Item},
 };
-use crate::progress::revision::{FinishSceneReview, NextSceneReview, ReopenSceneReview};
+mod status;
+use status::scene_status;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _, StyledExt as _,
     button::{Button, ButtonVariants as _},
     checkbox::Checkbox,
-    h_flex,
     scroll::Scrollbar,
     v_flex,
 };
@@ -38,17 +40,21 @@ pub(super) struct Review {
     status: Option<String>,
     problems: Vec<String>,
     folded: HashMap<Fold, bool>,
+    preview: Option<(ReviewKey, preview::Source)>,
+    pointer: Option<Point<Pixels>>,
+    blur: Option<Subscription>,
     hovered: Option<ReviewKey>,
     expanded: Option<ReviewKey>,
     reveal: Option<ReviewKey>,
     scroll: ScrollHandle,
-    handles: HashMap<ReviewKey, FocusHandle>,
+    handles: HashMap<ReviewKey, Row>,
     headers: HashMap<Fold, FocusHandle>,
 }
 
 impl Review {
     pub fn reset(&mut self) {
         self.hovered = None;
+        self.preview = None;
         self.expanded = None;
         self.reveal = None;
         self.handles.clear();
@@ -88,6 +94,7 @@ impl Inspector {
     }
 
     pub(crate) fn set_review_field(&mut self, field: Option<String>, cx: &mut Context<Self>) {
+        self.end_preview(cx);
         self.review_field = field;
         self.group_review();
         cx.notify();
@@ -121,6 +128,9 @@ impl Inspector {
         self.review.status = status;
         self.review.problems = problems;
         self.group_review();
+        if self.review.preview.as_ref().is_some_and(|(key, _)| self.review.find(key).is_none()) {
+            self.end_preview(cx);
+        }
         cx.notify();
     }
 
@@ -156,6 +166,7 @@ impl Inspector {
     }
 
     pub(crate) fn reveal_review(&mut self, key: &ReviewKey, cx: &mut Context<Self>) {
+        self.end_preview(cx);
         self.show_review_tab(cx);
         if self.review.find(key).is_none() && self.review_field.is_some() {
             self.set_review_field(None, cx);
@@ -334,6 +345,7 @@ impl Inspector {
             )
             .child(div().text_xs().text_color(c.muted).child(count.to_string()))
             .on_click(cx.listener(move |this, _, _, cx| {
+                this.end_preview(cx);
                 this.review.folded.insert(fold, !closed);
                 if !closed
                     && this
@@ -361,11 +373,11 @@ impl Inspector {
         let key = item.key.clone();
         let expanded = self.review.expanded.as_ref() == Some(&key);
         let id = SharedString::from(format!("review-{key:?}"));
-        let handle = self
+        let row = self
             .review
             .handles
             .entry(key.clone())
-            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .or_insert_with(|| Row::new(cx))
             .clone();
         let (quote, body, meta) = item.preview();
         let name = format!("{quote} {body} {meta}");
@@ -388,6 +400,7 @@ impl Inspector {
             ReviewKey::Stale(_) => id.to_string(),
         };
         let jump = item.reveal();
+        let origin = row.measure(accent).into_any_element();
         let button = Button::new(id.clone())
             .ghost()
             .small()
@@ -395,11 +408,13 @@ impl Inspector {
             .py_1()
             .pl_0()
             .w_full()
-            .track_focus(&handle)
+            .track_focus(&row.handle)
             .accessibility_label(name.trim().to_owned())
             .aria_expanded(expanded)
-            .child(detail::preview_column(&selector, quote, body, meta, (!expanded).then_some(accent), c))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .child(detail::preview_column(&selector, quote, body, meta, (!expanded).then_some(accent), c, origin))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.review.pointer = Some(window.mouse_position());
+                this.end_preview(cx);
                 this.review.expanded = (!expanded).then(|| key.clone());
                 if !expanded && let Some(jump) = &jump {
                     cx.emit(jump.clone());
@@ -436,60 +451,4 @@ fn badge(icon: IconName, color: Hsla) -> Div {
         .p_0p5()
         .bg(color.opacity(0.12))
         .child(Icon::new(icon).xsmall().text_color(color))
-}
-
-fn scene_status(state: ReviewState, cx: &App) -> AnyElement {
-    let theme = cx.theme();
-    let (label, icon, color) = match state {
-        ReviewState::Pending => ("Pending", IconName::Circle, theme.muted_foreground),
-        ReviewState::Reviewed => ("Reviewed", IconName::Check, theme.success),
-        ReviewState::Changed => ("Changed since review", IconName::Clock, theme.warning),
-    };
-    let controls = h_flex()
-        .flex_wrap()
-        .gap_1()
-        .when(state != ReviewState::Reviewed, |row| {
-            row.child(
-                Button::new("scene-reviewed")
-                    .small()
-                    .outline()
-                    .label("Mark scene reviewed")
-                    .on_click(|_, window, cx| window.dispatch_action(FinishSceneReview.boxed_clone(), cx)),
-            )
-        })
-        .when(state != ReviewState::Pending, |row| {
-            row.child(
-                Button::new("scene-reopen")
-                    .small()
-                    .ghost()
-                    .label("Reopen review")
-                    .tooltip(crate::keys::tooltip("Reopen scene review", &ReopenSceneReview, cx))
-                    .on_click(|_, window, cx| window.dispatch_action(ReopenSceneReview.boxed_clone(), cx)),
-            )
-        })
-        .child(
-            Button::new("scene-next-review")
-                .small()
-                .ghost()
-                .label("Next scene")
-                .child(Icon::new(IconName::ArrowRight).xsmall())
-                .tooltip(crate::keys::tooltip("Next scene to review", &NextSceneReview, cx))
-                .on_click(|_, window, cx| window.dispatch_action(NextSceneReview.boxed_clone(), cx)),
-        );
-    v_flex()
-        .flex_none()
-        .gap_1()
-        .items_start()
-        .child(
-            h_flex()
-                .gap_1()
-                .rounded_full()
-                .px_2()
-                .py_0p5()
-                .bg(color.opacity(0.12))
-                .child(Icon::new(icon).xsmall().text_color(color))
-                .child(div().text_xs().text_color(theme.foreground).child(label)),
-        )
-        .child(controls)
-        .into_any_element()
 }

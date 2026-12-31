@@ -84,7 +84,7 @@ pub struct Workspace {
     show_binder: bool,
     show_inspector: bool,
     inspector: Entity<Inspector>,
-    review_hover: Option<WeakEntity<SceneEditor>>,
+    review_hover: Option<(longhand_core::review::ReviewKey, WeakEntity<SceneEditor>)>,
     /// The inspector shows stale data; refreshed on the next render.
     inspector_dirty: bool,
     /// Under the editor: Review and Diagnostics (`review`).
@@ -428,6 +428,7 @@ mod reminders;
 mod history;
 mod import;
 mod inspector;
+mod review_connector;
 mod kept;
 mod leave;
 mod lexicon;

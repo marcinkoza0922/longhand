@@ -492,8 +492,7 @@ impl SceneEditor {
         });
     }
 
-    #[cfg(test)]
-    pub fn state(&self) -> &Entity<EditorState> {
+    pub(crate) fn state(&self) -> &Entity<EditorState> {
         &self.state
     }
 

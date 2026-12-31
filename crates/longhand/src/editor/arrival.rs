@@ -29,7 +29,6 @@ impl SceneEditor {
         self.review_hover.set(vec![TextDecoration::new(range, style)], cx);
     }
 
-    #[cfg(test)]
     pub(crate) fn review_highlights(&self, cx: &App) -> Vec<Range<usize>> {
         self.review_hover.get_ranges(cx)
     }

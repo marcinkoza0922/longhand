@@ -356,6 +356,7 @@ impl Render for Workspace {
             .child(div().flex_1().min_h_0().child(main))
             .when(!self.in_focus_mode(), |this| this.child(self.render_status_bar(&counts, window, cx)))
             .children(self.render_focus_whisper(&counts, cx))
+            .children(self.review_connector(cx))
             .map(|root| self.focus_exit(root, cx))
     }
 }

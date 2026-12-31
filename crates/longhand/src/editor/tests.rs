@@ -1,6 +1,7 @@
 //! The editor on GPUI Kit's code-editor mode: tokens, marks and spacing.
 
 mod timings;
+mod review;
 
 use gpui::{Bounds, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 

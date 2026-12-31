@@ -224,7 +224,7 @@ impl Inspector {
     pub(super) fn switch_tab(&mut self, tab: InspectorTab, cx: &mut Context<Self>) {
         if self.tab != tab {
             if self.tab == InspectorTab::Review {
-                cx.emit(InspectorEvent::ReviewHover(None));
+                self.end_preview(cx);
             }
             self.tab = tab;
             cx.emit(InspectorEvent::TabChanged(tab));

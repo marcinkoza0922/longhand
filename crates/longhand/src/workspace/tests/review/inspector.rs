@@ -63,6 +63,18 @@ fn hovering_review_previews_the_passage_without_moving_the_cursor(cx: &mut TestA
         cx.simulate_mouse_move(point, None, Modifiers::none());
         cx.run_until_parked();
         assert!(painted(range.clone(), cx), "hover must paint over the existing background of {row}");
+        cx.update(|window, cx| {
+            let state = editor.read(cx).state().read(cx);
+            let Some(gpui_base::input::RangeLocation::Visible(fragment)) = state.range_location(&range) else {
+                panic!("missing passage");
+            };
+            let tip = gpui::point(fragment.right(), fragment.center().y).scale(window.scale_factor());
+            let (_, color) = workspace.read(cx).review_hover.as_ref()
+                .and_then(|(key, _)| workspace.read(cx).inspector.read(cx).preview_origin(key)).unwrap();
+            assert!(window.painted_quads().iter().any(|q| {
+                q.bounds.contains(&tip) && q.background.as_solid() == Some(color.opacity(0.55))
+            }), "missing connector endpoint");
+        });
         assert_eq!(editor.read_with(cx, |e, cx| e.review_highlights(cx)), vec![range]);
         assert!(cursor(&workspace, cx).1);
         assert_eq!(editor.read_with(cx, |e, cx| e.selection(cx)), 0..4);
@@ -81,6 +93,8 @@ fn selecting_feedback_jumps_once_and_keeps_the_detail_open(cx: &mut TestAppConte
     workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
     click(cx, "inspector-tab-review");
     click(cx, "annotation-h1");
+    redraw(cx);
+    assert!(workspace.read_with(cx, |ws, _| ws.review_hover.is_none()));
     assert_eq!(cursor(&workspace, cx).0, 5);
     assert!(cx.debug_bounds("review-detail").is_some());
     assert!(cx.debug_bounds("annotation-card").is_none());
@@ -91,6 +105,34 @@ fn selecting_feedback_jumps_once_and_keeps_the_detail_open(cx: &mut TestAppConte
     assert!(cx.debug_bounds("review-detail").is_none());
     click(cx, "annotation-w1");
     assert_eq!(cursor(&workspace, cx).0, 15);
+}
+
+#[gpui::test]
+fn tab_previews_and_enter_dismisses_the_connector(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
+    click(cx, "inspector-tab-review");
+    let before = cursor(&workspace, cx).0;
+    for _ in 0..16 {
+        run(cx, "tab");
+        if workspace.read_with(cx, |ws, _| ws.review_hover.is_some()) {
+            break;
+        }
+    }
+    let editor = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    let range = editor.read_with(cx, |e, cx| e.review_highlights(cx)).pop().expect("Tab previews a passage");
+    assert_eq!(cursor(&workspace, cx).0, before);
+    let keystroke = gpui::Keystroke::parse("enter").unwrap();
+    cx.simulate_event(gpui::KeyDownEvent {
+        keystroke: keystroke.clone(),
+        is_held: false,
+        prefer_character_input: false,
+    });
+    cx.simulate_event(gpui::KeyUpEvent { keystroke });
+    redraw(cx);
+    assert_eq!(cursor(&workspace, cx).0, range.start);
+    assert!(workspace.read_with(cx, |ws, _| ws.review_hover.is_none()));
+    assert!(editor.read_with(cx, |e, cx| e.review_highlights(cx)).is_empty());
 }
 
 #[gpui::test]

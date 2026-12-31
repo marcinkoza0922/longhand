@@ -17,22 +17,7 @@ use longhand_core::{
 };
 
 impl Item {
-    pub(super) fn hover_listener(&self, cx: &Context<Inspector>) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
-        let key = self.key.clone();
-        let target = self.hover_target();
-        cx.listener(move |this, hovered: &bool, _, cx| {
-            if *hovered {
-                this.review.hovered = Some(key.clone());
-                cx.emit(InspectorEvent::ReviewHover(target.clone()));
-            } else if this.review.hovered.as_ref() == Some(&key) {
-                // GPUI can deliver the next row's enter before this row's exit.
-                this.review.hovered = None;
-                cx.emit(InspectorEvent::ReviewHover(None));
-            }
-        })
-    }
-
-    fn hover_target(&self) -> Option<super::super::ReviewTarget> {
+    pub(super) fn hover_target(&self) -> Option<super::super::ReviewTarget> {
         use super::super::ReviewTarget;
         if let Some(mark) = &self.mark {
             return mark.offset.map(|_| ReviewTarget::Annotation(mark.id.clone()));
@@ -159,8 +144,11 @@ pub(super) fn preview_column(
     meta: String,
     accent: Option<Hsla>,
     c: Colors,
+    origin: AnyElement,
 ) -> Div {
+    let mut origin = Some(origin);
     v_flex()
+        .relative()
         .w_full()
         .min_w_0()
         .pl(super::CONTENT_START)
@@ -170,6 +158,9 @@ pub(super) fn preview_column(
                 div()
                     .debug_selector(|| format!("{selector}-quote"))
                     .relative()
+                    .children(origin.take().map(|measure| {
+                        div().absolute().left(-super::CONTENT_START).top_0().bottom_0().w_full().child(measure)
+                    }))
                     .child(div().text_sm().text_color(c.fg.blend(c.muted.opacity(0.4))).truncate().child(quote))
                     .when_some(accent, |line, color| {
                         line.child(
@@ -186,6 +177,7 @@ pub(super) fn preview_column(
                     }),
             )
         })
+        .children(origin)
         .when(!body.is_empty(), |col| {
             col.child(
                 div()

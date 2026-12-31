@@ -9,6 +9,11 @@
 
 ## Why
 
+Review uses `InputBaseState::range_location` to find the first visible
+fragment of a passage or its direction outside the viewport. The query
+shares the shaped geometry of range decorations so a wrapped passage can
+be located even when both endpoints are off screen.
+
 Milestone 2's modal keymaps (Helix and Vim) need a block caret in normal
 mode, so the writer can see which mode they are in and which character a
 command acts on. The text input only draws a bar. Milestone 4 moved the

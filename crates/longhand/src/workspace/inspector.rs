@@ -12,15 +12,15 @@ use crate::inspector::{EntityInfo, InspectorEvent, SceneInfo, SectionInfo, Subje
 
 impl Workspace {
     pub(super) fn clear_review_hover(&mut self, cx: &mut App) {
-        if let Some(editor) = self.review_hover.take().and_then(|weak| weak.upgrade()) {
+        if let Some(editor) = self.review_hover.take().and_then(|(_, weak)| weak.upgrade()) {
             editor.update(cx, |editor, cx| editor.highlight_review(None, cx));
         }
     }
 
-    fn highlight_review(&mut self, target: Option<&crate::inspector::ReviewTarget>, cx: &mut App) {
+    fn highlight_review(&mut self, target: Option<&(longhand_core::review::ReviewKey, crate::inspector::ReviewTarget)>, cx: &mut App) {
         use crate::inspector::ReviewTarget;
         self.clear_review_hover(cx);
-        let Some(target) = target else { return };
+        let Some((key, target)) = target else { return };
         let Some(editor) = self.annotated_editor(cx).or_else(|| self.prose_editor(cx)) else { return };
         let range = match target {
             ReviewTarget::Annotation(id) => editor.read(cx).annotations().range(id),
@@ -30,7 +30,7 @@ impl Workspace {
             ReviewTarget::Prose(range) => Some(range.clone()),
         };
         editor.update(cx, |editor, cx| editor.highlight_review(range, cx));
-        self.review_hover = Some(editor.downgrade());
+        self.review_hover = Some((key.clone(), editor.downgrade()));
     }
 
     /// Accept a valid goal or time before replacing the inspector, or on an
@@ -352,7 +352,10 @@ impl Workspace {
                 self.proofread(row,action,window,cx);
                 if self.inspector.read(cx).contains_focus(window,cx){self.focus_open(window,cx);}
             }
-            InspectorEvent::ReviewHover(target) => self.highlight_review(target.as_ref(), cx),
+            InspectorEvent::ReviewPreview(target) => {
+                self.highlight_review(target.as_ref(), cx);
+                cx.notify();
+            }
             InspectorEvent::RevealAnnotation(id) => {
                 if let Some(editor) = self.annotated_editor(cx) {
                     editor.update(cx, |editor, cx| {

@@ -171,11 +171,14 @@ it: it is kept in the file and listed under **Resolved** in the inspector.
   or unfold it. Longhand remembers your choices as you switch documents.
   A short line beside each quoted passage sits directly under the group
   icon and matches its color.
-  Hover over an item to highlight its passage if it’s in view. The page stays in place.
-  Select a row to jump to the passage and see the full discussion or proposed change.
+  Hover over an item or use Tab or Shift+Tab to preview its passage.
+  A line connects the item to the highlighted text. An arrow points up or down
+  when the passage is off screen. The page stays in place.
+  Click the item or press Enter to jump to the passage and open the details.
+  The line disappears and the passage is highlighted.
   A highlighted header and a line down the full row mark the open item. Choose
   **Jump to** to return to the passage or **Show in Issues** to open the item
-  there. With the keyboard, use Tab and Enter. **Resolved** holds past
+  there. **Resolved** holds past
   decisions, including accepted and rejected suggestions.
 - **Go to annotation…** ({picker::Annotations}) lists them all in a
   picker; pick one to go to it.

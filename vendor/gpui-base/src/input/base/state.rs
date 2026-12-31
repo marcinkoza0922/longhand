@@ -899,6 +899,14 @@ impl<M: InputModeKind> EventEmitter<InputHistoryEvent> for InputBaseState<M> {}
 // longhand: see `InputTypedEvent`.
 impl<M: InputModeKind> EventEmitter<InputTypedEvent> for InputBaseState<M> {}
 
+/// Location of a passage relative to the input viewport.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RangeLocation {
+    Above,
+    Below,
+    Visible(Bounds<Pixels>),
+}
+
 impl<M: InputModeKind> InputBaseState<M> {
     #[doc(hidden)]
     pub fn cursor_layout(&self) -> Option<(Bounds<Pixels>, Pixels)> {
@@ -5488,6 +5496,39 @@ impl<M: InputModeKind> InputBaseState<M> {
         let range_utf16 = self.range_to_utf16(&self.selected_range());
         let range = self.range_from_utf16(&range_utf16);
         self.text.slice(range)
+    }
+
+    // longhand: reuse the wrapped fragments of range decorations even when
+    // neither endpoint of a passage is visible.
+    /// First visible fragment in window coordinates, or the direction of a
+    /// wholly offscreen range. Requires a nonempty, validated UTF-8 range.
+    pub fn range_location(&self, range: &Range<usize>) -> Option<RangeLocation> {
+        let layout = self.last_layout.as_ref()?;
+        let viewport = self.last_bounds?;
+        if range.is_empty() || range.end > self.text.len() {
+            return None;
+        }
+        if range.end <= layout.visible_range_offset.start {
+            return Some(RangeLocation::Above);
+        }
+        if range.start >= layout.visible_range_offset.end {
+            return Some(RangeLocation::Below);
+        }
+        let origin = viewport.origin + point(layout.text_origin_x, px(0.));
+        let mut direction = None;
+        for row in TextElement::<M>::layout_range_corners(range, layout)? {
+            let bounds = Bounds::from_corners(origin + row.top_left, origin + row.bottom_right);
+            if bounds.bottom() <= viewport.top() {
+                direction = Some(RangeLocation::Above);
+            } else if bounds.top() >= viewport.bottom() {
+                return direction.or(Some(RangeLocation::Below));
+            } else if bounds.right() > viewport.left() && bounds.left() < viewport.right() {
+                return Some(RangeLocation::Visible(bounds.intersect(&viewport)));
+            } else {
+                return None;
+            }
+        }
+        direction
     }
 
     /// Return the rendered bounds for a UTF-8 byte range in the current input contents.

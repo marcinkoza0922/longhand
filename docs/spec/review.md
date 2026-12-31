@@ -17,11 +17,17 @@ the same inset. The quote, feedback, metadata and expanded details MUST
 align with the group label, including on rows without a quote.
 An item without a quote MUST omit the short line. The expanded item MUST show only the
 full-height selection line and a highlighted header.
-Hovering anywhere over a Review item MUST highlight its visible passage
-in the active document without clicking, scrolling or changing focus or
-selection. Moving between items in either direction MUST show only the
-current preview. It MUST clear on pointer exit, closing Review, switching
-documents or editing the prose.
+Hovering anywhere over a Review item or tabbing to its header MUST preview
+its passage without scrolling the document or changing the selection.
+Hover MUST preserve focus. The preview MUST highlight visible text and
+connect the item to it with a faint line in the group color. For a passage
+wholly above or below the viewport, the line MUST end in a directional
+arrow at that edge. Items without a located passage omit the preview.
+Only the latest preview MUST appear. It MUST clear on pointer exit or
+keyboard blur of its source, closing Review, switching documents or editing
+the prose. Opening the item MUST remove the connector, jump to the passage
+and highlight the destination. A fresh hover or keyboard visit is required
+to preview again.
 
 ### REVIEW-002
 
