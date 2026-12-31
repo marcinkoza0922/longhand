@@ -57,6 +57,11 @@ The binder MUST provide Manuscript, Codex and Notes tabs, filtering
 across tabs, and a separate Issues destination. Opening a row's context menu
 MUST leave the current page in place. A menu action MUST target that row.
 
+The binder MUST show numbered hints alongside titles and status labels
+and recalculate on structural changes. Manuscript settings MUST offer
+**Numbering scope** with **Whole manuscript** and **Direct parent**.
+Changes MUST refresh the binder immediately and support binder undo.
+
 ### UI-014
 
 An explicit folder toggle SHOULD turn the chevron and reveal or cover the

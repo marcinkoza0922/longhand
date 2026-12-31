@@ -28,6 +28,7 @@ pub(in crate::workspace) struct RowData {
     pub(super) excluded: HashSet<SharedString>,
     pub(super) direct_excluded: HashSet<SharedString>,
     pub(super) roles: HashMap<SharedString, SharedString>,
+    pub(super) numbers: HashMap<SharedString, SharedString>,
     pub(super) mistakes: HashMap<SharedString, SharedString>,
     pub(super) icons: HashMap<SharedString, SharedString>,
     pub(super) adding: super::adding::Adding,
@@ -48,6 +49,8 @@ impl RowData {
         let mut excluded = HashSet::new();
         let mut direct_excluded = HashSet::new();
         let mut roles = HashMap::new();
+        let mut numbers = HashMap::new();
+        let labels = ws.project.numbered_hints();
         for (item, &is_ex) in ws.project.structure.sections.iter().zip(&mask) {
             let Some(id) = row_id(item) else { continue };
             if is_ex {
@@ -56,7 +59,9 @@ impl RowData {
             if item.excluded {
                 direct_excluded.insert(id.clone());
             }
-            if let Some(hint) = item.hint {
+            if let Some(label) = labels.get(&item.id) {
+                numbers.insert(id, SharedString::from(label.clone()));
+            } else if let Some(hint) = item.effective_hint(levels) {
                 let name = hint.name();
                 let redundant = item.title.split_whitespace().next().is_some_and(|s| s.eq_ignore_ascii_case(name));
                 if !redundant {
@@ -69,6 +74,7 @@ impl RowData {
             excluded,
             direct_excluded,
             roles,
+            numbers,
             mistakes: ws.misplaced_sections(),
             icons: ws.binder_icons(),
             adding: ws.adding(),

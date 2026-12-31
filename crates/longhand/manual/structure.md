@@ -132,6 +132,16 @@ chapter into an excluded `Set Aside` folder preserves its hint.
 **Collation hint…** ({workspace::SetHint}) to give the collator a hint
 (or clear it back to **Auto**). Hints never block binder edits.
 
+The binder numbers repeated hints in order, including empty and excluded
+items. A lone prologue reads **Prologue**. Add another and you’ll see
+**Prologue 1** and **Prologue 2**. Moving items updates the numbers.
+These labels are for planning. Collation numbers the assembled book separately.
+
+In **Manuscript settings › Manuscript**, choose **Numbering scope**.
+**Whole manuscript** continues chapter numbers across acts. **Direct parent**
+starts a new count inside each folder, including organizing folders.
+Each book can override the project default.
+
 | Category | Hints | Default effect when collating |
 |---|---|---|
 | **Structure** | **Volume**, **Book**, **Part**, **Act** | Major division heading or divider page |

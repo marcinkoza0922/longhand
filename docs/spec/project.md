@@ -130,6 +130,15 @@ legacy level. A missing hint on an ordinary folder or document allows
 automatic inference. Older containers holding scenes directly MUST be
 normalized in memory when their levels define a direct nonprinting leaf.
 
+The binder MUST number repeated resolved hints in tree order, counting
+folders and documents together, including empty and excluded items.
+Each hint has its own count. A singleton has no number. The manuscript
+setting `numbering_scope` defaults to `whole_manuscript`. Each explicit
+book may override it. With `direct_parent` each immediate parent has
+its own count, including the shared root for top-level items. Numbers
+are derived and independent of filters and collation choices.
+See [numbering tests](../../crates/longhand-core/src/structure/numbering.rs).
+
 ### PROJECT-013
 
 A placed document belongs to the active draft exactly when

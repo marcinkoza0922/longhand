@@ -130,6 +130,21 @@ const THIS_MANUSCRIPT: &[Setting] = &[
     },
     Setting {
         scope: Scope::Novel,
+        key: "manuscript.numbering_scope",
+        page: MANUSCRIPT,
+        group: "The book",
+        name: "Numbering scope",
+        description: "Number repeated collation hints in the binder. Direct parent restarts the count in each folder.",
+        keywords: &["chapter", "act", "binder", "collation"],
+        control: Control::Choice(&[
+            Choice { label: "Whole manuscript", value: Lit::Str("whole_manuscript") },
+            Choice { label: "Direct parent", value: Lit::Str("direct_parent") },
+        ]),
+        default: Lit::Str("whole_manuscript"),
+        manual: "settings.md#manuscript-settings",
+    },
+    Setting {
+        scope: Scope::Novel,
         key: "manuscript.style.narration",
         page: MANUSCRIPT,
         group: "Style and voice",

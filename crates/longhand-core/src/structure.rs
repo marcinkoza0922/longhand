@@ -19,6 +19,7 @@ use crate::levels::Levels;
 use crate::{Error, Result, Slug};
 
 mod hints;
+mod numbering;
 mod roles;
 pub use hints::{CollationHint, HintCategory};
 pub use roles::SectionRole;

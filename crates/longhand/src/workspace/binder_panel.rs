@@ -482,6 +482,7 @@ impl Workspace {
                             )
                             .children(beside_mark)
                             .children(misplaced)
+                            .children(rows.numbers.get(&item.id).map(|label| div().flex_none().pr_2().text_xs().text_color(muted).child(label.clone())))
                             .children(note.map(|note| div().flex_none().pr_2().text_xs().text_color(muted).child(note)))
                             .child(add),
                     )

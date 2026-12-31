@@ -424,6 +424,14 @@ Choose `plan`, `draft`, `revision`, `editing`, `proofreading` or `complete`.
 Omit the book key to inherit the project setting. Omit the project key
 for Draft. See [Stage](goals.md#stage).
 
+### Binder numbering
+
+**Manuscript settings › Manuscript › Numbering scope**
+
+Set `numbering_scope` under `[manuscript]` or `[manuscript.books.<id>]`.
+Choose `whole_manuscript` (the project default) or `direct_parent`.
+Omit the book key to inherit the project setting.
+
 ### The project's [export]
 <!-- keywords: title page, author name, pen name -->
 

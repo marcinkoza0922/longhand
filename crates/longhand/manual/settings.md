@@ -125,7 +125,7 @@ default.
 
 The pages under **This manuscript**:
 
-- **Manuscript** sets the title, author, [stage](goals.md#stage), narration style, narrative tense,
+- **Manuscript** sets the title, author, [stage](goals.md#stage), binder numbering scope, narration style, narrative tense,
   world type, era and setting, dialogue quotes, internal thought style, and
   genre and tone.
 - **Agent instructions** toggles prebaked review guidelines and edits your

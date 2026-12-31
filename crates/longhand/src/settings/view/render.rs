@@ -137,7 +137,7 @@ impl SettingsView {
                             .min_w(px(200.))
                             .gap_0p5()
                             .child(title)
-                            .when_some((setting.key == "manuscript.stage").then(|| self.source.inherited(setting.key, cx)).flatten(), |column, inherited| {
+                            .when_some(matches!(setting.key, "manuscript.stage" | "manuscript.numbering_scope").then(|| self.source.inherited(setting.key, cx)).flatten(), |column, inherited| {
                                 column.child(div().text_xs().text_color(muted).child(inherited))
                             })
                             .when(!setting.description.is_empty(), |column| {

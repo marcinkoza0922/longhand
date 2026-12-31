@@ -58,6 +58,7 @@ fn full_manifest() -> Manifest {
         manuscript: ManuscriptSettings {
             levels: levels(),
             stage: Some(longhand_core::levels::Stage::Plan),
+            numbering_scope: longhand_core::levels::NumberingScope::DirectParent,
             style: StyleSettings {
                 narration: Some(NarrationStyle::ThirdLimited),
                 tense: Some(NarrativeTense::Past),
