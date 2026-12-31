@@ -36,8 +36,9 @@ use visual::VisualState;
 
 pub const CONTEXT: &str = "CalendarEditor";
 
-/// Width of the converter & preview sidebar.
-const PANEL_WIDTH: f32 = 340.;
+/// The converter and a form with room for the month controls, in rem.
+const PANEL_WIDTH: f32 = 21.;
+const FORM_WIDTH: f32 = 35.;
 
 actions!(
     calendar_editor,
@@ -55,6 +56,7 @@ pub enum EditorMode {
 
 pub struct CalendarEditor {
     id: Slug,
+    width: Pixels,
     mode: EditorMode,
     state: Entity<EditorState>,
     visual: VisualState,
@@ -110,6 +112,7 @@ impl CalendarEditor {
 
         let mut this = Self {
             id,
+            width: window.viewport_size().width,
             mode,
             state,
             visual,
@@ -226,7 +229,7 @@ impl CalendarEditor {
 
     // ---- Rendering ------------------------------------------------------
 
-    fn render_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_header(&self, stacked: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let is_default = self.default.as_ref().map_or(self.id.as_str() == "gregorian", |d| d == &self.id);
@@ -242,6 +245,7 @@ impl CalendarEditor {
         let id_for_default = self.id.clone();
         let id_for_copy = self.id.clone();
         v_flex()
+            .flex_none()
             .gap_1()
             .px_4()
             .py_2()
@@ -250,13 +254,14 @@ impl CalendarEditor {
             .child(
                 h_flex()
                     .gap_2()
+                    .flex_wrap()
                     .items_center()
-                    .child(div().text_xl().font_semibold().child(match &self.preview {
+                    .child(div().text_xl().font_semibold().max_w_full().truncate().child(match &self.preview {
                         Ok(p) => p.name.clone(),
                         Err(_) => self.id.to_string(),
                     }))
                     .child(div().text_xs().text_color(theme.foreground).child(format!("Calendar · {kind_label}")))
-                    .when(!self.read_only, |this| {
+                    .when(!self.read_only && !stacked, |this| {
                         this.child(div().text_xs().text_color(muted).child(format!("{CALENDARS_DIR}/{}.toml", self.id)))
                     })
                     .when(is_default, |this| this.child(div().text_xs().text_color(muted).child("Default calendar")))
@@ -315,7 +320,7 @@ impl CalendarEditor {
             }))
     }
 
-    fn render_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_panel(&self, stacked: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, danger, warning) = (theme.muted_foreground, theme.danger, theme.warning);
         let heading = |text: &'static str| div().pt_2().text_xs().font_semibold().text_color(muted).child(text);
@@ -373,14 +378,15 @@ impl CalendarEditor {
             }
         };
         div()
-            .id("calendar-preview")
-            .w(px(PANEL_WIDTH))
+            .debug_selector(|| "calendar-preview".into())
             .flex_none()
-            .h_full()
-            .border_l_1()
+            .map(|panel| if stacked {
+                panel.w_full().h(relative(0.34)).border_t_1()
+            } else {
+                panel.w(rems(PANEL_WIDTH)).h_full().border_l_1()
+            })
             .border_color(theme.border)
-            .child(div().px_3().pb_3().child(body))
-            .overflow_y_scrollbar()
+            .child(div().id("calendar-preview").size_full().px_3().pb_3().child(body).overflow_y_scrollbar())
     }
 }
 
@@ -391,7 +397,8 @@ impl Focusable for CalendarEditor {
 }
 
 impl Render for CalendarEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let stacked = self.width < window.rem_size() * (PANEL_WIDTH + FORM_WIDTH);
         let main = match self.mode {
             EditorMode::Visual => self.render_visual(cx).into_any_element(),
             EditorMode::Toml => {
@@ -403,7 +410,7 @@ impl Render for CalendarEditor {
                     .h_full()
                     .font_family(mono)
                     .text_sm();
-                div().flex_1().min_w_0().h_full().child(editor).into_any_element()
+                div().flex_1().min_w_0().min_h_0().child(editor).into_any_element()
             }
         };
         v_flex()
@@ -412,14 +419,14 @@ impl Render for CalendarEditor {
             .track_focus(&self.focus)
             .size_full()
             .on_action(cx.listener(Self::on_go_to_problem))
-            .child(self.render_header(cx))
+            .child(crate::page::measure_width(self.width, cx, |this, width| this.width = width))
+            .child(self.render_header(stacked, cx))
             .child(
-                h_flex()
+                div().flex().when(stacked, |row| row.flex_col())
                     .flex_1()
                     .min_h_0()
-                    .items_start()
                     .child(main)
-                    .child(self.render_panel(cx)),
+                    .child(self.render_panel(stacked, cx)),
             )
     }
 }

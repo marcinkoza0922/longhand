@@ -198,7 +198,7 @@ impl Workspace {
                         | BinderRef::Entity(_)
                 )
             );
-            if ws.pending_meta.is_empty() && (!affects_story || matches!(ws.pane.save_state, super::SaveState::Saved)) {
+            if ws.pane.pending_meta.is_empty() && (!affects_story || matches!(ws.pane.save_state, super::SaveState::Saved)) {
                 return true;
             }
             ws.save_to_leave(cx)

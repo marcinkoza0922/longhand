@@ -284,3 +284,95 @@ fn a_new_entity_appears_in_the_binder(cx: &mut TestAppContext) {
         assert!(ws.cards.contains_key(&slug("reyes")));
     });
 }
+
+
+fn recovered(root: &std::path::Path) -> Vec<PathBuf> {
+    fs::read_dir(root).unwrap().map(|e| e.unwrap().path())
+        .filter(|p| p.file_name().unwrap().to_str().unwrap().starts_with("Recovered-")).collect()
+}
+
+#[gpui::test]
+fn deleted_scene_keeps_edits_until_recovered(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    set_cursor(&workspace, 0, cx);
+    cx.simulate_input("New words. ");
+    comment_in_editor(&workspace, 0..3, "Keep this comment", cx);
+    fs::rename(root.join(SCENE), root.join("moved.html")).unwrap();
+    refresh(&workspace, cx);
+    assert_eq!(save_state(&workspace, cx), "Conflict");
+    cx.simulate_input("More. ");
+    cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
+    assert!(!root.join(SCENE).exists());
+    cx.simulate_keystrokes("ctrl-s");
+    super::toolbar::click("leave-cancel", cx);
+    assert!(recovered(&root).is_empty());
+    assert_eq!(editor_notes(&workspace, cx)[0].1, "Keep this comment");
+    cx.simulate_keystrokes("ctrl-s");
+    super::toolbar::click("leave-save", cx);
+    let copies = recovered(&root);
+    assert_eq!(copies.len(), 1);
+    let text = fs::read_to_string(copies[0].join("untitled-scene.html")).unwrap();
+    assert!(text.contains("New words. More."), "{text}");
+    assert!(text.contains("Untitled scene"));
+    assert!(fs::read_to_string(copies[0].join("untitled-scene.jsonl")).unwrap().contains("Keep this comment"));
+    assert!(!root.join(SCENE).exists());
+    assert!(!fs::read_to_string(root.join("moved.html")).unwrap().contains("New words."));
+    assert_eq!(save_state(&workspace, cx), "Saved");
+}
+
+#[gpui::test]
+fn autosave_before_refresh_also_requires_recovery(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    cx.simulate_input("Local words.");
+    fs::remove_file(root.join(SCENE)).unwrap();
+    cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
+    assert!(!root.join(SCENE).exists());
+    assert_eq!(save_state(&workspace, cx), "Conflict");
+    open_mara(&workspace, cx);
+    super::toolbar::click("leave-cancel", cx);
+    assert_eq!(save_state(&workspace, cx), "Conflict");
+    open_mara(&workspace, cx);
+    super::toolbar::click("leave-discard", cx);
+    assert!(sheet_prose(&workspace, cx).contains("daughter"));
+    assert!(recovered(&root).is_empty());
+}
+
+#[gpui::test]
+fn deleted_entry_can_be_copied_even_if_the_original_returns(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    open_mara(&workspace, cx);
+    cx.simulate_keystrokes("ctrl-alt-p");
+    cx.run_until_parked();
+    set_cursor(&workspace, 0, cx);
+    cx.simulate_input("Mine. ");
+    let original = fs::read_to_string(root.join(MARA)).unwrap();
+    fs::remove_file(root.join(MARA)).unwrap();
+    refresh(&workspace, cx);
+    fs::write(root.join(MARA), &original).unwrap();
+    refresh(&workspace, cx);
+    assert!(sheet_prose(&workspace, cx).starts_with("Mine."));
+    cx.simulate_keystrokes("ctrl-s");
+    super::toolbar::click("leave-save", cx);
+    assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), original);
+    let text = fs::read_to_string(recovered(&root)[0].join("mara-voss.md")).unwrap();
+    assert!(text.contains("Mine. A smuggler"), "{text}");
+}
+
+#[gpui::test]
+fn failed_recovery_leaves_the_editor_open_for_retry(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    cx.simulate_input("Local words.");
+    fs::remove_file(root.join(SCENE)).unwrap();
+    refresh(&workspace, cx);
+    cx.simulate_keystrokes("ctrl-s");
+    let moved = root.with_file_name("away");
+    fs::rename(&root, &moved).unwrap();
+    super::toolbar::click("leave-save", cx);
+    assert_eq!(save_state(&workspace, cx), "Conflict");
+    fs::rename(&moved, &root).unwrap();
+    cx.simulate_keystrokes("ctrl-s");
+    super::toolbar::click("leave-save", cx);
+    assert!(fs::read_to_string(recovered(&root)[0].join("untitled-scene.html")).unwrap().contains("Local words."));
+}

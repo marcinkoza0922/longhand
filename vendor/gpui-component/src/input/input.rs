@@ -240,6 +240,8 @@ pub struct Input {
     readonly: bool,
     // longhand: let the highlighter preview a stroke in its own ink.
     selection_color: Option<gpui::Hsla>,
+    // longhand: prose can sit on paper independent of the app theme.
+    caret_color: Option<gpui::Hsla>,
     bordered: bool,
     focus_bordered: bool,
     tab_index: isize,
@@ -357,6 +359,7 @@ impl Input {
             disabled: false,
             readonly: false,
             selection_color: None,
+            caret_color: None,
             bordered: true,
             focus_bordered: true,
             tab_index: 0,
@@ -511,6 +514,12 @@ impl Input {
     /// longhand: override the theme selection color for this input.
     pub fn selection_color(mut self, color: Option<gpui::Hsla>) -> Self {
         self.selection_color = color;
+        self
+    }
+
+    /// longhand: override the theme caret on a custom background.
+    pub fn caret_color(mut self, color: Option<gpui::Hsla>) -> Self {
+        self.caret_color = color;
         self
     }
 
@@ -722,7 +731,7 @@ impl RenderOnce for Input {
                 background: cx.theme().editor_background(),
                 border: cx.theme().border,
                 selection: self.selection_color.unwrap_or(cx.theme().selection),
-                caret: cx.theme().caret,
+                caret: self.caret_color.unwrap_or(cx.theme().caret),
                 diagnostics: gpui_base::input::DiagnosticColors {
                     error: cx.theme().highlight_theme.style.status.error(cx),
                     warning: cx.theme().highlight_theme.style.status.warning(cx),

@@ -24,6 +24,8 @@ Most Standard chords use `Ctrl+Alt` with a letter, because many plain `Ctrl` cho
 
 In the Helix and Vim presets many commands start with the **leader** key, `Space` unless you choose another: `Space` then `f` to find a manuscript item, `Space` then `c` then `c` to add a comment. Leader keys work in the editor's normal mode and in the panels (binder, bottom panel, story views), not while you type in insert mode. To use another key, set `leader` under `[keymap]` in `config.toml`, for example `leader = ","`.
 
+In Helix and Vim, press the first key of a sequence to see which keys can follow. Try `g` for navigation or `Space` then `v` for views. The list changes as you type and uses your own bindings. Press `Escape` to cancel.
+
 ## Modal editing
 <!-- keywords: vi, kakoune -->
 
@@ -142,7 +144,7 @@ In the Helix and Vim presets, `:` opens the palette too, like a command line. A 
 | `rename` | **Rename…** |
 | `entry`, `entity` | **New entry…** |
 | `comment` | **Add comment…** |
-| `read` | **Continuous draft** |
+| `read` | **Draft** |
 | `history`, `log` | **Show history** |
 | `timeline`, `knowledge`, `threads`, `issues`, `progress` | Open the timeline, the knowledge matrix, the thread graph, Issues, progress |
 | `export` | **Export…** |
@@ -169,7 +171,7 @@ Pickers find something by name and take you there. They match the same way as th
 | **Search the manual…** | {picker::Manual} | Every section of this manual, by heading and text; see [Getting help](getting-started.md#getting-help) |
 | **Command palette** | {picker::Commands} | Every command; see [above](#the-command-palette) |
 
-Press `Enter` to open the selection here or {picker::PickToSide} to open it [in the other pane](getting-started.md#two-documents-side-by-side). `Escape` clears a search. Press it again to close the picker. A chapter or part picked in **Go to anything…** opens in [Continuous draft](planning.md#continuous-draft). Choose **Go to last document** to jump to the end of the manuscript order.
+Press `Enter` to open the selection here or {picker::PickToSide} to open it [in the other pane](getting-started.md#two-documents-side-by-side). `Escape` clears a search. Press it again to close the picker. A chapter or part picked in **Go to anything…** opens in [Draft](planning.md#draft). Choose **Go to last document** to jump to the end of the manuscript order.
 
 ### Making what isn't listed
 <!-- keywords: create from picker, new thread, new character, add missing -->
@@ -242,7 +244,7 @@ Longhand reads the file again when you save it. **Reload keymaps** ({longhand::R
 | `BottomPanel` | Search and Highlights, also used by History in the editor area |
 | `Picker` | A picker's list; its field is `Picker > Input` |
 | `Search` | The bottom panel's Search tab; its results are `SearchResults`, its fields `SearchQuery > Input` and `SearchReplace > Input` |
-| `Corkboard`, `Outline`, `ReadingPage` | [Corkboard, Outline and Continuous draft](planning.md#manuscript-views) |
+| `Corkboard`, `Outline`, `ReadingPage` | [Corkboard, Outline and Draft](planning.md#manuscript-views) |
 | `SceneField` | A synopsis on its card, or a cell of the outline, while you type in it |
 | `TimelineView`, `KnowledgeView`, `ThreadGraph`, `IssuesView` | The story views |
 | `RecordSheet` | An event, a fact or a thread |
@@ -331,7 +333,7 @@ Every command, with its key in your keymap.
 | **Previous search result** | {workspace::PreviousSearchResult} |
 | **Open the corkboard** | {workspace::OpenCorkboard} |
 | **Open the outline** | {workspace::OpenOutline} |
-| **Continuous draft** | {workspace::OpenReading} |
+| **Draft** | {workspace::OpenReading} |
 | **Reading mode** | {workspace::ReadingMode} |
 | **Open the timeline** | {workspace::OpenTimeline} |
 | **Open the knowledge matrix** | {workspace::OpenKnowledge} |
@@ -354,7 +356,6 @@ Every command, with its key in your keymap.
 | **Hide all marks** | {workspace::ToggleCleanPage} |
 | **Toggle typewriter scrolling** | {workspace::ToggleTypewriterScrolling} |
 | **Choose theme…** | {picker::Themes} |
-| **Import theme…** | {workspace::ImportTheme} |
 | **Open progress** | {workspace::OpenProgress} |
 | **Set session goal…** | {workspace::SetSessionGoal} |
 | **Mark scene reviewed** | {workspace::FinishSceneReview} |
@@ -409,11 +410,11 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 
 `Up` and `Down` move (`j` and `k` in Helix and Vim), `Left` and `Right` collapse/expand or move to the parent/first child (`h` and `l`). In the filter field, `Escape` clears it and `Down` moves into the tree. See [the binder](structure.md#the-binder).
 
-### Corkboard, Outline and Continuous draft
+### Corkboard, Outline and Draft
 
 **Corkboard and outline.** The arrow keys move between the cards or the cells (`h` `j` `k` `l` in Helix and Vim), `Home` and `End` go to the ends (`g g`, and `g e` or `G`), and `Page Up` and `Page Down` move by a page (also `Ctrl+U` and `Ctrl+D`). In both views, {workspace::MoveItemUp} and {workspace::MoveItemDown} move a folder or selected documents among siblings. `Delete` deletes the selection after asking. {workspace::UndoBinder} undoes the last binder change. In a text field it undoes typing. `Escape` leaves a field, and from the cards or the rows goes to the binder.
 
-**Continuous draft.** The same keys scroll, and in the Standard keymap so does `Space`.
+**Draft.** The same keys scroll, and in the Standard keymap so does `Space`.
 
 | Command | Key |
 |---|---|
@@ -422,7 +423,7 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | **Show or hide unplaced documents** | {manuscript_view::ToggleUnplaced} |
 | **Corkboard, outline: edit the synopsis or the cell** | {manuscript_view::EditSelected} |
 | **Corkboard: edit the selected card's title** | {manuscript_view::EditTitle} |
-| **Filter items on the corkboard and outline** | {manuscript_view::FilterScenes} |
+| **Focus planning filters** | {manuscript_view::FilterScenes} |
 | **Clear filters** | {manuscript_view::ClearFilters} |
 | **Show or hide the thread legend** | {manuscript_view::ToggleThreadLegend} |
 | **Toggle compact cards on the corkboard** | {manuscript_view::ToggleCompactCards} |
@@ -436,15 +437,15 @@ In a Codex entry, **Edit or view entry** ({entity_sheet::ToggleEditMode}) switch
 | **Outline: expand all** | {manuscript_view::ExpandAll} |
 | **Return to the parent folder** | {manuscript_view::GoToParent} |
 | **Choose what to show…** | {manuscript_view::ChooseContent} |
-| **Choose card details** | {manuscript_view::ChooseCardDetails} |
+| **Corkboard display…** | {manuscript_view::ChooseCardDetails} |
 | **Outline columns…** | {manuscript_view::ChooseColumns} |
 | **Column settings…** | {manuscript_view::ColumnOptions} |
 | **Outline: sort by the selected column** | {manuscript_view::SortByColumn} |
-| **Next document in Continuous draft** | {manuscript_view::NextScene} |
-| **Previous document in Continuous draft** | {manuscript_view::PreviousScene} |
-| **Edit previous document in Continuous draft** | {workspace::EditPreviousScene} |
-| **Edit next document in Continuous draft** | {workspace::EditNextScene} |
-| **Return to continuous draft** | {workspace::ContinueReading} |
+| **Next document in Draft** | {manuscript_view::NextScene} |
+| **Previous document in Draft** | {manuscript_view::PreviousScene} |
+| **Edit previous document in Draft** | {workspace::EditPreviousScene} |
+| **Edit next document in Draft** | {workspace::EditNextScene} |
+| **Return to Draft** | {workspace::ContinueReading} |
 
 See [Planning and reading](planning.md).
 
@@ -461,7 +462,7 @@ See [Planning and reading](planning.md).
 | Switch between Search and Highlights | `Left` and `Right` (`h` and `l`) |
 | Back to the editor | `Escape` |
 
-In the Search tab:
+In the Search tab, check **Replace** to enable the replacement shortcuts.
 
 | To | Press |
 |---|---|
@@ -471,7 +472,7 @@ In the Search tab:
 | Replace all… | {search::ReplaceAll} |
 | Match case, whole word, regular expression | {search::ToggleMatchCase}, {search::ToggleWholeWord}, {search::ToggleRegex} |
 | Matching case in replacements | {search::TogglePreserveCase} |
-| Search the manuscript, the Codex, everything or planning fields | {search::CycleScope} |
+| Cycle through Manuscript, Codex, Notes, Research and all four areas | {search::CycleScope} |
 | Back to the editor | `Escape` |
 
 See [Find and replace in the project](writing.md#find-and-replace-in-the-project).

@@ -233,6 +233,7 @@ pub fn apply_config(new: Config, cx: &mut App) {
     }
     let keymap = old.keymap != new.keymap;
     let theme = old.theme != new.theme;
+    let page = old.prose.page != new.prose.page;
     let caret_blink = old.editor.caret_blink != new.editor.caret_blink;
     cx.set_global(new);
     if keymap {
@@ -240,6 +241,9 @@ pub fn apply_config(new: Config, cx: &mut App) {
     }
     if theme {
         crate::theme::apply_configured(cx.window_appearance(), cx);
+    }
+    if page && !theme {
+        crate::theme::document::refresh(cx);
     }
     if caret_blink {
         crate::theme::apply_caret_blink(cx);
@@ -258,7 +262,7 @@ fn preview_theme(key: &str, name: Option<&str>, cx: &mut App) {
             crate::theme::configured_name(&config, cx.window_appearance())
         }
     };
-    if let Some(theme) = crate::theme::find(&name, cx)
+    if let Some(theme) = crate::theme::find(&name)
         && *crate::theme::active(cx) != theme
     {
         crate::theme::apply(&theme, cx);

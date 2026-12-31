@@ -16,7 +16,7 @@ impl Project {
             Target::Field { .. } | Target::FieldValue { .. } => {
                 Err(invalid("Custom manuscript fields have been removed."))
             }
-            Target::Entity(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
+            Target::Entity(_) | Target::DeleteTravel(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
                 Err(invalid("Choose a planning suggestion."))
             }
         }
@@ -90,7 +90,7 @@ impl Project {
             Target::Field { .. } | Target::FieldValue { .. } => {
                 return Err(invalid("Custom manuscript fields have been removed."));
             }
-            Target::Entity(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
+            Target::Entity(_) | Target::DeleteTravel(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
                 return Err(invalid("Choose a planning suggestion."));
             }
         }

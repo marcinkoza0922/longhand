@@ -16,12 +16,10 @@ actions!(
 
 impl Workspace {
     fn recording(&self, cx: &App) -> Option<Entity<ResearchView>> {
-        self.panes().find_map(|pane| {
-            let Doc::Research(v) = &pane.open.as_ref()?.doc else {
-                return None;
-            };
-            v.read(cx).player.is_some().then(|| v.clone())
-        })
+        let Doc::Research(v) = &self.pane.open.as_ref()?.doc else {
+            return None;
+        };
+        v.read(cx).player.is_some().then(|| v.clone())
     }
     pub(in crate::workspace) fn recording_target(
         &self,

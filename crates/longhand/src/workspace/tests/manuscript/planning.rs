@@ -21,6 +21,9 @@ fn novel(cx: &mut TestAppContext) -> Novel<'_> {
         arrival.depicted_in = vec![slug("untitled-scene")];
         arrival.threads = vec![thread.clone()];
         project.save_record(arrival).unwrap();
+        let mut smuggling = project.record::<Thread>(&thread).unwrap().clone();
+        smuggling.events = vec![event];
+        project.save_record(smuggling).unwrap();
         for id in ["untitled-scene", "storm"] {
             let mut meta = project.scene(&slug(id)).unwrap().meta().clone();
             meta.pov = Some(pov.clone());
@@ -37,6 +40,21 @@ fn novel(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 impl Novel<'_> {
+    pub(super) fn open_first_filter(&mut self) {
+        self.keys("f");
+        self.cx.update(|window, cx| window.draw(cx).clear(cx));
+        self.keys("enter");
+        self.cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
+        self.cx.run_until_parked();
+    }
+
+    pub(super) fn filter_cards(&mut self, field: &'static str, label: &str) {
+        self.click(field);
+        self.type_text(label);
+        self.keys("enter");
+        assert!(!self.drawn("planning-dropdown"));
+    }
+
     pub(super) fn pick(&mut self, key: &str, label: &str) {
         self.keys(key);
         self.type_text(label);
@@ -53,7 +71,7 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
     let mut book = novel(cx);
     let order = book.order();
     book.keys("ctrl-alt-v c backspace");
-    book.pick("f", "Mara");
+    book.filter_cards("filter-pov", "Mara");
     assert!(book.drawn("planning-matches-2"));
     assert!(book.drawn("planning-gap-1-3"));
     assert!(!book.drawn("card-harbour"));
@@ -68,15 +86,19 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
     assert!(!book.drawn("outline-harbour"));
     book.keys("s s home down");
     assert_eq!(book.selected(), Some(scene("untitled-scene")));
-    book.pick("f", "Smuggling");
+    book.filter_cards("filter-thread", "Smuggling");
     assert!(book.drawn("planning-matches-2"), "the event counts too");
-    book.pick("f", "Revised");
+    book.filter_cards("filter-status", "Revised");
     assert_eq!(book.selected(), Some(scene("storm")));
     assert!(!book.drawn("outline-heading-Chapter 1"));
     book.keys("ctrl-alt-v c");
     assert!(book.drawn("planning-matches-1"));
     assert!(!book.drawn("card-untitled-scene"));
-    book.pick("f", "Final");
+    book.filter_cards("filter-status", "Revised");
+    assert!(book.drawn("planning-matches-1"), "reselecting a status keeps it active");
+    book.filter_cards("filter-status", "Any Status");
+    assert!(book.drawn("planning-matches-2"), "clearing status keeps POV and thread");
+    book.filter_cards("filter-status", "Final");
     assert!(book.drawn("planning-matches-0"));
     assert_eq!(book.at().1, None);
     book.keys("home end right enter");
@@ -85,7 +107,7 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
     assert!(book.drawn("card-section-chapter-1"));
     assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-1"))));
     assert!(!book.drawn("card-harbour"));
-    book.pick("f", "Mara");
+    book.filter_cards("filter-pov", "Mara");
     book.keys("ctrl-alt-v r");
     assert!(book.drawn("reading-scene-harbour"));
     book.keys("ctrl-alt-v o shift-f alt-z");
@@ -97,9 +119,8 @@ fn filters_combine_follow_the_view_and_leave_read_and_the_book_alone(cx: &mut Te
 fn missing_synopses_stay_while_typing_even_over_a_save(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     book.keys("ctrl-alt-v c backspace c");
-    book.click("filter-scenes");
-    book.type_text("missing");
-    book.keys("enter escape home right space");
+    book.click("filter-missing");
+    book.keys("home right space");
     book.type_text("She comes");
     assert_eq!(book.meta("untitled-scene").synopsis, "She comes");
     assert!(book.drawn("card-untitled-scene"));
@@ -108,7 +129,9 @@ fn missing_synopses_stay_while_typing_even_over_a_save(cx: &mut TestAppContext) 
     assert_eq!(book.meta("untitled-scene").synopsis, "She comes home.");
     assert!(!book.drawn("card-untitled-scene"));
     assert_eq!(book.selected(), Some(scene("harbour")));
-    book.keys("ctrl-alt-v o c escape right right right space");
+    book.keys("ctrl-alt-v o");
+    book.pick("c", "Show all columns");
+    book.keys("right right right space");
     book.type_text("A ship");
     assert_eq!(book.meta("harbour").synopsis, "", "the draft is local until accepted");
     book.type_text(" sails.");
@@ -132,7 +155,7 @@ fn missing_synopses_stay_while_typing_even_over_a_save(cx: &mut TestAppContext) 
 fn the_inspector_can_finish_a_missing_synopsis_before_the_selection_moves(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     book.keys("ctrl-alt-v o backspace");
-    book.pick("f", "Missing synopsis");
+    book.click("filter-missing");
     book.keys("home down ctrl-3");
     book.click("inspector-synopsis");
     assert_eq!(book.selected(), Some(scene("untitled-scene")));
@@ -169,11 +192,11 @@ fn the_selection_stays_in_sight_in_a_long_book(cx: &mut TestAppContext) {
     };
     book.keys("ctrl-alt-v c backspace end enter end");
     visible(&mut book, "corkboard", "card-scene-120");
-    book.pick("f", "Revised");
+    book.filter_cards("filter-status", "Revised");
     visible(&mut book, "corkboard", "card-scene-120");
     book.keys("ctrl-alt-v o shift-f");
     visible(&mut book, "outline", "outline-scene-120");
-    book.pick("f", "Revised");
+    book.filter_cards("filter-status", "Revised");
     book.keys("ctrl-alt-v c shift-f c");
     book.keys("end");
     visible(&mut book, "corkboard", "card-scene-120");
@@ -213,7 +236,7 @@ fn a_gap_is_not_a_drop_target(cx: &mut TestAppContext) {
     book.cx.run_until_parked();
     let before = book.order();
     book.keys("ctrl-alt-v c");
-    book.pick("f", "Mara");
+    book.filter_cards("filter-pov", "Mara");
     let from = book.cx.debug_bounds("card-storm").unwrap().center();
     let over = book.cx.debug_bounds("card-untitled-scene").unwrap();
     let gap = book.cx.debug_bounds("planning-gap-1-3").unwrap().center();
@@ -248,7 +271,7 @@ fn dragging_uses_the_real_position_among_hidden_scenes(cx: &mut TestAppContext) 
         ws.structure_changed(cx);
     });
     book.keys("ctrl-alt-v c");
-    book.pick("f", "Mara");
+    book.filter_cards("filter-pov", "Mara");
     let from = book.cx.debug_bounds("card-last").unwrap().center();
     let over = book.cx.debug_bounds("card-harbour").unwrap();
     let to = point(over.left() + px(10.), over.center().y);
@@ -287,7 +310,7 @@ fn layout_survives_reopening_but_filters_start_clear(cx: &mut TestAppContext) {
         book.keys("right s");
         let state = book.workspace.read_with(book.cx, |ws, cx| ws.current_view_states(cx)["outline"].clone());
         assert_eq!(state["sort"].as_str(), Some("pov"), "arrows skip hidden columns");
-        book.pick("f", "Final");
+        book.filter_cards("filter-status", "Final");
         assert!(book.drawn("planning-matches-0"));
         book._dir
     };
@@ -314,14 +337,32 @@ fn layout_survives_reopening_but_filters_start_clear(cx: &mut TestAppContext) {
 fn hint_filters_match_items_and_keep_only_context_in_outline(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
-    let project = crate::manuscript::model::tests::mixed_tree(&dir.path().join("novel"));
+    let mut project = crate::manuscript::model::tests::mixed_tree(&dir.path().join("novel"));
+    let mut meta = project.scene(&slug("q")).unwrap().meta().clone();
+    meta.pov = Some(project.create_entity(&slug("character"), "Mara").unwrap());
+    project.set_scene_meta(meta).unwrap();
     let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
     let mut book = Novel { _dir: dir, workspace, cx };
     book.keys("ctrl-alt-v o home down z");
     assert!(book.drawn("outline-a"));
-    book.pick("f", "Scene");
+    assert!(!book.drawn("filter-scenes"));
+    book.click("filter-status");
+    assert!(book.drawn("planning-choice-Any Status"));
+    assert!(!book.drawn("planning-choice-Scene"));
+    book.keys("escape");
+    book.open_first_filter();
+    assert!(book.drawn("planning-choice-Any Hint"));
+    assert!(!book.drawn("planning-choice-Draft"));
+    assert!(!book.drawn("planning-choice-Prologue"));
+    book.click("planning-choice-Scene");
+    book.click("planning-choice-Chapter");
+    assert!(book.drawn("planning-matches-3"));
+    assert!(book.drawn("outline-p"));
+    book.click("planning-choice-Chapter");
+    book.keys("escape");
+    assert!(!book.drawn("planning-dropdown"));
     let filters = book.workspace.read_with(book.cx, |ws, _| ws.planning.filters.clone());
-    assert_eq!(filters.hint, Some(crate::manuscript::model::HintFilter::Assigned(longhand_core::structure::CollationHint::Scene)));
+    assert_eq!(filters.hints.len(), 1);
     assert!(book.drawn("planning-matches-2"));
     assert!(book.drawn("outline-section-a"));
     assert!(book.drawn("outline-section-b"));
@@ -332,25 +373,46 @@ fn hint_filters_match_items_and_keep_only_context_in_outline(cx: &mut TestAppCon
     assert!(book.drawn("card-q"));
     assert!(!book.drawn("card-section-a"));
     book.keys("m");
-    assert!(book.drawn("board-col-folders"));
+    assert!(book.drawn("card-section-b"));
     book.keys("m ctrl-alt-v o shift-f");
     assert!(book.drawn("outline-a"));
     assert!(!book.drawn("outline-b"));
-    book.pick("f", "No hint");
+    book.click("filter-hint");
+    book.click("planning-choice-No hint");
+    book.keys("escape");
     assert!(book.drawn("planning-matches-10"));
     book.keys("shift-f ctrl-alt-v c");
     assert!(!book.drawn("card-untitled-scene"));
-    book.click("planning-unplaced");
+    assert!(!book.drawn("planning-unplaced"));
+    book.cx.dispatch_action(crate::manuscript::ToggleUnplaced);
+    book.cx.run_until_parked();
     assert!(book.drawn("card-untitled-scene"));
     assert!(!book.drawn("card-section-a"));
+    for field in ["filter-hint", "filter-pov"] {
+        book.click(field);
+        assert!(!book.drawn("planning-dropdown"));
+    }
+    book.open_first_filter();
+    assert!(book.drawn("planning-choice-Any Status"));
+    book.keys("escape");
     book.keys("alt-up alt-down");
     assert_eq!(book.selected(), Some(scene("untitled-scene")));
-    book.click("planning-unplaced");
+    assert!(!book.drawn("planning-unplaced"));
+    book.cx.dispatch_action(crate::manuscript::ToggleUnplaced);
+    book.cx.run_until_parked();
     assert!(book.drawn("card-section-a"));
     book.keys("ctrl-alt-v o");
-    book.click("planning-unplaced");
+    assert!(!book.drawn("planning-unplaced"));
+    book.cx.dispatch_action(crate::manuscript::ToggleUnplaced);
+    book.cx.run_until_parked();
     assert!(book.drawn("outline-untitled-scene"));
     assert!(!book.drawn("outline-section-a"));
+    for field in ["filter-hint", "filter-pov"] {
+        book.click(field);
+        assert!(!book.drawn("planning-dropdown"));
+    }
+    book.open_first_filter();
+    assert!(book.drawn("planning-choice-Any Status"));
 }
 
 #[gpui::test]
@@ -377,7 +439,13 @@ fn column_menu_stays_under_its_button_and_preserves_order(cx: &mut TestAppContex
     book.keys("c down space");
     assert!(!book.drawn("outline-sort-status"));
     assert!(book.drawn("planning-dropdown"));
-    book.click("outline-untitled-scene-title");
+    // The Columns menu can cover the center of the title cell.
+    let title = book.cx.debug_bounds("outline-untitled-scene-title").unwrap();
+    let menu = book.cx.debug_bounds("planning-dropdown").unwrap();
+    let outside = point((title.left() + title.right().min(menu.left())) / 2., title.center().y);
+    assert!(title.contains(&outside) && !menu.contains(&outside));
+    book.cx.simulate_click(outside, Modifiers::none());
+    book.cx.run_until_parked();
     assert!(!book.drawn("planning-dropdown"));
     book.click("columns");
     book.click("columns");
@@ -394,7 +462,8 @@ fn column_menu_stays_under_its_button_and_preserves_order(cx: &mut TestAppContex
 #[gpui::test]
 fn moving_right_and_sorting_keeps_the_scene_and_active_column_in_view(cx: &mut TestAppContext) {
     let mut book = novel(cx);
-    book.keys("ctrl-alt-v o c escape");
+    book.keys("ctrl-alt-v o");
+    book.pick("c", "Show all columns");
     let title = book.cx.debug_bounds("outline-untitled-scene-title").unwrap();
     book.keys("right right right right right right right s");
     let viewport = book.cx.debug_bounds("outline").unwrap();

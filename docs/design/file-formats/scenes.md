@@ -74,7 +74,9 @@ by character style and direct character properties. A missing definition
 leaves the ID intact.
 
 - Character properties include `font`, `size` (6–144 points), `color` and
-  `highlight` (text background, `#RRGGBB` or `auto`), and `yes` or `no` for `bold`, `italic`,
+  `highlight` (text background). Both accept `auto`, literal `#RRGGBB` or
+  [permanent color slots](../ui/themes.md#page-appearance) `palette-0` to
+  `palette-7`. Use `yes` or `no` for `bold`, `italic`,
   `underline`, `strike` and `caps`.
 - Paragraphs also accept `align` (left, center, right or justify), a line
   spacing multiplier `line` (1–4), and `left`, `right`, `first`, `above` and

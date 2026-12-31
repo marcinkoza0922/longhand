@@ -240,15 +240,15 @@ fn split_on_the_first_document_needs_no_history(cx: &mut TestAppContext) {
 fn planning_buttons_and_split_menu_keep_the_original_scene(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.type_text("Wait.");
-    assert!(
-        novel.cx.debug_bounds("pane-view-corkboard").is_none(),
-        "manuscript view switcher stays hidden on individual scenes"
-    );
-    novel.click("binder-group:manuscript");
+    let buttons = ["pane-view-corkboard", "pane-view-outline", "pane-view-threads"];
+    for (button, view) in buttons.into_iter().zip(ManuscriptView::ALL) {
+        novel.click(button);
+        assert_eq!(novel.panes(), (Some(BinderRef::Section(slug("chapter-1"))), None, false));
+        novel.workspace.read_with(novel.cx, |ws, _| assert_eq!(ws.manuscript().unwrap().view(), view));
+        novel.keys("alt-left");
+        assert_eq!(novel.panes(), (Some(scene("untitled-scene")), None, false));
+    }
     let board = BinderRef::Manuscript(ManuscriptView::Corkboard);
-    assert_eq!(novel.panes(), (Some(board.clone()), None, false));
-    assert!(novel.cx.debug_bounds("pane-view-outline").is_some(), "switcher appears on manuscript views");
-    novel.keys("alt-left");
     novel.type_text(" Now.");
     let split = novel.cx.debug_bounds("pane-split").unwrap();
     let glasses = novel.cx.debug_bounds("open-reading-mode").unwrap();

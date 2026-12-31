@@ -59,6 +59,7 @@ See [Themes](appearance.md#themes).
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
+| `page` | `"theme"` | Writing page color. Choose `"theme"`, `"white"`, `"sepia"` or `"dark"`. | Settings › Appearance › Page appearance |
 | `font` | `"Source Serif 4"` | A font family or `"system-serif"` for the system's serif. | Settings › Appearance › Prose font |
 | `size` | `17` | Font size, in pixels. | Settings › Appearance › Size |
 | `line_height` | `1.6` | Line height, as a multiple of the size. | Settings › Appearance › Line height |
@@ -73,7 +74,7 @@ See [Prose typography](appearance.md#prose-typography).
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
-| `pane_word_count` | `true` | Show the live word count beside the title in scenes and Continuous draft. | Settings › Editor › Word count in pane header |
+| `pane_word_count` | `true` | Show the live word count beside the title in scenes and Draft. | Settings › Editor › Word count in pane header |
 | `typewriter` | `false` | Typewriter scrolling: keep the cursor's line in the middle of the editor. **Toggle typewriter scrolling** sets it. | Settings › Editor › Typewriter scrolling |
 | `autocorrect` | `true` | Typographic autocorrect: curly quotes, `—` for `--`, `…` for `...` as you type. | Settings › Editor › Autocorrect |
 | `caret_blink` | `"blink"` | How the text cursor blinks: `"blink"`, `"slow"` or `"steady"`. | Settings › Editor › Caret blink |
@@ -102,7 +103,7 @@ Your details for a standard manuscript's cover, and how you like it laid out. Th
 | `legal_name` | empty | The name above your contact details on the manuscript cover. | Settings › Export › Legal name |
 | `contact` | empty | The lines under it, such as your address, email and phone: a list, `["1 Quay Street", "Calder", "mh@example.com"]`. | Settings › Export › Contact lines |
 | `page` | from your locale | A manuscript's paper: `"letter"` or `"a4"`. Without it, Letter in the United States, Canada and much of Latin America, A4 elsewhere. | Settings › Export › Page size |
-| `font` | `"times"` | A manuscript's font: `"times"` (Times New Roman) or `"courier"` (Courier New, or Courier Prime in a PDF). | Settings › Export › Font |
+| `font` | `"times"` | `"times"` uses Times New Roman in Word and OpenDocument and Tinos in PDF. `"courier"` uses Courier New and Courier Prime respectively. | Settings › Export › Font |
 
 See [Standard manuscript](export.md#standard-manuscript-word-and-opendocument).
 
@@ -130,7 +131,7 @@ What to do with an image you add to `research/` (see [Adding research](files.md#
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
-| `open` | `"last-position"` | Choose `"last-position"` to resume where you left off, or use `"progress"`, `"timeline"`, `"issues"`, `"corkboard"`, `"outline"` or `"none"`. Projects can override this setting. | Settings › Startup › Startup view |
+| `open` | `"last-position"` | Applies to all projects. Choose `"last-position"` to resume where you left off in each project, or use `"progress"`, `"timeline"`, `"issues"`, `"corkboard"`, `"outline"` or `"none"`. | Settings › Startup › Startup view |
 | `launch` | `"welcome"` | What Longhand does when started without a project to open: `"welcome"` (the welcome screen, with your recent projects) or `"last-project"` (open the project you had open last). | Settings › Startup › When Longhand starts |
 | `projects_dir` | `~/Documents/Longhand Projects` | Parent folder for new projects and the starting folder for Open project. Use an absolute path. | Settings › Startup › Default project folder |
 
@@ -238,8 +239,8 @@ author = "Mara Voss"
 ### [color_palette]
 
 **Manage palette…** saves the ordered project colors in `longhand.toml`.
-Set `use_project = false` to show Longhand’s colors while retaining your
-list. Each `[[color_palette.colors]]` row has a stable `id`, a unique
+Longhand shows these alongside its built-in colors. Older versions
+use `use_project` to choose between the two lists. Each `[[color_palette.colors]]` row has a stable `id`, a unique
 single-line `name` and a unique six-digit `hex` value including `#`.
 Keep at least one row when `use_project = true`.
 

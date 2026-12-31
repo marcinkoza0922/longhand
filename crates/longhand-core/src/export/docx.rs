@@ -21,7 +21,7 @@ use docx_rs::{
 };
 
 use super::smf::{self, Content, Cover, INDENT, MARGIN, Para, Role};
-use super::{ManuscriptFont, ManuscriptOptions};
+use super::ManuscriptOptions;
 use crate::manuscript::{Block, Book, Inline};
 use crate::num::LossyFrom;
 use crate::{Error, Result};
@@ -68,10 +68,7 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
         footer: smf::HEADER_DISTANCE,
         gutter: 0,
     };
-    let font = match options.font {
-        ManuscriptFont::Times => "Times New Roman",
-        ManuscriptFont::Courier => "Courier New",
-    };
+    let font = options.font.family(super::Format::Docx);
     let head = Paragraph::new()
         .style(style::HEADER)
         .add_run(Run::new().add_text(smf::xml_text(&smf::running_head(book, options))))

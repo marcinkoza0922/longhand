@@ -237,7 +237,7 @@ fn row_menu(
         Some(BinderRef::View(binder::StoryView::Knowledge)) => menu
             .menu("Open knowledge matrix", Box::new(OpenKnowledge))
             .separator()
-            .menu("Select fact…", Box::new(TrackCodexFact)),
+            .menu("Select or create fact…", Box::new(TrackCodexFact)),
         Some(BinderRef::View(binder::StoryView::Issues)) => menu
             .menu("Open issues", Box::new(OpenIssues))
             .separator()

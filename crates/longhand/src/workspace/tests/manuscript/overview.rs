@@ -48,9 +48,10 @@ fn contents_maps_descendants_and_returns_to_the_folder_card(cx: &mut TestAppCont
     book.keys("ctrl-alt-v c backspace");
     book.keys("end");
     book.keys("v");
-    assert!(!book.drawn("planning-choice-Show Contents"));
-    assert!(!book.drawn("planning-choice-Show Scenes"));
-    book.keys("escape");
+    assert!(!book.drawn("planning-dropdown"));
+    assert!(!book.drawn("card-synopsis-section-chapter-1"));
+    book.keys("v");
+    assert!(book.drawn("card-synopsis-section-chapter-1"));
     assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-2"))));
     book.keys("z shift-z alt-z");
     assert!(book.drawn("card-section-chapter-2"));
@@ -76,7 +77,7 @@ fn contents_uses_one_text_choice_and_restores_it_after_columns(cx: &mut TestAppC
     assert!(book.drawn("card-synopsis-prologue"));
     assert!(book.drawn("card-synopsis-section-chapter-1"));
     book.keys("v");
-    book.click("planning-choice-Titles only");
+    assert!(!book.drawn("planning-dropdown"));
     assert!(!book.drawn("card-synopsis-prologue"));
     assert!(!book.drawn("card-synopsis-section-chapter-1"));
     book.keys("m");
@@ -124,9 +125,9 @@ fn creating_inside_a_card_changes_scope_only_after_success(cx: &mut TestAppConte
 #[gpui::test]
 fn show_in_folder_clears_the_filter_and_selects_the_actual_document(cx: &mut TestAppContext) {
     let mut book = planned(cx);
-    book.keys("ctrl-alt-v c backspace backspace f");
-    book.type_text("Missing synopsis");
-    book.keys("enter escape end");
+    book.keys("ctrl-alt-v c backspace backspace");
+    book.click("filter-missing");
+    book.keys("end");
     assert_eq!(book.selected(), Some(scene("storm")));
     book.cx.dispatch_action(crate::manuscript::ShowInFolder);
     book.cx.run_until_parked();
@@ -156,8 +157,7 @@ fn full_text_drives_card_and_outline_height_even_in_compact_size(cx: &mut TestAp
     assert!(book.cx.debug_bounds("outline-section-chapter-1").unwrap().size.height < px(50.));
     book.keys("ctrl-alt-v c");
     assert!(!book.drawn("card-synopsis-section-chapter-1"));
-    book.keys("v");
-    book.click("planning-choice-Synopses");
+    book.click("planning-content");
     book.click("drill-chapter-1");
     let text = book.cx.debug_bounds("card-synopsis-untitled-scene").unwrap();
     let card = book.cx.debug_bounds("card-untitled-scene").unwrap();
@@ -165,12 +165,50 @@ fn full_text_drives_card_and_outline_height_even_in_compact_size(cx: &mut TestAp
 }
 
 #[gpui::test]
-fn planning_has_its_own_inspector_preference(cx: &mut TestAppContext) {
+fn returning_to_draft_shows_scene_fields_before_a_click(cx: &mut TestAppContext) {
+    let mut book = planned(cx);
+    book.cx.update(|window, _| window.activate_window());
+    book.keys("ctrl-alt-i");
+    for view in ["c right", "o down", "g"] {
+        book.keys(&format!("ctrl-alt-v {view}"));
+        let expected = book.selected().unwrap();
+        book.keys("ctrl-alt-v r");
+        assert!(book.drawn("inspector-location"), "{view}");
+        assert!(book.drawn("inspector-time"), "{view}");
+        let inspected = book.workspace.read_with(book.cx, |ws, cx| {
+            ws.inspector.read(cx).scene_meta().map(|meta| BinderRef::Scene(meta.id.clone()))
+        });
+        assert_eq!(inspected, Some(expected), "{view}");
+    }
+    book.keys("ctrl-alt-v c backspace");
+    assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-1"))));
+    book.click("pane-view-reading");
+    assert_eq!(book.selected(), Some(scene("untitled-scene")));
+    assert!(book.drawn("inspector-location"));
+    book.click("reading-scene-harbour");
+    assert_eq!(book.selected(), Some(scene("harbour")));
+    assert_eq!(book.workspace.read_with(book.cx, |ws, _| ws.inspected_scene()), Some(slug("harbour")));
+}
+
+#[gpui::test]
+fn manuscript_views_keep_the_writers_inspector_choice(cx: &mut TestAppContext) {
+    let mut book = planned(cx);
+    for shown in [true, false] {
+        book.keys("ctrl-alt-i");
+        for view in ["c", "o", "g", "r"] {
+            book.keys(&format!("ctrl-alt-v {view}"));
+            assert_eq!(book.drawn("inspector-hide"), shown, "{view}");
+            assert_eq!(book.drawn("inspector-rail"), !shown, "{view}");
+        }
+    }
+}
+
+#[gpui::test]
+fn double_click_through_a_selected_folder_synopsis_opens_its_children(cx: &mut TestAppContext) {
     let mut book = planned(cx);
     book.keys("ctrl-alt-v c backspace");
-    assert!(book.drawn("inspector-rail"));
-    book.keys("ctrl-alt-i ctrl-alt-v o");
-    assert!(!book.drawn("inspector-rail"));
-    book.keys("ctrl-alt-i ctrl-alt-v c");
-    assert!(book.drawn("inspector-rail"));
+    assert_eq!(book.selected(), Some(BinderRef::Section(slug("chapter-1"))));
+    book.double_click("card-synopsis-section-chapter-1");
+    assert_eq!(book.at().0, Some(BinderRef::Section(slug("chapter-1"))));
+    assert!(book.drawn("card-harbour"));
 }

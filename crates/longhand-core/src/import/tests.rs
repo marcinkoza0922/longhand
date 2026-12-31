@@ -85,7 +85,8 @@ fn applies_chapters_scenes_and_metadata() {
     assert_eq!(inn.meta().status, SceneStatus::Draft);
     assert!(inn.meta().extra.is_empty());
     assert_eq!(project.scene_word_count(&slug("dockside")), 8);
-    assert_eq!(project.section_word_count(&slug("arrival")), 10);
+    // Dockside's imported compile=false keeps its eight words out of the chapter.
+    assert_eq!(project.section_word_count(&slug("arrival")), 2);
 
     let notes = read(&project.root().join("notes/dockside.md"));
     assert_eq!(

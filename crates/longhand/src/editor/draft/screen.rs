@@ -1,4 +1,4 @@
-//! Personal display preferences and recent choices for draft formatting.
+//! Recent choices for draft formatting.
 
 use gpui_kit::{App, Global};
 use longhand_core::draft::Properties;
@@ -6,7 +6,6 @@ use longhand_core::draft::Properties;
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Screen {
-    pub theme: bool,
     pub fonts: Vec<String>,
     pub colors: Vec<String>,
 }
@@ -47,5 +46,3 @@ impl Screen {
         cx.set_global(screen);
     }
 }
-
-pub const GOLD: &str = "#FFDF75";

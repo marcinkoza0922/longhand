@@ -21,6 +21,9 @@ had no mnemonics.
 
 Each is marked with a `// longhand:` comment.
 
+`Input` and `Editor` accept an optional `caret_color` alongside
+`selection_color` for writing pages with their own background.
+
 Codex field labels use the public `tooltip::ManagedTooltipExt` in
 `src/tooltip.rs` so opening a context menu dismisses the field help.
 

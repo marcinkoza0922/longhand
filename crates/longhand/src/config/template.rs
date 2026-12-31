@@ -22,6 +22,8 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # dark = "Longhand Dark"
 
 # [prose]
+# Writing page appearance ("theme", "white", "sepia" or "dark").
+# page = "theme"
 # Font family for scenes, "system-serif", or leave unset for Source Serif 4.
 # font = "Source Serif 4"
 # Prose font size in px (8 to 72).
@@ -34,7 +36,7 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # paragraph_spacing = 0.5
 
 # [editor]
-# Show the word count beside the title in scenes and Continuous draft.
+# Show the word count beside the title in scenes and Draft.
 # pane_word_count = true
 # Replace straight quotes, -- and ... with curly quotes, dashes and ellipses.
 # autocorrect = true
@@ -64,7 +66,7 @@ pub const DEFAULT_CONFIG: &str = r#"# Longhand user configuration (~/.config/lon
 # [startup]
 # Parent folder for new projects and Open project. Empty uses Documents/Longhand Projects.
 # projects_dir = ""
-# View opened inside a project (projects can override this):
+# Startup view for all projects. Choose one of
 # "last-position", "progress", "timeline", "issues", "corkboard", "outline", or "none".
 # open = "last-position"
 # What opens when Longhand starts without a project: "welcome" or "last-project".

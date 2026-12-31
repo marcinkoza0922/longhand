@@ -20,7 +20,16 @@ On the welcome screen, choose how to start your project.
 - **Import…** opens a list of formats. Choose **Scrivener project (.scriv)** to [import a project](export.md#importing-a-scrivener-project), or choose Word, OpenDocument, Rich Text, Markdown or plain text to [preview a manuscript](export.md#importing-a-manuscript).
 - **Choose theme…** previews colors as you move through the list. Press `Enter` to keep a theme or `Escape` to cancel.
 
-Inside the project, start typing. Click **Manuscript** in the binder to open **Corkboard**, **Outline**, **Threads** or [Continuous draft](planning.md#continuous-draft). To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, toggle [Hide all marks](writing.md#hide-all-marks) with {workspace::ToggleCleanPage}. You can edit your Codex types and fields at any time in **Project settings › Schemas**.
+In **Customize project…**, press `Tab` or `Shift+Tab` to move between
+controls. Use the arrow keys to select a structure or genre and `Space`
+to switch between **Real world** and **Another world**.
+
+On the **Codex** step, check the categories you want to see in the
+binder while empty and the subtypes you want to create. Changing the
+genre or world updates the suggestions. Longhand keeps the subtypes
+you added and remembers your checkbox choices if a suggestion returns.
+
+Inside the project, start typing. Click **Manuscript** in the binder to open **Corkboard**, **Outline**, **Threads** or [Draft](planning.md#draft). To add details, click the strip on the right or press {workspace::FocusInspector}. To see comments, links and spelling marks, toggle [Hide all marks](writing.md#hide-all-marks) with {workspace::ToggleCleanPage}. You can edit your Codex types and fields at any time in **Project settings › Schemas**.
 
 Under **Open** you can return to an existing novel or try the sample.
 
@@ -47,7 +56,7 @@ When you return to a novel, Longhand opens the item you had open, with the curso
 
 To see what a novel looks like in Longhand before you have one of your own, choose **Open the sample novel** on the welcome screen or in the **Help** menu. It opens "Harbour" with eight scenes in four chapters, characters and places, a timeline in a calendar of its own, threads, facts and issues, comments and suggestions, and some weeks of writing sessions.
 
-Open *The Passenger List* and choose **Edit → Related items…**. Press Enter on the register entry to see who guaranteed Mara’s fare. Turn to page two for a clue to *The Counterfoil*. Open *Ideas* under **Notes** for the register, a pilot’s guide, the ferry bells and a short view of the quay.
+Open *The Passenger List* and choose **Edit → Related notes or research…**. Press Enter on the register entry to see who guaranteed Mara’s fare. Turn to page two for a clue to *The Counterfoil*. Open *Ideas* under **Notes** for the register, a pilot’s guide, the ferry bells and a short view of the quay.
 
 Try commands and edit the sample freely. Longhand keeps your changes between visits. To start over, run **Reset sample novel…** from the [command palette](keyboard.md#the-command-palette). Resetting permanently deletes your changes and the sample’s history. Your other projects are unaffected.
 
@@ -100,7 +109,9 @@ A document is open in one pane at a time, so opening it again takes you to its p
 ### Back and forward
 <!-- keywords: go back, return, previous, history, navigation, mouse buttons, where was I -->
 
-After following a name, a search result or an issue, {workspace::Back} takes you back to where you were, with the cursor at the same place, and {workspace::Forward} returns. So do the side buttons of a mouse, and **Back** and **Forward** in the **Go** menu. Each pane has its own.
+After following a name, a search result or an issue, use the left arrow above the page to go back to where you were, with the cursor at the same place. Use the right arrow to go forward again. Hover over either arrow to see its shortcut.
+
+You can also use {workspace::Back} and {workspace::Forward}, the side buttons of a mouse, or **Back** and **Forward** in the **Go** menu. Each pane has its own history.
 
 On the welcome screen, use the mouse’s side buttons to go back and forward through the manual. If you opened the manual from Settings, Back goes through the pages you visited before returning to Settings.
 
@@ -157,7 +168,7 @@ This manual is built into Longhand.
 
 The **Help** menu has all of these.
 
-The manual opens in the editor area, like a scene, with a search bar on the left side of the header and the list of chapters beside the page. Typing in **Search manual** searches every chapter by heading, keyword, and body text; press `Enter` or click a result to open it. On the welcome screen, before a project is open, it works the same and takes the place of the welcome screen; **Back to the welcome screen**, above it, or {longhand::CloseManual} returns. Opened from [Settings](settings.md) there, it returns to Settings instead. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
+The manual opens in the editor area, like a scene, with a search bar on the left side of the header and the list of chapters beside the page. In a narrow pane, use **Chapters** to choose a chapter or a section in the current chapter. Typing in **Search manual** searches every chapter by heading, keyword, and body text; press `Enter` or click a result to open it. On the welcome screen, before a project is open, it works the same and takes the place of the welcome screen; **Back to the welcome screen**, above it, or {longhand::CloseManual} returns. Opened from [Settings](settings.md) there, it returns to Settings instead. Click a chapter to read it. Links between chapters and to sections work as on a web page. Keys in the manual are shown as they are in the keymap you use, so if you change your keymap the manual changes with it; a command with no key says "not bound".
 
 While the manual has the keyboard:
 

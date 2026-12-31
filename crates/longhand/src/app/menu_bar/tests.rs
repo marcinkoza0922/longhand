@@ -180,7 +180,7 @@ fn keys_come_from_the_active_keymap(cx: &mut TestAppContext) {
     let (app, cx) = open(Preset::Helix, Some(&root), cx);
     cx.simulate_keystrokes("f10");
     cx.run_until_parked();
-    for _ in 0..3 {
+    for _ in 0..4 {
         cx.simulate_keystrokes("right");
     }
     let items = open_menu(&app, cx).unwrap();

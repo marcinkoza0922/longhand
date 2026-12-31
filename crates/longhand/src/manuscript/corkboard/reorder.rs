@@ -1,6 +1,6 @@
 //! Sibling order shared by drop indicators, keyboard moves and commits.
 
-use super::{Corkboard, ItemRef, GroupBy, LayoutMode};
+use super::{Corkboard, ItemRef, GroupBy};
 use crate::manuscript::model::Manuscript;
 use longhand_core::Slug;
 
@@ -47,12 +47,12 @@ impl Corkboard {
         self.manuscript.scope_id.clone()
     }
 
-    fn structured_rows(&self) -> bool {
-        !self.unplaced && self.group_by == GroupBy::Structure && self.layout == LayoutMode::Grid
+    fn structural_order(&self) -> bool {
+        !self.unplaced && self.group_by == GroupBy::Structure
     }
 
     pub(crate) fn move_sources(&self) -> Option<Vec<ItemRef>> {
-        if !self.structured_rows() { return None }
+        if !self.structural_order() { return None }
         let item = self.selected.as_ref()?;
         if !self.is_visible(item) {
             return None;
@@ -64,7 +64,7 @@ impl Corkboard {
     }
 
     pub(crate) fn can_reorder(&self, movement: &CardMove) -> bool {
-        self.structured_rows() && self.manuscript.can_drop(movement)
+        self.structural_order() && self.manuscript.can_drop(movement)
     }
 }
 

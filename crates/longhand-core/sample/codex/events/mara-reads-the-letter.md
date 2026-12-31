@@ -10,5 +10,7 @@ participants:
   - mara-voss
 depicted_in:
   - the-letter
+threads:
+  - the-inheritance
 provenance: human
 ---

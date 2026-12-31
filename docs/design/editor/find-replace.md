@@ -6,36 +6,32 @@ adds a review of mentions when a name in the Codex changes.
 
 ## Find in project
 
+- **Find** follows the active file, even after changing panes. In a
+  combined Draft it searches the scene being edited, falling back to the
+  top scene. Project search includes changes in the other Draft children.
 - **Find in Project** (`workspace::FindInProject`, `Ctrl+Shift+F`; `leader
-  /` in Helix and Vim; Edit menu) opens a fourth tab of the bottom panel,
-  **Search**, with the query field focused and the selection (or the word
+  /` in Helix and Vim; Edit menu) opens the bottom panel’s
+  **Search** tab with the query field focused and the selection (or the word
   under the cursor) in it. **Replace in Project**
   (`workspace::ReplaceInProject`, Edit menu) opens the same tab with the
   replace field focused.
-- **Options**: Match case, Whole word, Regular expression (Rust `regex`; an
-  invalid one says why under the field). Scope: **Manuscript** (scenes, in
-  reading order; the default), **Codex** (entity sheets and story
-  records, their prose and their fields' text), **Everything** (both,
-  plus notes and saved editorial guidance), **Planning fields** or
-  **Editorial**. The options are kept in the UI state.
-- **Editorial** searches the saved style sheet, standing instructions
-  and the writer's parts of agent instructions. Skip the generated block
-  and retain file offsets for navigation. These matches are read-only in
-  Search, including in Everything. A hit opens the guide for editing.
-  The MCP exact search accepts `scope = "editorial"` too.
-- **Planning fields** searches the labels and displayed answers of
-  [scene and section fields](../improvements/planning-fields.md).
-  A hit opens the field's control. Replace and Replace all are disabled
-  for this scope. Agents can pass `scope = "planning"` to exact search.
-  Byte offsets refer to the displayed label and answer.
+- **Options** include Match case, Whole word and Regular expression
+  (Rust `regex`). An invalid expression shows the reason under the field.
+  The app remembers the options and the four independent areas in the UI
+  state. **Manuscript** includes scenes and folder titles. **Codex**
+  includes entries and story records. **Notes** and **Research** cover
+  the corresponding pages and folder names. Showing Replace clears
+  Research until the writer selects it again.
+- Earlier designs included [planning fields](../improvements/planning-fields.md)
+  and editorial guidance as separate scopes. MCP exact search still
+  accepts the `planning` scope.
 - **Results** are grouped by document in the scope's order (scenes in
   reading order under their chapters), each match one row: the line, cut
   around the match, with the match highlighted. The tab's title counts
   them: the tab shows the count of matches, and the line under the fields
   the whole of it ("42 matches in 17 scenes"; "documents" when not all are
   scenes). Searching runs as you type, off the UI thread, against the
-  files and the open document's unsaved text. Editorial guidance uses
-  the saved version only. The list stops at 5,000
+  files and the open document's unsaved text. The list stops at 5,000
   matches (the count doesn't); Replace all isn't limited.
 - **What is searched** is the text the writer wrote: a scene's Markdown
   body, without its front matter. Markdown markers count as text in the
@@ -53,25 +49,28 @@ adds a review of mentions when a name in the Codex changes.
   and `Alt+P` switch the options, `Alt+S` the scope; Enter in the
   replacement field replaces, `Ctrl+Alt+Enter` replaces all.
 - **Where a match opens**: a scene's or sheet's prose with the match
-  selected; a field's match opens its sheet. A note (Everything) opens
+  selected; a field's match opens its sheet. A note opens
   in the editor, or as a form if it has [fields](../sections/notes.md).
 - **Empty matches** of a regular expression (`a*`, `^`) are skipped.
 
 ## Replace
 
-- **Replace** replaces the selected match and moves to the next; **Replace
-  all** replaces every editable match in the results, after a confirmation that
-  counts them ("Replace 42 matches in 17 scenes?"). With a regular
-  expression, `$1` and `${name}` in the replacement are its groups.
+- **Replace** must be checked for either replacement shortcut to work.
+  It replaces the selected match and moves to the next. **Replace all**
+  builds the full list of editable matches in the current scope. The
+  displayed results can still be updating, so the confirmation counts
+  the proposed edits directly. It names a single document and excludes
+  documents in Suggesting. Approval applies only to those edits. A change
+  to the query, scope, replacement or edits requires a fresh confirmation.
+  With a regular expression, `$1` and `${name}` refer to capture groups.
 - **Matching case** (an option, on by default when Match case is off):
   a match in capitals gets the replacement in capitals, one capitalised
   gets it capitalised (`harbour` → `port`: `Harbour` → `Port`). Any other
   match gets the replacement as typed (it isn't lowercased).
-- **Open documents** are changed through their editor, so each change is
-  an undo step there (Replace all in it is one step) and annotations move
-  exactly. The open entity sheet's or record's fields are the exception:
-  the sheet is saved, its fields changed through `longhand-core`, and the
-  sheet shown again. **Closed documents** are
+- **Open prose** changes through the editor, including mounted scenes in
+  either Draft pane. Each editor has one undo step for Replace all.
+  Names, titles and other fields change through the project and can be
+  restored in History. **Closed documents** are
   changed through `longhand-core`, which moves their annotations as an edit
   in the app would, rather than leaving them to fuzzy re-anchoring.
 - **One commit.** Replace all saves everything it touched and checkpoints

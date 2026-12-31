@@ -117,7 +117,8 @@ impl AnnotationLayer {
     /// Rounded filled box backgrounds and borders for open TODO and provisional
     /// passages so unfinished draft text reads clearly apart from prose,
     /// comments and links.
-    pub(in crate::editor) fn range_decorations(&self, theme: &Theme, visible: MarkSettings) -> Vec<RangeDecoration> {
+    pub(in crate::editor) fn range_decorations(&self, cx: &App, visible: MarkSettings) -> Vec<RangeDecoration> {
+        let theme = crate::theme::document::theme(cx);
         let todo = draft_box_palette(theme.warning, theme, TODO_FILL_ALPHA, 0.95);
         let provisional = draft_box_palette(theme.cyan, theme, PROVISIONAL_FILL_ALPHA, 0.9);
         let radius = px(4.);
@@ -129,7 +130,7 @@ impl AnnotationLayer {
             };
             let palette = match a.kind {
                 Kind::ReaderHighlight => {
-                    let fill = super::super::highlight::ink(a.highlight_color(), theme)
+                    let fill = super::super::highlight::ink(a.highlight_color(), cx)
                         .opacity(super::super::highlight::OPACITY);
                     out.push(RangeDecoration::new(range.clone()).with_style(RangeDecorationStyle::Overlay).with_color(fill));
                     continue;
@@ -290,4 +291,3 @@ fn provisional_style(theme: &Theme) -> HighlightStyle {
     let palette = draft_box_palette(theme.cyan, theme, PROVISIONAL_FILL_ALPHA, 0.9);
     HighlightStyle { color: palette.text, ..Default::default() }
 }
-

@@ -97,8 +97,7 @@ pub(super) const READ: &[Tool] = &[
         description: "The plot threads (main plot, subplots, character arcs): title, kind, color, summary, \
             provenance, staleness, and their member events in order, each with its date and the scenes that \
             depict it; then the `leads_to` links that cross from one thread to another, and events in no thread. \
-            An event is a member of a thread if the thread lists it in `events` or the event names the thread in \
-            its own `threads`; listed ones come first, in their order, then the others in story order. `id` shows \
+            Membership requires both the thread’s `events` and the event’s `threads` links, in thread order. `id` shows \
             one thread in full, as TOML, with its scenes and open suggestions.",
         read_only: true,
         properties: || json!({ "id": { "type": "string", "description": "One thread's id, to show it in full." } }),
@@ -175,9 +174,7 @@ pub(super) const WRITE: &[Tool] = &[
             "Create a plot thread (the main plot, a subplot, a character arc), or change one. Omit `id` to create \
             (the id is made from the title). Keys: `title`; `kind` (main, subplot or arc; default subplot); \
             `color` (thread-1 … thread-8; a new thread gets the first one no thread has); `summary`; `events` \
-            (event ids in the thread's order). An event also joins a thread by naming it in its own `threads` \
-            (upsert_event), without a change here; `events` gives the order: listed ones first, then other \
-            members in story order. ",
+            (event ids in the thread's order). The event must also name this thread in its own `threads` (upsert_event) for membership. ",
             merge_doc!(),
             " ",
             provenance_doc!()

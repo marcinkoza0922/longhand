@@ -1,0 +1,18 @@
+name = "Zenbones Light"
+mode = "light"
+author = "Michael Chris Lopez"
+license = "MIT"
+source = "zenbones:zenbones_light"
+upstream = "https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/extras/ghostty/zenbones_light"
+
+[colors]
+background = "#F0EDEC"
+foreground = "#2C363C"
+accent = "#286486"
+red = "#A8334C"
+green = "#4F6C31"
+yellow = "#944927"
+blue = "#286486"
+magenta = "#88507D"
+cyan = "#3B8992"
+selection = "#CBD9E3"

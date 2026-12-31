@@ -39,7 +39,7 @@ fn manuscript_row_returns_focus_to_the_whole_draft(cx: &mut TestAppContext) {
     click("binder-group:manuscript", cx);
     workspace.update_in(cx, |ws, window, cx| {
         let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = ws.manuscript() else {
-            panic!("expected Continuous draft");
+            panic!("expected Draft");
         };
         assert!(view.read(cx).focus_handle(cx).is_focused(window));
         assert!(ws.pane.story_selection.is_none());
@@ -343,7 +343,7 @@ fn caret_blink_setting_updates_global_policy(cx: &mut TestAppContext) {
         assert_eq!(gpui_base::Theme::global(cx).cursor_blink, slow);
 
         // Switching color themes must not wipe out the configured caret blink.
-        let dark = crate::theme::find(longhand_theme::LONGHAND_DARK_NAME, cx).expect("Longhand Dark");
+        let dark = crate::theme::find(longhand_theme::LONGHAND_DARK_NAME).expect("Longhand Dark");
         crate::theme::apply(&dark, cx);
         assert_eq!(gpui_base::Theme::global(cx).cursor_blink, slow);
     });
@@ -383,7 +383,7 @@ fn reading_view_double_click_highlights_before_typewriter_scroll(cx: &mut TestAp
     cx.update(|window, _| window.activate_window());
     cx.simulate_resize(size(px(1100.), px(700.)));
     cx.update(|_, cx| cx.global_mut::<Config>().editor.typewriter = true);
-    // Open the chapter in Continuous draft (ReadingView with mounted inline editors).
+    // Open the chapter in Draft (ReadingView with mounted inline editors).
     let chapter_ref = BinderRef::Section(chapter);
     workspace.update_in(cx, |ws, window, cx| ws.open_item(chapter_ref, true, window, cx));
     draw(cx);
@@ -416,7 +416,7 @@ fn reading_view_double_click_highlights_before_typewriter_scroll(cx: &mut TestAp
     let after_first_top = cx.debug_bounds(selector).unwrap().top();
     assert!(
         (after_first_top - before_top).abs() < px(2.),
-        "first click must not scroll continuous draft before double-click: {after_first_top:?} vs {before_top:?}"
+        "first click must not scroll Draft before double-click: {after_first_top:?} vs {before_top:?}"
     );
 
     // Second click highlights the word before the page scrolls.
@@ -487,7 +487,7 @@ fn continuous_draft_navigation_stays_on_the_combined_page(cx: &mut TestAppContex
     click("nav-next", cx);
     workspace.read_with(cx, |ws, cx| {
         let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = ws.manuscript() else {
-            panic!("expected Continuous draft");
+            panic!("expected Draft");
         };
         assert_eq!(view.read(cx).top_scene(), Some(&second));
     });

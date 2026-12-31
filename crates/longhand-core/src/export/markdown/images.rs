@@ -4,6 +4,7 @@
 
 use std::fmt::Write as _;
 use std::fs;
+use std::io::Write as _;
 use std::path::Path;
 
 use crate::manuscript::parse::images::{escape_alt, format_attr_value};
@@ -123,19 +124,39 @@ fn format_side(side: &SpreadSide, render_blocks: impl Fn(&[Block]) -> String) ->
     }
 }
 
-/// Copy every referenced asset in `book.assets` into a sibling `media/` folder
-/// beside `target_md`. Skips any asset whose destination is the same file.
+/// The save dialog covers only the Markdown file. Reuse identical images
+/// (including the project's originals), never replace other files and stage
+/// every new image before publishing any (docs/spec/interchange.md#io-021).
 pub(crate) fn copy_media_beside(book: &Book, target_md: &Path) -> Result<()> {
+    if let Some(path) = book.missing_assets.first() {
+        return Err(Error::Invalid(format!("Restore the missing or unreadable image “{path}” before exporting.")));
+    }
     if book.assets.is_empty() {
         return Ok(());
     }
     let parent = target_md.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| Path::new("."));
+    let mut pending = Vec::new();
     for (rel, asset) in &book.assets {
-        let dest = parent.join(rel);
-        if let Some(dir) = dest.parent() {
-            fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+        if !crate::media::valid_path(rel) {
+            return Err(Error::Invalid(format!("Invalid image path “{rel}”.")));
         }
-        crate::fsutil::write_atomic(&dest, &asset.bytes)?;
+        let dest = crate::fsutil::optional_path(parent, rel)?;
+        match fs::read(&dest) {
+            Ok(bytes) if bytes == asset.bytes => continue,
+            Ok(_) => return Err(Error::Invalid(format!(
+                "A different file already exists at “{rel}”. Choose another folder for the export."
+            ))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(Error::io(&dest, e)),
+        }
+        let dir = dest.parent().expect("a validated media path has a parent");
+        fs::create_dir_all(dir).map_err(|e| Error::io(dir, e))?;
+        let mut staged = tempfile::NamedTempFile::new_in(dir).map_err(|e| Error::io(dir, e))?;
+        staged.write_all(&asset.bytes).and_then(|()| staged.as_file().sync_all()).map_err(|e| Error::io(&dest, e))?;
+        pending.push((staged, dest));
+    }
+    for (staged, dest) in pending {
+        staged.persist_noclobber(&dest).map_err(|e| Error::io(dest, e.error))?;
     }
     Ok(())
 }

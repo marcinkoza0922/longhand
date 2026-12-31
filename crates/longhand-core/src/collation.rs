@@ -180,6 +180,26 @@ impl CollationOverrides {
         self.rule == CollationRule::Auto && self.include.is_empty() && self.designations.is_empty()
     }
 
+    fn excluded(&self, section: &crate::structure::Section, inherited: bool) -> bool {
+        self.include.get(&section.id).map_or(section.excluded || inherited, |&include| !include)
+    }
+
+    /// A child may override this run's exclusion of a parent. Remove the
+    /// choice only when the child would already have that state without its
+    /// own override (docs/spec/interchange.md#io-009).
+    pub fn set_included(&mut self, project: &Project, id: &Slug, include: bool) {
+        let Some(section) = project.structure.section(id) else { return };
+        let inherited = project.structure.ancestors(id).into_iter().fold(false, |excluded, parent| {
+            self.excluded(parent, excluded)
+        });
+        let included_by_default = !(section.excluded || inherited);
+        if include != included_by_default {
+            self.include.insert(id.clone(), include);
+        } else {
+            self.include.remove(id);
+        }
+    }
+
     pub fn reset_overrides(&mut self) {
         self.rule = CollationRule::Auto;
         self.include.clear();
@@ -274,9 +294,19 @@ pub struct CollationPlan {
 
 /// Count open TODO and provisional annotations in a single scene.
 pub fn scene_draft_marks(project: &Project, scene: &Slug) -> DraftMarkCounts {
+    scene_draft_marks_in(project, scene, |_| true)
+}
+
+pub(crate) fn scene_draft_marks_in(
+    project: &Project,
+    scene: &Slug,
+    included: impl Fn(&std::ops::Range<usize>) -> bool,
+) -> DraftMarkCounts {
     let mut counts = DraftMarkCounts::default();
-    for (annotation, _) in project.annotations(scene).iter() {
-        if annotation.status.is_open() && !annotation.is_reply() {
+    for (annotation, range) in project.saved_annotations(scene).iter() {
+        if annotation.status.is_open() && annotation.is_draft_mark() && !annotation.is_reply()
+            && range.is_some_and(|r| !r.is_empty() && included(r))
+        {
             match annotation.kind {
                 Kind::Todo => counts.todo += 1,
                 Kind::Provisional => counts.provisional += 1,

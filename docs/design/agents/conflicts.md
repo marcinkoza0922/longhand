@@ -48,8 +48,10 @@ happen with Codex, timeline, knowledge and thread files.
     comment we replied to stays). Replies to a comment the merge deleted
     go with it. When the merge adds nothing of ours, their file is left as
     written.
-  - The open document deleted outside: it closes, and the status bar says
-    so (and that unsaved edits were dropped, if any). An entity sheet whose
+  - Originally an external deletion closed the document even when dirty.
+    [SAVE-019](../../spec/persistence.md#save-019) supersedes that behavior.
+    A clean document closes with a notice. A dirty document stays open
+    for Save a copy, Discard or Cancel. An entity sheet whose
     type changed reopens if it has no unsaved edits.
   - **Keep mine** writes without the on-disk check (the project already
     holds the disk version); for a scene it saves the editor's annotations

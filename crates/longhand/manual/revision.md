@@ -50,7 +50,7 @@ until Longhand can place them again or you place them yourself.
 
 Choose **Story › Scene Review › Mark Scene Reviewed** ({workspace::FinishSceneReview}) or
 use **Review** in the inspector. Longhand saves the scene first and stores
-the date and a hash of the prose. In Continuous draft this applies to the
+the date and a hash of the prose. In Draft this applies to the
 active scene.
 
 **Next scene to review** ({workspace::NextSceneReview}) starts after the

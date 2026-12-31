@@ -137,9 +137,9 @@ fn project_and_book_planning_keep_different_scopes(cx: &mut TestAppContext) {
         cx.simulate_keystrokes(key);
         cx.run_until_parked();
         if key == "ctrl-alt-v c" {
-            cx.simulate_keystrokes("f");
-            cx.simulate_input("Missing synopsis");
-            cx.simulate_keystrokes("enter escape");
+            let toggle = cx.debug_bounds("filter-missing").unwrap().center();
+            cx.simulate_mouse_down(toggle, gpui::MouseButton::Left, gpui::Modifiers::none());
+            cx.simulate_mouse_up(toggle, gpui::MouseButton::Left, gpui::Modifiers::none());
             cx.run_until_parked();
         }
         ws.read_with(cx, |ws, cx| {
@@ -211,6 +211,21 @@ fn export_selects_the_active_book_then_follows_a_new_choice(cx: &mut TestAppCont
     ws.update_in(cx, |ws, w, cx| ws.open_scene(slug("departure"), true, w, cx));
     cx.simulate_keystrokes("ctrl-shift-x");
     cx.run_until_parked();
+    check_export_selection(&root, &ws, cx);
+}
+
+#[gpui::test]
+fn collating_the_whole_series_follows_the_book_chosen_in_export(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = series(cx);
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(960.)));
+    ws.update_in(cx, |ws, w, cx| ws.open_scene(slug("departure"), true, w, cx));
+    cx.dispatch_action(crate::workspace::OpenCollate);
+    cx.run_until_parked();
+    click(cx, "collate-export");
+    check_export_selection(&root, &ws, cx);
+}
+
+fn check_export_selection(root: &std::path::Path, ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
     let dialog = ws.read_with(cx, |ws, _| ws.export_dialog.as_ref().unwrap().upgrade().unwrap());
     dialog.update_in(cx, |dialog, w, cx| {
         assert_eq!(dialog.book_id(cx), Some(slug("open-water")));
@@ -299,4 +314,27 @@ fn creating_from_project_waits_for_a_destination(cx: &mut TestAppContext) {
     let saved = Project::open(&root).unwrap();
     assert_eq!(saved.structure.scenes_in(&slug("harbour")).count(), 1);
     assert_eq!(saved.structure.scenes_in(&slug("open-water")).count(), 2);
+}
+
+#[gpui::test]
+fn editing_an_excluded_book_only_changes_scene_and_selection_counts(cx: &mut TestAppContext) {
+    let (_dir, _root, ws, cx) = series(cx);
+    ws.update_in(cx, |ws, window, cx| {
+        ws.project.set_section_excluded(&slug("open-water"), true).unwrap();
+        ws.structure_changed(cx);
+        ws.open_scene(slug("departure"), true, window, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("end");
+    cx.simulate_input(" At dawn.");
+    cx.simulate_keystrokes("ctrl-a");
+    cx.run_until_parked();
+    ws.read_with(cx, |ws, cx| {
+        let counts = ws.word_counts(cx);
+        assert_eq!(counts.scene, Some(4));
+        assert_eq!(counts.selection, 4);
+        assert_eq!(counts.chapter.unwrap().1, 0);
+        assert_eq!(counts.manuscript, 0);
+        assert_eq!(counts.by_item[&crate::binder::MANUSCRIPT.id()], 3);
+    });
 }

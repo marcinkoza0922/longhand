@@ -53,6 +53,8 @@ pub enum Target {
 pub struct Sample {
     pub words: String,
     pub ink: Color,
+    pub automatic_ink: bool,
+    pub automatic_paper: bool,
     pub paper: Color,
     pub target: Target,
 }
@@ -78,7 +80,6 @@ pub struct Picker {
     form: bool,
     inherit: bool,
     upgrade: bool,
-    project: bool,
     state: State,
     sample: Sample,
     input: Entity<InputState>,
@@ -121,9 +122,9 @@ impl Picker {
                 InputEvent::Focus | InputEvent::Blur => {}
             }),
         ];
+        subscriptions.push(cx.observe_global_in::<crate::theme::document::Page>(w, Self::page_changed));
         subscriptions.push(cx.observe_in(palette, w, |p, palette, w, cx| {
             let palette = palette.read(cx).colors.clone();
-            p.project = palette.use_project;
             p.hovered = None;
             p.swatch_subscriptions.clear();
             p.swatches = swatches::build(&palette, &p.sample.target, cx, w, &mut p.swatch_subscriptions);
@@ -142,7 +143,6 @@ impl Picker {
             form: false,
             inherit: false,
             upgrade: false,
-            project: palette.use_project,
             state,
             sample,
             input,
@@ -213,7 +213,13 @@ impl Picker {
         }
     }
     fn preview(&self, cx: &App) -> Div {
-        let (ink, paper) = self.sample.colors(self.state.last);
+        let (mut ink, paper) = self.sample.colors(self.state.last);
+        if matches!(self.sample.target, Target::Background)
+            && matches!(self.state.candidate, Choice::Slot(_))
+            && self.sample.automatic_ink
+        {
+            ink = crate::theme::document::automatic(ink, paper);
+        }
         let (size, line) = crate::editor::prose_size(cx);
         let words = if self.sample.words.trim().is_empty() {
             "Dear Mara, the ship came in on the evening tide."
@@ -241,10 +247,6 @@ impl Picker {
                     .text_color(cx.theme().warning)
                     .children((ink.contrast(paper) < 4.5).then_some("Low contrast on this page.")),
             )
-            .children(
-                (Screen::current(cx).theme && !matches!(self.sample.target, Target::Highlight))
-                    .then_some("The editor is showing theme colors."),
-            )
     }
 }
 
@@ -254,11 +256,11 @@ impl Render for Picker {
             return self.management(w, cx).into_any_element();
         }
         let highlight = matches!(self.sample.target, Target::Highlight);
-        let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+        let theme = crate::theme::document::current(cx);
         let color = match self.sample.target {
             Target::Text => theme.foreground,
             Target::Background => theme.page,
-            Target::Highlight => Color::parse(crate::editor::draft::GOLD).expect("Gold is RGB"),
+            Target::Highlight => crate::theme::document::marker(longhand_core::color_palette::Slot::GOLD, cx),
         };
         let hex = color.to_hex().to_uppercase();
         let selected = self.state.candidate == Choice::Automatic;
@@ -268,8 +270,8 @@ impl Render for Picker {
                 button
                     .selected(selected)
                     .toggled(selected)
-                    .accessibility_label(format!("Automatic, {hex}, follows theme"))
-                    .tooltip("This color changes when you switch themes.")
+                    .accessibility_label(format!("Automatic, {hex}, follows page"))
+                    .tooltip("Use the default color for this page.")
                     .child("Automatic")
                     .child(
                         swatches::chip(color, selected, cx)
@@ -280,7 +282,7 @@ impl Render for Picker {
             })
             .on_click(cx.listener(move |p, _, w, cx| {
                 let choice = if matches!(p.sample.target, Target::Highlight) {
-                    Choice::Rgb(color)
+                    Choice::Slot(longhand_core::color_palette::Slot::GOLD)
                 } else {
                     Choice::Automatic
                 };
@@ -293,7 +295,7 @@ impl Render for Picker {
         let inherit = Button::new("inherit")
             .label("Inherit")
             .on_click(cx.listener(|p, _, w, cx| {
-                let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+                let theme = crate::theme::document::current(cx);
                 let seed = if matches!(p.sample.target, Target::Text) {
                     theme.foreground
                 } else {
@@ -318,7 +320,7 @@ impl Render for Picker {
                         .gap_2()
                         .children((!highlight).then_some(automatic))
                         .children((!highlight).then(|| {
-                            div().text_color(cx.theme().muted_foreground).child("Follows theme")
+                            div().text_color(cx.theme().muted_foreground).child("Follows page")
                         }))
                         .children(self.inherit.then_some(inherit))
                 }))
@@ -445,6 +447,8 @@ mod preview_tests {
         let mut sample = Sample {
             words: String::new(),
             ink: Color::BLACK,
+            automatic_ink: true,
+            automatic_paper: true,
             paper: Color::WHITE,
             target: Target::Text,
         };

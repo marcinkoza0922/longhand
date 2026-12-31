@@ -1,10 +1,8 @@
 //! Drawing the corkboard shell: the desk surface, display options trigger,
 //! row dispatcher, action handlers, and layout switcher.
 
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{ActiveTheme as _, Selectable as _, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -12,6 +10,7 @@ use super::dragging::DraggedCard;
 use super::options::{CardSize, ColorBy, GroupBy, LayoutMode};
 use super::{CONTEXT, CardItem, Corkboard, GAP, PADDING, PAGE, Row};
 use crate::manuscript::controls;
+use crate::manuscript::overview::{Choice, PlanningView as _};
 use crate::manuscript::dropdown::{Host, Kind};
 use crate::manuscript::model::Filters;
 use crate::manuscript::{
@@ -74,33 +73,9 @@ impl Corkboard {
             || self.layout != LayoutMode::Grid
             || self.size != CardSize::Medium
             || self.legend;
-        let label = match (self.group_by, self.layout) {
-            (GroupBy::Structure, LayoutMode::Grid) => "Display".to_owned(),
-            (GroupBy::Structure, LayoutMode::Columns) => "Columns".to_owned(),
-            (group, LayoutMode::Columns) => format!("{} · Columns", group.label()),
-            (group, LayoutMode::Grid) => format!("By {}", group.label()),
-        };
-        div()
-            .debug_selector(|| "corkboard-display".into())
-            .flex_none()
-            .child(
-                Button::new("corkboard-display")
-                    .xsmall()
-                    .outline()
-                    .selected(active)
-                    .icon(IconName::SlidersHorizontal)
-                    .label(label)
-                    .dropdown_caret(true)
-                    .tooltip("Card size, details, color stripe, grouping, layout and legend")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        if this.dropdown.as_ref().is_some_and(|d| matches!(d.kind, Kind::Options | Kind::Details)) {
-                            this.dismiss(window, cx);
-                        } else {
-                            this.show(Kind::Options, window, cx);
-                        }
-                    })),
-            )
-            .into_any_element()
+        let tooltip = crate::keys::tooltip("Card size, metadata, color, grouping and layout", &ChooseCardDetails, cx);
+        let open = self.dropdown.as_ref().is_some_and(|menu| menu.kind == Kind::Options);
+        controls::display_button("corkboard-display", tooltip, active || open, cx)
     }
 
     fn actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -115,12 +90,12 @@ impl Corkboard {
                 cx.propagate();
             }
         }))
-        .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.step(-1, cx)))
-        .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.step(1, cx)))
-        .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.step_row(-1, cx)))
-        .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.step_row(1, cx)))
-        .on_action(cx.listener(|this, _: &MovePageUp, _, cx| this.step_row(-PAGE, cx)))
-        .on_action(cx.listener(|this, _: &MovePageDown, _, cx| this.step_row(PAGE, cx)))
+        .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.arrow(true, -1, cx)))
+        .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.arrow(true, 1, cx)))
+        .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.arrow(false, -1, cx)))
+        .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.arrow(false, 1, cx)))
+        .on_action(cx.listener(|this, _: &MovePageUp, _, cx| this.arrow(false, -PAGE, cx)))
+        .on_action(cx.listener(|this, _: &MovePageDown, _, cx| this.arrow(false, PAGE, cx)))
         .on_action(cx.listener(|this, _: &MoveFirst, _, cx| this.step(isize::MIN, cx)))
         .on_action(cx.listener(|this, _: &MoveLast, _, cx| this.step(isize::MAX, cx)))
         .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open(cx)))
@@ -134,11 +109,14 @@ impl Corkboard {
         .on_action(cx.listener(|this, _: &StopEditing, window, cx| this.cancel_editing(window, cx)))
         .on_action(cx.listener(|this, _: &GoToParent, _, cx| this.go_to_parent(cx)))
         .on_action(
-            cx.listener(|this, _: &crate::manuscript::ChooseContent, window, cx| this.show(Kind::Content, window, cx)),
+            cx.listener(|this, _: &crate::manuscript::ChooseContent, _, cx| {
+                let field = if this.overview.titles_only() { "synopsis" } else { "titles" };
+                this.choose(Choice::Text(field.into()), cx);
+            }),
         )
-        .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.show(Kind::Filters, window, cx)))
+        .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.first_filter.focus(window, cx)))
         .on_action(cx.listener(|this, _: &crate::manuscript::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))
-        .on_action(cx.listener(|this, _: &ChooseCardDetails, window, cx| this.show(Kind::Details, window, cx)))
+        .on_action(cx.listener(|this, _: &ChooseCardDetails, window, cx| this.show(Kind::Options, window, cx)))
         .on_action(cx.listener(|_, _: &ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))))
         .on_action(cx.listener(|this, _: &SelectAllCards, _, cx| this.select_all_visible(cx)))
         .on_action(cx.listener(|this, _: &ToggleThreadLegend, _, cx| {
@@ -172,6 +150,9 @@ impl Corkboard {
 
 impl Render for Corkboard {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(menu) = &mut self.dropdown {
+            menu.viewport = window.viewport_size();
+        }
         let (this, drawn) = (cx.entity().downgrade(), self.width.clone());
         let measure = canvas(
             move |bounds, _, cx| {
@@ -203,6 +184,21 @@ impl Render for Corkboard {
             .id("corkboard")
             .debug_selector(|| "corkboard".into())
             .track_focus(&self.focus)
+            // The first click can open a field and resize its card. Catch the second
+            // anywhere on the board before the new field or another card takes it.
+            .when(self.editing.is_some(), |board| {
+                board.capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    if let Some(edit) = &mut this.editing
+                        && std::mem::take(&mut edit.first_pointer_down)
+                        && event.button == MouseButton::Left && event.click_count == 2
+                        && let ItemRef::Section(id) = edit.target.clone()
+                    {
+                        cx.stop_propagation();
+                        this.focus.focus(window, cx);
+                        this.drill_into(&id, cx);
+                    }
+                }))
+            })
             .when(self.editing.is_none(), |this| this.key_context(CONTEXT))
             .relative()
             .flex_1()
@@ -214,11 +210,10 @@ impl Render for Corkboard {
             .on_drop(cx.listener(|this, card: &DraggedCard, _, cx| this.drop_card(card, cx)))
             .child(board_body);
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
-            Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
-            Kind::Filters => Some((menu.kind, self.manuscript.filter_menu(controls::FilterScope::planning(self.unplaced), menu, cx))),
-            Kind::Details => Some((menu.kind, self.details_menu(menu, cx))),
+            Kind::Content => None,
+            Kind::Field(_) => None,
             Kind::Options => Some((menu.kind, self.options_menu(menu, cx))),
-            Kind::Heading(_) | Kind::Columns => None,
+            Kind::Heading(_) | Kind::Columns | Kind::Lanes => None,
         });
         let header = controls::Header {
             unplaced: self.unplaced,
@@ -231,7 +226,8 @@ impl Render for Corkboard {
             any_expanded: false,
             popup,
             view_options: Some(self.view_options_button(cx)),
-            content: self.controls().label(),
+            content: controls::Content::Synopses(!self.overview.titles_only()),
+            filters: self.manuscript.filter_controls(controls::FilterScope::planning(self.unplaced), &self.first_filter, self.dropdown.as_ref(), cx),
         };
         let theme = cx.theme();
         v_flex()

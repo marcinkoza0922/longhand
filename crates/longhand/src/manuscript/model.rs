@@ -120,16 +120,12 @@ pub struct SectionRow {
     pub draft_words: usize,
     /// Depth relative to the current scope (0 = direct child of scope).
     pub depth: usize,
-    /// Words in it and in everything inside it.
-    pub words: usize,
     /// How many direct scenes it holds (via leaf child sections or legacy direct list).
     pub scenes: usize,
     /// Total direct children (child container sections + direct scenes).
     pub child_count: usize,
     /// Human summary of direct children, e.g. "3 chapters", "2 scenes", "Empty".
     pub child_summary: String,
-    /// Whether scenes can be placed directly in it.
-    pub holds_scenes: bool,
     /// Threads tagged directly on this section (inherited by child scenes).
     pub threads: Vec<ThreadMark>,
 }
@@ -241,10 +237,8 @@ impl Manuscript {
         }
         let excluded = structure.excluded_mask();
         let mut draft_words = vec![0usize; n_secs];
-        let mut section_words = vec![0usize; n_secs];
         for (ix, (sec, &parent)) in structure.sections.iter().zip(&parents).enumerate().rev() {
             let own: usize = sec.scenes.iter().map(|id| project.scene_word_count(id)).sum();
-            let total = section_words.get(ix).copied().unwrap_or(0) + own;
             if !excluded.get(ix).copied().unwrap_or_default()
                 && let Some(slot) = draft_words.get_mut(ix)
             {
@@ -253,14 +247,6 @@ impl Manuscript {
                 if let Some(p) = parent && let Some(outer) = draft_words.get_mut(p) {
                     *outer += draft;
                 }
-            }
-            if let Some(slot) = section_words.get_mut(ix) {
-                *slot = total;
-            }
-            if let Some(p) = parent
-                && let Some(slot) = section_words.get_mut(p)
-            {
-                *slot += total;
             }
         }
         let base_depth = section
@@ -332,11 +318,9 @@ impl Manuscript {
                 excluded: is_excluded,
                 draft_words: draft_words.get(abs_ix).copied().unwrap_or_default(),
                 depth: rel_depth,
-                words: section_words.get(abs_ix).copied().unwrap_or(0),
                 scenes: direct_scenes,
                 child_count,
                 child_summary,
-                holds_scenes: direct_scenes > 0 || direct_containers == 0,
                 threads: reader.thread_marks(&sec.threads),
             });
             this.lines.push(Line::Section(sec_ix));

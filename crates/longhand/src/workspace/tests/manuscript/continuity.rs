@@ -56,7 +56,8 @@ fn follows_the_selection_and_opens_evidence_and_fact(cx: &mut TestAppContext) {
     book.click("inspector-tab-story");
     assert!(book.drawn("section-continuity"));
     assert_eq!(answers(&mut book), [Answer::State(KnowledgeState::Suspects), Answer::State(KnowledgeState::Unaware)]);
-    book.keys("ctrl-2 ctrl-alt-v o ctrl-alt-i backspace end z end");
+    book.keys("ctrl-2 ctrl-alt-v o backspace end z end");
+    assert!(book.drawn("inspector-hide"));
     assert_eq!(book.selected(), Some(scene("storm")));
     assert_eq!(answers(&mut book), [Answer::State(KnowledgeState::Knows)]);
     book.click("evidence-scene:harbour");

@@ -61,6 +61,7 @@ impl Novel<'_> {
         for click_count in [1, 2] {
             self.cx.simulate_event(gpui::MouseDownEvent { position, click_count, ..Default::default() });
             self.cx.simulate_event(gpui::MouseUpEvent { position, click_count, ..Default::default() });
+            self.cx.run_until_parked();
         }
         self.cx.run_until_parked();
     }
@@ -135,12 +136,16 @@ fn the_manuscript_row_opens_the_view_shown_last(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn card_details_leads_to_settings_before_the_first_field(cx: &mut TestAppContext) {
+fn corkboard_display_opens_from_the_keyboard(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.keys("ctrl-alt-v c d");
-    assert!(novel.drawn("planning-choice-Open project settings"));
-    novel.keys("enter");
-    assert!(novel.drawn("settings-page-Schemas"));
+    assert!(novel.drawn("planning-choice-Show scene metadata"));
+    assert!(!novel.drawn("planning-choice-Card details…"));
+    novel.type_text("legend");
+    novel.keys("enter escape");
+    assert!(novel.drawn("thread-legend"));
+    novel.keys("d");
+    assert!(novel.drawn("planning-choice-Compact cards"));
 }
 
 #[gpui::test]
@@ -245,7 +250,9 @@ fn edits_the_outlines_cells(cx: &mut TestAppContext) {
     // GPUI delivers the input's blur event only in an active window.
     novel.cx.update(|window, _| window.activate_window());
     novel.cx.run_until_parked();
-    novel.keys("ctrl-alt-v o v t a b l e enter down space");
+    novel.keys("ctrl-alt-v o v t a b l e enter");
+    novel.pick("c", "Show all columns");
+    novel.keys("down space");
     novel.type_text("The quay");
     let status = novel.meta("harbour").status;
     novel.keys("enter right space enter");

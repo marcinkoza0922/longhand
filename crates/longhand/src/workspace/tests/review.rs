@@ -18,6 +18,7 @@ use std::rc::Rc;
 mod workflow;
 mod inspector;
 mod commands;
+mod travel;
 
 const MARA: &str = "codex/characters/mara-voss.md";
 const MARA_TEXT: &str =

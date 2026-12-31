@@ -1,0 +1,18 @@
+name = "Nordbones"
+mode = "dark"
+author = "Michael Chris Lopez"
+license = "MIT"
+source = "zenbones:nordbones"
+upstream = "https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/extras/ghostty/nordbones"
+
+[colors]
+background = "#2F3541"
+foreground = "#EBEEF3"
+accent = "#8FBCBA"
+red = "#C1616A"
+green = "#A4BE8D"
+yellow = "#CF866F"
+blue = "#8FBCBA"
+magenta = "#B38DAC"
+cyan = "#87BFCE"
+selection = "#545F70"

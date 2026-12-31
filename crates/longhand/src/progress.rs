@@ -124,10 +124,9 @@ impl Data {
             project.book_settings(Some(id)).is_some_and(|settings| settings.stage.is_some())
         });
         let mut planning = (0, 0);
-        let mut scene_words = 0;
+        let scene_words = book.map_or_else(|| project.manuscript_word_count(), |id| project.section_word_count(id));
         for row in &revision.report.scenes {
             if let Some(scene) = project.scene(&row.scene) {
-                scene_words += project.scene_word_count(&row.scene);
                 let meta = scene.meta();
                 planning.0 += usize::from(!meta.synopsis.trim().is_empty());
                 planning.1 += usize::from(matches!(meta.status, longhand_core::scene::SceneStatus::Idea | longhand_core::scene::SceneStatus::Outline));
@@ -144,7 +143,7 @@ impl Data {
             .map(|chapter| {
                 let goals: Vec<u64> = project
                     .structure
-                    .scenes_in(&chapter.id)
+                    .included_scenes_in(&chapter.id)
                     .filter_map(|id| project.scene(id)?.meta().goal_words.map(u64::from))
                     .collect();
                 ChapterRow {

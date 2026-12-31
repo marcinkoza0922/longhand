@@ -41,16 +41,18 @@ impl OutlineView {
         let mut visible = Vec::new();
         if let Some(columns) = state.get("columns").and_then(toml::Value::as_array) {
             visible.extend(columns.iter().filter_map(|key| from_key(key.as_str()?)));
-        } else {
-            let hidden = state.get("hidden").and_then(toml::Value::as_array);
+        } else if let Some(hidden) = state.get("hidden").and_then(toml::Value::as_array) {
             visible.extend(Column::ALL.into_iter().filter(|c| {
-                !hidden.is_some_and(|keys| keys.iter().any(|key| key.as_str() == Some(c.key(&self.manuscript))))
+                !hidden.iter().any(|key| key.as_str() == Some(c.key(&self.manuscript)))
             }));
+        } else {
+            visible.extend(Column::COMPACT);
         }
-        let stored = state.get("order").and_then(toml::Value::as_array);
+        // Compact controls visibility only. Older layouts stored order in the visible list.
+        let stored = state.get("order").or_else(|| state.get("columns")).and_then(toml::Value::as_array);
         let mut order = vec![Column::Title];
         let known = stored.into_iter().flatten().filter_map(|key| from_key(key.as_str()?));
-        for column in known.chain(visible.iter().copied()).chain(self.all_columns()) {
+        for column in known.chain(self.all_columns()) {
             if !order.contains(&column) {
                 order.push(column);
             }
@@ -105,7 +107,6 @@ impl OutlineView {
 }
 
 impl PlanningView for OutlineView {
-    const OUTLINE: bool = true;
     fn follow_link(&mut self, from: Slug, to: Slug, cx: &mut Context<Self>) {
         if self.overview.visit(&self.manuscript, from, &to) {
             self.list.remeasure();

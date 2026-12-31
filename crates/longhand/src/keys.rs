@@ -201,14 +201,14 @@ pub fn format_written(keys: &str) -> String {
     format_strokes(&strokes)
 }
 
-fn format_strokes(strokes: &[(Modifiers, &str)]) -> String {
+pub(crate) fn format_strokes(strokes: &[(Modifiers, &str)]) -> String {
     // After a chord (Ctrl+Alt+V), the keys that follow read as keys
     // ("then T"); in a modal sequence (`space v t`) they are typed letters.
     let chorded = strokes.first().is_some_and(|(m, _)| m.control || m.alt || m.platform);
     strokes.iter().map(|(m, key)| format_stroke(*m, key, chorded)).collect::<Vec<_>>().join(" ")
 }
 
-fn format_stroke(modifiers: Modifiers, key: &str, chorded: bool) -> String {
+pub(crate) fn format_stroke(modifiers: Modifiers, key: &str, chorded: bool) -> String {
     let mut parts: Vec<String> = Vec::new();
     if modifiers.control {
         parts.push("Ctrl".into());

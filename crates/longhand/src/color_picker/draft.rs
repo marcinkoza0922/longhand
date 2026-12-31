@@ -6,6 +6,7 @@ use gpui_kit::component::popover::Popover;
 impl Choice {
     pub fn property(self) -> Option<String> {
         match self {
+            Self::Slot(slot) => Some(slot.key().to_owned()),
             Self::Rgb(c) => Some(c.to_hex().to_uppercase()),
             Self::Automatic => Some("auto".into()),
             Self::Inherit => Some(String::new()),
@@ -28,7 +29,7 @@ impl Picker {
             "Mixed" => Choice::Mixed,
             "Inherit" => Choice::Inherit,
             "" | "auto" => Choice::Automatic,
-            _ => Choice::Rgb(seed),
+            _ => longhand_core::color_palette::Slot::parse(value).map_or(Choice::Rgb(seed), Choice::Slot),
         };
         Self::new(original, seed, sample, palette, w, cx)
     }

@@ -15,7 +15,7 @@ impl Panel {
         let trigger = Button::new(key)
             .label(name.to_owned())
             .when_some(self.color_focus.get(key), |b, focus| b.track_focus(focus))
-            .when_some(draft::color(&value), |b, ink| {
+            .when_some(draft::color(&value, key == "highlight", cx), |b, ink| {
                 b.child(div().size_4().rounded_sm().bg(ink))
             });
         let picker = self
@@ -44,13 +44,15 @@ impl Panel {
     }
 
     fn open_color(&mut self, key: &'static str, quick: bool, w: &mut Window, cx: &mut Context<Self>) {
-        let theme = longhand_theme::derive::Resolved::new(crate::theme::active(cx));
+        let theme = crate::theme::document::current(cx);
         let (ink, paper) = self.editor.read(cx).first_colors(cx);
         let effective = |key, first: Option<Color>, fallback| match self.value(key, cx).as_str() {
             "Mixed" => first.unwrap_or(fallback),
-            value => Color::parse(value).unwrap_or(fallback),
+            value => crate::theme::document::resolve(value, key == "highlight", cx).unwrap_or(fallback),
         };
         let sample = Sample {
+            automatic_ink: matches!(self.value("color", cx).as_str(), "" | "auto"),
+            automatic_paper: matches!(self.value("highlight", cx).as_str(), "" | "auto"),
             words: self.sample.clone(),
             ink: effective("color", ink, theme.foreground),
             paper: effective("highlight", paper, theme.page),

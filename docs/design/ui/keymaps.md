@@ -59,6 +59,9 @@ context = "SceneEditor && mode == normal > Input"
   rather than starting a line-wise visual mode; `o`/`O` open a new paragraph
   (a blank line between), since a single newline is not a paragraph break in
   Markdown.
+- In Helix and Vim, starting a key sequence shows the available next keys and
+  command titles for the focused context. The list follows the pending
+  sequence, including custom bindings, without taking focus. Escape cancels.
 - **Pickers** (Helix-style `space` leader; in Vim mode a configurable leader;
   in Standard mode Ctrl-chords):
   - scenes

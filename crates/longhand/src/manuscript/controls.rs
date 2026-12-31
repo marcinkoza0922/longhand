@@ -1,7 +1,8 @@
 //! Shared planning controls, the filter dropdown and the gaps between matches.
 
 mod header;
-pub(super) use header::{Header, add_button, delete_button, details, drill_button, section_add_button};
+pub(crate) use header::{display_button, toolbar, filter_group};
+pub(super) use header::{Content, Header, row_action, delete_button, details, drill_button, section_add_button};
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -10,8 +11,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use super::cards::words;
 use super::dropdown::{Dropdown, Host, Row};
-use super::model::{Filters, Gap, HintFilter, Manuscript};
-use longhand_core::structure::CollationHint;
+use super::model::{Filters, Gap, HintFilter, Manuscript, SceneRow};
+use std::collections::{BTreeMap, BTreeSet};
+use longhand_core::Slug;
 use super::ClearFilters;
 use crate::inspector::STATUSES;
 use crate::story::StoryEvent;
@@ -63,6 +65,27 @@ pub(crate) enum FilterScope {
 }
 
 impl FilterScope {
+    pub(super) fn scenes(self, book: &Manuscript) -> impl Iterator<Item = &SceneRow> {
+        book.scenes.iter().filter(move |scene| match self {
+            Self::Tree => scene.document.is_some(),
+            Self::Unplaced => scene.document.is_none(),
+            Self::Threads => true,
+        })
+    }
+
+    fn hints(self, book: &Manuscript) -> impl Iterator<Item = HintFilter> {
+        let folders = book.sections.iter().filter(move |_| matches!(self, Self::Tree)).map(|s| s.hint);
+        folders.chain(self.scenes(book).map(|s| s.hint)).map(HintFilter::from_hint)
+    }
+
+    pub(super) fn has_hints(self, book: &Manuscript) -> bool {
+        self.hints(book).any(|hint| hint != HintFilter::Unassigned)
+    }
+
+    fn povs(self, book: &Manuscript) -> BTreeMap<&Slug, &str> {
+        self.scenes(book).filter_map(|s| Some((s.meta.pov.as_ref()?, s.pov.as_deref()?))).collect()
+    }
+
     pub fn planning(unplaced: bool) -> Self {
         if unplaced { Self::Unplaced } else { Self::Tree }
     }
@@ -70,8 +93,7 @@ impl FilterScope {
     fn count(self, book: &Manuscript, filters: &Filters) -> usize {
         match self {
             Self::Tree => book.match_count(filters),
-            Self::Unplaced => book.scenes.iter().filter(|scene| scene.document.is_none() && filters.matches(scene)).count(),
-            Self::Threads => book.scenes.iter().filter(|scene| filters.matches(scene)).count(),
+            Self::Unplaced | Self::Threads => self.scenes(book).filter(|scene| filters.matches(scene)).count(),
         }
     }
 
@@ -85,76 +107,91 @@ impl FilterScope {
 }
 
 /// What a choice will show, with the other filters left in place.
-#[derive(Clone)]
-enum Filter {
-    Apply(Filters),
+struct Choices {
+    rows: Vec<Row<Filters>>,
+    group: &'static str,
 }
 
-#[derive(Default)]
-struct Choices(Vec<Row<Filter>>);
-
 impl Choices {
-    fn add(&mut self, section: &str, name: impl Into<String>, key: &str, filters: Filters, active: bool) {
-        let mut row = Row::new(name, Filter::Apply(filters)).checked(active);
-        row.detail = section.into();
-        row.key = key.into();
-        row.separator = self.0.last().is_some_and(|last| last.detail != row.detail);
-        self.0.push(row);
+    fn hints(&mut self, scope: FilterScope, book: &Manuscript) {
+        if self.group != "Hint" {
+            return;
+        }
+        let used: BTreeSet<_> = scope.hints(book).collect();
+        if used.iter().all(|hint| *hint == HintFilter::Unassigned) {
+            return;
+        }
+        let current = &book.planning.filters;
+        let mut cleared = current.clone();
+        cleared.hints.clear();
+        self.rows.push(Row::new("Any Hint", cleared));
+        for hint in used {
+            let row = Row::new(hint.label(), current.toggled_hint(hint))
+                .checked(current.hints.contains(&hint));
+            self.rows.push(row);
+        }
+    }
+
+    fn group<T: PartialEq>(
+        &mut self,
+        section: &'static str,
+        current: &Filters,
+        field: fn(&mut Filters) -> &mut Option<T>,
+        items: impl IntoIterator<Item = (T, String, String)>,
+    ) {
+        if self.group != section {
+            return;
+        }
+        let mut items = items.into_iter().peekable();
+        let Some((value, name, key)) = items.next() else { return };
+        let mut cleared = current.clone();
+        let selected = field(&mut cleared).take();
+        let multiple = items.peek().is_some();
+        if multiple {
+            let any = Row::new(format!("Any {section}"), cleared.clone())
+                .radio(selected.is_none());
+            self.rows.push(any);
+        }
+        for (value, name, key) in std::iter::once((value, name, key)).chain(items) {
+            let active = selected.as_ref() == Some(&value);
+            let mut next = cleared.clone();
+            if multiple || !active {
+                *field(&mut next) = Some(value);
+            }
+            let row = Row::new(name, next);
+            let mut row = if multiple { row.radio(active) } else { row.checked(active) };
+            if !multiple {
+                row.detail = section.into();
+            }
+            row.key = key;
+            self.rows.push(row);
+        }
     }
 }
 
 impl Manuscript {
     /// Include all used POVs and threads, even those with no matches left.
-    fn choices(&self, scope: FilterScope) -> Choices {
-        let mut choices = Choices::default();
+    fn choices(&self, scope: FilterScope, group: &'static str) -> Vec<Row<Filters>> {
+        let mut choices = Choices { rows: Vec::new(), group };
         let current = &self.planning.filters;
-        let mut next = current.clone();
-        next.missing_synopsis = !current.missing_synopsis;
-        choices.add("", "Missing synopsis", "", next, current.missing_synopsis);
-        for hint in std::iter::once(HintFilter::Unassigned)
-            .chain(CollationHint::ALL.into_iter().map(HintFilter::Assigned))
-        {
-            let active = current.hint == Some(hint);
-            let next = Filters { hint: (!active).then_some(hint), ..current.clone() };
-            choices.add("Hint", hint.label(), "", next, active);
-        }
-        let mut povs = self.povs();
-        // After the last scene using this POV or thread changes, the writer
-        // can still remove just that filter.
-        if let Some(id) = &current.pov {
-            povs.entry(id).or_insert(id.as_str());
-        }
-        for (id, name) in povs {
-            let mut next = current.clone();
-            let active = current.pov.as_ref() == Some(id);
-            next.pov = (!active).then(|| id.clone());
-            choices.add("POV", name, id.as_str(), next, active);
-        }
+        choices.hints(scope, self);
+        let povs = scope.povs(self);
+        choices.group("POV", current, |f| &mut f.pov,
+            povs.into_iter().map(|(id, name)| (id.clone(), name.into(), id.to_string())));
         let threads = self.threads();
-        if let Some(id) = &current.thread
-            && !threads.contains_key(id)
-        {
-            let next = Filters { thread: None, ..current.clone() };
-            choices.add("Thread", id.to_string(), "", next, true);
-        }
-        for (id, thread) in threads {
-            let mut next = current.clone();
-            next.toggle_thread(id);
-            choices.add("Thread", thread.title.clone(), id.as_str(), next, current.thread.as_ref() == Some(id));
-        }
-        for status in STATUSES {
-            let mut next = current.clone();
-            let active = current.status == Some(status);
-            next.status = (!active).then_some(status);
-            choices.add("Status", status.label(), "", next, active);
-        }
+        let missing = current.thread.iter().filter(|id| !threads.contains_key(*id))
+            .map(|id| (id.clone(), id.to_string(), String::new()));
+        let used = threads.iter().map(|(&id, thread)| (id.clone(), thread.title.clone(), id.to_string()));
+        choices.group("Thread", current, |f| &mut f.thread, missing.chain(used));
+        choices.group("Status", current, |f| &mut f.status,
+            STATUSES.into_iter().map(|s| (s, s.label().into(), String::new())));
         // Show the result of adding or replacing a filter before it's picked.
-        for row in &mut choices.0 {
-            let Filter::Apply(filters) = &row.action;
+        for row in &mut choices.rows {
+            let filters = &row.action;
             let count = scope.count(self, filters);
-            row.hint = if row.checked == Some(true) { format!("{count} if cleared") } else { scope.label(count) };
+            row.hint = if row.is_checked() { format!("{count} if cleared") } else { scope.label(count) };
         }
-        choices
+        choices.rows
     }
 
     pub(crate) fn filter_menu<V: Host + EventEmitter<StoryEvent>>(
@@ -164,12 +201,16 @@ impl Manuscript {
         cx: &mut Context<V>,
     ) -> AnyElement {
         let n = scope.count(self, &self.planning.filters);
-        let title = format!("Filter · {}",scope.label(n));
+        let super::dropdown::Kind::Field(group) = menu.kind else { return div().into_any_element() };
+        let title = format!("{group} · {}", scope.label(n));
         menu.render(
             Some(title),
-            self.choices(scope).0,
-            |_, choice, _, cx| match choice {
-                Filter::Apply(filters) => cx.emit(StoryEvent::FilterScenes(filters)),
+            self.choices(scope, group),
+            |view, filters, window, cx| {
+                if view.dropdown().as_ref().is_some_and(|menu| menu.kind != super::dropdown::Kind::Field("Hint")) {
+                    view.dismiss(window, cx);
+                }
+                cx.emit(StoryEvent::FilterScenes(filters));
             },
             cx,
         )
@@ -178,11 +219,12 @@ impl Manuscript {
     fn active_filters(&self) -> Vec<(String, Filters)> {
         let filters = &self.planning.filters;
         let mut names = Vec::new();
-        if let Some(hint) = filters.hint {
-            names.push((format!("Hint {}", hint.label()), Filters { hint: None, ..filters.clone() }));
+        for &hint in &filters.hints {
+            names.push((format!("Hint {}", hint.label()), filters.toggled_hint(hint)));
         }
         if let Some(id) = &filters.pov {
-            let name = self.povs().get(id).copied().unwrap_or(id.as_str());
+            let name = self.pov_choices.iter().find(|(pov, _)| pov == id)
+                .map_or(id.as_str(), |(_, name)| name.as_str());
             names.push((format!("POV {name}"), Filters { pov: None, ..filters.clone() }));
         }
         if let Some(id) = &filters.thread {
@@ -340,7 +382,7 @@ pub(crate) fn button(
         .xsmall()
         .outline()
         .selected(selected)
-        .dropdown_caret(matches!(id, "filter-scenes" | "columns" | "thread-lanes"))
+        .dropdown_caret(matches!(id, "columns" | "thread-lanes"))
         .label(label)
         .tooltip(crate::keys::tooltip(tip, &action, cx))
         .on_click(move |_, window, cx| {

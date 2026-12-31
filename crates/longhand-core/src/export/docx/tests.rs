@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::io::{Cursor, Read};
 
 use super::*;
+use crate::export::ManuscriptFont;
 use crate::export::PageSize;
 use crate::export::smf::{sample_book, sample_book_in_parts, sample_options};
 

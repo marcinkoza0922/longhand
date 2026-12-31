@@ -18,6 +18,7 @@ use crate::workspace::{Start, Workspace};
 
 pub(crate) use projects::Startup;
 
+mod guide;
 mod import_project;
 mod leave;
 mod menu_bar;
@@ -84,7 +85,7 @@ pub fn init_with(config: Config, config_dir: Option<PathBuf>, cx: &mut App) {
     cx.set_global(config);
     let user_keymap = config_dir.as_ref().map(|d| d.join("keymap.toml"));
     cx.set_global(ConfigDir(config_dir.clone()));
-    crate::theme::init(config_dir.as_deref(), cx);
+    crate::theme::init(cx);
     // Tests keep no recent projects on disk.
     if !cx.has_global::<crate::recent_projects::RecentProjects>() {
         cx.set_global(crate::recent_projects::RecentProjects::default());
@@ -199,10 +200,10 @@ impl LonghandApp {
     pub fn start(startup: Startup, window: &mut Window, cx: &mut Context<Self>) -> Self {
         // The window knows the appearance better than the app does on Linux.
         crate::theme::appearance_changed(window.appearance(), cx);
-        let appearance =
-            cx.observe_window_appearance(window, |_, window, cx| crate::theme::appearance_changed(window.appearance(), cx));
+        let appearance = cx.observe_window_appearance(window, |_, window, cx| crate::theme::appearance_changed(window.appearance(), cx));
         Self::ask_before_closing(window, cx);
         let mut menus = Self::observe_menus(cx);
+        menus.push(guide::observe(window, cx));
         // Alt held while switching windows isn't Alt alone, and its release
         // may never arrive: stop underlining the menus' letters.
         menus.push(cx.observe_window_activation(window, |this, _, cx| {
@@ -445,7 +446,6 @@ impl Render for LonghandApp {
         if matches!(self.screen, Screen::Welcome) {
             context.add(WELCOME_CONTEXT);
         }
-        let project = matches!(self.screen, Screen::Workspace(_));
         div()
             .id("longhand")
             .track_focus(&self.focus)
@@ -459,8 +459,8 @@ impl Render for LonghandApp {
             .on_action(cx.listener(Self::on_reset_sample))
             .on_action(cx.listener(Self::on_clear_recent))
             .on_action(cx.listener(Self::on_quit))
-            .when(project, |root| root.on_action(cx.listener(Self::on_close_project)))
-            .when(!project, |root| {
+            .when(matches!(self.screen, Screen::Workspace(_)), |root| root.on_action(cx.listener(Self::on_close_project)))
+            .when(matches!(self.screen, Screen::Welcome), |root| {
                 root.on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|this, _, window, cx| {
                     this.travel_welcome(true, window, cx);
                 }))
@@ -492,6 +492,7 @@ impl Render for LonghandApp {
             .text_color(cx.theme().foreground)
             .children(self.render_menu_bar(cx))
             .child(v_flex().flex_1().min_h_0().w_full().child(body))
+            .children(guide::render(self, window, cx))
     }
 }
 

@@ -226,33 +226,13 @@ impl Resolver<'_> {
     }
 }
 
-/// A thread's member events in thread order: those in its `events` list as
-/// listed (if they exist), then the other events that name the thread, in
-/// story order (`timeline.story`).
-pub fn thread_members(thread: &Thread, events: &BTreeMap<Slug, Event>, timeline: &Timeline) -> Vec<Slug> {
-    let mut members = Vec::new();
+/// Only reciprocal links establish membership (docs/spec/story.md#story-007).
+pub fn thread_members(thread: &Thread, events: &BTreeMap<Slug, Event>) -> Vec<Slug> {
     let mut seen = HashSet::new();
-    let mut add = |id: &Slug| {
-        if seen.insert(id.clone()) {
-            members.push(id.clone());
-        }
-    };
-    for id in thread.events.iter().filter(|id| events.contains_key(*id)) {
-        add(id);
-    }
-    let names_thread = |id: &Slug| events.get(id).is_some_and(|event| event.threads.contains(&thread.id));
-    for item in &timeline.story {
-        if let TimeRef::Event(id) = &item.item
-            && names_thread(id)
-        {
-            add(id);
-        }
-    }
-    // Events the timeline was built without, if any.
-    for id in events.keys().filter(|id| names_thread(id)) {
-        add(id);
-    }
-    members
+    thread.events.iter()
+        .filter(|id| seen.insert(*id) && events.get(*id).is_some_and(|e| e.threads.contains(&thread.id)))
+        .cloned()
+        .collect()
 }
 
 #[cfg(test)]

@@ -1,7 +1,7 @@
 //! Scene-only formatting commands, typography and personal display choices.
 
 mod screen;
-pub use screen::{GOLD, Screen};
+pub use screen::Screen;
 
 use super::{SceneEditor, ProseKind, prose_font, prose_size};
 use gpui_base::input::{LineHeight, ParagraphLayout, RichRun};
@@ -34,7 +34,6 @@ actions!(
         Justify,
         BodyStyle,
         ClearFormatting,
-        ThemeColors,
         PastePlain
     ]
 );
@@ -74,16 +73,21 @@ pub fn face(p: &Properties, cx: &App) -> (SharedString, bool) {
     }
 }
 
-pub fn color(v: &str) -> Option<Hsla> {
-    crate::color_picker::parse_hex(v).map(|value| rgb(value).into())
+pub fn color(v: &str, background: bool, cx: &App) -> Option<Hsla> {
+    crate::theme::document::resolve(v, background, cx).map(crate::theme::hsla)
 }
 
 pub fn highlight(p: &Properties, cx: &App) -> HighlightStyle {
-    let theme = cx.try_global::<Screen>().is_some_and(|s| s.theme);
-    let ink = |k| if theme { None } else { p.ink(k).and_then(color) };
+    use crate::theme::{document, hsla};
+    let fill = p.get("highlight").unwrap_or_default();
+    let background = document::resolve(fill, true, cx);
+    let ink = p.get("color").and_then(|v| document::resolve(v, false, cx)).or_else(|| {
+        longhand_core::color_palette::Slot::parse(fill)?;
+        Some(document::automatic(document::current(cx).foreground, background?))
+    });
     HighlightStyle {
-        color: ink("color"),
-        background_color: ink("highlight"),
+        color: ink.map(hsla),
+        background_color: background.map(hsla),
         font_style: p.on("italic").then_some(FontStyle::Italic),
         font_weight: p.on("bold").then_some(FontWeight::BOLD),
         underline: p.on("underline").then_some(UnderlineStyle { thickness: px(1.), color: None, wavy: false }),
@@ -336,7 +340,6 @@ impl SceneEditor {
             .on_action(cx.listener(|this, _: &Justify, w, cx| this.draft_action("justify", w, cx)))
             .on_action(cx.listener(|this, _: &BodyStyle, w, cx| this.draft_action("body", w, cx)))
             .on_action(cx.listener(|this, _: &ClearFormatting, w, cx| this.draft_action("clear", w, cx)))
-            .on_action(cx.listener(|this, _: &ThemeColors, w, cx| this.draft_action("theme", w, cx)))
             .on_action(cx.listener(|this, _: &PastePlain, w, cx| this.draft_action("paste", w, cx)))
     }
 
@@ -444,7 +447,7 @@ impl Current {
 impl SceneEditor {
     pub(crate) fn first_colors(&self, cx: &App) -> (Option<longhand_theme::Color>, Option<longhand_theme::Color>) {
         let samples = self.samples(cx);
-        let color = |key| samples.first()?.effective.ink(key).and_then(longhand_theme::Color::parse);
+        let color = |key| crate::theme::document::resolve(samples.first()?.effective.get(key)?, key == "highlight", cx);
         (color("color"), color("highlight"))
     }
 

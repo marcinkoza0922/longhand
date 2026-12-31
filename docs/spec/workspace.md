@@ -1,0 +1,194 @@
+# Workspace and preferences
+
+## Launch and return
+
+### UI-001
+
+An explicit project path MUST take precedence over automatic
+reopening. Without a path, startup MUST show Welcome by default or try the
+most recent project if the writer chose that option. Clearing Recent projects
+MUST leave the projects themselves intact.
+
+### UI-002
+
+Welcome MUST offer Start writing, Customize project, Import,
+opening a project or archive, an editable sample, recent projects and help.
+Enter on the initial Start writing action MUST ask for confirmation before
+creating files. A successful quick start MUST put the writer in the first
+document even when their usual startup view is different.
+
+In **Customize project**, Tab and Shift+Tab MUST reach the structure,
+world and genre controls in visual order. Arrow keys MUST select a
+structure or genre. Space MUST toggle the world setting. Enter on any
+of these controls MUST stay in setup without creating files.
+
+### UI-003
+
+On an ordinary open, resolve the initial destination in this
+order. **Settings › Startup › Startup view** MUST describe and apply the
+writer's preference across all projects. An old project `[startup]` table
+MUST NOT override it.
+
+| First applicable condition | Destination |
+|---|---|
+| Active next-time reminder | Its scene, the passage if placed, and the reminder dialog |
+| Explicit startup view | Progress, Timeline, Issues, Corkboard or Outline as selected |
+| Startup set to None | Leave the primary workspace without an initial document |
+| Last position with an available item | Restore the item and the saved caret and scroll for editable prose |
+| Last position without an available item | First document in manuscript order, or an empty workspace |
+
+### UI-004
+
+Closing the reminder dialog MUST keep the reminder active.
+Dismissing the reminder MUST remove its mark and preserve the copy in
+the Inbox. The reminder text MUST stay out of manuscript prose.
+
+Evidence for UI-001 through UI-004 includes [launch tests](../../crates/longhand/src/app/tests.rs),
+[enter_on_welcome_asks_before_creating_anything](../../crates/longhand/src/app/welcome/tests.rs),
+[startup](../../crates/longhand/src/workspace/startup.rs),
+[startup_ignores_project_startup_table](../../crates/longhand/src/workspace/tests/settings.rs)
+and [reminder_follows_edits_and_leaves_a_copy_after_dismissal](../../crates/longhand/src/workspace/tests/returning.rs).
+
+## Binder and undo
+
+### UI-005
+
+The binder MUST provide Manuscript, Codex and Notes tabs, filtering
+across tabs, and a separate Issues destination. Opening a row's context menu
+MUST leave the current page in place. A menu action MUST target that row.
+
+### UI-006
+
+When the binder has focus, a group without a Delete action or an
+empty filter result MUST NOT let Delete act on the open document. A command
+in a planning view can act on its selected item even when a binder filter
+hides that item. In [Threads](story.md#story-008), the selected item MUST
+take precedence over the folder that sets the view’s scope.
+An inspector edit in progress MUST remain bound to the item
+where it began when selection changes.
+
+### UI-007
+
+A drop MUST show its intended destination before release. Escape
+MUST cancel. When the binder is filtered, a drop MUST target a valid
+container, never an inferred position between visible rows. See
+[planning](planning.md) for the different rules on cards and outline rows.
+
+### UI-008
+
+Binder undo MUST operate on the latest recorded binder change,
+independently of prose undo. It MUST stop on an unsaved conflict, failed
+preparation of history or a reused path that would overwrite new data. A
+failed restore MUST leave the change available to retry. A restored scene
+hidden by a binder filter MUST be revealable.
+
+Evidence for UI-005 through UI-008 includes [target selection](../../crates/longhand/src/workspace/binder_panel.rs),
+[a_group_or_empty_filter_cannot_delete_the_open_scene](../../crates/longhand/src/workspace/tests/binder.rs),
+[drag and context menu tests](../../crates/longhand/src/workspace/tests/binder_mouse.rs),
+[binder undo](../../crates/longhand/src/workspace/binder_undo.rs) and
+[a_reused_path_blocks_the_whole_restore](../../crates/longhand/src/workspace/tests/quality.rs).
+
+## Panes and navigation
+
+### UI-009
+
+The workspace MUST support at most two panes. Splitting MUST work
+on the first document with no navigation history. Opening an item already
+displayed as the other pane's document MUST activate that pane. Each pane
+MUST retain its own save state and navigation history. Closing one MUST
+honor the [save and leave rules](persistence.md).
+
+### UI-010
+
+Keyboard focus in a pane MUST make it the source for the shared
+inspector, status and ordinary navigation. A selection in the other pane
+MUST NOT supply a passage for an annotation. Controls with an explicit
+target, such as a formatting toolbar for the adjacent scene, act on that
+target.
+
+### UI-011
+
+The active pane's Back and Forward buttons MUST show only arrows. Their
+tooltips MUST show the command name and its shortcut when bound.
+
+Back and Forward MUST restore the visited document and caret when
+available. A new destination after Back MUST clear Forward. Browsing binder
+previews MUST NOT fill this history. Previous and next document buttons MUST
+open at the beginning even if a previous visit saved another position.
+Paging within prose MUST preserve selection.
+
+### UI-012
+
+A narrow window MAY display one pane at a time. Both destinations
+MUST remain accessible. Focus mode MUST temporarily hide the second pane,
+panels and navigation controls. Leaving it MUST restore the prior arrangement
+and preserve the editing position. A window already fullscreen MUST stay
+fullscreen. Focus mode itself MUST NOT persist across runs.
+
+### UI-013
+
+Hiding a panel MUST move keyboard focus out of it. Reopening the
+project MUST retain chosen panel sizes subject to available space.
+Dragging a panel past its collapse threshold and back before release MUST
+cancel the collapse.
+
+Evidence for UI-009 through UI-013 includes [pane ownership](../../crates/longhand/src/workspace/pane.rs),
+[a_document_is_in_one_pane_at_a_time](../../crates/longhand/src/workspace/tests/panes.rs),
+[Back and Forward tests](../../crates/longhand/src/workspace/tests/places.rs),
+[document_buttons_reset_scroll_but_an_ordinary_open_resumes_it](../../crates/longhand/src/workspace/tests/panes/navigation_tests.rs),
+[Focus mode tests](../../crates/longhand/src/workspace/tests/focus.rs)
+and [panel tests](../../crates/longhand/src/workspace/tests/panels.rs).
+
+## Configuration and access
+
+### UI-014
+
+On initial load, missing writer settings MUST use defaults.
+An invalid configuration MUST be reported and allow startup with defaults.
+If a running session reloads invalid settings, it MUST keep its last working
+configuration. Settings search MUST offer a route to manual search for an
+unmatched query.
+
+### UI-015
+
+For the same keys and context, apply bindings in this order,
+later overrides winning. Start with Standard and its menu keys where
+applicable, apply the writer's Standard overrides, then the selected modal
+preset (Helix or Vim) and its overrides, then the writer's unscoped sections.
+A binding of `false` MUST unbind. A bad individual binding MUST be reported
+and skipped. Cancelling a change in the binding editor MUST leave existing
+keys intact. Shortcut guidance MUST reflect active bindings.
+
+### UI-016
+
+Longhand MUST offer only bundled themes and MUST ignore local theme files.
+With Follow system, changing system appearance MUST select the
+configured light or dark theme, defaulting to Longhand Light or Dark.
+A fixed theme MUST take precedence. An unknown name MUST produce a diagnostic
+and fall back to the built-in theme for the appearance. Cancelling a theme
+preview MUST restore the previous theme.
+
+Evidence for UI-014 through UI-016 includes [configuration](../../crates/longhand/src/config.rs),
+[live reload](../../crates/longhand/src/settings/watch.rs),
+[sections_apply_after_their_preset](../../crates/longhand/src/keymap/layers.rs),
+[conflicts_are_shown_and_escape_saves_nothing](../../crates/longhand/src/settings/bindings/tests.rs),
+[theme selection](../../crates/longhand/src/theme.rs)
+and [local_files_cannot_override_bundled_themes](../../crates/longhand/src/theme/tests.rs) and
+[following_the_system_appearance](../../crates/longhand/src/theme/tests.rs).
+
+## Manual
+
+### UI-017
+
+When there is too little room for the chapter list and a readable article,
+the manual MUST give the article or search results the full pane width.
+**Chapters** MUST offer the chapter list and the current chapter’s sections.
+Resizing MUST preserve the current section, search and navigation history.
+Check the [manual tests](../../crates/longhand/src/workspace/tests/manual.rs)
+and the split-pane case in the [UX review](../design/ui/ux-review/checks.md).
+
+## Design history
+
+The project override in the [early startup design](../design/ui/README.md#startup)
+was superseded by the [manuscript settings change](../design/improvements/manuscript-settings.md)
+in `8deaa34a`. UI-003 follows the tested preference order.

@@ -81,7 +81,7 @@ actions!(
         OpenThreads,
         NewEvent,
         NewFact,
-        /// Select an existing Codex fact, field or event to track in the Knowledge Matrix.
+        /// Select a fact or create one from a Codex field or event in the Knowledge Matrix.
         TrackCodexFact,
         NewThread,
         NewCalendar,

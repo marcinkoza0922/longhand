@@ -16,16 +16,24 @@ pub const APP_ICON: &str = "longhand.svg";
 pub const BOOK_FONT: &str = "Source Serif 4";
 pub const SYSTEM_SERIF: &str = "system-serif";
 
-/// Adobe's static faces, under the SIL Open Font License in fonts/LICENSE.md.
+/// Bundled prose faces. See fonts/LICENSE.md and longhand-pdf/fonts/README.md.
 pub fn register_fonts(cx: &App) {
     let fonts: Vec<Cow<'static, [u8]>> = vec![
         Cow::Borrowed(include_bytes!("../fonts/SourceSerif4-Regular.ttf")),
         Cow::Borrowed(include_bytes!("../fonts/SourceSerif4-It.ttf")),
         Cow::Borrowed(include_bytes!("../fonts/SourceSerif4-Bold.ttf")),
         Cow::Borrowed(include_bytes!("../fonts/SourceSerif4-BoldIt.ttf")),
+        Cow::Borrowed(include_bytes!("../../longhand-pdf/fonts/Tinos-Regular.ttf")),
+        Cow::Borrowed(include_bytes!("../../longhand-pdf/fonts/Tinos-Italic.ttf")),
+        Cow::Borrowed(include_bytes!("../../longhand-pdf/fonts/Tinos-Bold.ttf")),
+        Cow::Borrowed(include_bytes!("../../longhand-pdf/fonts/Tinos-BoldItalic.ttf")),
+        Cow::Borrowed(include_bytes!("../../longhand-pdf/fonts/CourierPrime-Regular.ttf")),
+        Cow::Borrowed(include_bytes!("../../longhand-pdf/fonts/CourierPrime-Italic.ttf")),
+        Cow::Borrowed(include_bytes!("../../longhand-pdf/fonts/CourierPrime-Bold.ttf")),
+        Cow::Borrowed(include_bytes!("../../longhand-pdf/fonts/CourierPrime-BoldItalic.ttf")),
     ];
     if let Err(error) = cx.text_system().add_fonts(fonts) {
-        eprintln!("longhand: loading {BOOK_FONT}: {error}");
+        eprintln!("longhand: loading bundled fonts: {error}");
     }
 }
 

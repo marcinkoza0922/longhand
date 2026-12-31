@@ -26,8 +26,7 @@ pub fn get_threads(server: &mut Server, args: &Args) -> ToolResult {
         // Writing to a `String` can't fail, here and throughout this file.
         writeln!(
             out,
-            "{n} thread{}. A thread's members are the events its `events` lists, in that order, then the other \
-             events that name it in their `threads`, in story order.",
+            "{n} thread{}. A thread’s members are listed in its `events` in order and name it in their `threads`.",
             plural(n)
         ).ok();
         if threads.is_empty() {

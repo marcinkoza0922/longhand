@@ -151,7 +151,7 @@ impl Workspace {
                 "Follows app theme"
             }),
         )];
-        for listed in crate::theme::list(cx) {
+        for listed in crate::theme::list() {
             let name = listed.name.to_string();
             let detail = if current.as_deref() == Some(name.as_str()) {
                 format!("Current · {}", listed.detail())

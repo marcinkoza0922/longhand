@@ -105,6 +105,8 @@ impl Workspace {
             can_suggest: self.suggesting_source(cx).is_some_and(|(_, editor)| editor.read(cx).can_suggest()),
             typewriter: cx.try_global::<crate::config::Config>().is_some_and(|c| c.editor.typewriter),
             has_cuts,
+            has_related: self.has_related(),
+            has_media: self.recording_target("workspace::PlayRecording", cx).is_some_and(|(_, id, _)| !id.is_nil()),
             two_panes: self.shows_both(),
             folder_combination: self.folder_combination(cx),
             merge_previous: self.merge_pair(true, cx).is_some(),
@@ -187,7 +189,7 @@ impl Render for Workspace {
                 && let Some(id) = open.scene_id()
                 && let Some(scene) = self.project.scene(id)
             {
-                let meta = self.pending_meta.get(id).unwrap_or(scene.meta());
+                let meta = self.pane.pending_meta.get(id).unwrap_or(scene.meta());
                 let chapter = self.project.scene_parent(id).map(|s| s.title.as_str());
                 editor.update(cx, |editor, cx| editor.sync_title(&meta.title, chapter, window, cx));
             }
@@ -287,7 +289,6 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_pick_anything))
             .on_action(cx.listener(Self::on_pick_recent))
             .on_action(cx.listener(Self::on_pick_annotation))
-            .on_action(cx.listener(Self::on_import_theme))
             .on_action(cx.listener(Self::on_export))
             .on_action(cx.listener(Self::on_open_agent))
             .on_action(cx.listener(Self::on_choose_agent))
@@ -345,6 +346,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_retry_agent_instructions))
             .on_action(cx.listener(Self::on_toggle_focus_mode))
             .on_action(cx.listener(Self::on_toggle_typewriter))
+            .on_action(cx.listener(|ws, _: &super::focus::PageFollowTheme, _, cx| ws.set_page("theme", cx)))
+            .on_action(cx.listener(|ws, _: &super::focus::PageWhite, _, cx| ws.set_page("white", cx)))
+            .on_action(cx.listener(|ws, _: &super::focus::PageSepia, _, cx| ws.set_page("sepia", cx)))
+            .on_action(cx.listener(|ws, _: &super::focus::PageDark, _, cx| ws.set_page("dark", cx)))
             .on_key_down(cx.listener(Self::on_focus_mode_key))
             .size_full()
             .relative()

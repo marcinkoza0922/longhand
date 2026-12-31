@@ -72,6 +72,9 @@ Settled while building it:
   "keymap.toml"). The chapter list shows the open chapter's `##` sections
   under it. HTML comments in the source (the milestone-7 check marks) are
   not shown. External links open in the browser.
+- In a narrow pane the **Chapters** menu takes the place of the chapter
+  list and includes the current chapter's sections. Back and Forward use
+  icons to keep search available. Search results get the full pane too.
 - **Where it is** is "chapter#section", kept in the UI state
   (`views.manual.location`), so the manual opens where it was left. In the
   binder's terms it is one item, `manual:`. Back and Forward return over
@@ -109,7 +112,7 @@ Settled while building it:
   story.md;
   TypeEditor → codex.md#types; EntitySheet → codex.md#entries;
   SceneEditor → writing.md; Inspector → structure.md#the-inspector;
-  ReadingPage → planning.md#continuous-draft,
+  ReadingPage → planning.md#draft,
   IssuesView → story.md#issues, BottomPanel → keyboard.md#the-bottom-panel, Binder → structure.md#the-binder, anything else →
   getting-started.md. A test checks every entry names a real section.
   Pickers are dialogs outside the workspace, so F1 in one closes it and

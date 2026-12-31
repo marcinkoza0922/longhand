@@ -89,7 +89,8 @@ cancellation, selection after moves and one Undo per committed move.
 ## Filters and other arrangements
 
 - Keep **Filter** shared. Add a **Hint** filter using explicitly assigned
-  hints, including **Scene**, plus a choice for no hint. Search the
+  hints in scope, including **Scene**. Match any checked value. Offer **No hint**
+  in mixed scopes. Disable Hint and POV independently when unused. Search the
   current scope recursively. A matching folder counts once and does
   not cause its children to match. Test each item against all active
   criteria. A document-only criterion such as POV requires applicable
@@ -113,7 +114,7 @@ cancellation, selection after moves and one Undo per committed move.
   Resolve insertion against the complete sibling list, including hidden
   items. Preserve hidden items’ relative order. Reject mixed-parent
   batches. Keep unplaced documents accessible through a separate
-  **Unplaced** action at root when present, outside the ordered tree.
+  **Show or hide unplaced documents** palette action at root when present, outside the ordered tree.
   Do not invent a Binder parent or allow sibling moves for them.
 
 ## Implementation notes

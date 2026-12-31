@@ -104,7 +104,7 @@ impl Project {
                 Target::FieldValue { item, target, .. } if target == "scene" => Some(Document::Scene(item.clone())),
                 Target::FieldValue { .. }
                 | Target::Field { .. }
-                | Target::EntityType(_)
+                | Target::DeleteTravel(_) | Target::EntityType(_)
                 | Target::Fact(_)
                 | Target::Thread(_)
                 | Target::View(_) => None,

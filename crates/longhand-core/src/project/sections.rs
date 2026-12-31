@@ -126,9 +126,9 @@ impl Project {
         self.levels().field_type(&section.level).map_or_else(|| section.level.to_string(), |l| l.name.clone())
     }
 
-    /// Words in the scenes of a section and of everything in it.
+    /// Active draft words in the section and its descendants.
     pub fn section_word_count(&self, id: &Slug) -> usize {
-        self.structure.scenes_in(id).map(|s| self.scene_word_count(s)).sum()
+        self.structure.included_scenes_in(id).map(|s| self.scene_word_count(s)).sum()
     }
 
     /// Add a section of the primary chapter level at the end of the

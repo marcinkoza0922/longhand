@@ -38,7 +38,12 @@ fn saved_table_has_group_controls_and_opens_the_linked_words(cx: &mut TestAppCon
         assert_eq!(table.rows[0].source_count, 2);
     });
     press("dataset-open-0", cx);
+    press("dataset-source", cx);
+    cx.simulate_input("Scenes");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
     dialog.update(cx, |d, cx| {
+        assert_eq!(d.result.as_ref().unwrap().as_ref().unwrap().total_rows, 4);
         assert_eq!(d.detail, Some(0));
         d.query = Query { source: Source::Mentions, ..Query::default() };
         d.changed(cx);
@@ -83,6 +88,11 @@ fn chart_preview_table_drill_down_and_back(cx: &mut TestAppContext) {
         assert!(d.image.is_some(), "{:?} {:?}", d.view, b.result);
     });
     assert!(cx.debug_bounds("custom-chart").is_some());
+    press("dataset-source", cx);
+    cx.simulate_input("Scenes");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("custom-chart").is_some(), "reselecting Scenes keeps the chart");
     press("view-save", cx);
     cx.simulate_input("Scene lengths");
     cx.simulate_keystrokes("enter");
@@ -104,6 +114,42 @@ fn chart_preview_table_drill_down_and_back(cx: &mut TestAppContext) {
     let reopened = ws.read_with(cx, |ws, _| ws.story_doc.datasets.as_ref().unwrap().upgrade().unwrap());
     assert_ne!(reopened.entity_id(), dialog.entity_id());
     reopened.read_with(cx, |b, _| assert_eq!(b.custom.as_ref().unwrap().selected, Some(1)));
+}
+
+#[gpui::test]
+fn reselecting_a_dataset_keeps_groups_but_changing_entry_type_resets_them(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let p = sample::create(dir.path()).unwrap();
+    let (ws, cx) = open_with_root(cx, p.root(), UiStateStore::none());
+    cx.simulate_resize(size(px(1280.), px(900.)));
+    cx.dispatch_action(super::NewView);
+    cx.run_until_parked();
+    let dialog = ws.read_with(cx, |ws, _| ws.story_doc.datasets.as_ref().unwrap().upgrade().unwrap());
+    let choose = |button, name: &str, cx: &mut VisualTestContext| {
+        press(button, cx);
+        cx.simulate_input(name);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    };
+    choose("dataset-group", "Chapter", cx);
+    choose("dataset-source", "Scenes", cx);
+    dialog.read_with(cx, |d, _| {
+        assert_eq!(d.result.as_ref().unwrap().as_ref().unwrap().total_rows, 4);
+        assert_eq!(d.query.group_by, ["chapter"]);
+    });
+    choose("dataset-source", "Codex · Character", cx);
+    choose("dataset-group", "Name", cx);
+    choose("dataset-source", "Codex · Character", cx);
+    dialog.read_with(cx, |d, _| {
+        assert_eq!(d.query.entry_type, Some(Slug::new("character").unwrap()));
+        assert_eq!(d.query.group_by, ["name"]);
+    });
+    choose("dataset-source", "Codex · Location", cx);
+    dialog.read_with(cx, |d, _| {
+        assert_eq!(d.query.entry_type, Some(Slug::new("location").unwrap()));
+        assert!(d.query.group_by.is_empty());
+    });
 }
 
 #[gpui::test]

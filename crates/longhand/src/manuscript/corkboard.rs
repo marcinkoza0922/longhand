@@ -5,7 +5,6 @@
 
 mod card_parts;
 mod columns;
-mod details;
 mod dragging;
 pub(crate) mod reorder;
 mod editing;
@@ -32,7 +31,7 @@ use self::options::{CardSize, ColorBy, GroupBy, LayoutMode};
 use super::ItemRef;
 use super::dropdown::{Dropdown, Host};
 use super::model::{Gap, Line, Manuscript, Pending};
-use super::overview::{Choice, Controls, Overview, PlanningView};
+use super::overview::{Choice, Overview, PlanningView};
 use crate::binder::BinderRef;
 use crate::story::StoryEvent;
 
@@ -64,6 +63,7 @@ enum Row {
 
 pub struct Corkboard {
     focus: FocusHandle,
+    first_filter: FocusHandle,
     dropdown: Option<Dropdown>,
     manuscript: Manuscript,
     unplaced: bool,
@@ -82,8 +82,6 @@ pub struct Corkboard {
     layout: LayoutMode,
     show_opening: bool,
     show_numbers: bool,
-    details: Vec<String>,
-    compact_details: Vec<String>,
     legend: bool,
     /// Navigable card items in reading order.
     visible: Vec<CardItem>,
@@ -112,6 +110,7 @@ impl Corkboard {
         let manuscript = Manuscript::in_section(project, pending, scope);
         let mut this = Self {
             focus: cx.focus_handle(),
+            first_filter: cx.focus_handle(),
             dropdown: None,
             selected: None,
             selected_scenes: HashSet::new(),
@@ -128,8 +127,6 @@ impl Corkboard {
             layout: LayoutMode::from_state(state),
             show_opening: state.get("show_opening").and_then(toml::Value::as_bool).unwrap_or(true),
             show_numbers: state.get("show_numbers").and_then(toml::Value::as_bool).unwrap_or(true),
-            details: details::stored(state, "details"),
-            compact_details: details::stored(state, "compact_details"),
             legend: state.get("legend").and_then(toml::Value::as_bool).unwrap_or_default(),
             visible: Vec::new(),
             rows: Vec::new(),
@@ -140,14 +137,6 @@ impl Corkboard {
         this.lay_out(cx);
         this.selected = this.first_visible_item();
         this
-    }
-
-    fn controls(&self) -> Controls<'_> {
-        Controls {
-            overview: &self.overview,
-            book: &self.manuscript,
-            table: false,
-        }
     }
 
     pub(super) fn follow(&mut self, overview: Overview, cx: &mut Context<Self>) {
@@ -180,9 +169,6 @@ impl Corkboard {
         state.insert("layout".into(), self.layout.key().into());
         state.insert("show_opening".into(), self.show_opening.into());
         state.insert("show_numbers".into(), self.show_numbers.into());
-        for (key, values) in [("details", &self.details), ("compact_details", &self.compact_details)] {
-            state.insert(key.into(), toml::Value::Array(values.iter().cloned().map(Into::into).collect()));
-        }
         state.insert("legend".into(), self.legend.into());
         self.overview.save(&mut state);
         state.insert("metadata".into(), self.show_metadata.into());
@@ -250,11 +236,11 @@ impl Corkboard {
                     accent: lane.accent,
                     target: lane.target,
                 });
-                for scene_ix in lane.scenes {
-                    self.push_card(&mut rows, CardItem::Scene(scene_ix));
-                }
                 for folder in lane.folders {
                     self.push_card(&mut rows, CardItem::Section(folder));
+                }
+                for scene_ix in lane.scenes {
+                    self.push_card(&mut rows, CardItem::Scene(scene_ix));
                 }
             }
             self.sync_list(rows);
@@ -322,7 +308,7 @@ impl Corkboard {
     fn push_card(&mut self, rows: &mut Vec<Row>, card: CardItem) {
         self.visible.push(card.clone());
         if let Some(Row::Cards(cards)) = rows.last_mut()
-            && cards.len() < self.columns
+            && (self.layout == LayoutMode::Columns || cards.len() < self.columns)
         {
             cards.push(card);
         } else {
@@ -363,7 +349,6 @@ impl Focusable for Corkboard {
 }
 
 impl PlanningView for Corkboard {
-    const OUTLINE: bool = false;
     fn follow_link(&mut self, from: Slug, to: Slug, cx: &mut Context<Self>) {
         if self.shows(&to) && self.overview.visit(&self.manuscript, from, &to) {
             self.list.remeasure();

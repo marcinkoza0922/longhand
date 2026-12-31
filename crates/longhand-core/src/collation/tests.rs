@@ -118,10 +118,89 @@ fn excluded_folder_drops_subtree_from_counts_reading_order_and_collation_while_k
     assert_eq!(plan.chapters.len(), 1);
     assert_eq!(p.structure.section(&cut).unwrap().hint, Some(CollationHint::Chapter));
 
+    let mut scoped = CollationOverrides::for_root(Some(aside.clone()));
+    let plan = CollationPlan::build(&p, &scoped);
+    assert!(plan.items.iter().all(|item| item.excluded));
+    assert_eq!((plan.total_words, plan.included_documents), (0, 0));
+    scoped.include.insert(cut.clone(), true);
+    assert_eq!(CollationPlan::build(&p, &scoped).total_words, 4);
+    assert!(p.structure.is_excluded(&cut));
+
     // Move the chapter back out of Set Aside: it regains inclusion automatically.
     p.move_section(&cut, None).unwrap();
     assert_eq!(p.manuscript_word_count(), 7);
     assert_eq!(CollationPlan::default_for(&p, None).chapters.len(), 2);
+}
+
+#[test]
+fn inclusion_follows_this_runs_parent_choices_until_the_child_is_overridden() {
+    let (_dir, mut p) = empty_project();
+    let part = p.new_folder("Harbour", None, None, None).unwrap();
+    let chapter = p.new_folder("Port Calder", Some(&part), None, None).unwrap();
+    let first = p.new_document("Arrival", Some(&chapter), None, None, "One.", |_| {}).unwrap();
+    p.new_document("Departure", Some(&chapter), None, None, "Two words.", |_| {}).unwrap();
+    let before = p.structure.clone();
+    let mut choices = CollationOverrides::default();
+    choices.set_included(&p, &part, false);
+    assert_eq!(CollationPlan::build(&p, &choices).included_documents, 0);
+    choices.set_included(&p, &chapter, true);
+    assert_eq!(CollationPlan::build(&p, &choices).included_documents, 2);
+    choices.set_included(&p, &chapter, false);
+    assert!(!choices.include.contains_key(&chapter));
+    choices.set_included(&p, &first, true);
+    let plan = CollationPlan::build_for_book(&p, &choices, Some(&part));
+    assert_eq!((plan.included_documents, plan.total_words), (1, 1));
+    assert_eq!(plan.chapters[0].scenes[0].id, first);
+    choices.set_included(&p, &first, false);
+    assert_eq!(CollationPlan::build(&p, &choices).included_documents, 0);
+    choices.set_included(&p, &part, true);
+    assert!(choices.is_default());
+    assert_eq!(p.structure, before);
+
+    p.set_section_excluded(&part, true).unwrap();
+    choices.set_included(&p, &part, true);
+    choices.set_included(&p, &first, false);
+    assert_eq!(CollationPlan::build(&p, &choices).total_words, 2);
+    choices.reset_overrides();
+    assert_eq!(CollationPlan::build(&p, &choices).included_documents, 0);
+}
+
+#[test]
+fn scoped_collation_keeps_temporary_choices_on_the_root_and_its_ancestors() {
+    let (_dir, mut p) = empty_project();
+    let series = p.new_folder("Series", None, None, None).unwrap();
+    let book = p.new_folder("First", Some(&series), None, None).unwrap();
+    p.new_document("Opening", Some(&book), None, None, "A beginning.", |_| {}).unwrap();
+    let mut scoped = CollationOverrides::for_root(Some(book.clone()));
+    scoped.include.insert(series, false);
+    assert_eq!(CollationPlan::build(&p, &scoped).total_words, 0);
+    scoped.include.insert(book.clone(), true);
+    assert_eq!(CollationPlan::build(&p, &scoped).total_words, 2);
+
+    p.set_section_excluded(&book, true).unwrap();
+    let included = CollationPlan::build(&p, &scoped);
+    assert_eq!(included.total_words, 2);
+    assert!(included.items.iter().all(|item| item.binder_excluded && !item.excluded));
+}
+
+#[test]
+fn export_uses_the_selected_book_only_when_collate_has_no_folder_scope() {
+    let (_dir, mut p) = empty_project();
+    let first = p.new_folder("First", None, None, None).unwrap();
+    let second = p.new_folder("Second", None, None, None).unwrap();
+    p.new_document("Opening", Some(&first), None, None, "First book.", |_| {}).unwrap();
+    p.new_document("Departure", Some(&second), None, None, "The second book.", |_| {}).unwrap();
+
+    let mut choices = CollationOverrides::default();
+    choices.include.insert(second.clone(), false);
+    let plan = CollationPlan::build_for_book(&p, &choices, Some(&second));
+    assert_eq!(plan.root.as_ref(), Some(&second));
+    assert_eq!(plan.total_words, 0);
+
+    choices.root = Some(first.clone());
+    let plan = CollationPlan::build_for_book(&p, &choices, Some(&second));
+    assert_eq!(plan.root, Some(first));
+    assert_eq!(plan.total_words, 2);
 }
 
 #[test]

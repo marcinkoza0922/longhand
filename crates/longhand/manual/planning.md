@@ -1,13 +1,13 @@
 # Planning and reading
 
-Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Threads](story.md#the-thread-graph) to follow a storyline or **Continuous draft** to edit several scenes on one page. Changes carry across all four views.
+Use **Corkboard** to arrange the story, **Outline** to read it in summary, [Threads](story.md#the-thread-graph) to follow a storyline or **Draft** to edit several scenes on one page. Changes carry across all four views.
 
 ## Manuscript views
 <!-- keywords: manuscript, overview, views, whole novel, plan, bird's-eye view, levels, drill down, breadcrumbs -->
 
-Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, switching to either view selects it in its parent. Use the parent link (**↑**) or breadcrumbs to go back up. **Project** returns to the manuscript root.
+Open a folder in the binder, then switch to **Corkboard** or **Outline** to plan inside it. From a document, choose **Corkboard**, **Outline** or **Threads** in the pane header to see its parent folder. In a narrow pane, open the view menu first. Top-level documents open at the project root. Choose the button with the up arrow and the parent name, such as **↑ Project**, to go up one level. Choose a breadcrumb to jump to any folder in the path.
 
-The count beside the folder path shows how many documents are in scope. Choose **Whole manuscript** there to see all cards or the full table. In Outline, **Table** expands the rows in the current view. Choose **View › Whole Manuscript as Cards** to see documents in columns by folder, or **View › Whole Manuscript as Table** to expand all folders. Both clear the shared planning filters.
+Choose **Manuscript Corkboard** or **Manuscript Outline** beside the folder path to see all cards or the full table and clear the shared filters. In Outline, **Table** expands the rows in the current view. Choose **View › Manuscript Corkboard** to see documents in columns by folder, or **View › Manuscript Outline** to expand all folders. Both clear the shared planning filters.
 
 From a scene, run **Edit scene synopsis** or **Change scene status…** in the command palette to edit that field in the inspector.
 
@@ -20,7 +20,7 @@ Click **Manuscript** in the binder to return to the last view you used. The firs
 | **Corkboard** | {workspace::OpenCorkboard} |
 | **Outline** | {workspace::OpenOutline} |
 | **Threads** | {workspace::OpenThreads} |
-| **Continuous draft** | {workspace::OpenReading} |
+| **Draft** | {workspace::OpenReading} |
 
 They are in the **View** menu too. If you plan before you write, Longhand can open your novels [at the corkboard or the outline](settings.md#startup).
 
@@ -29,50 +29,61 @@ They are in the **View** menu too. If you plan before you write, Longhand can op
 
 Corkboard shows one card for each folder and document directly inside the current folder, in binder order. Outline starts with the same items. Click a folder’s chevron to see its children in place. Longhand remembers which folders you expanded in each scope while the project is open.
 
-Double-click a folder or press `Enter` to work inside it. Press
+Double-click a folder card or outline row, or press `Enter` to work inside it. Press
 {manuscript_view::GoToParent} or use the breadcrumbs to return. When you switch from a nested row to Corkboard, Longhand selects the folder containing it. Switch back to return to the row, or select a different card to change your place.
 
-Open **Synopses** ({manuscript_view::ChooseContent}) and choose **Titles only**
-to scan the sequence. At the project root, choose **Unplaced** ({manuscript_view::ToggleUnplaced}) to see documents outside the binder tree.
+On the corkboard, toggle **Synopses** ({manuscript_view::ChooseContent}) to hide or show the text on cards. In Outline, open **Synopses** with the same key and choose **Titles only** to scan the sequence. At the project root, run **Show or hide unplaced documents** from the command palette to see documents outside the binder tree. Run it again to return.
 
 ## Filtering items
 <!-- keywords: POV, point of view, thread, subplot, gaps, distance, status, missing synopsis, legend, colors, planning -->
 
-To see how long a subplot disappears for, choose **Filter** ({manuscript_view::FilterScenes}) on the corkboard or outline. Type a thread name and press `Enter`. The list stays open so you can add another filter. Press `Escape` or click outside to return to your plan. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too.
+On the right of the Corkboard, Outline and Threads toolbars (Scenes mode in Threads), use **Hint**, **POV**, **Thread** and **Status**. Toggle **Missing synopsis** to find items that need a summary. Press {manuscript_view::FilterScenes} to focus the first available filter, move between filters with `Tab`, and press `Enter` to open one. Type to search its values. The Hint menu stays open so you can choose several values.
+
+To see how long a subplot disappears for, choose its name under **Thread**. Scenes count if they belong to the thread themselves or show an event in it. **Legend** ({manuscript_view::ToggleThreadLegend}) pairs the colored dots with thread names. Clicking a name filters by that thread too.
 
 Between matches you’ll see how many scenes and words you skipped. The counts cross chapter boundaries. The words beside a chapter title still count the whole chapter. Unplaced scenes have no distance from the rest of the book. If the outline is sorted by a column, return to manuscript order to see gaps.
 
-Choose **Hint** to match folders and documents by their assigned hint, including **Scene** or no hint. **Missing synopsis** checks each item’s own synopsis. Combine these with a thread, POV or status to narrow the results to documents. Outline shows the path to each match. Only matching items count. The number next to each choice shows how many items you’d see after clicking it. Choose Mara and then Draft to see only her scenes still in draft. Choose another POV to replace her. Click **×** beside an active filter to remove it. **Clear** ({manuscript_view::ClearFilters}) restores your previous scope and expansion. If you fill in a missing synopsis, the item stays until you leave the field.
+Open **Hint**, **POV**, **Thread** or **Status** to search within that list. Press `Escape` to go back. Choose **Any Status**, for example, to clear just the status. If there’s only one POV or thread, toggle it on or off.
 
-Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even side by side. In Threads, filtered scenes keep their place so you can see the distance between appearances. The binder, Continuous draft and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
+**Hint** lists only the hints used in the current scope. Select several to see items matching any of them, such as **Prologue**, **Chapter** and **Epilogue**. Choose **No hint** to include items without a hint. **Any Hint** clears all hint selections. **Hint** and **POV** are greyed out when nothing in scope has that field set.
+
+**Missing synopsis** checks each item’s own synopsis. Combine these with a thread, POV or status to narrow the results to documents. Outline shows the path to each match. Only matching items count. The number next to each choice shows how many items you’d see after clicking it. Choose Mara and then Draft to see only her scenes still in draft. Choose another POV to replace her. Click **×** beside an active filter to remove it. **Clear** ({manuscript_view::ClearFilters}) restores your previous scope and expansion. If you fill in a missing synopsis, the item stays until you leave the field.
+
+Corkboard, Outline and **Threads** in **Scenes** mode share these filters, even side by side. In Threads, filtered scenes keep their place so you can see the distance between appearances. The binder, Draft and exports still include the full manuscript. The filters clear when you close the project or when they would hide a scene you just created or brought back with Undo.
 
 ## The corkboard
 <!-- keywords: index cards, storyboard, plan, synopsis, rearrange scenes, scrivener, plotter, beat sheet, kanban, columns -->
 
-Cards grow slightly and glow as you point to them. Outline rows glow in
-place. In both views, the preview shrinks slightly under the pointer as
+Cards and Outline rows glow in
+place when you point to them. In both views, the preview shrinks slightly under the pointer as
 you drag. With reduced motion, the glow still shows and the preview
 changes size immediately.
 
 Folder cards show their own synopsis, the number of items inside and the
-draft word count. Click **Add a synopsis…** to write one. **Titles only** hides synopses on both folders and documents. Cards in the same row grow to fit the longest text. Changing the size changes how many cards fit across the page. A scene with a blank synopsis can show its opening words in italics. Unwritten scenes have a dashed border.
+draft word count. Click **Add a synopsis…** to write one. Turn off **Synopses** to hide them on both folders and documents. Cards in the same row grow to fit the longest text. Changing the size changes how many cards fit across the page. A scene with a blank synopsis can show its opening words in italics. Unwritten scenes have a dashed border.
 
 Choose **Display › Show scene metadata** for clickable POV, status, [thread](story.md#events-facts-and-threads) dots, [goals](goals.md#scene-goals) and indicators for issues, notes and stale details.
 
-Open **Display** to choose card size (**Compact**, **Medium** or **Large** — or press {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp} and {manuscript_view::CardSizeDown}), a left **Color cards by** stripe ({manuscript_view::CycleColorBy}: None, Status, POV or Thread), **Group by** (Structure, Status, POV or Thread), **Rows** or **Columns** layout ({manuscript_view::ToggleColumnsMode}), opening-prose previews, scene numbers, the thread legend ({manuscript_view::ToggleThreadLegend}), and **Card details…**. Longhand remembers these choices for the project. When you move a filtered card, it lands directly before or after the card you drop it beside. Keyboard moves step through all siblings, including hidden ones.
+With **Display › Group by Structure** and **Use columns**, each folder heads a column with its documents underneath. Drag the folder card to reorder it among siblings, or double-click it or press `Enter` to open it. Documents directly in the current folder appear side by side. Only folders with children get an outer frame.
 
-Open **Display › Card details…** ({manuscript_view::ChooseCardDetails}). If you have no
-scene fields yet, choose **Open project settings** and add one under **Schemas › Scene**.
-Check the fields to show. Numbers give their order on the card. Use the
-move commands below the list to change it. Point at a shortened line to see all of it.
-Click the line to edit it. Compact and regular cards each remember their
-own choices on this device.
+Open **Display** to the right of the filters or press {manuscript_view::ChooseCardDetails}.
+Use the up and down arrows to move through the list. Choose one option for
+card size (**Compact**, **Medium** or **Large**), stripe color and grouping.
+Use {manuscript_view::ToggleCompactCards}, {manuscript_view::CardSizeUp}
+and {manuscript_view::CardSizeDown} to resize cards, or {manuscript_view::CycleColorBy}
+to cycle through stripe colors. Check **Use columns** ({manuscript_view::ToggleColumnsMode})
+or show and hide opening prose, scene metadata, scene numbers and the thread
+legend ({manuscript_view::ToggleThreadLegend}) independently.
+Longhand remembers these choices for the project.
+
+When you move a filtered card, it lands directly before or after the card
+you drop it beside. Keyboard moves step through all siblings, including hidden ones.
 
 - **Select** a card with a click or the arrow keys. Use `Shift+Click`, `Ctrl+Click` or {manuscript_view::SelectAllCards} to select several scene cards together for batch Status, POV or chapter moves (`Escape` clears multi-selection first).
 - **Edit directly on the card**: click the selected card's title or press {manuscript_view::EditTitle} to rename it inline (`Tab` moves straight into the synopsis); click the synopsis or press {manuscript_view::EditSelected} to edit the synopsis (`Ctrl+Enter` or `Escape` finishes). Click a card's status pill, POV name or thread dots to change them in place.
 - **Right-click** any card or section for a menu to open, open to the side, edit, set status, POV or threads, insert a scene before or after, move to another chapter, duplicate or delete.
 - **Open** a document or folder with a double-click or `Enter`. Press {manuscript_view::GoToParent} to return to the folder card and select it. Use {workspace::OpenToSide} to open beside the corkboard.
-- **Reorder cards** by dragging a folder or document to the left half of a sibling’s card to insert it before that card, or the right half to insert it after. Use {workspace::MoveItemUp} and {workspace::MoveItemDown} to move the selection one place among siblings. Filtered moves use the full sibling list, including hidden items. To change folders, use the binder or **Move to…**. In Status, POV or Thread groups and columns, dragging across lanes updates that field. Folders have their own group. Choose **Structure** and **Rows** to return to the binder order or your filtered results.
+- **Reorder cards** by dragging a folder or document to the left half of a sibling’s card to insert it before that card, or the right half to insert it after. Use {workspace::MoveItemUp} and {workspace::MoveItemDown} to move the selection one place among siblings. Filtered moves use the full sibling list, including hidden items. To change folders, use the binder or **Move to…**. In Status, POV or Thread groups and columns, dragging across lanes updates that field. Folders have their own group in these views. Choose **Structure** and turn off **Use columns** to return to the binder order or your filtered results.
 - **Find a card’s parent** by right-clicking it and choosing **Show in folder**. Longhand selects the card inside its folder and clears the shared filters.
 - **Add items** with **+** at the top or on a folder card. Choose **New document…** or **New folder…**. Adding inside a card opens that folder and selects the new item.
 - **Delete items** from the card's hover or right-click menu, or with {workspace::DeleteItem}. Completely blank entries delete straight away (with **Undo** in the status bar); anything with content or children asks first.
@@ -103,13 +114,14 @@ Read down the page to follow the story. The bar beside each word count compares 
 Choose **Table** from **Synopses** to compare several details at once. The table shows the expanded tree with Title, Status, POV, Synopsis, Goal, Words, Time and Threads. Choose **Synopses** from **Table** to return to the reading layout.
 
 - **Expand and collapse** individual sections with their chevron (**▸** / **▾**), or use **Expand all** and **Collapse all** in the header (under **More** in a narrow pane) to show the full subtree or just the immediate children. Press {manuscript_view::ToggleSectionCollapse} on a folder to toggle it.
-- **Drill down and step up** with a section's **→** button (or double-click / `Enter`) to make that section the highest level shown, and click the parent link (**↑**) or any breadcrumb above the table to return upward.
-- **Add and delete** directly in Outline: use the **+** button in the header or on any section row to add a child item, and the trash icon on any row (or {workspace::DeleteItem}) to delete it. Blank entries remove immediately with **Undo** available in the status bar; non-blank entries ask first.
+- **Drill down and step up** with a section's **→** button (or double-click / `Enter`) to make that section the highest level shown. Click the parent name beside **↑** or any breadcrumb above the table to return upward.
+- **Add and delete** directly in Outline. Point to a row or select it to show its buttons. Use **+** in the header or on a section row to add a child item. Click a row’s trash icon to delete that item, or press {workspace::DeleteItem} to delete the selected item. Longhand removes blank entries immediately with **Undo** in the status bar and asks before deleting anything else.
 
 Open **Columns** in the table or press {manuscript_view::ChooseColumns} from either outline layout. Check the columns to show, including any scene fields. Each change updates the outline immediately. Use the arrows and `Space` or type a name and press `Enter`. Press `Escape` or click outside when you’re done. **Title** stays in view as you scroll across. Longhand remembers the order, width and wrapping of hidden columns for this project.
 
-**Compact outline** keeps Title, Status, POV, Words and Threads. **Show all columns** restores the full table. **Show thread legend** ({manuscript_view::ToggleThreadLegend}) toggles the thread color key below the header. Hiding the column you sorted by puts the outline back in manuscript order.
+The table starts with **Compact outline**, which shows Title, Status, POV, Words and Threads. **Show all columns** restores the full table. **Show thread legend** ({manuscript_view::ToggleThreadLegend}) toggles the thread color key below the header. Hiding the column you sorted by puts the outline back in manuscript order.
 
+Drag the right edge of a column heading to resize it.
 Click the arrow on a column heading or press {manuscript_view::ColumnOptions}
 in that column to move it left or right, widen or narrow it, or wrap long
 answers. Click the heading itself to sort by its values. Choices use
@@ -127,10 +139,14 @@ Choose **Restore manuscript order** above the table to stop sorting.
 
 Sort by **Status** to see what is still an idea, by **Words** for the longest scenes, or by **Time** for the order things happen in.
 
-## Continuous draft
+## Draft
 <!-- keywords: read the manuscript, reading a chapter or the whole novel, continue reading, read through, continuous, full manuscript, combined view -->
 
-Click a chapter or part in the binder to edit its scenes together on one page. Choose **View › Continuous Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
+Open a document to edit it on its own in **Draft**. Open a folder to edit its documents together on one page. From a document, choose **Outline** or **Corkboard** to open its parent folder, then choose **Draft**. Choose **View › Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
+
+When you switch to Draft from Corkboard, Outline or Threads, the inspector
+shows the selected scene. If you haven’t selected a scene, it shows the
+one at the top of the page. Click another scene to see its details.
 
 Use the **Previous document** and **Next document** buttons to show the start
 of a neighbouring scene on the combined page. The buttons stop at the
@@ -140,13 +156,13 @@ and **Go to bottom** take you to the ends of the combined page.
 
 When editing with excerpts above or below the scene, **Previous document**
 and **Next document** open the adjacent scene at its beginning and keep
-**Return to continuous draft** available.
+**Return to Draft** available.
 
 After editing a scene in the whole novel, click **Manuscript** in the binder to return to scrolling the draft with the keyboard.
 
 The pane header shows the current scene and its enclosing chapters, parts or books. As you scroll, it follows the scene at the top of the page. When you edit inline, it follows the scene you’re editing. Hover over the title to see the full path when space is tight.
 
-The live word count appears beside the title. It covers the whole Continuous draft in a folder and just the open scene when you open it on its own.
+The live word count appears beside the title. It covers all documents in the folder and just the open scene when you open it on its own.
 
 Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Choose **New scene** in a chapter header (or press {workspace::NewScene}) to add a scene with the chapter’s title. If the header shows **New scene…**, choose a template first. In a narrow pane, click **+**.
 
@@ -157,12 +173,12 @@ Click a paragraph to edit it. Each scene keeps its own file, comments and undo h
 | Go to the next or the previous scene | {manuscript_view::NextScene} and {manuscript_view::PreviousScene} |
 | Open the top scene on its own | `Enter` |
 
-When you open a single scene from Continuous draft, the end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous document in Continuous draft** ({workspace::EditPreviousScene}) and **Edit next document in Continuous draft** ({workspace::EditNextScene}). Choose **Return to continuous draft** ({workspace::ContinueReading}) to return to the combined page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Continuous draft open alongside it.
+When you open a single scene from Draft, the end of the previous scene and the start of the next stay visible where available. Click either excerpt to edit that scene, or use **Edit previous document in Draft** ({workspace::EditPreviousScene}) and **Edit next document in Draft** ({workspace::EditNextScene}). Choose **Return to Draft** ({workspace::ContinueReading}) to return to the combined page at the paragraph you edited. If the scene is already open in another pane, Longhand takes you there and leaves Draft open alongside it.
 
 ## Reading mode
 <!-- keywords: compiled book, read through, reader mode, ebook, footnote, pages -->
 
-Click the glasses icon in the pane header. In Continuous draft, it sits just
+Click the glasses icon in the pane header. In Draft, it sits just
 left of the view switcher. In a scene, it sits beside **Split pane**.
 You can also choose **View › Reading Mode** or run **Reading mode** from
 the command palette. Longhand saves both panes and opens the book for reading.

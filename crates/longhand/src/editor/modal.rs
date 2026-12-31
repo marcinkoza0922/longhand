@@ -180,7 +180,7 @@ impl SceneEditor {
     /// (`normal`, `select`, `insert`, `operator` while a Vim operator waits
     /// for a motion, `pending` while a command waits for a character) and
     /// `count` while a count is being typed.
-    pub(super) fn key_context(&self, cx: &App) -> KeyContext {
+    pub(crate) fn key_context(&self, cx: &App) -> KeyContext {
         let mut context = KeyContext::default();
         context.add(CONTEXT);
         if flavor(cx).is_some() {
@@ -214,6 +214,15 @@ impl SceneEditor {
             (Mode::Insert, _) => "INSERT",
         }
         .to_owned();
+        let typed = self.pending_keys();
+        if !typed.is_empty() {
+            label.push(' ');
+            label.push_str(&typed);
+        }
+        Some(label)
+    }
+
+    pub(crate) fn pending_keys(&self) -> String {
         let mut typed = String::new();
         if let Some(count) = self.modal.count {
             typed.push_str(&count.to_string());
@@ -234,11 +243,7 @@ impl SceneEditor {
                 Pending::Replace => 'r',
             });
         }
-        if !typed.is_empty() {
-            label.push(' ');
-            label.push_str(&typed);
-        }
-        Some(label)
+        typed
     }
 
     /// The mode a newly opened scene starts in.

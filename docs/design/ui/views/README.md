@@ -1,6 +1,6 @@
 # Views
 
-- **Corkboard**, **Outline** and **Continuous draft**: the manuscript as cards that can be
+- **Corkboard**, **Outline** and **Draft**: the manuscript as cards that can be
   rearranged, as a table that can be sorted and edited, and as one editable page
   ([The Manuscript document](manuscript.md), milestone 21).
 - **Timeline**: story order or reading order, swimlanes by POV or thread,
@@ -150,7 +150,7 @@ Settled while building it (inspector, binder, Issues, staleness):
 
 ## Parts
 
-- [The Manuscript document](manuscript.md): the corkboard, the outline and Continuous draft (milestone 21).
+- [The Manuscript document](manuscript.md): the corkboard, the outline and Draft (milestone 21).
 - [Timeline view](timeline.md): story order, reading order and Both, lanes, flashbacks.
 - [Knowledge matrix](knowledge-matrix.md): facts by characters, the scrubber, dramatic irony.
 - [Thread graph](thread-graph.md): threads as lanes of events, `leads_to` links.

@@ -8,6 +8,7 @@ use std::ops::Range;
 use serde::{Deserialize, Serialize};
 
 use super::{Block, Book, BookOptions, Inline, SceneContent, parse};
+use crate::collation::{DraftMarkCounts, scene_draft_marks_in};
 use crate::scene::SceneStatus;
 use crate::{Error, Project, Result, Slug};
 
@@ -24,6 +25,7 @@ pub struct Selection {
 #[derive(Debug, PartialEq)]
 pub struct Sample {
     pub book: Book,
+    pub draft_marks: DraftMarkCounts,
     pub unselected: usize,
     pub chapters: Vec<IncludedChapter>,
     pub filtered: usize,
@@ -125,39 +127,21 @@ impl Sample {
                 "The first paragraph exceeds the word limit. Increase or clear the limit.".into(),
             ));
         }
-        let mut maps = builder.maps.into_iter();
-        let mut notes = book.notes.iter().enumerate();
+        let mut draft_marks = DraftMarkCounts::default();
         let mut chapters = Vec::new();
-        for (index, chapter) in book.chapters.iter().enumerate() {
+        for (index, (chapter, mut scenes)) in book.chapters.iter().zip(builder.sources).enumerate() {
             let number =
                 available.iter().position(|id| *id == &chapter.id).expect("only selected chapters are built") + 1;
-            let mut scenes = Vec::new();
-            for (i, scene) in chapter.scenes.iter().enumerate() {
-                let cut = maps.next().expect("one map per included scene");
-                let body = paragraphs(&scene.blocks, &cut.body, &cut.offsets);
-                let mut footnotes = Vec::new();
-                for ranges in cut.notes {
-                    let (index, note) = notes.next().expect("notes are in first-reference order within each scene");
-                    footnotes.push(Footnote {
-                        number: index + 1,
-                        paragraphs: paragraphs(&note.blocks, &ranges, &cut.offsets),
-                    });
+            for scene in &mut scenes {
+                if selection.standard && scene.marker.is_some() {
+                    scene.marker = Some("#".into());
                 }
-                let marker = (i > 0).then(|| {
-                    if selection.standard {
-                        "#".into()
-                    } else {
-                        scene.marker.as_ref().unwrap_or(&book.scene_break).clone()
-                    }
-                });
-                scenes.push(IncludedScene {
-                    id: scene.id.clone(),
-                    title: scene.title.clone(),
-                    words: scene.words,
-                    marker,
-                    paragraphs: body,
-                    notes: footnotes,
-                });
+                // Count a mark once even when it crosses a paragraph or the
+                // word limit (docs/spec/interchange.md#io-017).
+                draft_marks.add(scene_draft_marks_in(project, &scene.id, |range| {
+                    scene.paragraphs.iter().chain(scene.notes.iter().flat_map(|n| &n.paragraphs))
+                        .any(|p| !p.text.is_empty() && p.source.start < range.end && range.start < p.source.end)
+                }));
             }
             chapters.push(IncludedChapter {
                 id: chapter.id.clone(),
@@ -172,6 +156,7 @@ impl Sample {
         }
         Ok(Self {
             book,
+            draft_marks,
             chapters,
             unselected: available.len() - chosen.len(),
             filtered: builder.filtered,
@@ -216,7 +201,7 @@ pub(super) struct Builder {
     pub(super) filtered: usize,
     empty: usize,
     stopped: Option<Slug>,
-    maps: Vec<Cut>,
+    pub(super) sources: Vec<Vec<IncludedScene>>,
     hash: blake3::Hasher,
 }
 
@@ -231,7 +216,7 @@ impl Builder {
         id: &Slug,
         source: &str,
         highlights: bool,
-    ) -> Option<(SceneContent, usize)> {
+    ) -> Option<(SceneContent, usize, Cut)> {
         for text in [chapter.as_str(), id.as_str(), source] {
             self.hash.update(&text.len().to_le_bytes()).update(text.as_bytes());
         }
@@ -252,8 +237,7 @@ impl Builder {
         }
         let words = self.remaining - cut.remaining;
         self.remaining = cut.remaining;
-        self.maps.push(cut);
-        Some((content, words))
+        Some((content, words, cut))
     }
 }
 
@@ -268,6 +252,25 @@ pub(super) struct Cut {
 }
 
 impl Cut {
+    pub(super) fn included(
+        self, scene: &super::Scene, marker: Option<String>, notes: &[super::Note], offset: usize,
+    ) -> IncludedScene {
+        let notes = notes.iter().enumerate().skip(offset).zip(self.notes)
+            .map(|((index, note), ranges)| Footnote {
+                number: index + 1,
+                paragraphs: paragraphs(&note.blocks, &ranges, &self.offsets),
+            })
+            .collect();
+        IncludedScene {
+            id: scene.id.clone(),
+            title: scene.title.clone(),
+            words: scene.words,
+            marker,
+            paragraphs: paragraphs(&scene.blocks, &self.body, &self.offsets),
+            notes,
+        }
+    }
+
     pub(super) fn trim(&mut self, blocks: &mut Vec<Block>) {
         blocks.retain_mut(|block| {
             if self.stopped {

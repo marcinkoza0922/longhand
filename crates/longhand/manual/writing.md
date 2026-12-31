@@ -67,8 +67,7 @@ them temporarily.
 <!-- keywords: wysiwyg, toolbar, rich text, formatting -->
 
 Write directly on the formatted page. Longhand saves scenes as HTML and
-keeps the formatting marks hidden while you edit. Scenes and Continuous
-draft have two toolbars. Use the [formatting toolbar](#draft-formatting)
+keeps the formatting marks hidden while you edit. Scenes and Draft have two toolbars. Use the [formatting toolbar](#draft-formatting)
 to style the manuscript and the [editorial toolbar](annotations.md#highlights)
 to comment, flag unfinished text or highlight a passage. Hover over a button
 for its command and shortcut.
@@ -157,12 +156,17 @@ choice takes effect immediately and undoes in one step.
   a custom color such as `#244989` or choose **Automatic**. Hover over a
   swatch to see its name and hex value. A checkmark shows the selected
   swatch or **Automatic**. The swatch and
-  hex value beside **Automatic** show the current theme’s color. When you
-  switch themes, automatic text and background colors change with the theme.
-  A dashed bar
-  means the selection contains several colors. For a background that belongs to the
-  text, choose **Format › Characters › Text Background…**. **Format › Use
-  Theme Colors on Screen** hides both colors until you choose it again.
+  hex value beside **Automatic** show the default for your
+  [page appearance](appearance.md#page-appearance). A dashed bar means
+  the selection contains several colors. For a background that belongs
+  to the text, choose **Format › Characters › Text Background…**.
+
+  **Longhand colors** adapt to the page. For example, Ink becomes
+  lighter on a dark page. Exports use the shades for white paper.
+  Older versions may not recognize these adaptive colors. When sharing
+  a project with someone using an older version, choose a custom shade.
+  **Project colors** and colors you enter by hand keep their exact
+  shades on every page. Check how they look against the page you use.
 
   For a custom shade, choose **Text Color…** or **Text Background…**
   under **Format › Characters**. Drag the strip to choose a hue, then
@@ -173,7 +177,7 @@ choice takes effect immediately and undoes in one step.
   this device. In **Character formatting**, open **Colors** to choose
   text and background together. **Use color** returns to the form.
   Choose **Apply** to commit both. When editing a style, **Inherit**
-  removes the style’s own choice and **Automatic** uses the theme.
+  removes the style’s own choice and **Automatic** uses the page default.
 
   Choose **Manage palette…** to edit the colors shared by all manuscripts
   in this project. Use **Add color…** or **Edit…**, enter a unique name
@@ -181,13 +185,12 @@ choice takes effect immediately and undoes in one step.
   already in the picker, choose **Add to palette…**. Saving the palette
   leaves the passage pending until you choose **Apply**.
 
-  **Restore default palette** brings back Longhand’s eight colors.
-  **Use project palette** brings back your saved list. Click **Save**
-  to keep the switch. Existing formatting, highlights and recent colors
-  keep their values.
+  You can edit, reorder or remove project colors. Longhand’s eight
+  colors are always available. Changes to the list leave existing text,
+  highlights and recent colors alone.
 - To mark a passage for yourself, click **Highlighter** on the editorial
   toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
-  appear in scenes and Continuous draft.
+  appear in scenes and Draft.
 - The spacing dropdown beside alignment offers common line spacings.
   Choose **Indents…** for left, right and first-line indents, or
   **Paragraph spacing…** for space above and below. These are in points.
@@ -256,7 +259,7 @@ Only what applies is listed: a Codex entry's prose takes no comments, and a word
 ## Word counts
 <!-- keywords: statistics, stats, length, how long, character count -->
 
-The pane header shows the live word count beside the title in scenes and Continuous draft. To hide it, turn off **Word count in pane header** under **Settings › Editor**.
+The pane header shows the live word count beside the title in scenes and Draft. To hide it, turn off **Word count in pane header** under **Settings › Editor**.
 
 The status bar counts the words in the selection (when there is one), the open scene, its chapter and the whole manuscript, and the binder shows the count beside every scene, chapter and part. A word is any run of characters between spaces that contains a letter or a digit, so formatting marks, scene breaks and dashes standing alone don't count, and "well—maybe" counts once.
 
@@ -309,7 +312,9 @@ It works on its own or together with [focus mode](appearance.md#focus-mode), whi
 
 ## Find and replace in the project
 
-**Find in Project** ({workspace::FindInProject}) searches the whole novel. It opens the **Search** tab of the bottom panel with the selection, or the word at the cursor, in its field. Results appear as you type, grouped by document: scenes in reading order under their chapters, each match on its own row with the words around it. **Replace in Project** ({workspace::ReplaceInProject}) opens the same tab with the keyboard in the replacement field.
+**Find** ({workspace::Find}) follows the current file. In a combined Draft it searches the scene you’re editing, or the scene at the top before you start editing. Open another file to search there instead.
+
+**Find in Project** ({workspace::FindInProject}) searches the selected areas of the novel. It opens the **Search** tab of the bottom panel with the selection, or the word at the cursor, in its field. Results appear as you type, grouped by document: scenes in reading order under their chapters, each match on its own row with the words around it. **Replace in Project** ({workspace::ReplaceInProject}) opens the same tab with the keyboard in the replacement field.
 
 Beside the field are the options:
 
@@ -317,24 +322,22 @@ Beside the field are the options:
 - `ab|`, *Whole word* ({search::ToggleWholeWord}): `Cal` doesn't find `Calder`, but `Calder` finds `Calder’s`.
 - `.*`, *Regular expression* ({search::ToggleRegex}): the pattern is a regular expression, in [Rust's syntax](https://docs.rs/regex/latest/regex/#syntax). If it isn't a valid one, the line under the fields says why.
 
-and where to search ({search::CycleScope} switches):
+With **Entire project** checked, choose any combination of **Manuscript**, **Codex**, **Notes** and **Research**. {search::CycleScope} cycles through the individual areas and all four together. Opening **Find in Project** with only Manuscript selected also selects Research.
 
-- **Manuscript**: the scenes, chapters first in reading order, then scenes in no chapter. The default.
-- **Codex**: entries, and the story's events, facts and threads: their prose and the text in their fields.
-- **Everything** includes the manuscript, Codex and [notes](notes.md).
-
-What is searched is what you wrote: a scene's text without its details, Markdown marks included (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. Comments and suggestions are kept beside the scene, not in it, so they aren't searched; **Go to annotation…** ({picker::Annotations}) finds those. Search includes unsaved changes in the open document.
+Search includes titles, folder names, prose and text fields, including unsaved prose in Draft. Markdown marks count as text (`*very*` is found by `very` and by `*very*`). Search skips draft formatting markers and finds phrases across a color or font change. For comments and suggestions, use **Go to annotation…** ({picker::Annotations}).
 
 In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter` opens the document with the match selected, leaving the keyboard in the panel so you can go on to the next one. Clicking a row does the same. `Escape` returns to the editor. From anywhere, {workspace::NextSearchResult} and {workspace::PreviousSearchResult} go to the next and previous result. A match in a field opens the entry, event, fact or thread it is in.
 
 ### Replacing
 
-Type the replacement in the second field. **Replace** (`Enter` in that field, or {search::Replace}) replaces the selected match and selects the next. **Replace all** ({search::ReplaceAll}) counts and replaces editable matches after asking ("Replace 42 matches in 17 scenes?").
+Check **Replace** to show the second field and enable the replacement shortcuts. This clears **Research**. Select it again to include research pages. Type the replacement or leave the field empty to delete matches.
+
+**Replace** (`Enter` in that field, or {search::Replace}) replaces the selected match and selects the next. **Replace all** ({search::ReplaceAll}) shows how many matches will change. It skips documents in Suggesting. If the matches change while you’re deciding, review the refreshed results and choose **Replace all** again.
 
 - With `AB`, *Matching case* ({search::TogglePreserveCase}, on unless Match case is), the replacement follows the case of each match: replacing `harbour` with `port` makes `Harbour` into `Port` and `HARBOUR` into `PORT`.
 - With a regular expression, `$1` or `${name}` in the replacement is what the group matched: `(\w+) Calder` replaced with `$1 Kader`.
-- In the open document, a replacement is an edit like any other: **Undo** takes it back (Replace all in it is one step). In other documents, the file is changed directly. Either way, comments, suggestions and links stay on the text they were on.
-- Replace all saves everything and makes one commit of it, such as "Replace “Calder” with “Kader”: 42 in 17 scenes", so [History](files.md#history) can show it and put it back as a whole.
+- To undo prose changes, focus the editor where you want to undo them. **Replace all** takes one **Undo** in each open editor, including each scene you’re editing in a combined Draft.
+- Use [History](files.md#history) to restore titles, names, other fields or changes across documents. **Replace all** saves the changes together so you can review and restore them as a group.
 
 ## Images and spreads
 

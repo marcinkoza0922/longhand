@@ -36,14 +36,13 @@ Longhand remembers which panels were shown and their sizes for each project.
 ## The page
 <!-- keywords: sheet, paper, desk, margins, background -->
 
-What you write is on a page: a sheet in the middle of the editor area, in
-the theme's background color, with the darker desk around it. (In some
-themes the desk is lighter than the page.) Scenes, Codex entries,
+The page sits in the middle of the editor, with a desk on either side.
+By default its color follows the theme. Scenes, Codex entries,
 events, facts and threads are all on a page. The timeline and the other story
 views fill the whole area.
 
 By default the page widens when you maximize the window, go fullscreen
-or enter [focus mode](#focus-mode). Continuous draft uses the same page width as the
+or enter [focus mode](#focus-mode). Draft uses the same page width as the
 editor. You can also [set a fixed line length](#prose-typography).
 When there's no room for the desk, the page fills the editor area.
 
@@ -51,6 +50,18 @@ Clicking on the desk puts the keyboard back in the text, with the cursor
 where it was. The mouse wheel scrolls the page from there too.
 
 <!-- m7: check against implementation -->
+## Page appearance
+
+Choose **View › Page Appearance** or **Settings › Appearance › Page appearance**.
+**Follow theme** uses the theme’s page color. **White**, **Sepia** and
+**Dark** keep your writing page the same when you change themes. For
+example, you can write on white paper with dark toolbars.
+
+The choice applies to your prose across projects, including Draft and focus mode. The caret, selection, editorial marks and
+[Longhand colors](writing.md#draft-formatting) follow the page.
+Your project colors and custom shades stay fixed. Page appearance
+leaves your files, exports and Reading mode preferences alone.
+
 ## Themes
 <!-- keywords: colors, colour scheme, color scheme, dark mode, light mode, skin -->
 
@@ -59,9 +70,8 @@ Longhand comes with its own light and dark themes, **Longhand Light** and
 light when the system is light, dark when it's dark.
 
 To choose a theme, run **Choose theme…** ({picker::Themes}). The list opens
-on **Current** and keeps the same order each time. It has
-every theme, with whether it's light or dark, its author, and whether it's
-one of yours; type to filter it. As you move through the list, the window
+on your current choice. Choose **Follow system** to switch themes with your system’s light or dark appearance. The list has
+every theme, with whether it's light or dark, and its author. Type to filter the list. As you move through it, the window
 changes to show each theme. Press `Enter` to keep the one you're on, or
 `Escape` to go back to the theme you had. Your choice is saved in
 `config.toml`.
@@ -69,8 +79,7 @@ changes to show each theme. Press `Enter` to keep the one you're on, or
 Besides Longhand's own, the list has well-known color themes such as
 Gruvbox, Dracula, Catppuccin, Nord, Solarized and Tokyo Night. They are
 built in, so nothing is downloaded. See [About themes](about-themes.md) for
-the full list, with their authors and licenses. You can also
-[import a theme](#importing-a-theme).
+the full list, with their authors and licenses. Longhand uses only bundled themes.
 
 <!-- m7: check against implementation -->
 ### Following the system with your own pair
@@ -89,39 +98,6 @@ With `name` set, that one theme is always used. See
 [Configuration](configuration.md#configtoml).
 
 <!-- m7: check against implementation -->
-### Importing a theme
-<!-- keywords: custom theme, helix theme -->
-
-If you have a theme file from Helix (`.toml`), kitty (`.conf`) or Ghostty,
-run **Import theme…** ({workspace::ImportTheme}) and pick the file.
-Longhand works out which kind it is, converts it, saves it in
-`~/.config/longhand/themes/`, and switches to it. If a Helix theme builds on
-another (`inherits`) that Longhand doesn't have, put that theme's file in the
-same folder first.
-
-You can also put Longhand theme files in `~/.config/longhand/themes/`
-yourself. A theme of yours with the same name as a built-in one replaces
-it. A file that can't be read is reported and skipped.
-
-### The page's colors in a theme file
-<!-- keywords: page color, desk color, theme file, write a theme -->
-
-A Longhand theme file can set the colors of the page and what is around it,
-in its `[colors]`:
-
-```toml
-[colors]
-page = "#fcfbf9"         # the page, and views that fill the editor area
-desk = "#edeae4"         # around the page
-page_border = "#e1ded8"  # the page's left and right edges
-panel = "#edeae4"        # the binder, the inspector and the bars
-```
-
-All of them are optional. Without them, the page has the theme's
-`background`, the panels are a little darker, and the desk is the panels'
-color. A `panel` or `desk` too close to the page to tell apart isn't used.
-
-<!-- m7: check against implementation -->
 ### Thread colors and other signals
 <!-- keywords: palette, accessibility, color blind -->
 
@@ -132,16 +108,8 @@ background. Longhand never relies on color alone: there is always an icon,
 a word or a pattern too.
 
 The binder's Project and Codex rows have a color each, made from the same
-set and adjusted to be readable on the theme's panels. A theme file can set
-its own:
+set and adjusted to be readable on the theme's panels.
 
-```toml
-[semantic]
-manuscript = "#1f6fb2"
-codex = "#a0457f"
-```
-
-<!-- m7: check against implementation -->
 ## Prose typography
 <!-- keywords: typeface, line height, line spacing, text width -->
 
@@ -159,7 +127,7 @@ paragraph_spacing = 0.5    # space between paragraphs, in lines
 
 - **Settings › Appearance › Prose font** lists Source Serif 4 first, then
   **The system's serif** (`font = "system-serif"`) and your installed fonts.
-  The default is Source Serif 4. Book PDFs keep their own typeface.
+  Longhand bundles Source Serif 4 (the default), Tinos and Courier Prime. Book PDFs keep their own typeface.
 - **Settings › Appearance › Line length** starts on **Auto**. The page
   widens with the window, aiming for 70 to 140 characters per line.
   Enter a number to keep the same line length wherever it fits. Clear

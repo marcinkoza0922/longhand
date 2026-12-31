@@ -276,6 +276,7 @@ impl Book {
                 section.and_then(|s| s.template.as_ref()),
             );
             let mut scenes: Vec<Scene> = Vec::new();
+            let mut sources = Vec::new();
             for item in &collated.scenes {
                 let id = &item.id;
                 let Some(file) = project.scene(id) else {
@@ -289,12 +290,12 @@ impl Book {
                     if let Some(sample) = &mut sample { sample.filtered += 1; }
                     continue;
                 }
-                let (mut content, words) = if let Some(sample) = &mut sample {
-                    let Some(scene) = sample.scene(&collated.id, id, file.prose(), highlights) else { continue };
-                    scene
+                let (mut content, words, cut) = if let Some(sample) = &mut sample {
+                    let Some((content, words, cut)) = sample.scene(&collated.id, id, file.prose(), highlights) else { continue };
+                    (content, words, Some(cut))
                 } else {
                     let prose = crate::draft::output::reader_text(file.prose(), highlights);
-                    (parse(&prose), project.scene_word_count(id))
+                    (parse(&prose), project.scene_word_count(id), None)
                 };
                 crate::draft::output::prepare(&mut content.blocks, styles, highlights);
                 for note in &mut content.notes { crate::draft::output::prepare(note, styles, highlights); }
@@ -306,21 +307,32 @@ impl Book {
                 }));
                 let mut blocks = content.blocks;
                 renumber_notes(&mut blocks, offset);
+                let scene = Scene {
+                    marker: project.scene_marker(template, manuscript, meta).map(str::to_owned),
+                    id: id.clone(),
+                    title: meta.title.clone(),
+                    status: meta.status,
+                    blocks,
+                    words,
+                };
+                if let Some(cut) = cut {
+                    // Continue joins the printed blocks, but annotations and
+                    // recorded passages still belong to distinct source scenes.
+                    let separator = (!scenes.is_empty() && !item.continue_prev)
+                        .then(|| scene.marker.as_ref().unwrap_or(&book.scene_break).clone());
+                    sources.push(cut.included(&scene, separator, &book.notes, offset));
+                }
                 if item.continue_prev && let Some(prev) = scenes.last_mut() {
-                    prev.blocks.extend(blocks);
+                    prev.blocks.extend(scene.blocks);
                     prev.words += words;
                 } else {
-                    scenes.push(Scene {
-                        marker: project.scene_marker(template, manuscript, meta).map(str::to_owned),
-                        id: id.clone(),
-                        title: meta.title.clone(),
-                        status: meta.status,
-                        blocks,
-                        words,
-                    });
+                    scenes.push(scene);
                 }
             }
             if !scenes.is_empty() {
+                if let Some(sample) = &mut sample {
+                    sample.sources.push(sources);
+                }
                 let first = scenes.iter().find(|s| !s.blocks.is_empty()).map(|s| &s.id);
                 let opening = match (collated.numbered, section) {
                     (Some(number), Some(sec)) => {

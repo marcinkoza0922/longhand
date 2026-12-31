@@ -3,9 +3,8 @@
 A desktop application for writing novels, with first-class support for
 delegating the upkeep of the Codex (the story bible) to AI agents.
 
-Status: **draft**, assembled from the design interview (2026-12-13).
-All interview questions are resolved. Known technical risks are listed under
-[Risks](risks.md).
+Design history since the 2026-12-13 interview. See [current requirements](../spec/README.md)
+and [risks](risks.md).
 
 ## Parts
 
@@ -21,7 +20,8 @@ All interview questions are resolved. Known technical risks are listed under
 - [Improvements](improvements/README.md) includes [Unified review and manuscript stages](improvements/unified-review/README.md) and the [novelist’s review](improvements/novelist-review.md).
 - [The sample novel](sample-novel.md): a novel under way to look around in, shared with the development tools (milestone 20, done).
 - [Risks](risks.md): technical risks and how each turned out.
-- [Backlog](backlog.md): changes asked for that still need design.
+- [Roadmap](roadmap.md) covers release preparation and platform targets.
+- [Backlog](backlog.md) collects post-release ideas.
 
 ## Principles
 
@@ -42,7 +42,7 @@ All interview questions are resolved. Known technical risks are listed under
 ### Scope
 
 - One novel by default. [Milestone 32](improvements/multiple-manuscripts.md) adds an optional manuscript level for books that share a Codex.
-- Linux is the primary platform; macOS may follow.
+- Linux is primary. Windows and macOS are also desktop release targets.
 - English only for now, for spelling and grammar.
 
 ### Stack
@@ -56,7 +56,9 @@ All interview questions are resolved. Known technical risks are listed under
 
 ## Planned milestones
 
-Next: [Manuscript settings](improvements/manuscript-settings.md) and [Manuscript images](improvements/manuscript-images/README.md) (milestones 0–51 and [Reading mode](improvements/reading-mode.md) complete).
+Next comes [release preparation](roadmap.md).
+
+See also [Manuscript settings](improvements/manuscript-settings.md) and [Manuscript images](improvements/manuscript-images/README.md).
 
 ## Completed milestones
 
@@ -71,7 +73,7 @@ Deferrals describe the position at the time.
 | 4 | Annotations | Comments, suggestions, link overrides, re-anchoring, Harper; gutter, overview ruler and spacing in the prose editor (vendored GPUI Kit, [Editor](editor/README.md#gutter-overview-ruler-and-spacing)) — *done* (paragraph spacing of less than a row moves to milestone 7) |
 | 5 | Agents | `longhand mcp`, AGENTS.md/.mcp.json generation, provenance, proposals, Project review, watching the project folder — *done* (timeline, knowledge and thread tools, and `list_stale`, move to milestone 6; History is unscheduled) |
 | 6 | Story views | Calendars, timeline, knowledge matrix, thread graph, staleness; their MCP tools (`get_timeline`, `get_knowledge`, `get_threads`, `upsert_event`, `upsert_fact`, `upsert_thread`, `list_stale`) — *done* (a thread graph drawn to scale, with zoom, moves to milestone 10; long values in the inspector's detail rows are cut off instead of wrapping, for milestone 7) |
-| 7 | Polish | Themes (the ones kitty, Ghostty and Helix all ship, theme picker, user import), manual, stats and goals, revision passes, focus mode, typewriter scrolling, typographic autocorrect, paragraph spacing in the prose editor, wrapping long values in the inspector — *done* |
+| 7 | Polish | Themes (initial collection, theme picker, user import later removed), manual, stats and goals, revision passes, focus mode, typewriter scrolling, typographic autocorrect, paragraph spacing in the prose editor, wrapping long values in the inspector — *done* |
 | 8 | Interchange | The manuscript model; export to Markdown, DOCX and ODT (Standard Manuscript Format), EPUB 3, PDF (Typst, book or manuscript); the `.longhand.zip` project archive and desktop integration; Scrivener import; DOCX and Markdown import with an assisted split — *done* (parts in the structure, imported footnotes and comments, and History, remotes and adding images are unscheduled) |
 | 9 | Version control | History tab (per-document and whole-project history, diffs, restore, undo an agent task), remotes and push through the system `git`, adding research and images (WebP/JPEG, downscaling), the list of large files ([milestone 9](version-control/milestone-9.md)) — *done* (see [Research and history](improvements/research-and-history.md) and [Fetch and merge](improvements/fetch-and-merge.md) for follow-ups) |
 | 10 | Thread graph to scale | A second spacing for the thread graph, along story time: axis breaks for long empty stretches, sub-rows for crowded lanes, zoom, a calendar axis ([Thread graph](ui/views/thread-graph.md#to-scale-milestone-10)) — *done* |

@@ -15,6 +15,7 @@ fn theme(bg: &str, fg: &str) -> Theme {
         colors: Colors::new(Color::parse(bg).unwrap(), Color::parse(fg).unwrap()),
         overrides: Default::default(),
         semantic: Default::default(),
+        document: None,
     }
 }
 

@@ -59,7 +59,7 @@ impl Workspace {
                 Button::new("all-related")
                     .xsmall()
                     .ghost()
-                    .label("Related items…")
+                    .label("Related notes or research…")
                     .on_click(
                         cx.listener(|ws, _, w, cx| ws.on_related_items(&RelatedItems, w, cx)),
                     ),
@@ -139,7 +139,7 @@ impl Workspace {
             .find(|r| r.relation == row.relation)
         else {
             return self.report(
-                "This link changed. Open Related items… again.".into(),
+                "This link changed. Open Related notes or research… again.".into(),
                 cx,
             );
         };
@@ -156,7 +156,7 @@ impl Workspace {
             }
         }) else {
             return self.report(
-                "Missing item. Restore it or remove the link in Related items…".into(),
+                "Missing item. Restore it or remove the link in Related notes or research…".into(),
                 cx,
             );
         };

@@ -20,7 +20,7 @@ the map. Use the same workflow for a Codex entry.
    lack stable individual IDs. Never infer a detail from scroll or time.
 3. Show a collapsible **Related** group only with matches in the active
    inspector, including all reverse matches on an item. Respect a hidden
-   inspector. **Related items…** lists the same rows by keyboard, including
+   inspector. **Related notes or research…** lists the same rows by keyboard, including
    **Remove link**. Name the counterpart and detail in each row.
    Use searchable pickers with arrow keys, Enter to choose, Escape to
    cancel and return focus. Keep repeated choices harmless.
@@ -67,6 +67,9 @@ restore. Restoring prose alone leaves relationships alone.
   referenced slugs against automatic reuse. Restoring the same IDs
   reconnects them. Repair by relating the replacement and removing the
   old row. Removing a relation never deletes its endpoints.
+  Before deleting an endpoint in Notes or Research, show the count of
+  affected links and name the first few owners. Compare the actual links
+  at confirmation so a changed destination requires a fresh decision.
 - Test both directions, repeated adds, stale writes, missing details,
   path reuse, merge, restore and archives. Exercise the keyboard path,
   narrow panes, switching focus and a dirty draft. Check untouched

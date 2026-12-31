@@ -9,6 +9,7 @@ fn both_layouts_make_a_pdf() {
         ("book", book_layout()),
         ("book-a5", Layout::Book { trim: Trim::A5 }),
         ("manuscript", Layout::Manuscript(manuscript_options())),
+        ("manuscript-tinos", Layout::Manuscript(ManuscriptOptions { font: ManuscriptFont::Times, ..manuscript_options() })),
         ("manuscript-a4", Layout::Manuscript(ManuscriptOptions { page: PageSize::A4, ..manuscript_options() })),
     ];
     // Into $LONGHAND_PDF_OUT, for looking at, or a temporary folder.
@@ -25,6 +26,33 @@ fn both_layouts_make_a_pdf() {
     }
     if std::env::var_os("LONGHAND_PDF_OUT").is_none() {
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[test]
+fn manuscript_preview_embeds_the_selected_family_and_emphasis() {
+    fn collect(frame: &Frame, family: &str, faces: &mut std::collections::HashSet<typst::text::FontVariant>) {
+        for (_, item) in frame.items() {
+            match item {
+                FrameItem::Group(group) => collect(&group.frame, family, faces),
+                FrameItem::Text(text) if text.font.info().family == family => {
+                    faces.insert(text.font.info().variant);
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut book = sample();
+    book.chapters[0].scenes[0].blocks.push(para(vec![Inline::Strong(vec![Inline::Emphasis(vec![text("Élan")])])]));
+    for (font, face) in [(ManuscriptFont::Times, "Tinos"), (ManuscriptFont::Courier, "Courier Prime")] {
+        let layout = Layout::Manuscript(ManuscriptOptions { font, ..manuscript_options() });
+        let doc = compile(&book, &layout).unwrap();
+        let mut faces = std::collections::HashSet::new();
+        for page in doc.pages() {
+            collect(&page.frame, face, &mut faces);
+        }
+        assert_eq!(faces.len(), 4, "{face} regular, italic, bold and bold italic");
+        assert_eq!(preview(&book, &layout).unwrap().bytes, pdf(&book, &layout).unwrap());
     }
 }
 

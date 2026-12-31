@@ -3,6 +3,7 @@
 - [Style guide](style-guide.md) covers visual and interaction patterns.
 - [Filter controls](filter-controls.md) covers labeled dropdowns and responsive filters in Issues.
 - [UI audit](style-audit.md) records fixes and how to check them.
+- [UX review](ux-review/README.md) ranks open observations from the December 30 walkthrough and links to reproductions.
 - [Views](views/README.md): corkboard, outline and the story views; the binder, inspector and Issues for story records and feedback.
 - [Binder](binder.md) covers add buttons and drag and drop.
 - [Side-by-side panes](side-by-side.md) covers splitting, focus and closing.
@@ -33,8 +34,9 @@ bottom panel closed, and Clean page on.
   and thread views, one at a time or [two side by
   side](side-by-side.md). [History](../version-control/milestone-9.md#history)
   opens here to compare versions of a document or browse the whole project.
-  The Corkboard / Outline / Threads / Continuous draft switcher
-  appears in the pane header only when viewing the Manuscript.
+  The Corkboard / Outline / Threads / Draft switcher
+  appears in the manuscript pane header. Draft shows the current document.
+  The other views open its parent folder.
 - **Right: Inspector.** Context for the current item, toggled with
   `Ctrl+Alt+I`, focused with `Ctrl+3`, and [out of the
   way](page-and-panels.md#where-there-is-nothing-to-inspect) where there is
@@ -95,7 +97,7 @@ The app, its messages and the manual say (milestone 19):
 | event, fact, thread, by name | record |
 | Approve agent item | Mark confirmed |
 | Spelling and grammar | Diagnostics |
-| Continuous draft | Read |
+| Draft | Read |
 | Review | Scene review in the inspector |
 | Issue | Finding |
 | Suggestion | Proposal |
@@ -107,7 +109,7 @@ The app, its messages and the manual say (milestone 19):
   creation. A document is a prose file. A [collation hint](../sections/manuscript-levels.md#collation-hints)
   such as **Scene** describes a possible use, not the item's kind.
   **Go to manuscript item…** lists both kinds, including items without hints.
-- **Continuous draft** lets the writer edit consecutive documents on one page.
+- **Draft** opens one document or a folder of consecutive documents on one page.
   **Reading mode** shows the collated book on its own, free of editorial marks.
 - **Review** follows the selected scene or entry. **Issues** gathers
   feedback, stale records and spelling and grammar in the selected scope.
@@ -176,8 +178,9 @@ open = "last-position"   # last-position | progress | timeline | issues | corkbo
 launch = "welcome"       # welcome | last-project
 ```
 
-It can also be overridden per project in `longhand.toml` (`[startup] open`).
-Built in milestone 11, with its control in [Settings](settings.md#the-pages).
+The [Settings](settings.md#the-pages) choice applies across projects.
+The [manuscript settings change](../improvements/manuscript-settings.md)
+retired milestone 11's per-project override in `longhand.toml`.
 `corkboard` and `outline` open [the Manuscript
 document](views/manuscript.md) at that view (milestone 21). `launch` is what Longhand does when started without a project:
 [the welcome screen](#the-welcome-screen) or the project open last.
@@ -206,3 +209,8 @@ Longhand shows the welcome screen until a project opens.
 
 In a window under 960 px wide the three columns are under each other.
 Everything can be reached with Tab. It is drawn by `app/welcome.rs`.
+
+In **Customize project**, each radio group takes one Tab stop. Arrows
+choose a structure or genre. Space switches worlds. Changing genre or
+world refreshes the [Codex suggestions](../../spec/project.md#project-003)
+while keeping the writer's choices.

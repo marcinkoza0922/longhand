@@ -8,6 +8,28 @@
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
+/// Measure the actual pane, including when the view shares a split. Only
+/// schedule a new frame when the layout needs a different width.
+pub(crate) fn measure_width<T: 'static, F: FnOnce(&mut T, Pixels) + 'static>(
+    previous: Pixels,
+    cx: &Context<T>,
+    resize: F,
+) -> impl IntoElement + use<T, F> {
+    let view = cx.entity().downgrade();
+    canvas(move |bounds, _, cx| {
+        let width = bounds.size.width;
+        if width != previous {
+            cx.defer(move |cx| {
+                // The pane may have closed since layout.
+                view.update(cx, |this, cx| {
+                    resize(this, width);
+                    cx.notify();
+                }).ok();
+            });
+        }
+    }, |_, (), _, _| ()).absolute().size_full()
+}
+
 /// The desk that must show on each side for the sheet to have edges; in a
 /// narrower pane the sheet fills it.
 const MIN_DESK: Pixels = px(24.);
@@ -24,7 +46,14 @@ fn sheet_bounds(pane: Bounds<Pixels>, width: Pixels) -> (Bounds<Pixels>, bool) {
 /// The desk and, on it, a sheet `width` wide, filling the (relative) parent.
 /// The parent's first child, so the document is drawn over it.
 pub(crate) fn backdrop(width: Pixels, cx: &App) -> impl IntoElement + use<> {
-    let page = cx.theme().background;
+    colored_backdrop(width, cx.theme().background, cx)
+}
+
+pub(crate) fn writing_page(width: Pixels, cx: &App) -> impl IntoElement + use<> {
+    colored_backdrop(width, crate::theme::document::theme(cx).background, cx)
+}
+
+fn colored_backdrop(width: Pixels, page: Hsla, cx: &App) -> impl IntoElement + use<> {
     let crate::theme::PageColors { desk, border } = crate::theme::page_colors(cx);
     canvas(
         |_, _, _| {},

@@ -21,7 +21,6 @@ use crate::manuscript::model::SceneRow;
 
 impl Corkboard {
     pub(super) fn render_card(&self, scene: &SceneRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
-        let details = self.render_details(scene, cx);
         let (muted, radius, primary, border_col, drag_border, bg, list_active) = {
             let theme = cx.theme();
             (
@@ -47,6 +46,8 @@ impl Corkboard {
         let unwritten = scene.words == 0;
         let stripe = card_stripe(scene, self.color_by, cx);
         let mark = self.dragging.drop.as_ref().map(|drop| &drop.mark);
+        // Standalone columns clip at the card edge.
+        let inset = if self.layout == super::LayoutMode::Columns { px(0.) } else { px(-GAP / 2. - 1.5) };
         let drop_bar = || {
             div()
                 .absolute()
@@ -155,7 +156,6 @@ impl Corkboard {
                     .child(div().flex_none().invisible().group_hover(group_name.clone(), |s| s.visible()).child(del_el)),
             )
             .child(body_el)
-            .children(details)
             .child(div().flex_grow(1.))
             .child(foot_el);
 
@@ -163,8 +163,6 @@ impl Corkboard {
             .relative()
             .map(|d| if self.layout == super::options::LayoutMode::Grid { d.flex_1() } else { d.flex_none().w_full() })
             .min_w_0()
-            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(px(-GAP / 2. - 1.5))))
-            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(px(-GAP / 2. - 1.5))))
             .child(
                 v_flex()
                     .id(SharedString::from(format!("card-{id}")))
@@ -228,6 +226,8 @@ impl Corkboard {
                         }
                     }),
             )
+            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(inset)))
+            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(inset)))
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
                 let pointer = event.event.position;
                 if event.bounds.contains(&pointer) {

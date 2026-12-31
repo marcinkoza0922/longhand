@@ -183,6 +183,25 @@ impl Corkboard {
         }
     }
 
+    /// In Columns each logical row holds one vertical stack.
+    pub(super) fn arrow(&mut self, horizontal: bool, by: isize, cx: &mut Context<Self>) {
+        if self.layout == super::LayoutMode::Grid {
+            if horizontal {
+                self.step(by, cx);
+            } else {
+                self.step_row(by, cx);
+            }
+        } else if horizontal {
+            self.step_row(by, cx);
+        } else if let Some((row, index)) = self.selected_place()
+            && let Some(Row::Cards(cards)) = self.rows.get(row)
+            && let Some(card) = cards.get(index.saturating_add_signed(by)).or(cards.last())
+            && let Some(item) = self.card_ref(card)
+        {
+            self.select(Some(item), cx);
+        }
+    }
+
     pub(super) fn step(&mut self, by: isize, cx: &mut Context<Self>) {
         let at = self.selected_visible_index();
         let last = self.visible.len().saturating_sub(1);

@@ -52,6 +52,7 @@ struct Scene {
     title: SharedString,
     prose: String,
     words: usize,
+    excluded: bool,
     blocks: Rc<Vec<Block>>,
     /// Subtle title/break shown above this child (omitted when its own section
     /// heading already printed its title, e.g. `Story` in `Anthology › Story`).
@@ -75,8 +76,7 @@ pub struct ReadingView {
     trailing_headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
     /// Direct child offered in the header or empty view.
     new_child: Option<(Slug, String)>,
-    /// Currently focused / active child scene ID.
-    active: Option<Slug>,
+    selection: Option<edit::Selection>,
     styles: longhand_core::draft::Styles,
     rows: Vec<Row>,
     starts: Vec<(usize, usize)>,
@@ -102,7 +102,7 @@ impl ReadingView {
             scenes: Vec::new(),
             trailing_headings: Vec::new(),
             new_child: None,
-            active: None,
+            selection: None,
             styles: Default::default(),
             rows: Vec::new(),
             starts: Vec::new(),
@@ -143,7 +143,7 @@ impl ReadingView {
 
     /// The scene at the top of the page, or the currently active inline editor.
     pub fn top_scene(&self) -> Option<&Slug> {
-        if let Some(active) = &self.active
+        if let Some(active) = self.active_scene()
             && self.scenes.iter().any(|s| &s.id == active)
         {
             return Some(active);
@@ -155,6 +155,10 @@ impl ReadingView {
 
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top();
+        // A refresh must not unmount the last copy of unsaved prose (docs/spec/persistence.md#save-019).
+        if self.scenes.iter().any(|s| s.dirty && project.scene(&s.id).is_none()) {
+            return;
+        }
         let was = self.rows.get(top.item_ix).cloned();
         let scene = was.as_ref().and_then(Row::scene).and_then(|ix| self.scenes.get(ix)).map(|scene| scene.id.clone());
         let before = std::mem::take(&mut self.rows);
@@ -257,7 +261,8 @@ impl ReadingView {
         let mut written = false;
         let mut active = self.section.as_ref().and_then(|id| structure.ancestors(id)
             .into_iter().rev().find(|s| s.is_chapter(levels))).map(|s| (0, s));
-        for (section, depth) in read {
+        let mask = structure.excluded_mask();
+        for ((section, depth), excluded) in read.into_iter().zip(mask.into_iter().skip(range.start)) {
             if active.is_some_and(|(d, _)| d >= depth) {
                 active = None;
                 written = false;
@@ -293,18 +298,10 @@ impl ReadingView {
                         let w = if old.editor.is_some() { old.words } else { project.scene_word_count(id) };
                         (old.prose, w, old.blocks, old.editor, false, old._subs)
                     }
-                    Some(old) => {
-                        let blocks = Rc::new(blocks::formatted(scene.prose(), &self.styles));
-                        (
-                            scene.prose().to_owned(),
-                            project.scene_word_count(id),
-                            blocks,
-                            old.editor,
-                            false,
-                            old._subs,
-                        )
-                    }
-                    None => {
+                    // A cached Draft can miss a replacement made elsewhere.
+                    // Rebuild the clean editor from the revised scene on return
+                    // (docs/spec/editor.md#edit-005). Keep dirty editors above.
+                    Some(_) | None => {
                         let blocks = Rc::new(blocks::formatted(scene.prose(), &self.styles));
                         (scene.prose().to_owned(), project.scene_word_count(id), blocks, None, false, Vec::new())
                     }
@@ -324,6 +321,7 @@ impl ReadingView {
                     title,
                     prose,
                     words,
+                    excluded,
                     blocks,
                     show_title: !leaf_prints_heading,
                     marker,
@@ -442,7 +440,7 @@ impl ReadingView {
             Row::Editor { scene } => {
                 let at = self.scenes.get(*scene).map_or(0, |s| {
                     if let Some(editor) = &s.editor
-                        && self.active.as_ref() == Some(&s.id)
+                        && self.active_scene() == Some(&s.id)
                     {
                         return editor.read(cx).cursor(cx);
                     }
@@ -477,15 +475,6 @@ impl ReadingView {
             .on_action(cx.listener(|this, _: &NextScene, _, cx| this.step_scene(true, cx)))
             .on_action(cx.listener(|this, _: &PreviousScene, _, cx| this.step_scene(false, cx)))
             .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open_top(cx)))
-    }
-
-    pub(crate) fn words(&self) -> usize {
-        self.words
-    }
-
-    pub(crate) fn header_child(&self) -> Option<(Slug, String)> {
-        self.section.as_ref()?;
-        self.new_child.clone()
     }
 }
 

@@ -1,0 +1,17 @@
+name = "Oxocarbon Light"
+mode = "light"
+author = "Shaun Singh"
+license = "MIT"
+source = "oxocarbon:oxocarbon_light"
+upstream = "https://github.com/nyoom-engineering/oxocarbon.nvim/blob/cd6523a0836d6e8ee823d343149fd06c7b71fdde/fnl/oxocarbon/init.fnl"
+
+[colors]
+background = "#ffffff"
+foreground = "#37474f"
+accent = "#0f62fe"
+red = "#ee5396"
+green = "#42be65"
+yellow = "#ff6f00"
+blue = "#0f62fe"
+magenta = "#673ab7"
+cyan = "#08bdba"

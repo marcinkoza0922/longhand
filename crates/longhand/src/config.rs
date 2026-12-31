@@ -56,8 +56,7 @@ impl Default for FilePreferences {
     }
 }
 
-/// `[startup]`: what opens with a project (`docs/design/ui/README.md#startup`).
-/// A project's `longhand.toml` can override it.
+/// `[startup]` applies across projects (`docs/spec/workspace.md#ui-003`).
 #[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct StartupConfig {
@@ -144,10 +143,21 @@ pub struct ThemeConfig {
     pub dark: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PageAppearance {
+    #[default]
+    Theme,
+    White,
+    Sepia,
+    Dark,
+}
+
 /// `[prose]`: typography of the prose editor, separate from the theme.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ProseConfig {
+    pub page: PageAppearance,
     /// A font family or `system-serif`. Defaults to the bundled book face.
     pub font: Option<String>,
     /// In px.
@@ -163,7 +173,7 @@ pub struct ProseConfig {
 
 impl Default for ProseConfig {
     fn default() -> Self {
-        Self { font: None, size: 17., line_height: 1.6, measure: None, paragraph_spacing: 0.5 }
+        Self { page: PageAppearance::Theme, font: None, size: 17., line_height: 1.6, measure: None, paragraph_spacing: 0.5 }
     }
 }
 
@@ -359,7 +369,11 @@ pub fn save_settings(dir: &Path, section: &str, values: Vec<(&str, toml_edit::It
         return Err(format!("{}: `{section}` isn't a table", path.display()));
     };
     for (key, value) in values {
-        table.insert(key, value);
+        if value.is_none() {
+            table.remove(key);
+        } else {
+            table.insert(key, value);
+        }
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(&path, doc.to_string()).map_err(|e| format!("{}: {e}", path.display()))

@@ -21,7 +21,7 @@ pub enum BinderRef {
     /// A standalone view (Timeline, Knowledge, Issues, Progress).
     View(StoryView),
     /// The Project/Manuscript document at one of its views: Corkboard, Outline,
-    /// Threads, or Continuous draft (`docs/design/ui/views/manuscript.md`).
+    /// Threads, or Draft (`docs/design/ui/views/manuscript.md`).
     Manuscript(ManuscriptView),
     Calendar(Slug),
     Event(Slug),
@@ -118,7 +118,7 @@ impl ManuscriptView {
             Self::Corkboard => "Corkboard",
             Self::Outline => "Outline",
             Self::Threads => "Threads",
-            Self::Reading => "Continuous draft",
+            Self::Reading => "Draft",
         }
     }
 
@@ -126,7 +126,7 @@ impl ManuscriptView {
     pub fn keywords(self) -> &'static [&'static str] {
         match self {
             Self::Corkboard => &["cards"],
-            Self::Reading => &["Read", "Read the manuscript"],
+            Self::Reading => &["Read", "Read the manuscript", "Continuous draft"],
             Self::Outline | Self::Threads => &[],
         }
     }
@@ -262,7 +262,7 @@ impl BinderRef {
     /// The record a proposal changes.
     pub fn of_proposal(target: &Target) -> Option<Self> {
         Some(match target {
-            Target::Field { .. } | Target::View(_) => return None,
+            Target::Field { .. } | Target::View(_) | Target::DeleteTravel(_) => return None,
             Target::FieldValue { target, item, .. } => {
                 if target == "scene" {
                     Self::Scene(item.clone())

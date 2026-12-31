@@ -7,7 +7,6 @@ use super::*;
 impl Panel {
     fn preview(&self, p: &Properties, title: &str, cx: &App) -> Div {
         let (font, missing) = draft::face(p, cx);
-        let screen = Screen::current(cx);
         let hs = draft::highlight(p, cx);
         let mut sample = title.to_owned();
         if p.on("caps") {
@@ -17,9 +16,6 @@ impl Panel {
         if missing {
             hints.push(format!("Missing {} · showing {font}", p.get("font").unwrap_or_default()));
         }
-        if screen.theme && (p.ink("color").is_some() || p.ink("highlight").is_some()) {
-            hints.push("Showing theme colors".into());
-        }
         v_flex()
             .min_w_0()
             .flex_1()
@@ -27,6 +23,8 @@ impl Panel {
             .child(
                 div()
                     .overflow_hidden()
+                    .bg(crate::theme::document::theme(cx).background)
+                    .text_color(crate::theme::document::theme(cx).foreground)
                     .font_family(font)
                     .text_size(px((p.number("size").unwrap_or(13.) * draft::point(cx)).clamp(10., 38.)))
                     .when(p.on("bold"), |d| d.font_weight(FontWeight::BOLD))

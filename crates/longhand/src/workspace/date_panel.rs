@@ -19,7 +19,7 @@ impl Workspace {
     pub(super) fn choose_scene_time(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.inspected_scene() else { return };
         let Some(scene) = self.project.scene(&id) else { return };
-        let time = self.pending_meta.get(&id).unwrap_or(scene.meta()).time.clone();
+        let time = self.pane.pending_meta.get(&id).unwrap_or(scene.meta()).time.clone();
         let init = self.date_panel_init(time, Some(TimeRef::Scene(id)));
         let inspector = self.inspector.clone();
         self.open_date_panel("When is this scene?", init, window, cx, move |time, window, cx| {

@@ -1,0 +1,18 @@
+name = "Forestbones Light"
+mode = "light"
+author = "Michael Chris Lopez"
+license = "MIT"
+source = "zenbones:forestbones_light"
+upstream = "https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/extras/ghostty/forestbones_light"
+
+[colors]
+background = "#FAF3E1"
+foreground = "#4F5B62"
+accent = "#3A94C4"
+red = "#F85550"
+green = "#8DA200"
+yellow = "#DEA000"
+blue = "#3A94C4"
+magenta = "#DF69BA"
+cyan = "#36A87E"
+selection = "#D3DFE6"

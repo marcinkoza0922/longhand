@@ -87,7 +87,7 @@ impl SourcesFile {
             Collection::Helix => Some(&self.helix),
             Collection::Kitty => Some(&self.kitty),
             Collection::Ghostty => Some(&self.ghostty),
-            Collection::Longhand | Collection::User => None,
+            Collection::Longhand | Collection::Zenbones | Collection::Oxocarbon => None,
         }
     }
 }
@@ -139,7 +139,7 @@ impl Candidate {
         let extension = match self.collection {
             Collection::Helix => ".toml",
             Collection::Kitty => ".conf",
-            Collection::Ghostty | Collection::Longhand | Collection::User => "",
+            Collection::Ghostty | Collection::Longhand | Collection::Zenbones | Collection::Oxocarbon => "",
         };
         self.file.strip_suffix(extension).unwrap_or(&self.file)
     }

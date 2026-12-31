@@ -14,7 +14,7 @@ When the two items are open side by side, press Enter to choose **Other pane** a
 
 The first link upgrades the project to format 16. Older versions cannot open it. If you're upgrading from before format 14, back up reference files first. New snapshots and pushes leave out the original files. A project archive can include them.
 
-Open **Related** in the inspector on either side or choose **Edit → Related items…**. Select a row and press Enter to open it in the other pane. Press F6 to return. To disconnect the two, choose **Remove link** for that row. Both items stay in the project.
+Open **Related** in the inspector on either side or choose **Edit → Related notes or research…**. Select a row and press Enter to open it in the other pane. Press F6 to return. To disconnect the two, choose **Remove link** for that row. Both items stay in the project.
 
 Splitting keeps links on the first scene. Merging brings both sets together. If an item or detail goes missing, restore it with the same ID or link a replacement and remove the old link. A different edition can show the saved text without jumping to a position.
 

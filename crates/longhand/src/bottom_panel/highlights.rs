@@ -4,7 +4,7 @@ use super::{BottomPanel, BottomPanelEvent, Colors, group_header, list_row};
 use crate::editor::highlight;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::{Slug, annotation::HighlightColor};
@@ -118,7 +118,12 @@ impl BottomPanel {
             let quote = row.quote.clone();
             let mut label = self.color_label(color, cx);
             if labels.get(&label) == Some(&None) {
-                label = format!("{label} · {}", color.name());
+                let source = match color {
+                    HighlightColor::Palette(_) | HighlightColor::Gold => "Longhand".to_owned(),
+                    HighlightColor::Rgb(_) | HighlightColor::Green | HighlightColor::Blue
+                    | HighlightColor::Pink | HighlightColor::Red => color.name(),
+                };
+                label = format!("{label} · {source}");
             }
             let detail = if row.placed {
                 row.title.clone()
@@ -137,7 +142,7 @@ impl BottomPanel {
                     h_flex()
                         .gap_2()
                         .text_sm()
-                        .child(div().size_3().rounded_sm().bg(highlight::ink(row.color, cx.theme())))
+                        .child(div().size_3().rounded_sm().bg(highlight::ink(row.color, cx)))
                         .child(div().flex_1().min_w_0().truncate().child(row.quote.clone()))
                         .child(div().max_w(relative(0.33)).truncate().text_color(c.muted).child(detail)),
                 )

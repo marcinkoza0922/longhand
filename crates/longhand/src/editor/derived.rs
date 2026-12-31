@@ -4,7 +4,6 @@
 
 use std::ops::Range;
 
-use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::{InlineToken, InputContent, InputEditsEvent, Spacer, TextDecoration};
 use gpui_kit::*;
 use longhand_core::markdown::{self, ConcealKind};
@@ -99,7 +98,8 @@ impl SceneEditor {
             self.sync_dim(cx);
             self.autocorrect_selection_changed();
             self.typewriter_selection_changed(cx);
-            if self.selection_words != prev_words || self.selection.is_empty() != prev_empty {
+            // Inline editors rely on the parent viewport to follow even an empty caret.
+            if self.inline || self.selection_words != prev_words || self.selection.is_empty() != prev_empty {
                 cx.emit(SceneEditorEvent::SelectionChanged);
             }
         }
@@ -126,7 +126,7 @@ impl SceneEditor {
 
     pub(super) fn restyle(&mut self, cx: &mut Context<Self>) {
         let decorations = self.composed_decorations(cx);
-        let frames = self.annotations.range_decorations(cx.theme(), self.visibility);
+        let frames = self.annotations.range_decorations(cx, self.visibility);
         self.decorations.set(decorations, cx);
         self.frames.set(frames, cx);
     }
@@ -134,7 +134,7 @@ impl SceneEditor {
     /// The box-frame range decorations applied by `restyle`.
     #[cfg(test)]
     pub(crate) fn frame_decorations(&self, cx: &App) -> Vec<component::input::RangeDecoration> {
-        self.annotations.range_decorations(cx.theme(), self.visibility)
+        self.annotations.range_decorations(cx, self.visibility)
     }
 
     /// The text decorations of every layer, as `restyle` applies them.
@@ -144,7 +144,7 @@ impl SceneEditor {
     }
 
     fn composed_decorations(&self, cx: &App) -> Vec<TextDecoration> {
-        let theme = cx.theme();
+        let theme = crate::theme::document::theme(cx);
         let mut decorations: Vec<_> = self
             .spans
             .iter()

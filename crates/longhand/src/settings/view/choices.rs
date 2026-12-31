@@ -205,7 +205,7 @@ impl SettingsView {
                 if *offer_absent {
                     values.push(((*absent).into(), Some("Light and dark themes".into()), None));
                 }
-                for theme in crate::theme::list(cx) {
+                for theme in crate::theme::list() {
                     let detail = theme.detail();
                     let value = toml::Value::String(theme.name.to_string());
                     values.push((theme.name.clone(), Some(detail.into()), Some(value)));

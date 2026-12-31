@@ -219,7 +219,7 @@ impl Workspace {
         match row {
             BinderRef::Scene(id) => {
                 let scene = self.project.scene(id)?;
-                let meta = self.pending_meta.get(id).unwrap_or(scene.meta());
+                let meta = self.pane.pending_meta.get(id).unwrap_or(scene.meta());
                 Some(crate::scene_title::field_text(&meta.title).to_owned())
             }
             BinderRef::Section(id) => self.project.structure.section(id).map(|s| s.title.clone()),
@@ -274,7 +274,7 @@ impl Workspace {
             BinderRef::Scene(id) => {
                 let stored = crate::scene_title::stored(value);
                 let unchanged = self.project.scene(&id).is_some_and(|s| {
-                    self.pending_meta.get(&id).unwrap_or(s.meta()).title == stored
+                    self.pane.pending_meta.get(&id).unwrap_or(s.meta()).title == stored
                 });
                 if unchanged {
                     return Ok(());

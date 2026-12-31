@@ -112,7 +112,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
     cx.update(|cx: &mut App| {
         let menus = build(Options { project: true, mnemonics: false }, cx);
         let names: Vec<&str> = menus.iter().map(|m| m.name.as_ref()).collect();
-        assert_eq!(names, ["File", "Edit", "Format", "View", "Go", "Story", "Help"]);
+        assert_eq!(names, ["File", "Edit", "Media", "Format", "View", "Go", "Story", "Help"]);
         let file = labels(find(&menus, "File"));
         assert_eq!(
             &file[..8],
@@ -120,7 +120,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         );
         assert_eq!(
             labels(submenu(find(&menus, "File"), "Import")),
-            ["Document…", "Files…", "Web Bookmark…", "Scrivener Project…", "Theme…"]
+            ["Document…", "Files…", "Web Bookmark…", "Scrivener Project…"]
         );
         for old in [
             "New Note…", "New Page…", "New Research Page…", "New Notes or Research Folder…",
@@ -200,7 +200,7 @@ fn the_menus_follow_the_design(cx: &mut TestAppContext) {
         let view = labels(find(&menus, "View"));
         assert!(view.contains(&"Open Item in Other Pane".to_owned()));
         assert!(!view.contains(&"Open Selection in Other Pane".to_owned()));
-        assert!(view.contains(&"Continuous Draft".to_owned()));
+        assert!(view.contains(&"Draft".to_owned()));
         assert!(view.contains(&"Reading Mode".to_owned()));
         assert!(view.contains(&"History".to_owned()));
         let close_pane_disabled = |menu: &Menu| {

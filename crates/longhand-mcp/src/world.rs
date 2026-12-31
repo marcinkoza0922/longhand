@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use longhand_core::Slug;
+use longhand_core::agent::TravelDeletion;
 use longhand_core::story::structured::{FactSpan, SpanAnchor};
 use longhand_core::world::{
     CoordinateFrame, FRAMES_FILE, FrameKind, MODES_FILE, Quantity, Route, RouteKind, TravelMedium, TravelMode,
@@ -191,14 +192,16 @@ pub fn audit_travel(server: &mut Server, args: &Args) -> ToolResult {
     Ok(out)
 }
 
+fn suggest_deletion(server: &mut Server, item: TravelDeletion) -> ToolResult {
+    let label = item.label();
+    let (id, path) = server.project.suggest_travel_deletion(&server.agent, item).map_err(|e| e.to_string())?;
+    server.record_write([path], format!("Proposed deleting {label}"));
+    Ok(format!("Queued deletion of {label} for writer review (key `record:{id}`)."))
+}
+
 pub fn upsert_route(server: &mut Server, args: &Args) -> ToolResult {
-    let delete = args.bool("delete")?;
-    if delete {
-        let id = args.required_slug("id")?;
-        let path = server.project.route_path(&id);
-        server.project.delete_route(&id).map_err(|e| e.to_string())?;
-        server.record_write([path], format!("Delete route {id}"));
-        return Ok(format!("Deleted route `{id}`."));
+    if args.bool("delete")? {
+        return suggest_deletion(server, TravelDeletion::Route(args.required_slug("id")?));
     }
     let existing = args.slug("id")?.and_then(|id| server.project.route(&id).cloned());
     let from = match args.slug("from")? {
@@ -276,12 +279,7 @@ pub fn upsert_route(server: &mut Server, args: &Args) -> ToolResult {
 pub fn upsert_unit(server: &mut Server, args: &Args) -> ToolResult {
     let id = args.required_str("id")?.trim().to_owned();
     if args.bool("delete")? {
-        let removed = server.project.delete_unit(&id).map_err(|e| e.to_string())?;
-        if removed {
-            server.record_write([PathBuf::from(UNITS_FILE)], format!("Delete unit {id}"));
-            return Ok(format!("Deleted custom unit `{id}`."));
-        }
-        return Err(format!("no custom unit `{id}`"));
+        return suggest_deletion(server, TravelDeletion::Unit(id));
     }
     let singular = args.str("singular")?.unwrap_or(&id).trim().to_owned();
     let plural = args.str("plural")?.map(str::trim).unwrap_or("").to_owned();
@@ -305,12 +303,7 @@ pub fn upsert_unit(server: &mut Server, args: &Args) -> ToolResult {
 pub fn upsert_travel_mode(server: &mut Server, args: &Args) -> ToolResult {
     let id = args.required_slug("id")?;
     if args.bool("delete")? {
-        let removed = server.project.delete_travel_mode(&id).map_err(|e| e.to_string())?;
-        if removed {
-            server.record_write([PathBuf::from(MODES_FILE)], format!("Delete travel mode {id}"));
-            return Ok(format!("Deleted custom travel mode `{id}`."));
-        }
-        return Err(format!("no custom travel mode `{id}`"));
+        return suggest_deletion(server, TravelDeletion::Mode(id));
     }
     let name = args.required_str("name")?.trim().to_owned();
     let medium = args.str("medium")?.map(TravelMedium::from_str_lossy).unwrap_or(TravelMedium::Land);
@@ -353,12 +346,7 @@ pub fn upsert_travel_mode(server: &mut Server, args: &Args) -> ToolResult {
 pub fn upsert_coordinate_frame(server: &mut Server, args: &Args) -> ToolResult {
     let id = args.required_slug("id")?;
     if args.bool("delete")? {
-        let removed = server.project.delete_frame(&id).map_err(|e| e.to_string())?;
-        if removed {
-            server.record_write([PathBuf::from(FRAMES_FILE)], format!("Delete coordinate frame {id}"));
-            return Ok(format!("Deleted coordinate frame `{id}`."));
-        }
-        return Err(format!("no coordinate frame `{id}`"));
+        return suggest_deletion(server, TravelDeletion::Frame(id));
     }
     let name = args.required_str("name")?.trim().to_owned();
     let kind = match args.str("kind")?.unwrap_or("planar_2d") {

@@ -24,7 +24,7 @@ If a move would change what a POV character or the reader knows, [check the prev
 
 In the tree these commands act on the highlighted row. A group such as **Manuscript** or **Codex** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
 
-In the binder, use **+** or right-click and choose **New document…** or **New folder…**. In the planning toolbar, choose **New scene…** to add a scene. The title prompt follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). In a chapter’s **Continuous draft**, **New scene** uses the chapter’s title. If you have several scene templates to choose from, **New scene…** asks which one to use. You can leave a document’s title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to manuscript item…**. Giving the document a title replaces that label. Clear the title to show the opening words again.
+In the binder, use **+** or right-click and choose **New document…** or **New folder…**. In the planning toolbar, choose **New scene…** to add a scene. The title prompt follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). In a chapter’s **Draft**, **New scene** uses the chapter’s title. If you have several scene templates to choose from, **New scene…** asks which one to use. You can leave a document’s title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to manuscript item…**. Giving the document a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** In Corkboard and Outline, the move keys stop at the first and last sibling. In the binder, a scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
 
@@ -120,10 +120,12 @@ with no schema enforcement. Drag any folder or document anywhere in the tree
 
 **Exclude from draft.** Right-click any folder or document and choose
 **Exclude from draft** ({workspace::ToggleExcluded}) to set it aside without
-deleting it. Excluded items appear muted in the binder and stay out of word
-counts, Progress goals, Story continuity and the default collation, while
-remaining editable and linked to the Codex. Exclusion is inherited by a
-folder’s descendants and stored independently of hints, so dragging a
+deleting it. Excluded items appear muted in the binder and stay out of
+chapter, book, project and Progress totals, Story continuity and the default
+collation. You can still edit them and follow their Codex links. The editor
+shows the scene’s own word count and the session log includes your writing.
+Exclusion is inherited by a folder’s descendants and stored independently
+of hints, so dragging a
 chapter into an excluded `Set Aside` folder preserves its hint.
 
 **Collation hints.** Right-click any folder or document and choose
@@ -148,7 +150,15 @@ becomes `Part › Chapter › Scene`). Inside **Collate**, you can override
 inclusions, designations (including **Continue** for seamless no-break joins)
 and scope for that session, inspect the assembled outline, and click
 **Export collated draft…** — without saving brittle per-item overrides back
-to the binder.
+to the binder. Choosing an excluded folder leaves its contents unchecked.
+Check the box beside a folder or document to include it for this run,
+even if you unchecked its parent. This leaves the other items in that
+parent unchanged. **Reset overrides** restores the binder’s choices.
+
+In a series, leave **Scope** at **Whole manuscript** to choose a book
+under **Manuscript** in **Export**. The preview and file use that book
+with your choices from **Collate**. If you choose a folder under **Scope**,
+Export stays on that folder.
 
 To draft a chapter in one document and split it later, choose **Convert to
 folder** ({workspace::MakeFolder}). The folder keeps its title, hint and
@@ -197,7 +207,7 @@ The Manuscript and Codex headings and their icons have a [color each](appearance
 
 What an agent wrote from scenes that have changed since is marked "● stale", and a collapsed group says how many it holds. The fixed **Issues** row counts open feedback across the project.
 
-Clicking any item in the binder — a scene, Codex entry, event, fact, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it in [Continuous draft](planning.md#continuous-draft). **Manuscript** opens the [manuscript view](planning.md#manuscript-views) you used last. Clicking **Timeline** opens the timeline, **Knowledge Matrix** opens the knowledge matrix, and **Issues** (under **Editorial**) opens project feedback. A click on the chevron beside any group shows what is in it instead. Every other group expands wherever you click it.
+Clicking any item in the binder — a scene, Codex entry, event, fact, calendar, note, research file or editorial page — opens it in the active pane (the pane you were focused on last). Selecting a scene, a Codex entry or a note with the arrow keys also previews it in the editor while the keyboard stays in the binder, so you can look through scenes quickly. {workspace::OpenItem} opens the selected item and moves the keyboard into it; on a type it opens its schema in Project settings. Clicking the name of a chapter or a part opens it in [Draft](planning.md#draft). **Manuscript** opens the [manuscript view](planning.md#manuscript-views) you used last. Clicking **Timeline** opens the timeline, **Knowledge Matrix** opens the knowledge matrix, and **Issues** (under **Editorial**) opens project feedback. A click on the chevron beside any group shows what is in it instead. Every other group expands wherever you click it.
 
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
@@ -239,7 +249,7 @@ Press **Ctrl+Z** in the binder or choose **Undo** in the status bar to reverse t
 
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for the roles or entry type it can contain, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
-- **Manuscript** offers **New document…**, **New folder…**, **Collate…**, and links to **Corkboard**, **Outline**, **Threads** and **Continuous draft**.
+- **Manuscript** offers **New document…**, **New folder…**, **Collate…**, and links to **Corkboard**, **Outline**, **Threads** and **Draft**.
 - A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with previous file…** and **Merge with next file…** (on documents) and **Delete…**.
 - **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** (and **Delete…** on subtypes; **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Issues** below the scrolling tree.
@@ -263,14 +273,14 @@ In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers),
 ### Filtering
 <!-- keywords: search, find scene, narrow down -->
 
-Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to find matching items without leaving the page. You can search for a scene, an entry or an alias, and for views such as **Corkboard** (also “cards”), **Outline** or **Continuous draft** (also “read”). A few letters are enough. Matching rows appear under their expanded parents.
+Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to find matching items without leaving the page. You can search for a scene, an entry or an alias, and for views such as **Corkboard** (also “cards”), **Outline** or **Draft** (also “read”). A few letters are enough. Matching rows appear under their expanded parents.
 
 Press `Enter` to reach the results and again to open one, or press `Ctrl+Enter` to open the highlighted result beside the page. With no matches, keep typing or choose **Clear filter**. `Escape` clears the filter. When a filter hides an item restored by Undo, **Reveal** clears the filter and selects that item.
 
 ## The inspector
 <!-- keywords: properties, metadata, details panel, right panel, scene review, scene details, more fields, word goal, hidden inspector -->
 
-The inspector shows the details of what is open. It starts closed in the corkboard and outline. Those two views remember your choice together, separately from the editor. With a story view, the corkboard or the outline open, it shows what is selected there. Its sections can be collapsed by clicking their headers, and your choices are remembered.
+The inspector shows the details of what is open. It stays open or closed as you switch between Corkboard, Outline, Threads and Draft. With a story view, the corkboard or the outline open, it shows what is selected there. Click a section header to collapse it. Longhand remembers your choices.
 
 **For a scene**, three tabs keep the panel tidy ({inspector::PreviousTab} and {inspector::NextTab} switch between them, and Longhand remembers your active tab):
 

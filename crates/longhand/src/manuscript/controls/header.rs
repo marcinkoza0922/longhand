@@ -1,21 +1,26 @@
-//! The planning header for Corkboard and Outline: parent/breadcrumb
+//! Shared planning controls and the Corkboard and Outline header: parent/breadcrumb
 //! navigation, context-aware "+ New …" controls, expand/collapse all, filters,
 //! layout controls, and section custom details.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Selectable as _, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
 use super::button;
 use crate::binder::BinderRef;
-use crate::manuscript::dropdown::Kind;
+use crate::manuscript::dropdown::{Dropdown, Host, Kind};
 use crate::manuscript::model::{Manuscript, SectionRow};
-use crate::manuscript::{CollapseAll, ExpandAll, FilterScenes, GoToParent};
+use crate::manuscript::{CollapseAll, ExpandAll, GoToParent};
 use crate::story::StoryEvent;
+
+pub(in crate::manuscript) enum Content {
+    Synopses(bool),
+    Outline(String),
+}
 
 pub(in crate::manuscript) struct Header {
     pub unplaced: bool,
@@ -29,7 +34,95 @@ pub(in crate::manuscript) struct Header {
     pub popup: Option<(Kind, AnyElement)>,
     /// Optional corkboard "Display" dropdown trigger rendered in the right cluster.
     pub view_options: Option<AnyElement>,
-    pub content: String,
+    pub content: Content,
+    pub filters: Vec<AnyElement>,
+}
+
+pub(crate) fn toolbar(cx: &App) -> Div {
+    h_flex()
+        .flex_none()
+        .flex_wrap()
+        .w_full()
+        .px_2()
+        .py_1p5()
+        .gap_1p5()
+        .border_b_1()
+        .border_color(cx.theme().border)
+}
+
+pub(crate) fn filter_group(filters: Vec<AnyElement>) -> Div {
+    h_flex().ml_auto().max_w_full().flex_wrap().justify_end().gap_1p5().children(filters)
+}
+
+pub(crate) fn display_button<V: Host>(
+    id: &'static str,
+    tooltip: impl Into<SharedString>,
+    active: bool,
+    cx: &mut Context<V>,
+) -> AnyElement {
+    div()
+        .debug_selector(move || id.into())
+        .flex_none()
+        .child(
+            Button::new(id)
+                .xsmall()
+                .outline()
+                .selected(active)
+                .icon(IconName::SlidersHorizontal)
+                .label("Display")
+                .dropdown_caret(true)
+                .tooltip(tooltip)
+                .on_click(cx.listener(|this, _, window, cx| {
+                    if this.dropdown().as_ref().is_some_and(|d| d.kind == Kind::Options) {
+                        this.dismiss(window, cx);
+                    } else {
+                        this.show(Kind::Options, window, cx);
+                    }
+                })),
+        )
+        .into_any_element()
+}
+
+impl Manuscript {
+    pub(crate) fn filter_controls<V: Host + EventEmitter<StoryEvent>>(
+        &self,
+        scope: super::FilterScope,
+        first_filter: &FocusHandle,
+        dropdown: Option<&Dropdown>,
+        cx: &mut Context<V>,
+    ) -> Vec<AnyElement> {
+        let book = self;
+        let filters = &book.planning.filters;
+        let mut fields = Vec::new();
+        let mut first = true;
+        for (id, field, active, available) in [
+            ("filter-hint", "Hint", !filters.hints.is_empty(), scope.has_hints(book)),
+            ("filter-pov", "POV", filters.pov.is_some(), scope.scenes(book).any(|s| s.meta.pov.is_some())),
+            ("filter-thread", "Thread", filters.thread.is_some(), filters.thread.is_some() || book.scenes.iter().any(|s| !s.threads.is_empty())),
+            ("filter-status", "Status", filters.status.is_some(), true),
+        ] {
+            let kind = Kind::Field(field);
+            let popup = dropdown.filter(|menu| menu.kind == kind)
+                .map(|menu| book.filter_menu(scope, menu, cx));
+            let button = Button::new(id).small().outline().label(field).dropdown_caret(true)
+                .selected(active && available).disabled(!available)
+                .when(!available, |button| button.tooltip(format!("No {field} assigned in this scope")))
+                .when(first && available, |button| button.track_focus(first_filter))
+                .on_click(cx.listener(move |this, _, window, cx| this.show(kind, window, cx)));
+            first &= !available;
+            fields.push(div().relative().flex_none().debug_selector(move || id.into())
+                .child(button).children(popup).into_any_element());
+        }
+        let mut next = filters.clone();
+        next.missing_synopsis = !next.missing_synopsis;
+        fields.push(crate::choice_button::toolbar_toggle("filter-missing", "Missing synopsis", filters.missing_synopsis)
+            .debug_selector(|| "filter-missing".into())
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.focus_handle(cx).focus(window, cx);
+                cx.emit(StoryEvent::FilterScenes(next.clone()));
+            })).into_any_element());
+        fields
+    }
 }
 
 impl Header {
@@ -51,6 +144,7 @@ impl Header {
             mut popup,
             view_options,
             content,
+            filters,
         } = self;
         let narrow = width < px(if has_columns { 360. } else { 460. });
 
@@ -58,27 +152,37 @@ impl Header {
             let menu = popup.take_if(|(k, _)| kinds.contains(k));
             div().relative().flex_none().child(button).children(menu.map(|(_, menu)| menu)).into_any_element()
         };
-        let content = attach(
-            Button::new("planning-content")
-                .xsmall()
-                .outline()
-                .label(content)
-                .dropdown_caret(true)
-                .tooltip(crate::keys::tooltip("Choose what to show", &crate::manuscript::ChooseContent, cx))
-                .on_click({
-                    let focus = focus.clone();
-                    move |_, window, cx| {
+        let content = match content {
+            Content::Synopses(shown) => {
+                let focus = focus.clone();
+                let action = crate::manuscript::ChooseContent;
+                crate::choice_button::toolbar_toggle("planning-content", "Synopses", shown)
+                    .debug_selector(|| "planning-content".into())
+                    .tooltip(crate::keys::tooltip("Show or hide synopses", &action, cx))
+                    .on_click(move |_, window, cx| {
                         focus.focus(window, cx);
-                        focus.dispatch_action(&crate::manuscript::ChooseContent, window, cx);
-                    }
-                })
-                .into_any_element(),
-            &[Kind::Content],
-        );
-        let filter = attach(
-            button("filter-scenes", "Filter", "Filter items", FilterScenes, book.planning.filters.active(), focus, cx),
-            &[Kind::Filters],
-        );
+                        focus.dispatch_action(&action, window, cx);
+                    })
+                    .into_any_element()
+            }
+            Content::Outline(content) => attach(
+                Button::new("planning-content")
+                    .xsmall()
+                    .outline()
+                    .label(content)
+                    .dropdown_caret(true)
+                    .tooltip(crate::keys::tooltip("Choose what to show", &crate::manuscript::ChooseContent, cx))
+                    .on_click({
+                        let focus = focus.clone();
+                        move |_, window, cx| {
+                            focus.focus(window, cx);
+                            focus.dispatch_action(&crate::manuscript::ChooseContent, window, cx);
+                        }
+                    })
+                    .into_any_element(),
+                &[Kind::Content],
+            ),
+        };
         let columns = has_columns.then(|| {
             attach(
                 button("columns", "Columns", "Outline columns", crate::manuscript::ChooseColumns, false, focus, cx),
@@ -96,7 +200,7 @@ impl Header {
                     row.child(button("collapse-all", "Collapse all", "Collapse all", CollapseAll, false, focus, cx))
                 })
         });
-        let view_menu = view_options.map(|trigger| attach(trigger, &[Kind::Options, Kind::Details]));
+        let view_menu = view_options.map(|trigger| attach(trigger, &[Kind::Options]));
         let has_more = has_sections && (any_collapsed || any_expanded);
         let extras = if narrow {
             let context = focus.clone();
@@ -109,36 +213,18 @@ impl Header {
                     },
                 )
             });
-            h_flex().flex_none().gap_1p5().children(view_menu).children(more).into_any_element()
+            h_flex().flex_none().gap_1p5().children(more).into_any_element()
         } else {
-            h_flex().flex_none().gap_1p5().children(expand_controls).children(view_menu).into_any_element()
+            h_flex().flex_none().gap_1p5().children(expand_controls).into_any_element()
         };
-        let tools = h_flex()
-            .flex_none()
-            .gap_1p5()
-            .when(book.has_unplaced(), |row| {
-                row.child(button(
-                    "planning-unplaced", "Unplaced", "Show or hide unplaced documents",
-                    crate::manuscript::ToggleUnplaced, unplaced, focus, cx,
-                ))
-            })
-            .child(add_button("planning-add".into(), book.scope_id.clone(), cx))
-            .child(filter);
+        let tools = add_button("planning-add".into(), book.scope_id.clone(), cx);
         let (table_tools, reading_tools) = if has_columns { (Some(tools), None) } else { (None, Some(tools)) };
         v_flex()
             .flex_none()
             .w_full()
             .children(render_nav_bar(book, focus, has_columns || offer_table, cx))
             .child(
-                h_flex()
-                    .flex_none()
-                    .flex_wrap()
-                    .w_full()
-                    .px_2()
-                    .py_1p5()
-                    .gap_1p5()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
+                toolbar(cx)
                     .child(content)
                     .when(offer_table, |row| row.child(button(
                         "planning-table", "Table", "Show this outline as an expanded table",
@@ -157,7 +243,8 @@ impl Header {
                             .when(!narrow && !book.planning.filters.active(), |d| d.child(book.summary.clone())),
                     )
                     .children(reading_tools)
-                    .child(extras),
+                    .child(extras)
+                    .child(filter_group(filters).children(view_menu)),
             )
             .children(book.filter_bar(super::FilterScope::planning(unplaced), focus, cx))
             .when(legend, |this| this.child(book.legend(cx)))
@@ -173,23 +260,22 @@ fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
 ) -> Option<AnyElement> {
     let parent = book.parent_crumb()?;
     let whole = if outline {
-        button("whole-manuscript", "Whole manuscript", "Show all documents in a table and clear filters",
+        button("whole-manuscript", "Manuscript Outline", "Show all documents in a table and clear filters",
             crate::workspace::OpenTable, false, focus, cx)
     } else {
-        button("whole-manuscript", "Whole manuscript", "Show all documents as cards and clear filters",
+        button("whole-manuscript", "Manuscript Corkboard", "Show all documents as cards and clear filters",
             crate::workspace::OpenProjectCards, false, focus, cx)
     };
     let theme = cx.theme();
     let (muted, hover, link) = (theme.muted_foreground, theme.list_hover, theme.primary);
     let up_focus = focus.clone();
-    let scope = format!("{} of {} documents", book.scenes.len(), book.word_positions.len());
-    let up_label = format!("Up to {}", parent.title);
+    let up_tip = format!("Up to {}", parent.title);
     let up = Button::new("planning-up-parent")
-        .xsmall()
-        .ghost()
+        .small()
+        .outline()
         .icon(IconName::ArrowUp)
         .label(parent.title.clone())
-        .tooltip(crate::keys::tooltip(&up_label, &GoToParent, cx))
+        .tooltip(crate::keys::tooltip(&up_tip, &GoToParent, cx))
         .on_click(move |_, window, cx| {
             up_focus.focus(window, cx);
             up_focus.dispatch_action(&GoToParent, window, cx);
@@ -239,13 +325,12 @@ fn render_nav_bar<V: EventEmitter<StoryEvent> + Focusable>(
             .child(div().debug_selector(|| "planning-up-parent".into()).flex_none().child(up))
             .child(div().h(px(12.)).w(px(1.)).bg(theme.border))
             .child(h_flex().flex_1().min_w_0().overflow_hidden().items_center().gap_1().children(trail))
-            .child(div().text_color(muted).child(scope))
             .child(whole)
             .into_any_element(),
     )
 }
 
-pub(in crate::manuscript) fn add_button<V: EventEmitter<StoryEvent>>(selector: String, parent: Option<Slug>, cx: &mut Context<V>) -> AnyElement {
+fn add_button<V: EventEmitter<StoryEvent>>(selector: String, parent: Option<Slug>, cx: &mut Context<V>) -> AnyElement {
     let view = cx.entity().downgrade();
     let button = Button::new(SharedString::from(selector.clone()))
         .xsmall()
@@ -281,6 +366,12 @@ pub(in crate::manuscript) fn section_add_button<V: EventEmitter<StoryEvent>>(
     add_button(format!("add-in-{section_id}"), Some(section_id.clone()), cx)
 }
 
+// Let the row background show through until the pointer reaches the delete button.
+pub(in crate::manuscript) fn row_action(cx: &App) -> ButtonCustomVariant {
+    ButtonCustomVariant::new(cx).foreground(cx.theme().muted_foreground)
+        .hover_foreground(cx.theme().foreground).active(cx.theme().list_active)
+}
+
 /// Compact delete icon button for a scene or section item on Outline / Corkboard.
 pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
     id: &str,
@@ -289,6 +380,11 @@ pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
     cx: &mut Context<V>,
 ) -> AnyElement {
     let selector = format!("delete-{id}");
+    let theme = cx.theme();
+    let delete = row_action(cx)
+        .hover(theme.danger)
+        .hover_foreground(theme.danger_foreground)
+        .active(theme.danger_active);
     div()
         .id(SharedString::from(selector.clone()))
         .debug_selector(move || selector.clone())
@@ -296,7 +392,8 @@ pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             Button::new(SharedString::from(format!("del-btn-{id}")))
-                .ghost()
+                .custom(delete)
+                .active(|style| style.text_color(cx.theme().danger_foreground))
                 .xsmall()
                 .icon(IconName::Trash)
                 .tooltip(tip)
@@ -324,7 +421,7 @@ pub(in crate::manuscript) fn drill_button<V: EventEmitter<StoryEvent>>(
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(
             Button::new(SharedString::from(format!("drill-btn-{section_id}")))
-                .ghost()
+                .custom(row_action(cx))
                 .xsmall()
                 .icon(IconName::ArrowRight)
                 .tooltip(tip)

@@ -2,7 +2,7 @@
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::DropdownMenu as _;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, Sizable as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Sizable as _, h_flex};
 use gpui_kit::assets::IconName;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -37,12 +37,9 @@ impl SceneEditor {
     pub(in crate::editor) fn suggesting_button(&self, cx: &Context<Self>) -> Button {
         let focus = self.state.read(cx).focus_handle(cx);
         let active = self.suggesting();
-        let switch = if active { "icons/toggle-right.svg" } else { "icons/toggle-left.svg" };
-        Button::new("suggesting").debug_selector(|| "suggesting".into()).small().outline().tab_stop(false)
-            .child(Icon::empty().path(switch).small())
-            .toggled(active)
-            .label(if active { "Suggesting" } else { "Editing" })
-            .when(active, |b| b.primary())
+        crate::choice_button::toolbar_toggle("suggesting", if active { "Suggesting" } else { "Editing" }, active)
+            .debug_selector(|| "suggesting".into())
+            .tab_stop(false)
             .disabled(!self.can_suggest())
             .tooltip(if active { "Switch to Editing" } else { "Switch to Suggesting" })
             .on_click(move |_, window, cx| {

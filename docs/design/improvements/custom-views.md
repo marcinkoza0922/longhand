@@ -87,7 +87,9 @@ use only the keyboard and try the view on the sequel.
 
 **New View** starts with the scene dataset. **Custom Views** opens
 a searchable list or starts the first definition if the folder is empty.
-The same dialog edits the query and its chart. It clears superseded
+The same dialog edits the query and its chart. Choosing the current
+dataset again preserves the query, chart and selected result, as in
+the [dataset explorer](../../spec/datasets.md#data-017). It clears superseded
 results while updating. The table and chart share a snapshot, with a
 table switch on narrow screens and a side-by-side preview on wide ones.
 The mark picker reaches overlapping records. Back resumes the browser

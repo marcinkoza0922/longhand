@@ -4,7 +4,7 @@
 //! title inheritance, and frictionless deletion of blank entries.
 
 use gpui::{ScrollDelta, ScrollEvent, TestAppContext, point, px, size};
-use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use longhand_core::levels::ProjectPreset;
 use longhand_core::{Project, Slug};
 
@@ -34,7 +34,7 @@ fn three_level_novel(cx: &mut TestAppContext) -> Novel<'_> {
 fn whole_manuscript_cards_show_documents_across_folders_and_clear_filters(cx: &mut TestAppContext) {
     let mut novel = three_level_novel(cx);
     novel.keys("ctrl-alt-v c");
-    novel.pick("f", "Final");
+    novel.filter_cards("filter-status", "Final");
     novel.click("whole-manuscript");
     assert_eq!(novel.at().0, Some(BinderRef::Manuscript(ManuscriptView::Corkboard)));
     novel.workspace.read_with(novel.cx, |ws, cx| {
@@ -59,6 +59,57 @@ fn table_command_shows_the_whole_tree_from_inside_a_chapter(cx: &mut TestAppCont
     for item in ["columns", "outline-untitled-scene", "outline-the-storm"] {
         assert!(novel.drawn(item), "missing {item}");
     }
+}
+
+#[gpui::test]
+fn table_actions_share_the_selected_and_hovered_row_backgrounds(cx: &mut TestAppContext) {
+    let mut novel = super::setup(cx);
+    novel.keys("ctrl-alt-v o backspace alt-z c escape home down right");
+    let check = |novel: &mut Novel<'_>, row, selected, hovered| {
+        let pointer = novel.cx.debug_bounds(row).unwrap().center();
+        novel.cx.update(|window, cx| window.simulate_mouse_move(pointer, cx));
+        novel.cx.run_until_parked();
+        let active = novel.cx.debug_bounds(selected).unwrap().center();
+        let hover = novel.cx.debug_bounds(hovered).unwrap().center();
+        novel.cx.update(|window, cx| {
+            let scale = window.scale_factor();
+            let quads = window.painted_quads();
+            // A second coat of the same translucent fill darkens just the button
+            // (docs/spec/planning.md#plan-012). Compare every layer with the rest of the row.
+            for (icon, fill) in [(active, cx.theme().list_active), (hover, cx.theme().list_hover)] {
+                let layers = |x| {
+                    let at = point(x, icon.y).scale(scale);
+                    quads.iter()
+                        .filter(|q| q.bounds.contains(&at) && q.content_mask.bounds.contains(&at))
+                        .filter(|q| !q.background.is_transparent())
+                        .map(|q| q.background)
+                        .collect::<Vec<_>>()
+                };
+                let row = layers(pointer.x);
+                assert!(row.contains(&fill.into()));
+                assert_eq!(layers(icon.x), row);
+            }
+        });
+        novel.cx.update(|window, cx| window.simulate_mouse_move(hover, cx));
+        novel.cx.run_until_parked();
+        novel.cx.update(|window, cx| {
+            let at = hover.scale(window.scale_factor());
+            assert!(window.painted_quads().iter().any(|q| {
+                q.bounds.contains(&at) && q.content_mask.bounds.contains(&at) && q.background == cx.theme().danger.into()
+            }));
+        });
+    };
+    check(&mut novel, "outline-harbour", "delete-scene-untitled-scene", "delete-scene-harbour");
+    novel.keys("up");
+    let title = novel.cx.debug_bounds("outline-heading-Chapter 2").unwrap();
+    check(&mut novel, "outline-section-chapter-2", "delete-section-chapter-1", "delete-section-chapter-2");
+    let buttons = novel.cx.debug_bounds("drill-chapter-2").unwrap();
+    let shortened = novel.cx.debug_bounds("outline-heading-Chapter 2").unwrap();
+    assert!(shortened.right() <= buttons.left());
+    assert!(title.right() > buttons.right(), "hidden actions leave space for the title");
+    novel.keys("down");
+    assert!(!novel.drawn("delete-section-chapter-2"));
+    assert_eq!(novel.cx.debug_bounds("outline-heading-Chapter 2"), Some(title));
 }
 
 #[gpui::test]
@@ -255,6 +306,7 @@ fn outline_vertical_and_horizontal_scrolling_keep_columns_anchored(cx: &mut Test
         ws.structure_changed(cx);
     });
     novel.keys("ctrl-alt-v o backspace backspace alt-z c escape");
+    novel.pick("c", "Show all columns");
 
     let wheel = |novel: &mut Novel<'_>, delta: ScrollDelta| {
         let pos = novel.cx.debug_bounds("outline").unwrap().center();
@@ -340,4 +392,40 @@ fn outline_vertical_and_horizontal_scrolling_keep_columns_anchored(cx: &mut Test
     assert_eq!(novel.cx.debug_bounds("outline-sort-title").unwrap().left(), title_left);
     assert_eq!(novel.cx.debug_bounds("outline-sort-status").unwrap().left(), status_left);
     assert_eq!(novel.cx.debug_bounds("outline-scene-1-status").unwrap().left(), status_left);
+}
+
+#[gpui::test]
+fn compact_table_resizes_without_sorting(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton};
+
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let store = UiStateStore::at(dir.path().join("ui.toml"));
+    let (workspace, cx) = open(cx, project.root(), store.clone());
+    cx.simulate_resize(size(px(1400.), px(900.)));
+    cx.run_until_parked();
+    let mut novel = Novel { _dir: dir, workspace, cx };
+    novel.keys("ctrl-alt-v c");
+    let display = novel.cx.debug_bounds("corkboard-display").unwrap();
+    assert!(display.left() >= novel.cx.debug_bounds("filter-missing").unwrap().right());
+    novel.keys("ctrl-alt-v o c escape");
+    assert!(!novel.drawn("outline-sort-synopsis"));
+    let before = novel.cx.debug_bounds("outline-sort-status").unwrap();
+    let from = novel.cx.debug_bounds("outline-resize-status").unwrap().center();
+    let to = from + point(px(42.), px(0.));
+    novel.cx.simulate_mouse_move(from, None, Modifiers::none());
+    novel.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    for at in [from + point(px(8.), px(0.)), to] {
+        novel.cx.simulate_mouse_move(at, MouseButton::Left, Modifiers::none());
+        novel.cx.run_until_parked();
+    }
+    novel.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    novel.cx.run_until_parked();
+    let after = novel.cx.debug_bounds("outline-sort-status").unwrap();
+    assert_eq!(after.right(), before.right() + px(42.));
+    assert_eq!(store.load().views["outline"]["widths"]["status"].as_integer(), Some(162));
+    assert!(!novel.drawn("restore-order"));
+    novel.keys("ctrl-alt-v c ctrl-alt-v o");
+    assert_eq!(novel.cx.debug_bounds("outline-sort-status").unwrap().size.width, after.size.width);
 }

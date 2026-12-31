@@ -15,7 +15,7 @@ for Manuscript, Notes and Research.
 - One definition, as GPUI menus (`cx.set_menus`). On Linux and Windows GPUI
   Kit's `AppMenuBar` draws it in the window, under the title; on macOS the
   same menus become the native ones.
-- A quiet **Commands** button with a right chevron sits at the right end of
+- A subtly raised **Commands** button with a right chevron sits at the right end of
   the in-window menu bar. It opens the palette for the current focus and
   shows the active shortcut in its tooltip. The menus scroll if space runs short.
 - **Items are commands.** An item runs a command (a GPUI action), the same
@@ -52,10 +52,8 @@ for Manuscript, Notes and Research.
 
 ## The menus
 
-Seven top-level menus (`File`, `Edit`, `Format`, `View`, `Go`, `Story`, `Help`)
-with no duplicate commands across menus. View-specific micro-toggles live in
-their views and the command palette rather than the global menu bar. Keys
-shown are Standard's.
+Eight top-level menus (`File`, `Edit`, `Media`, `Format`, `View`, `Go`, `Story`, `Help`)
+Each command appears once. View-specific toggles live in their views and the command palette. Keys shown use Standard.
 
 **File.** New Project…, Open Project… (`Ctrl+O`), Open
 Recent ▸, Open Project Archive… · New Document…, New Folder…, New Manuscript… · Save (`Ctrl+S`), Version
@@ -74,18 +72,20 @@ Selection to Notes · Split File at Cursor, Merge with Previous File…, Merge w
 to Cuts, Scene Cuts… (`Ctrl+K C`, enabled when the scene has cuts) · Rename
 (`F2`), Move to… (`Ctrl+Shift+M`), Delete….
 
+**Media.** Playback, observations and ranges for audio or video in the active pane.
+
 **Format.** Text formatting only: Bold (`Ctrl+B`), Italic (`Ctrl+I`),
 Underline, Strikethrough, Small caps, Style…, Characters ▸, Paragraph ▸,
-Clear formatting, Use Theme Colors on Screen · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
+Clear formatting · Quote (`Ctrl+Alt+Q`), Scene Break (`Ctrl+Shift+Enter`).
 
 **View.** Binder (`Ctrl+Alt+B`), Inspector (`Ctrl+Alt+I`), Bottom Panel
 (`Ctrl+Alt+J`), Navigation Controls, Toolbars (Formatting Toolbar, Editorial Toolbar) · Split Pane…, Open Item in Other Pane, Close Pane
 (`Ctrl+W`, enabled when two panes are shown) · Corkboard (`Ctrl+Alt+V C`), Outline (`Ctrl+Alt+V O`),
-Whole Manuscript as Cards, Whole Manuscript as Table, Threads
-(`Ctrl+Alt+V G`), Continuous Draft (`Ctrl+Alt+V R`) · Timeline
+Manuscript Corkboard, Manuscript Outline, Threads
+(`Ctrl+Alt+V G`), Draft (`Ctrl+Alt+V R`) · Timeline
 (`Ctrl+Alt+V T`), Knowledge Matrix (`Ctrl+Alt+V K`), Progress (`Ctrl+Alt+V P`), History (`Ctrl+Shift+H`) · Focus
 Mode (`Ctrl+Alt+Z`),
-Reading Mode, Typewriter Scrolling (panels, modes and typewriter scrolling
+Reading Mode, Page Appearance ▸ Follow Theme, White, Sepia, Dark · Typewriter Scrolling (panels, modes and typewriter scrolling
 are checked while active), Marks ▸ Hide All Marks (`Ctrl+Alt+H`),
 Entry Links, Comments, Suggestions, Issues, Previous Edits, Spelling and
 Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom

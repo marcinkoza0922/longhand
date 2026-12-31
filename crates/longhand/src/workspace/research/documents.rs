@@ -10,7 +10,6 @@ use gpui_kit::component::{
     scroll::ScrollableElement as _,
     v_flex,
 };
-use gpui_kit::prelude::FluentBuilder as _;
 use longhand_core::import::split;
 use longhand_core::items::links;
 
@@ -113,23 +112,27 @@ impl Render for Preview {
             let mut row = v_flex().gap_2().child(div().font_semibold().child(file_name(path)));
             if !self.existing {
                 let actions = [Action::Copy, Action::Link, Action::Convert];
-                row = row.child(
-                    RadioGroup::vertical(("storage", ix))
+                let select = cx.listener(move |this, index: &usize, window, cx| {
+                    if let (Some(file), Some(action)) = (this.files.get_mut(ix), actions.get(*index)) {
+                        file.action = *action;
+                        // The dialog footer also depends on this choice.
+                        window.refresh();
+                        cx.notify();
+                    }
+                });
+                row = if rich(path) {
+                    row.child(RadioGroup::vertical(("storage", ix))
                         .selected_index(actions.iter().position(|a| *a == file.action))
                         .child(Radio::new(("copy", ix)).label("Copy"))
                         .child(Radio::new(("link", ix)).label("Link"))
-                        .when(rich(path), |group| {
-                            group.child(Radio::new(("convert", ix)).label("Convert to editable page"))
-                        })
-                        .on_click(cx.listener(move |this, index: &usize, window, cx| {
-                            if let (Some(file), Some(action)) = (this.files.get_mut(ix), actions.get(*index)) {
-                                file.action = *action;
-                                // The dialog footer also depends on this choice.
-                                window.refresh();
-                                cx.notify();
-                            }
-                        })),
-                );
+                        .child(Radio::new(("convert", ix)).label("Convert to editable page"))
+                        .on_click(select))
+                } else {
+                    row.child(crate::choice_button::toggle(
+                        ("storage", ix), "Copy", "Link", file.action == Action::Link,
+                        move |link, window, cx| select(&usize::from(*link), window, cx),
+                    ))
+                };
             }
             if file.writes_page() {
                 match &file.page {

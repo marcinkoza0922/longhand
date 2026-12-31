@@ -43,23 +43,18 @@ impl OutlineView {
             .into_any_element()
     }
 
-    pub(super) fn render_section(&self, section: &SectionRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_section(
+        &self, section: &SectionRow, focused: bool, window: &mut Window, cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = cx.theme();
         let target = ItemRef::Section(section.id.clone());
         let selected = self.selected.as_ref() == Some(&target);
         let divider = theme.muted_foreground.opacity(0.35);
-        let (border, hover, active, ring, muted, bg) =
-            (theme.border, theme.list_hover, theme.list_active, theme.primary, theme.muted_foreground, theme.background);
-        let id = section.id.clone();
-        let group_name = SharedString::from(format!("outline-sec-{id}"));
+        let (border, hover, active, ring) = (theme.border, theme.list_hover, theme.list_active, theme.primary);
         let indent = px(f32::lossy_from(section.depth) * INDENT).min(self.width(Column::Title) / 3.);
         let tint = theme.muted.opacity(if section.depth == 0 { 0.45 } else { 0.25 });
-        h_flex()
-            .id(SharedString::from(format!("outline-section-{id}")))
-            .debug_selector(|| format!("outline-section-{id}"))
-            .group(group_name.clone())
-            .w_full()
-            .min_h(px(ROW_H + 2.))
+        let (row, show_actions) = Self::table_row(format!("outline-section-{}", section.id), selected, window, cx);
+        row.min_h(px(ROW_H + 2.))
             .border_b_1()
             .border_color(border)
             .text_sm()
@@ -71,7 +66,6 @@ impl OutlineView {
                 let here = selected && self.column == column;
                 let editing = self.editing.as_ref().filter(|e| here && e.target == target && e.column == column);
                 let key = column.key(&self.manuscript);
-                let row_bg = if selected { active } else { bg };
                 self.cell(column)
                     .id(SharedString::from(format!("sec-{id}-{key}")))
                     .border_1()
@@ -80,7 +74,7 @@ impl OutlineView {
                     .cursor_pointer()
                     .child(match editing {
                         Some(editing) => editing.render(column.label(&self.manuscript), cx),
-                        None => self.render_section_cell(section, column, selected, indent, &group_name, muted, row_bg, cx),
+                        None => self.render_section_cell(section, column, selected, indent, show_actions, cx),
                     })
                     .when(editing.is_none(), |this| {
                         this.on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
@@ -110,32 +104,22 @@ impl OutlineView {
             .into_any_element()
     }
 
-    #[expect(clippy::too_many_arguments, reason = "cell rendering needs section, column, selection, indent, hover group, colors, and context")]
     fn render_section_cell(
         &self,
         section: &SectionRow,
         column: Column,
         selected: bool,
         indent: Pixels,
-        group_name: &SharedString,
-        muted: Hsla,
-        row_bg: Hsla,
+        show_actions: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let muted = cx.theme().muted_foreground;
         let id = section.id.clone();
         match column {
             Column::Title => {
                 let read_id = id.clone();
                 let actions = h_flex()
-                    .absolute()
-                    .right_0()
-                    .top_0()
-                    .bottom_0()
-                    .pl_1()
-                    .bg(row_bg)
-                    .items_center()
                     .gap_0p5()
-                    .when(!selected, |row| row.invisible().group_hover(group_name.clone(), |s| s.visible()))
                     .child(controls::drill_button(&id, &section.title, cx))
                     .child(
                         div()
@@ -145,10 +129,10 @@ impl OutlineView {
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .child(
                                 Button::new(SharedString::from(format!("read-btn-{id}")))
-                                    .ghost()
+                                    .custom(controls::row_action(cx))
                                     .xsmall()
                                     .icon(IconName::BookOpen)
-                                    .tooltip("Open in Continuous draft")
+                                    .tooltip("Open in Draft")
                                     .on_click(cx.listener(move |_, _, _, cx| {
                                         cx.stop_propagation();
                                         cx.emit(StoryEvent::Open(BinderRef::Section(read_id.clone())));
@@ -162,12 +146,8 @@ impl OutlineView {
                         BinderRef::Section(id.clone()),
                         cx,
                     ));
-                h_flex()
-                    .relative()
-                    .w_full()
-                    .min_w_0()
+                let content = h_flex()
                     .pl(indent)
-                    .items_center()
                     .gap_1()
                     .children(self.grip(&ItemRef::Section(section.id.clone()), cx))
                     .child(self.disclosure(section, cx))
@@ -180,9 +160,8 @@ impl OutlineView {
                             .truncate()
                             .font_semibold()
                             .child(section.title.clone()),
-                    )
-                    .child(actions)
-                    .into_any_element()
+                    );
+                Self::table_title(content, actions, show_actions, false).into_any_element()
             }
             Column::Synopsis => {
                 let empty = section.synopsis.is_empty();

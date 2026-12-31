@@ -121,6 +121,7 @@ impl Continuity {
 
     /// The reader always follows manuscript order. A POV follows story
     /// time, falling back to manuscript order for an undated scene.
+    /// See the flashback example in `docs/spec/story.md#story-011`.
     pub fn position(&self, scene: &Slug, who: &str) -> Option<Position<'_>> {
         let &(reading, story) = self.places.get(scene)?;
         if who != READER

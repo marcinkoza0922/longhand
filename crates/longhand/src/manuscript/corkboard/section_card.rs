@@ -1,4 +1,4 @@
-//! Folder cards and parent navigation in the corkboard grid.
+//! Folder cards and parent navigation on the corkboard.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -69,11 +69,13 @@ impl Corkboard {
             kind: DragKind::Section(id.clone()),
             title: section.title.clone().into(),
             preview: section.child_summary.clone().into(),
-            meta: words(section.words).into(),
+            meta: words(section.draft_words).into(),
             stripe: None,
         };
         let this_drag = cx.entity().downgrade();
 
+        // Standalone columns clip at the card edge.
+        let inset = if self.layout == super::LayoutMode::Columns { px(0.) } else { px(-GAP / 2. - 1.5) };
         let drop_bar = || {
             div()
                 .absolute()
@@ -125,6 +127,8 @@ impl Corkboard {
             }
         };
 
+        let column = self.layout == super::LayoutMode::Columns;
+        let mut title = Some(title_el);
         let card = v_flex()
             .id(SharedString::from(format!("card-section-{id}")))
             .debug_selector(|| format!("card-section-{id}"))
@@ -152,7 +156,8 @@ impl Corkboard {
                     .gap_1p5()
                     .child(controls::drag_grip(cx))
                     .child(component::Icon::new(IconName::Folder).small().text_color(muted))
-                    .child(title_el)
+                    .when(!column, |row| row.children(title.take()))
+                    .when(column, |row| row.child(div().flex_1()))
                     .when(section.excluded, |row| row.child(super::scope::excluded(cx)))
                     .child(
                         h_flex()
@@ -169,6 +174,7 @@ impl Corkboard {
                             )),
                     ),
             )
+            .children(title.map(|title| h_flex().w_full().flex_none().child(title)))
             .child(card_body)
             .child(div().flex_grow(1.))
             .child(
@@ -179,7 +185,7 @@ impl Corkboard {
                     .gap_1p5()
                     .text_xs()
                     .text_color(muted)
-                    .child(div().flex_1().min_w_0().truncate().child(section.child_summary.clone()))
+                    .child(div().flex_1().min_w_0().child(section.child_summary.clone()))
                     .child(div().flex_none().child(words(section.draft_words)))
                     .child({
                         let drill_btn_id = section.id.clone();
@@ -226,9 +232,9 @@ impl Corkboard {
             .relative()
             .flex_1()
             .min_w_0()
-            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(px(-GAP / 2. - 1.5))))
-            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(px(-GAP / 2. - 1.5))))
             .child(card)
+            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(inset)))
+            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(inset)))
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
                 let pointer = event.event.position;
                 if event.bounds.contains(&pointer) {

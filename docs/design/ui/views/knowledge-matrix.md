@@ -15,9 +15,10 @@ Settled while building it:
 
 - **Layout.** Purely a visualizer of tracked facts (opened from the single
   **Knowledge Matrix** row under **Codex › World**), without creating new
-  freeform facts. **Select fact…** pulls an existing fact, canonical Codex
-  field (such as an alias or location), or Codex event into the matrix; **Add
-  character…** picks a character (or the reader) and opens the dialog to set
+  freeform facts. **Select fact…** reveals an existing fact. The same picker
+  marks Codex fields and events with **Create fact…**. Confirm the statement
+  before saving the linked fact, then select it. **Add character…**
+  picks a character (or the reader) and opens the dialog to set
   what they know about the selected fact. Facts in id order, characters
   by name; the fact column and the header row stay put while the grid
   scrolls both ways, and the reader's column is pinned at the right
@@ -61,4 +62,4 @@ Settled while building it:
   opens it); Ctrl+Enter (`gf`) opens the fact from any cell, F12 (`gd`)
   the column's character; Ctrl+Home/End (`gg`, `G`/`ge`) go to the first
   and last fact. Escape closes the menu. Selecting a fact tells the
-  inspector.
+  inspector. Its knowledge states follow the scrubber's step and order.

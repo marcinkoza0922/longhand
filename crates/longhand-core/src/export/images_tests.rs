@@ -157,18 +157,19 @@ fn smf_placeholder_mode_emits_bracketed_placeholders() {
 #[test]
 fn docx_and_odt_embed_images_when_enabled() {
     let book = sample_image_book(true);
-    let opts = ManuscriptOptions { include_images: true, draft: true, ..Default::default() };
+    for draft in [true, false] {
+        let opts = ManuscriptOptions { include_images: true, draft, ..Default::default() };
+        let docx_bytes = docx(&book, &opts).unwrap();
+        let doc_xml = read_zip_text(&docx_bytes, "word/document.xml");
+        assert!(doc_xml.contains("<w:drawing>"), "DOCX missing <w:drawing>");
 
-    let docx_bytes = docx(&book, &opts).unwrap();
-    let doc_xml = read_zip_text(&docx_bytes, "word/document.xml");
-    assert!(doc_xml.contains("<w:drawing>"), "DOCX missing <w:drawing>");
-
-    let odt_bytes = odt(&book, &opts).unwrap();
-    let manifest = read_zip_text(&odt_bytes, "META-INF/manifest.xml");
-    assert!(manifest.contains("Pictures/img-1.png"), "{manifest}");
-    let content = read_zip_text(&odt_bytes, "content.xml");
-    assert!(content.contains("draw:frame"), "{content}");
-    assert!(content.contains("xlink:href=\"Pictures/img-1.png\""), "{content}");
+        let odt_bytes = odt(&book, &opts).unwrap();
+        let manifest = read_zip_text(&odt_bytes, "META-INF/manifest.xml");
+        assert!(manifest.contains("Pictures/img-1.png"), "{manifest}");
+        let content = read_zip_text(&odt_bytes, "content.xml");
+        assert!(content.contains("draw:frame"), "{content}");
+        assert!(content.contains("xlink:href=\"Pictures/img-1.png\""), "{content}");
+    }
 }
 
 #[test]
@@ -185,5 +186,36 @@ fn markdown_exports_all_five_forms_and_copies_media() {
     let temp = tempfile::tempdir().unwrap();
     let md_path = temp.path().join("book.md");
     copy_markdown_media(&book, &md_path).unwrap();
-    assert!(temp.path().join("media/map.png").is_file());
+    copy_markdown_media(&book, &md_path).unwrap();
+    assert_eq!(std::fs::read(temp.path().join("media/map.png")).unwrap(), tiny_png());
+}
+
+#[test]
+fn markdown_copy_preflights_missing_assets_and_conflicts_without_replacing_files() {
+    let mut book = sample_image_book(true);
+    let temp = tempfile::tempdir().unwrap();
+    let md = temp.path().join("book.md");
+    let media = temp.path().join("media");
+    book.missing_assets.push("media/waves.png".into());
+    assert!(copy_markdown_media(&book, &md).unwrap_err().to_string().contains("waves.png"));
+    assert!(!media.exists());
+    book.missing_assets.clear();
+    let mut first = book.assets["media/map.png"].clone();
+    first.path = "media/a.png".into();
+    book.assets.insert(first.path.clone(), first);
+    std::fs::create_dir(&media).unwrap();
+    std::fs::write(media.join("map.png"), "Unrelated").unwrap();
+    assert!(copy_markdown_media(&book, &md).unwrap_err().to_string().contains("media/map.png"));
+    assert_eq!(std::fs::read(media.join("map.png")).unwrap(), b"Unrelated");
+    assert_eq!(std::fs::read_dir(&media).unwrap().count(), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn markdown_copy_rejects_a_linked_media_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    std::os::unix::fs::symlink(other.path(), temp.path().join("media")).unwrap();
+    assert!(copy_markdown_media(&sample_image_book(true), &temp.path().join("book.md")).is_err());
+    assert!(!other.path().join("map.png").exists());
 }

@@ -240,7 +240,7 @@ fn reading_order_follows_the_structure() {
 // ---- Threads --------------------------------------------------------------
 
 #[test]
-fn thread_members_listed_first_then_story_order() {
+fn thread_members_require_both_links_in_listed_order() {
     let events = vec![
         event("c", "time = { at = \"1183\" }\nthreads = [\"plot\"]"),
         event("b", "time = { at = \"1182\" }\nthreads = [\"plot\"]"),
@@ -250,12 +250,7 @@ fn thread_members_listed_first_then_story_order() {
         event("undated", "threads = [\"plot\"]"),
     ];
     let thread: Thread =
-        toml::from_str("id = \"plot\"\ntitle = \"Plot\"\nevents = [\"listed\", \"gone\", \"c\", \"listed\"]").unwrap();
-    let t = timeline(events.clone(), &[], &[]);
+        toml::from_str("id = \"plot\"\ntitle = \"Plot\"\nevents = [\"listed\", \"gone\", \"c\", \"b\", \"c\"]").unwrap();
     let events: BTreeMap<Slug, Event> = events.into_iter().collect();
-    let members: Vec<_> = thread_members(&thread, &events, &t).iter().map(|s| s.to_string()).collect();
-    assert_eq!(members, ["listed", "c", "a", "b", "undated"]);
-    // Events the timeline doesn't know still count.
-    let members = thread_members(&thread, &events, &Timeline::default());
-    assert_eq!(members.iter().map(Slug::as_str).collect::<Vec<_>>(), ["listed", "c", "a", "b", "undated"]);
+    assert_eq!(thread_members(&thread, &events), [slug("c"), slug("b")]);
 }

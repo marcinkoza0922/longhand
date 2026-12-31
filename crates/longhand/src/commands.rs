@@ -46,7 +46,7 @@ const WORKS_IN: &[(&str, &str)] = &[
     ("knowledge_view", "in the knowledge matrix"),
     ("thread_graph", "in the thread graph"),
     ("issues_view", "in Issues"),
-    ("manuscript_view", "in Corkboard, Outline or Continuous draft"),
+    ("manuscript_view", "in Corkboard, Outline or Draft"),
     ("record_sheet", "in an event, fact or thread"),
     ("calendar_editor", "in a calendar"),
     ("manual", "in the manual"),

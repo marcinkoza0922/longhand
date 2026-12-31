@@ -15,7 +15,7 @@ Longhand is a desktop application for drafting, organizing, and revising novels 
 
 Keep a character's notes beside your scene, trace a subplot across chapters, check what your reader knows before giving away a secret, and revisit an earlier draft without hunting through folders of copies. Everything lives in an ordinary folder on your computer, saved in open formats you can read and edit anywhere.
 
-> **Project status:** Longhand is under active development. Linux is the primary platform right now, and prebuilt downloads aren't published yet—you can [build it from source](#getting-started) and try the built-in sample novel, *Harbour*, in a few minutes.
+> **Project status:** Longhand is [preparing for its first public release](docs/design/roadmap.md). Linux is the primary platform right now, and prebuilt downloads aren't published yet—you can [build it from source](#getting-started) and try the built-in sample novel, *Harbour*, in a few minutes.
 
 ---
 
@@ -210,7 +210,7 @@ MyNovel.longhand/
 
 ## Developing and contributing
 
-If you'd like to explore the codebase or contribute, start with [AGENTS.md](AGENTS.md) and the [design docs](docs/design/README.md).
+If you'd like to explore the codebase or contribute, start with [AGENTS.md](AGENTS.md) and the [behavioral specification](docs/spec/README.md).
 
 ### Useful commands
 
@@ -232,7 +232,8 @@ cargo xtask help                    # List development tools (screenshots, fuzzi
 | `crates/longhand-theme` | Theme format, semantic palette, and bundled theme conversion. |
 | `crates/longhand-fuzz` | Fuzz targets for parsers, writers, and text commands. |
 | `crates/xtask` | Workspace developer tools (`lint`, `shot`, `fuzz`, `themes`, etc.). |
-| `docs/design/` | Product design documents and milestone history ([start here](docs/design/README.md)). |
+| `docs/spec/` | Intended behavior, test cases and unresolved questions ([start here](docs/spec/README.md)). |
+| `docs/design/` | Product rationale, plans and milestone history ([index](docs/design/README.md)). |
 | `docs/spikes/` | Technical investigations ([index](docs/spikes/README.md)). |
 
 ---

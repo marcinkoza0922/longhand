@@ -20,6 +20,14 @@ fn setting(key: &str) -> &'static Setting {
 }
 
 #[test]
+fn startup_view_is_an_all_projects_preference() {
+    // Older projects can still contain [startup], but it is ignored (docs/spec/workspace.md#ui-003).
+    let startup = setting("startup.open");
+    assert!(startup.description.contains("every project"));
+    assert!(registry::find(Scope::Novel, startup.key).is_none());
+}
+
+#[test]
 fn the_registry_names_every_key_config_toml_accepts() {
     let accepted = keys_of::<Config>();
     assert!(accepted.iter().any(|k| k == "prose.size"), "{accepted:?}");
@@ -304,6 +312,20 @@ fn a_choice_opens_a_dropdown(cx: &mut TestAppContext) {
     assert_eq!(file_text(dir.path()), "[keymap]\npreset = \"vim\"\n");
     let row = view.read_with(cx, |view, _| view.row_focus("keymap.preset"));
     cx.update(|window, _| assert!(row.is_some_and(|row| row.is_focused(window)), "the keyboard is back on the row"));
+}
+
+#[gpui::test]
+fn page_appearance_is_a_personal_preference(cx: &mut TestAppContext) {
+    let (dir, view, _, cx) = setup(cx);
+    view.update_in(cx, |view, window, cx| view.activate(setting("prose.page"), window, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down down enter");
+    cx.run_until_parked();
+    let (saved, problem) = crate::config::load(Some(dir.path()));
+    assert_eq!(problem, None);
+    assert_eq!(saved.prose.page, crate::config::PageAppearance::Sepia);
+    assert_eq!(config(cx).prose.page, saved.prose.page);
+    assert_eq!(cx.update(|_, cx| crate::theme::document::current(cx).page.to_hex()), "#f5ead3");
 }
 
 #[gpui::test]

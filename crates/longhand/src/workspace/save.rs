@@ -10,12 +10,17 @@ use crate::binder::{BinderRef, StoryView};
 use crate::ui_state::UiState;
 use crate::zoom::Zoom;
 
+pub(super) mod recovery;
+
 impl Workspace {
     pub(super) fn on_save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
         let focused = self.prose_editor(cx).filter(|e| e.read(cx).is_focused(window, cx));
         if !self.flush_typing(cx) { return; }
         if let Some(editor) = focused {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
+        }
+        if self.check_missing(cx) {
+            return self.ask_to_leave(|_, _| {}, window, cx);
         }
         if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc)
             && !sheet.read(cx).is_view_mode()
@@ -27,6 +32,9 @@ impl Workspace {
         }
         let already_saved = !self.accept_inspector_draft(cx) && matches!(self.pane.save_state, SaveState::Saved);
         self.save_now(cx);
+        if self.pane.missing.is_some() {
+            return self.ask_to_leave(|_, _| {}, window, cx);
+        }
         if already_saved && matches!(self.pane.save_state, SaveState::Saved)
             && self.history_doc().is_some()
         {
@@ -75,7 +83,7 @@ impl Workspace {
     /// Write the open document to disk if it changed.
     pub fn save_now(&mut self, cx: &mut Context<Self>) {
         self.pane.pending_save = None;
-        if self.pane.open.is_none() || matches!(self.pane.save_state, SaveState::Conflict) {
+        if self.pane.open.is_none() || self.check_missing(cx) || matches!(self.pane.save_state, SaveState::Conflict) {
             return;
         }
         let mut codex_changed = false;
@@ -95,7 +103,7 @@ impl Workspace {
             Doc::Scene(editor) => {
                 let id = open.scene_id().expect("a scene").clone();
                 if matches!(self.pane.save_state, SaveState::Saved)
-                    && self.pending_meta.is_empty()
+                    && self.pane.pending_meta.is_empty()
                     && self.project.scene(&id).is_some_and(|s| s.prose() == editor.read(cx).text_str())
                     && self.project.annotations_match(&id, editor.read(cx).annotations())
                 {
@@ -173,7 +181,7 @@ impl Workspace {
             Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view)) => {
                 let view = view.clone();
                 if matches!(self.pane.save_state, SaveState::Saved)
-                    && self.pending_meta.is_empty()
+                    && self.pane.pending_meta.is_empty()
                     && !view.read(cx).has_dirty()
                 {
                     return;
@@ -190,7 +198,7 @@ impl Workspace {
             | Doc::Progress(_)
             | Doc::Manuscript(_)
             | Doc::Import(_) => {
-                if matches!(self.pane.save_state, SaveState::Saved) && self.pending_meta.is_empty() {
+                if matches!(self.pane.save_state, SaveState::Saved) && self.pane.pending_meta.is_empty() {
                     return;
                 }
                 Ok(())
@@ -213,7 +221,7 @@ impl Workspace {
     /// Record how a save went, then what follows from it.
     fn finish_save(&mut self, result: Result<(), SaveError>, codex_changed: bool, cx: &mut Context<Self>) {
         // Merely opening or leaving an unchanged document isn't a new save.
-        let edited = !matches!(self.pane.save_state, SaveState::Saved) || !self.pending_meta.is_empty();
+        let edited = !matches!(self.pane.save_state, SaveState::Saved) || !self.pane.pending_meta.is_empty();
         self.pane.save_state = match result {
             Ok(()) => SaveState::Saved,
             Err(SaveError::Core(Error::ChangedOnDisk(_))) => SaveState::Conflict,
@@ -222,6 +230,9 @@ impl Workspace {
         };
         if matches!(self.pane.save_state, SaveState::Saved) {
             self.save_pending_meta(cx);
+        }
+        if !self.pane.is_saved() && self.check_missing(cx) {
+            return;
         }
         if edited || !matches!(self.pane.save_state, SaveState::Saved) {
             self.record_local_save();
@@ -236,6 +247,7 @@ impl Workspace {
     /// Resolve a conflict by reading the open document from disk, dropping
     /// the edits made in Longhand since the last save.
     pub(super) fn reload_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.check_missing(cx) { return; }
         let Some(open) = &self.pane.open else { return };
         let target = open.target.clone();
         let result = match &target {
@@ -275,7 +287,7 @@ impl Workspace {
     /// a story view, where the scene itself isn't open.
     fn reload_inspected_scenes(&mut self) -> longhand_core::Result<()> {
         let open = self.open_scene_id().cloned();
-        for id in self.pending_meta.keys().filter(|id| open.as_ref() != Some(*id)) {
+        for id in self.pane.pending_meta.keys().filter(|id| open.as_ref() != Some(*id)) {
             self.project.reload_scene(id)?;
         }
         Ok(())
@@ -285,6 +297,7 @@ impl Workspace {
     /// Writes even though the project, having followed the change on disk
     /// (`external.rs`), no longer sees one.
     pub(super) fn keep_open(&mut self, cx: &mut Context<Self>) {
+        if self.check_missing(cx) { return; }
         let result = match self.keep_story_doc(cx) {
             Some(result) => result,
             None => self.keep_document(cx),

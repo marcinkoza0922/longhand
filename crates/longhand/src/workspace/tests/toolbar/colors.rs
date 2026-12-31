@@ -75,13 +75,13 @@ fn private_color_applies_to_the_original_passage_and_preserves_prose(cx: &mut Te
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert_eq!(mark(cx), Some(HighlightColor::Gold));
-    assert_eq!(cx.update(|_, cx| Screen::current(cx).colors), ["#FFDF75"]);
+    assert_eq!(cx.update(|_, cx| Screen::current(cx).colors), Vec::<String>::new());
     cx.dispatch_action(ChooseHighlightColor);
     cx.run_until_parked();
     cx.simulate_input("#abcdef");
     click("apply-color", cx);
     assert_eq!(mark(cx), Some(HighlightColor::Rgb(0xabcdef)));
-    assert_eq!(cx.update(|_, cx| Screen::current(cx).colors), ["#ABCDEF", "#FFDF75"]);
+    assert_eq!(cx.update(|_, cx| Screen::current(cx).colors), ["#ABCDEF"]);
     cx.dispatch_action(ChooseHighlightColor);
     click("apply-color", cx);
     cx.simulate_keystrokes("ctrl-z");
@@ -146,7 +146,7 @@ fn project_palette_and_recent_colors_follow_successful_choices(cx: &mut TestAppC
     });
     click("fmt-color", cx);
     let first = cx.debug_bounds("swatch-Revision").unwrap();
-    let last = cx.debug_bounds("swatch-Rose").unwrap();
+    let last = cx.debug_bounds("swatch-project-rose").unwrap();
     let extra = cx.debug_bounds("swatch-Extra").unwrap();
     assert_eq!(first.top(), last.top());
     assert_eq!(first.left(), extra.left());
@@ -205,7 +205,7 @@ fn form_colors_are_pending_until_apply(cx: &mut TestAppContext) {
     click("apply-format", cx);
     assert_eq!(
         editor_text(&ws, cx),
-        "Dear [Mara]{.run color=#244989 highlight=#FFE082}"
+        "Dear [Mara]{.run color=palette-0 highlight=#FFE082}"
     );
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();

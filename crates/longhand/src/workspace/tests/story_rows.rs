@@ -96,6 +96,41 @@ fn clicking_an_event_opens_its_codex_sheet(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn matrix_inspector_follows_the_scrubber_and_order_on_the_same_fact(cx: &mut TestAppContext) {
+    use crate::inspector::Subject;
+    use longhand_core::story::records::{Anchor, Change, CharacterStates, KnowledgeState, READER};
+
+    let (_dir, workspace, cx) = setup(cx);
+    workspace.update_in(cx, |ws, window, cx| {
+        let mut fact = ws.project.record::<Fact>(&slug("fact-one")).unwrap().clone();
+        fact.states = vec![CharacterStates {
+            who: READER.into(),
+            changes: vec![
+                Change::new(KnowledgeState::Suspects, Anchor::Start),
+                Change::new(KnowledgeState::Knows, Anchor::Scene(slug("untitled-scene"))),
+                Change::new(KnowledgeState::Forgot, Anchor::Scene(slug("untitled-scene"))),
+            ],
+            extra: Default::default(),
+        }];
+        ws.project.save_record(fact).unwrap();
+        ws.set_inspector_shown(true, window, cx);
+        ws.open_view(StoryView::Knowledge, true, window, cx);
+    });
+    // The undated scene is unplaced in story order. The last change at
+    // that scene wins in reading order (docs/spec/story.md#story-010).
+    for (keys, expected) in [
+        ("home", "suspects"), ("end", "forgot"), ("o", "suspects"), ("o end", "forgot"),
+    ] {
+        cx.simulate_keystrokes(keys);
+        cx.run_until_parked();
+        workspace.read_with(cx, |ws, cx| {
+            let Subject::Record(fact) = ws.inspector.read(cx).subject() else { panic!("fact inspector") };
+            assert_eq!(fact.details[1].1[0].label, format!("The reader ({expected})"), "{keys}");
+        });
+    }
+}
+
+#[gpui::test]
 fn the_binder_follows_the_selection_in_the_view(cx: &mut TestAppContext) {
     let (_dir, workspace, cx) = setup(cx);
     click(&BinderRef::View(StoryView::Knowledge), 1, cx);

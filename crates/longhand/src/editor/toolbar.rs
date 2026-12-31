@@ -66,7 +66,7 @@ fn text_color_button(ink: &str, name: &str, cx: &App) -> Button {
     let bar = if ink == "Mixed" {
         bar.gap_0p5().children((0..3).map(|_| div().flex_1().h_full().bg(theme.foreground)))
     } else {
-        bar.bg(color(ink).unwrap_or(theme.foreground))
+        bar.bg(color(ink, false, cx).unwrap_or(crate::theme::document::theme(cx).foreground))
             .border_1()
             .border_color(theme.foreground.opacity(0.25))
     };
@@ -151,7 +151,7 @@ impl SceneEditor {
         if settings.hide_formatting && settings.hide_editorial {
             return bars;
         }
-        // Each pane owns its measured width, including the shared header in Continuous draft.
+        // Each pane owns its measured width, including the shared header in Draft.
         let width = window.use_keyed_state("draft-toolbar-width", cx, |_, _| Pixels::ZERO);
         let available = *width.read(cx) / window.rem_size();
         bars.child(canvas(move |bounds, _, cx| {
@@ -392,7 +392,7 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
             return menu;
         }
         let change = if key == "line" { Change::Paragraph(p) } else { Change::Character(p) };
-        let item = color(v).map_or_else(|| PopupMenuItem::new(label.to_owned()), |ink| swatch_item(label, ink));
+        let item = color(v, key == "highlight", cx).map_or_else(|| PopupMenuItem::new(label.to_owned()), |ink| swatch_item(label, ink));
         menu.item(apply(item.checked(selected == v), editor, change))
     };
     match key {

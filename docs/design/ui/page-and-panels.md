@@ -49,7 +49,7 @@ especially, the page didn't read as a page.
   chosen line length (70 if unset) when there's room.
 - Both automatic widths are calculated at 100% [zoom](#zoom) and then
   scaled with the text. The pane limits the result, including in a split.
-  [Continuous draft](views/manuscript.md#reading) uses the same width as the editor,
+  [Draft](views/manuscript.md#reading) uses the same width as the editor,
   including the paragraphs on either side of a scene being edited.
 - Each editor pane, when there are splits, has its own sheet.
 
@@ -63,8 +63,9 @@ Three theme tokens, all optional in a theme's `[colors]`:
 | `desk` | Around the sheet | `panel`, moved away from `page` if too close (below) |
 | `page_border` | The sheet's sides | `page` mixed 12% toward the foreground, as `border` |
 
-The **page keeps the theme's background**, the one color every theme sets
-with care; the chrome moves away from it:
+The default writing page follows the theme. [Page appearance](themes.md#page-appearance)
+can override the writing surface without affecting the surrounding controls.
+These rules derive the theme’s own colors.
 
 - `panel` (binder, inspector, bottom panel, title, tab and status bars)
   and `desk` must differ from `page` by at least **0.04 in OKLCH

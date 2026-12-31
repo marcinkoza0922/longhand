@@ -22,6 +22,8 @@ use longhand_core::search::{self, Corpus, DocHits, DocRef, Hit, Options, Query, 
 use crate::bottom_panel::{Activate, SelectFirst, SelectLast, SelectNext, SelectPrevious};
 
 mod render;
+#[cfg(test)]
+mod tests;
 
 pub const CONTEXT: &str = "Search";
 const RESULTS_CONTEXT: &str = "SearchResults";
@@ -381,14 +383,18 @@ impl SearchPanel {
         }
     }
 
+    // Search owns both shortcuts even in Find. A hidden replacement can be
+    // empty (delete) or left over from another search. See docs/spec/editor.md#edit-024.
     fn on_replace(&mut self, _: &Replace, _: &mut Window, cx: &mut Context<Self>) {
-        if self.selected().is_some() {
+        if self.show_replace && self.selected().is_some() {
             cx.emit(SearchEvent::Replace(self.selected));
         }
     }
 
     fn on_replace_all(&mut self, _: &ReplaceAll, _: &mut Window, cx: &mut Context<Self>) {
-        cx.emit(SearchEvent::ReplaceAll);
+        if self.show_replace {
+            cx.emit(SearchEvent::ReplaceAll);
+        }
     }
 
     fn toggle(&mut self, flip: impl FnOnce(&mut Options), cx: &mut Context<Self>) {

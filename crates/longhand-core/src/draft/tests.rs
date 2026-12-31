@@ -208,3 +208,28 @@ fn clipboard_only_imports_supported_properties() {
     let t = import::clipboard::prose("Dear Mara.", Some(html));
     assert_eq!(t, "[]{.para align=right}[Dear]{.run color=#14325A font=Book+Face size=17 underline=yes} Mara.");
 }
+
+#[test]
+fn palette_attributes_round_trip_but_publish_with_print_colors() {
+    for invalid in ["palette-8", "palette--1", "palette-00", "palette-"] {
+        assert!(!Properties::default().set("color", invalid));
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("novel");
+    let mut project = Project::create(&root, "Colors").unwrap();
+    let id = project.structure.scenes().next().unwrap().clone();
+    let prose = "[Blue]{.run color=palette-0 highlight=palette-4} [Red]{.run color=#FF0000}";
+    project.save_scene_prose(&id, prose).unwrap();
+    let project = Project::open(root).unwrap();
+    assert_eq!(project.scene(&id).unwrap().prose(), prose);
+    let book = Book::for_reader(&project, None, &BookOptions::default(), true).unwrap();
+    let markdown = export::markdown(&book);
+    assert!(markdown.contains("color=#244989 highlight=#FFDF75"), "{markdown}");
+    assert!(markdown.contains("color=#FF0000"));
+    assert!(!markdown.contains("palette-"));
+    let normal = Book::from_project(&project, None, &BookOptions::default()).unwrap();
+    assert!(!export::markdown(&normal).contains("highlight="));
+    let p = props(".run color=palette-0 highlight=palette-4");
+    assert_eq!(p.css(), "color:#244989;background-color:#FFDF75;");
+    assert_eq!(p.ink("color"), Some("#244989"));
+}

@@ -57,7 +57,7 @@ fn format_note(format: Format) -> &'static str {
         Format::Odt => "The same, for LibreOffice",
         Format::Epub => "An e-book, for reading devices",
         Format::Pdf => "A reading copy, or a manuscript",
-        Format::Markdown => "One plain-text file, for Pandoc",
+        Format::Markdown => "Plain text and images for Pandoc",
     }
 }
 

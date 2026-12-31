@@ -13,6 +13,7 @@ pub enum HighlightColor {
     Pink,
     Red,
     Rgb(u32),
+    Palette(crate::color_palette::Slot),
 }
 
 impl HighlightColor {
@@ -33,6 +34,7 @@ impl HighlightColor {
             Self::Blue => "Blue",
             Self::Pink => "Pink",
             Self::Red => "Red",
+            Self::Palette(slot) => slot.key(),
             Self::Rgb(value) => return format!("#{value:06X}"),
         }
         .to_owned()
@@ -47,6 +49,7 @@ impl Annotation {
             return HighlightColor::default();
         };
         HighlightColor::from_hex(value)
+            .or_else(|| crate::color_palette::Slot::parse(value).map(HighlightColor::Palette))
             .or_else(|| {
                 HighlightColor::NAMED
                     .into_iter()

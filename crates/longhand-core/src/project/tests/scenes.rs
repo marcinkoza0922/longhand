@@ -192,6 +192,16 @@ fn while_read_only<T>(dir: &Path, change: impl FnOnce() -> T) -> T {
 
 #[cfg(unix)]
 #[test]
+fn an_ordinary_save_does_not_recreate_a_deleted_scene() {
+    let (_dir, mut project) = temp_project();
+    let id = first_scene(&project);
+    let path = project.scene_path(&id);
+    fs::remove_file(&path).unwrap();
+    assert!(matches!(project.save_scene_prose(&id, "Mine"), Err(Error::ChangedOnDisk(_))));
+    assert!(!path.exists());
+}
+
+#[test]
 fn saving_again_after_a_failed_write_writes() {
     let (_dir, mut project) = temp_project();
     let root = project.root().to_path_buf();

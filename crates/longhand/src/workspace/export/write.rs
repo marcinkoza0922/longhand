@@ -31,6 +31,8 @@ impl Workspace {
             return self
                 .report(format!("Export stopped. Check {}. {}", problem.path.display(), problem.message).into(), cx);
         }
+        // The draft can change while the system file dialog is open. Only
+        // publish the proof the writer saw (`docs/spec/interchange.md#io-021`).
         if self.settings_changed(&dialog, cx)
             || dialog.read(cx).request(cx) != proof.request
             || !proof.matches(&self.project)

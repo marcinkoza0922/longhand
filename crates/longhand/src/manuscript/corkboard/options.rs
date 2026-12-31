@@ -6,7 +6,7 @@ use gpui_kit::*;
 use longhand_core::scene::SceneStatus;
 
 use super::Corkboard;
-use crate::manuscript::dropdown::{Dropdown, Host as _, Kind, Row};
+use crate::manuscript::dropdown::{Dropdown, Row};
 use crate::manuscript::model::SceneRow;
 use crate::story::StoryEvent;
 use crate::story::colors::thread_color;
@@ -187,13 +187,6 @@ impl LayoutMode {
             Self::Columns => "columns",
         }
     }
-
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Grid => "Rows",
-            Self::Columns => "Columns",
-        }
-    }
 }
 
 /// Semantic color for a scene status badge or edge stripe.
@@ -227,38 +220,36 @@ pub(super) enum OptionAction {
     ToggleNumbers,
     ToggleMetadata,
     ToggleLegend,
-    CardDetails,
 }
 
 impl Corkboard {
     /// The consolidated "Display" dropdown: card size, color coding, grouping,
     /// rows vs. columns, opening-prose fallback, scene numbers, thread legend,
-    /// and card details.
+    /// and scene metadata.
     pub(super) fn options_menu(&self, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
         let mut rows = Vec::new();
         for size in [CardSize::Compact, CardSize::Medium, CardSize::Large] {
-            let mut row = Row::new(format!("{} cards", size.label()), OptionAction::Size(size)).checked(self.size == size);
-            row.detail = "Size".into();
+            let mut row = Row::new(format!("{} cards", size.label()), OptionAction::Size(size)).radio(self.size == size);
+            row.key = "Size".into();
             rows.push(row);
         }
-        for (ix, layout) in [LayoutMode::Grid, LayoutMode::Columns].into_iter().enumerate() {
-            let mut row =
-                Row::new(format!("Layout: {}", layout.label()), OptionAction::Layout(layout)).checked(self.layout == layout);
-            row.detail = "Layout".into();
-            row.separator = ix == 0;
-            rows.push(row);
-        }
+        let columns = self.layout == LayoutMode::Columns;
+        let next = if columns { LayoutMode::Grid } else { LayoutMode::Columns };
+        let mut layout = Row::new("Use columns", OptionAction::Layout(next)).checked(columns);
+        layout.key = "Rows or columns".into();
+        layout.separator = true;
+        rows.push(layout);
         for (ix, group) in GroupBy::ALL.into_iter().enumerate() {
             let mut row =
-                Row::new(format!("Group by {}", group.label()), OptionAction::Group(group)).checked(self.group_by == group);
-            row.detail = "Group".into();
+                Row::new(format!("Group by {}", group.label()), OptionAction::Group(group)).radio(self.group_by == group);
+            row.key = "Group".into();
             row.separator = ix == 0;
             rows.push(row);
         }
         for (ix, mode) in ColorBy::ALL.into_iter().enumerate() {
             let mut row =
-                Row::new(format!("Color by {}", mode.label()), OptionAction::Color(mode)).checked(self.color_by == mode);
-            row.detail = "Stripe".into();
+                Row::new(format!("Color by {}", mode.label()), OptionAction::Color(mode)).radio(self.color_by == mode);
+            row.key = "Stripe".into();
             row.separator = ix == 0;
             rows.push(row);
         }
@@ -269,14 +260,11 @@ impl Corkboard {
         rows.push(Row::new("Show scene metadata", OptionAction::ToggleMetadata).checked(self.show_metadata));
         rows.push(Row::new("Show scene numbers", OptionAction::ToggleNumbers).checked(self.show_numbers));
         rows.push(Row::new("Show thread legend", OptionAction::ToggleLegend).checked(self.legend));
-        let mut details = Row::new("Card details…", OptionAction::CardDetails);
-        details.separator = true;
-        rows.push(details);
 
         menu.render(
             Some("Corkboard display".into()),
             rows,
-            |this, action, window, cx| {
+            |this, action, _, cx| {
                 match action {
                     OptionAction::Size(size) => this.set_card_size(size, cx),
                     OptionAction::Color(color) => {
@@ -309,9 +297,6 @@ impl Corkboard {
                         this.legend = !this.legend;
                         this.scroll_to_selection();
                         cx.emit(StoryEvent::StateChanged);
-                    }
-                    OptionAction::CardDetails => {
-                        this.show(Kind::Details, window, cx);
                     }
                 }
                 this.list.remeasure();

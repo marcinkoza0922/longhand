@@ -26,10 +26,7 @@ mod menu;
 mod renaming;
 mod results;
 
-pub(super) use dragging::Dragging;
-pub(super) use labels::RowData;
-pub(super) use landing::Landing;
-pub(super) use renaming::Renaming;
+pub(super) use self::{dragging::Dragging, labels::RowData, landing::Landing, renaming::Renaming};
 use renaming::{attach_row_clicks, opens_on_click};
 use menu::RowMenu;
 
@@ -271,7 +268,15 @@ impl Workspace {
 
     /// A group, disabled row or empty result is never a proxy for a document.
     /// A focused editor or planning view can work outside a binder filter.
+    /// See `docs/spec/workspace.md#ui-006` for Delete with no valid target.
     pub(super) fn target(&self, cx: &App) -> Option<BinderRef> {
+        // Threads can select items with no visible binder row. Never fall back
+        // to the chapter that scopes the graph (docs/spec/story.md#story-008).
+        if !self.binder_active && self.context_row.is_none()
+            && matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_)))
+        {
+            return self.pane.story_selection.clone();
+        }
         if let Some(row) = self.command_row(cx) {
             return BinderRef::parse(&row);
         }

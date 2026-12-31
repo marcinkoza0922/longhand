@@ -1,25 +1,27 @@
 # The Manuscript document
 
 Plan in **Corkboard** and **Outline**, follow a storyline in [Threads](thread-graph.md)
-or edit consecutive scenes in **Continuous draft**.
+or edit consecutive scenes in **Draft**.
 
 ## Ways in
 
-- **Pane header.** Narrow panes group views under **Views** or the current
+- **Pane header.** From a single document, Corkboard, Outline and Threads
+  open in its immediate parent folder or at the root for a top-level document.
+  Draft stays on the current document.
+  Narrow panes group views under **Views** or the current
   view's name. [Split pane](../side-by-side.md) keeps the original open.
 - **Binder.** **Manuscript** returns to the last view (initially Corkboard).
   Click the selected **Manuscript** tab for the combined view. Folders open
-  in Continuous draft. Filter by view name, “cards” or “read”.
+  in Draft. Filter by view name, “cards” or “read”.
 - **Keys**. Press `Ctrl+Alt+V` (`leader v` in Helix and Vim), then `C`,
   `O`, `G` or `R`. Also available from View, the palette and Go to anything….
 - **Startup**: `corkboard` and `outline` are among [what opens with a
   project](../README.md#startup).
-- Each opens at the scene the writer comes from.
-- **Scope** stays on the same folder or manuscript root across Continuous
-  draft, Corkboard and Outline. In Corkboard or Outline, use breadcrumbs
-  or ↑ to go up. Choose → or double-click a section to see its children.
-  Show scoped and total document counts. **Table** expands the outline.
-  **Whole manuscript** opens the root and clears shared planning filters.
+- Each opens at the current scene.
+- **Scope** carries across Draft, Corkboard and Outline. Use breadcrumbs
+  or **↑** followed by the parent name. Choose → or double-click to enter a section.
+  **Table** expands the outline.
+  **Manuscript Corkboard** or **Manuscript Outline** opens the root and clears shared planning filters.
   In the palette “table” expands all folders and “cards” groups documents
   in columns by folder.
 
@@ -37,14 +39,11 @@ or edit consecutive scenes in **Continuous draft**.
 
 ## Filtering items
 
-On the corkboard, outline and Threads in Scenes mode, **Filter** (`F`) opens a searchable dropdown
-of POVs and threads in use, statuses and **Missing synopsis**. Combine
-one of each. Each new choice previews how many items would match.
-The dropdown stays open while the writer makes multiple choices. Uncheck
-a choice or remove it with **×** in the summary. The summary shows the
-filters and how many items match, with **Clear** (`Shift+F`) even when
-none match. **Legend** (`T`) pairs thread dots with names and a click
-on a name toggles that thread. Matching uses IDs and includes threads
+Corkboard, Outline and Threads in Scenes mode share a right-aligned group of searchable **Hint**, **POV**, **Thread**, **Status** menus and a **Missing synopsis** toggle. `F` focuses the first enabled filter. Only Hint stays open after selection. Show predicted counts, **Any** for radio groups and toggles for lone values.
+
+The summary shows matches, removable filters (**×**) and **Clear**
+(`Shift+F`) even with zero matches. **Legend** (`T`) pairs thread dots
+with clickable names that toggle filtering by ID, including threads
 inherited through events.
 
 [Planning fields](../../improvements/planning-fields.md) add filters
@@ -54,14 +53,15 @@ contains for text, inclusive bounds for dates and numbers, and distinguish
 No and empty lists from Missing. If a definition disappears, name the
 field so its filter can be cleared.
 
-**Hint** matches the assigned hint on a folder or document, including Scene
-or no hint. **Missing synopsis** checks the item's own synopsis. POV, status
-and thread require document data. Search visits the entire subtree in binder
-order. Outline includes ancestor rows for context and counts only matches.
+**Hint** matches any checked value, including **No hint**. List only values
+used in scope before filtering. Disable unused **Hint** and **POV** filters.
+**Missing synopsis** checks each item's synopsis. POV, status and thread
+require document data. Search the subtree in binder order. Outline shows
+ancestors for context and counts only matches.
 **Show in folder** clears the shared filters and selects the item in its parent.
 
 Both views share the filters while the project is open, including when
-they are side by side. Continuous draft and the binder keep the whole book. Headings
+they are side by side. Draft and the binder keep the whole book. Headings
 above a match keep their full word count. In manuscript order, between
 two matching scenes, a line gives the number of scenes skipped and their
 total words. Unplaced scenes have no distances. Sorting hides the gaps.
@@ -80,37 +80,38 @@ The layout choices below and each view’s legend are kept in UI state
 
 [Binder hierarchy](../../improvements/planning-hierarchy.md) defines both
 views. Each starts with the current folder's immediate children in binder
-order. **Unplaced** at the root opens documents outside the tree.
+order. Access unplaced documents through the command palette at root.
 
 Switching from an expanded Outline row to Corkboard selects the direct child
 containing it. Returning restores the row unless the writer changed selection.
-The inspector starts closed independently of the editor. **Synopses** (`V`)
-offers **Titles only** and **Synopses** across both kinds of item.
+The inspector stays open or closed as the writer switches views. **Synopses** (`V`)
+toggles synopsis text on folder and document cards.
 
 ## The corkboard
 
-Cards grow slightly and glow as you point to them. Outline rows glow in
-place. In both views, the preview shrinks slightly under the pointer as
+Cards and Outline rows glow in
+place on hover. In both views, the preview shrinks slightly under the pointer as
 you drag. With reduced motion, the glow still shows and the preview
 changes size immediately.
 
 Folders show their own synopsis, child count and draft words. Documents
 can show opening prose. Both show their kind and exclusion status.
-Grouped boards and columns keep folders in a separate group. Lane drops
-update document metadata. **Structure** and **Rows** restore the board
+Structural columns start with interactive folder cards above their documents. Frame only populated folders. Direct documents sit side by side. Titles wrap above counts.
+
+Metadata groups separate folders. Lane drops
+update document metadata. **Structure** with **Use columns** off restores the board
 or the current search results.
 
-Each row takes the height of its tallest card. Size changes minimum width
+The tallest card sets row height. Size changes minimum width
 and spacing. Cards show title, chosen text and word count. Blank scene synopses
 can show the opening in italics. **Show scene metadata** adds health cues,
-clickable POV, status and threads, and goal progress. Empty folders retain the parent link and **+** for creating a document or folder.
+clickable POV, status and threads, and goal progress. Empty folders retain the parent link and **+**.
 
-- **Sizes and Display** — press `C` for **Compact**, `=`
-  and `-` to step **Compact / Medium / Large**, and open **Display** for
-  card size, **Color cards by** (`S`: None, Status, POV, Thread — a 3 px left
-  stripe), **Group by** (Structure, Status, POV, Thread), **Layout** (`M`:
-  Rows or swimlane Columns), opening-prose fallback, scene numbers,
-  **Show thread legend**, and **Card details…** (all saved in UI state).
+- **Display** sits to the right of the filters. It scrolls only if taller than the window. Use radio buttons for size (**Compact**, Medium, Large),
+  stripe color (None, Status, POV, Thread), grouping (Structure, Status, POV,
+  Thread). **Use columns** switches between rows and columns. Checkboxes control opening prose,
+  metadata, numbers and legend. All persist. Press `D` to open **Display**.
+  Press `C` for Compact, `=` or `-` to resize, `S` to cycle colors and `M` to switch layouts.
 - **Inline editing and menus**: click a selected title or press `E` to rename
   inline (`Tab` moves into the synopsis). Click a selected synopsis or press
   `Space` (`i` in Helix and Vim) to edit, then `Ctrl+Enter` or `Escape` to finish. Click Status, POV or thread dots on a card footer to change them
@@ -127,9 +128,6 @@ clickable POV, status and threads, and goal progress. Empty folders retain the p
   updates it. Arrows move across cards, `Backspace` steps up, and `Alt+Up`/`Alt+Down` or
   `Ctrl+Shift+Left`/`Right` reorder.
 
-**Display › Card details…** (`D`) orders fields by card size. Point for the
-full value and click to edit.
-
 ## The outline
 
 The default outline reads down one column with numbered titles, full text,
@@ -138,8 +136,8 @@ peer. **Titles only** drops the paragraph and bar. Left and right select the
 title or synopsis. **Table** in the content menu restores the columns.
 Column controls and sort shortcuts also enter the table.
 
-The table shows editable folders and indented documents with Title, Status,
-POV, Synopsis, Goal, Words, Time and Threads.
+The table shows editable folders and indented documents with columns for
+metadata and text.
 
 - **Navigation** — use a chevron or `Z` to expand or collapse a folder in
   place. Folding an ancestor selects it if it hides the active row and
@@ -153,10 +151,11 @@ POV, Synopsis, Goal, Words, Time and Threads.
 - **Columns** (`C`) opens a checkbox dropdown at its button. Each choice
   updates the table and leaves the list open. Type to search or use arrows
   and Space. Escape or a click outside dismisses it. **Compact
-  outline** keeps Title, Status, POV, Words and Threads. **Show all columns**
+  outline** (default) shows Title, Status, POV, Words and Threads. **Show all columns**
   restores the full table, and **Show thread legend** toggles the thread key
   below the header. The arrow keys skip hidden columns. Hiding the
   sorted column restores manuscript order. Scene fields start hidden.
+  Drag a heading’s right edge to resize.
   The heading arrow (`Shift+C`) opens move, resize and wrap commands.
   The Title column stays pinned when scrolling horizontally. The table
   scrolls to the active cell. Choices stay on the device for this project,
@@ -180,12 +179,14 @@ POV, Synopsis, Goal, Words, Time and Threads.
 
 ## Reading
 
-**Continuous draft** shows a section or the whole novel on one editable page.
+**Draft** shows a document, section or novel on one editable page.
 Printed levels show headings. Other files have quiet titles.
 [Chapter and scene templates](../../improvements/chapter-and-scene-templates.md)
 control headings and scene breaks. Empty files stay editable.
 
 - Click **Manuscript** to clear scene selection and focus the whole draft.
+- From planning views, Draft selects the chosen scene or the top scene
+  for the inspector and keeps scrolling focus.
 - Views of up to 20 children mount all editors on open.
   Larger views mount them on click. Each child keeps its own file, undo
   history, annotations and inspector details. `Up` on the first line or
@@ -193,26 +194,24 @@ control headings and scene breaks. Empty files stay editable.
 - Double-clicking a scene title opens it standalone; `Enter` opens the top
   scene. Arrows and `Space` scroll; `[` and `]` go from scene to scene. The
   pane header shows the live word count beside the title in scenes and
-  Continuous draft. Writers can hide it in Settings › Editor. Narrow panes collapse the view switcher
+  Draft. Writers can hide it in Settings › Editor. Narrow panes collapse the view switcher
   and show **New scene** as **+**.
-- A parent folder's page is a document of its own, so two can be [side by
-  side](../side-by-side.md), and it is in Go to recent….
-- An empty parent folder offers a button to create its first direct child item,
-  and a chapter's Continuous draft header offers **New scene**. Adding a scene from the
-  chapter text editor inherits the chapter's title. The button and palette
-  say **New scene…** if a template needs choosing. Planning actions that
-  ask for a title also take the ellipsis.
+- Folder pages open [side by side](../side-by-side.md) and appear in Go to recent….
+- Empty folders offer to create their first child. A chapter's Draft header
+  offers **New scene**. Scenes added from the chapter editor inherit its title.
+  The button and palette say **New scene…** when choosing a template.
+  Planning actions that ask for a title also take the ellipsis.
 
 **Editing a transition** ([milestone 26](../../improvements/coming-back-tomorrow.md)).
 The scene takes the middle of the page. Up to two lines each of the
 previous scene's last paragraph and the next one's first paragraph stay
 visible. Clicking either switches the editor to that end of the adjoining
-scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Return to continuous draft** (`Ctrl+K R`)
+scene, as do `Ctrl+K [` and `Ctrl+K ]`. **Return to Draft** (`Ctrl+K R`)
 returns to the same page, bringing the edited paragraph into view if
 needed. Back still works.
 
 **[Reading mode](../../improvements/reading-mode.md)** opens from the glasses
-icon just left of the Continuous draft view switcher, View or the palette.
+icon just left of the Draft view switcher, View or the palette.
 It displays the compiled book
 on its own. Escape returns to the previous layout.
 

@@ -1,6 +1,6 @@
 # Implementation plan for custom colors
 
-**Complete.** The release checks cover palette editing, restoration,
+**Complete.** The release checks cover palette editing, slot resolution,
 reopening, project isolation, failed saves and keyboard interaction
 under Standard, Helix and Vim. The picker was inspected at 1280 × 820
 and 900 × 640 in light, dark and custom high-contrast themes.
@@ -13,10 +13,8 @@ tests. Check the current source before changing a call site.
 
 ## 1. Store the project palette
 
-In `longhand-core/src/`, add a small `color_palette` module. Define the
-eight immutable defaults from the spec once. Move the values from
-`longhand/src/editor/draft/screen.rs` and re-export as needed. Give
-each default a stable lowercase ID, e.g. `ink`. Add a defaulted
+In `longhand-core/src/`, add a small `color_palette` module. Store permanent
+slot IDs separately from editable project RGB rows. Add a defaulted
 `color_palette` field to `Manifest` in `manifest.rs`, including
 `Manifest::new`. Omit an entirely default section on serialization.
 
@@ -35,16 +33,10 @@ name = "Continuity"
 hex = "#90CAF9"
 ```
 
-| Stored state | Choices shown | Manager action |
-|---|---|---|
-| Section absent | Original eight | Copy defaults on first edit |
-| Project list active | Saved rows in file order | Restore sets `use_project` to false |
-| Project list inactive | Original eight | Use project palette sets `use_project` to true |
-
+Show all saved rows below the locked eight. Keep `use_project` for
+older versions, setting it to true for a nonempty list on palette save.
 Default the flag to false and the list to empty. Reject true with an
-empty list. Restoring a saved palette changes only the flag. No project
-format bump is needed. Existing readers can ignore this optional table.
-Existing RGB values in the draft and annotations remain self-contained.
+empty list. Existing RGB values in the draft and annotations remain self-contained.
 
 - Use `Slug::from_title` and `Slug::unique` in `id.rs` to generate an
   ID once. If a name yields no slug, use `color` as the base.
@@ -137,9 +129,8 @@ stay in place. Confirm contrast warnings appear and clear.
 - In `workspace/draft.rs` and `workspace/draft/render.rs`, replace
   `Panel::colors` and standalone color modes. Preserve pending changes
   in other fields when opening, returning or cancelling. Keep
-  `color` and `highlight` as the draft property keys. The existing
-  `draft::highlight` suppresses ink when theme colors are on. Resolve
-  the proposed draft colors explicitly for the sample. Submit only
+  `color` and `highlight` as the draft property keys. Resolve
+  the proposed draft colors against the writing page for the sample. Submit only
   changed properties. Preserve `Panel::save` style handling, use counts
   and undo. Move recent updates after successful commits. Guard the
   format notice with `DRAFT_FORMAT` and the pending operation.
@@ -160,8 +151,8 @@ private highlights.
   activation and `apply_highlight_color`. Preserve the stale passage
   check. Capture the intended action before focus moves.
 - Use `longhand_core::annotation::HighlightColor`. The default Gold
-  swatch remains `Gold`. Route new choices of its exact RGB to Gold
-  for private highlights. Other custom values use `from_hex`. Preserve
+  swatch remains `Gold`. Use slot references for the other
+  built-in swatches. Custom values use `from_hex`. Preserve
   existing RGB Gold and legacy named colors on read and unchanged
   submission. Keep existing storage casing and merge rules.
 - In `bottom_panel/highlights.rs`, sort by resolved label with a
@@ -179,7 +170,7 @@ from reader exports.
 
 ## 5. Finish palette management and verify
 
-Implement [management and restoration](README.md#managing-and-restoring-the-palette)
+Implement [management](README.md#managing-the-palette)
 as a working copy in the same dialog. Use explicit steps for the
 manager and row editor. Escape goes back one step. Keep palette Save
 separate from passage Apply. For **Add to palette…**, seed the row
@@ -193,11 +184,10 @@ or update the affected tests with equivalent assertions.
 
 **Release checks**
 
-1. Change Ink, remove Gold, add a custom color, reorder and save.
-   Apply the custom color to a word and a private highlight. Restore
-   and cancel. Restore and save. Reopen and verify the original eight
-   exactly, unchanged content, pen and recents, then recover the saved
-   custom list. Open another project and check isolation.
+1. Add custom colors, reorder and save. Apply one to a word and a
+   private highlight. Remove a color and cancel. Reopen and verify
+   both groups, unchanged content, pen and recents. Check that a
+   different project shows only its own colors alongside the eight.
 2. Check Tab, arrows, Enter, Escape, visible focus and selection return
    with Standard, Helix and Vim. Verify empty recents, long names,
    many rows and a failed save. Inspect light, dark and high contrast

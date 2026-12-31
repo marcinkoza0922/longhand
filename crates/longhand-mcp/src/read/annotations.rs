@@ -322,6 +322,7 @@ fn proposal_line(out: &mut String, project: &Project, p: &RecordSuggestion) {
         Target::Event(id) => format!("event `{id}`"),
         Target::Fact(id) => format!("fact `{id}`"),
         Target::Thread(id) => format!("thread `{id}`"),
+        Target::DeleteTravel(item) => format!("delete {}", item.label()),
         Target::View(id) => format!("view `{id}`"),
         Target::Field { target, key } => format!("{target} field `{key}`"),
         Target::FieldValue { target, item, key } => format!("{target} `{item}` field `{key}`"),

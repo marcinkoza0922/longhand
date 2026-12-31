@@ -77,6 +77,7 @@ actions!(
         ToggleColumnsMode,
         /// Select all visible scene cards on the corkboard.
         SelectAllCards,
+        /// Open Display. Keep the original action name for existing keymaps.
         ChooseCardDetails,
         ChooseColumns,
         ChooseContent,
@@ -168,7 +169,7 @@ impl ManuscriptDoc {
             Self::Corkboard(v) => v.read(cx).selected_item(),
             Self::Outline(v) => v.read(cx).selected_item(),
             Self::Threads(v) => v.read(cx).selected(),
-            Self::Reading(v) => v.read(cx).active_scene().cloned().map(BinderRef::Scene),
+            Self::Reading(v) => v.read(cx).selected_scene().cloned().map(BinderRef::Scene),
         }
     }
 

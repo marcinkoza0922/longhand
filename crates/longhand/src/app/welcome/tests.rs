@@ -310,6 +310,17 @@ fn cancelling_or_failing_to_read_a_manuscript_leaves_no_project(cx: &mut TestApp
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
+fn switch_world(cx: &mut VisualTestContext) {
+    use gpui_kit::test::TestWindowExt as _;
+
+    // The switch sits between two labels of different widths.
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.click("toggle", cx);
+    });
+    cx.run_until_parked();
+}
+
 #[gpui::test]
 fn new_project_codex_list_shows_scrollbar_and_scrolls(cx: &mut TestAppContext) {
     let (_, cx) = welcome(&[], cx);
@@ -318,7 +329,7 @@ fn new_project_codex_list_shows_scrollbar_and_scrolls(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     click("new-project-step-1", cx);
     click("new-project-genre-1", cx);
-    click("new-project-world-1", cx);
+    switch_world(cx);
     click("new-project-step-2", cx);
     cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -334,6 +345,63 @@ fn new_project_codex_list_shows_scrollbar_and_scrolls(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     let last_after = cx.debug_bounds("new-project-codex-row-10").expect("eleventh codex type is laid out");
     assert!(last_after.origin.y < last_before.origin.y, "codex list scrolls vertically");
+}
+
+#[gpui::test]
+fn customize_structure_world_and_genre_from_the_keyboard(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (_, cx) = welcome(&[], cx);
+    cx.update(|_, cx| cx.global_mut::<Config>().startup.projects_dir = Some(dir.path().into()));
+    let keys = |keys: &'static str, cx: &mut VisualTestContext| {
+        for key in keys.split_whitespace() {
+            cx.simulate_keystrokes(key);
+            cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse(key).unwrap() });
+            cx.run_until_parked();
+        }
+    };
+    keys("ctrl-shift-n", cx);
+    cx.simulate_input("Trilogy");
+    keys("tab tab down down down enter", cx); // Folder, structure, Series.
+    assert!(cx.debug_bounds("new-project-preset-3").is_some());
+    keys("shift-tab shift-tab shift-tab shift-tab enter", cx); // Step 2.
+    assert!(cx.debug_bounds("new-project-world").is_some());
+    keys("tab tab space tab down enter", cx); // Another world, Fantasy.
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    keys("tab tab tab tab enter", cx); // Back, Next, Cancel, Create project.
+    let project = Project::open(dir.path().join("Trilogy.longhand")).unwrap();
+    let volume = project.structure.sections.first().unwrap();
+    assert_eq!(volume.hint.map(|hint| hint.name()), Some("Book"));
+    assert_eq!(volume.title, "Trilogy");
+    let magic = longhand_core::Slug::new("magic").unwrap();
+    assert!(project.entity_type(&magic).unwrap().is_shown_when_empty(&magic));
+    assert!(project.entity_type(&longhand_core::Slug::new("concept-lore").unwrap()).is_some());
+}
+
+#[gpui::test]
+fn changing_genre_and_world_keeps_codex_edits_and_applies_new_defaults(cx: &mut TestAppContext) {
+    let dir = tempfile::tempdir().unwrap();
+    let (_, cx) = welcome(&[], cx);
+    cx.update(|_, cx| cx.global_mut::<Config>().startup.projects_dir = Some(dir.path().into()));
+    cx.simulate_keystrokes("ctrl-shift-n");
+    cx.run_until_parked();
+    click("new-project-step-2", cx);
+    click("codex-type-character-main", cx);
+    click("codex-type-character", cx);
+    click("new-project-subtype-name", cx);
+    cx.simulate_input("Spell");
+    click("new-project-add-type", cx);
+    click("new-project-step-1", cx);
+    click("new-project-genre-1", cx);
+    switch_world(cx);
+    click("new-project-step-2", cx);
+    click("confirm-new-project", cx);
+    let project = Project::open(dir.path().join("My Novel.longhand")).unwrap();
+    let kind = |key| project.entity_type(&longhand_core::Slug::new(key).unwrap());
+    assert!(kind("character-main").is_none());
+    assert_eq!(kind("character").unwrap().show_when_empty, Some(false));
+    assert!(kind("concept-spell").is_some());
+    assert_eq!(kind("magic").unwrap().show_when_empty, Some(true));
+    assert!(kind("concept-lore").is_some());
 }
 
 #[gpui::test]

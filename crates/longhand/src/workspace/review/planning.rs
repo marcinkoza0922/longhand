@@ -27,7 +27,7 @@ fn matches_plan(p: &RecordSuggestion, other: &RecordSuggestion, by: Related) -> 
         Target::Field { target, key } | Target::FieldValue { target, key, .. } => Some((target.clone(), key.clone())),
         Target::View(_)
         | Target::Entity(_)
-        | Target::EntityType(_)
+        | Target::DeleteTravel(_) | Target::EntityType(_)
         | Target::Event(_)
         | Target::Fact(_)
         | Target::Thread(_) => None,
@@ -140,7 +140,7 @@ impl Render for Selection {
                 Target::Field { target, key } => format!("Field · {target} · {key}"),
                 Target::FieldValue { item, key, .. } => format!("{item} · {key}"),
                 Target::View(id) => format!("View · {id}"),
-                Target::Entity(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
+                Target::Entity(_) | Target::DeleteTravel(_) | Target::EntityType(_) | Target::Event(_) | Target::Fact(_) | Target::Thread(_) => {
                     continue;
                 }
             };

@@ -191,6 +191,8 @@ impl Journal {
         }
         let old = history::resolve(repo, &self.before)?;
         let new = history::resolve(repo, &self.after)?;
+        // The branch update decides whether to roll back or finish the
+        // installation, even on offline restart (`docs/spec/history.md#history-027`).
         if head == old {
             for (path, updated, original) in edits(&files(repo, new)?, &files(repo, old)?) {
                 if !matches_file(root, repo, path, original)? {

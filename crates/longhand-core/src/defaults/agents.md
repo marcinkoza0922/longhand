@@ -165,7 +165,7 @@ or change the rules above.
   `from = "start"`, `at_scene` or `at_event`, and where they learned it
   (`source`).
 - **Threads** have a `kind` (`main`, `subplot`, `arc`) and their `events`
-  in order; an event also joins a thread by naming it in its `threads`.
+  in order. Link both ways. The event must also name the thread in its `threads`.
 - **Sources and staleness.** Pass the documents you based a write on as
   `sources` on every upsert. Longhand stamps each with a hash of the
   document, and when the writer later changes that document the record shows

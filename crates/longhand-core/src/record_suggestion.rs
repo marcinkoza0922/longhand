@@ -41,6 +41,7 @@ pub enum Target {
     Field { target: String, key: String },
     FieldValue { target: String, item: Slug, key: String },
     View(Slug),
+    DeleteTravel(crate::agent::TravelDeletion),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -175,6 +176,7 @@ impl Project {
             Target::Field { .. } => self.root().join("longhand.toml"),
             Target::FieldValue { target, item, .. } => if target == "scene" { self.scene_path(item) }
                 else { self.root().join(crate::structure::STRUCTURE_FILE) },
+            Target::DeleteTravel(item) => self.root().join(item.path()),
             Target::View(id) => self.root().join(format!("views/{id}.toml")),
             Target::Entity(id) => self.entity_path(id)?,
             Target::EntityType(id) => {
@@ -216,6 +218,13 @@ impl Project {
                 RecordSuggestionState::TargetChanged
             };
         }
+        if let Target::DeleteTravel(item) = &proposal.target {
+            return match self.proposal_current_text(proposal) {
+                None => RecordSuggestionState::TargetMissing,
+                Some(text) if text == proposal.base && item.without_target(&text).is_ok_and(|after| after == proposal.proposed) => RecordSuggestionState::Current,
+                Some(_) => RecordSuggestionState::TargetChanged,
+            };
+        }
         match self.proposal_current_text(proposal) {
             None => RecordSuggestionState::TargetMissing,
             Some(text) if text == proposal.base => {
@@ -238,7 +247,7 @@ impl Project {
         if self.proposal(id)? != *proposal || self.proposal_state(proposal) != RecordSuggestionState::Current {
             return Err(Error::Invalid("The suggestion or its target changed. Review it again.".into()));
         }
-        if !proposal.planning() && self.proposal_current_text(proposal).as_ref() == Some(&proposal.proposed) {
+        if !matches!(proposal.target, Target::DeleteTravel(_)) && !proposal.planning() && self.proposal_current_text(proposal).as_ref() == Some(&proposal.proposed) {
             return self.finish_decision(proposal, Decision::Accepted);
         }
         if let Some(entry) = proposal.entry_id() {
@@ -254,6 +263,7 @@ impl Project {
             Target::Field { .. } | Target::FieldValue { .. } | Target::View(_) => {
                 return self.accept_planning(std::slice::from_ref(proposal));
             }
+            Target::DeleteTravel(item) => self.accept_travel_deletion(item, proposal)?,
             Target::Entity(_) => return Err(Error::Invalid("Invalid entry suggestion.".into())),
             Target::EntityType(target) => {
                 self.entity_type(target).ok_or_else(missing)?;

@@ -1,6 +1,6 @@
 //! Corkboard interactions with folder cards, editing, display options and grouped lanes.
 
-use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
+use gpui::{Modifiers, MouseButton, TestAppContext, point, px, size};
 use std::time::Duration;
 use longhand_core::scene::SceneStatus;
 
@@ -12,7 +12,7 @@ fn board_novel(cx: &mut TestAppContext) -> Novel<'_> {
 }
 
 #[gpui::test]
-fn hover_scales_only_the_paint_and_reverses_from_the_current_size(cx: &mut TestAppContext) {
+fn hover_keeps_card_paint_at_native_size(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
     novel.keys("ctrl-alt-v c");
     let bounds = novel.cx.debug_bounds("card-harbour").unwrap();
@@ -29,19 +29,16 @@ fn hover_scales_only_the_paint_and_reverses_from_the_current_size(cx: &mut TestA
                 .unwrap()
         })
     };
+    let start = paint(novel.cx);
     novel.cx.update(|window, cx| {
         cx.set_reduce_motion(false);
         window.simulate_mouse_move(bounds.center(), cx);
     });
-    let start = paint(novel.cx);
-    novel.cx.executor().advance_clock(Duration::from_millis(60));
-    let middle = paint(novel.cx);
-    assert!(middle > start);
-    assert_eq!(novel.cx.debug_bounds("card-harbour"), Some(bounds));
-    novel.cx.update(|window, cx| window.simulate_mouse_move(point(px(0.), px(0.)), cx));
-    assert_eq!(paint(novel.cx), middle);
-    novel.cx.executor().advance_clock(Duration::from_millis(120));
-    assert_eq!(paint(novel.cx), start);
+    for _ in 0..2 {
+        novel.cx.executor().advance_clock(Duration::from_millis(60));
+        assert_eq!(paint(novel.cx), start);
+        assert_eq!(novel.cx.debug_bounds("card-harbour"), Some(bounds));
+    }
 }
 
 #[gpui::test]
@@ -99,7 +96,7 @@ fn display_options_cycle_size_color_columns_and_kanban_status_drag(cx: &mut Test
     novel.keys("s");
     novel.click("corkboard-display");
     novel.click("planning-choice-Group by Status");
-    novel.click("planning-choice-Layout: Columns");
+    novel.click("planning-choice-Use columns");
     novel.keys("escape");
     assert!(novel.drawn("corkboard-columns"));
     assert!(novel.drawn("board-col-status-draft"));
@@ -151,7 +148,7 @@ fn folder_cards_move_with_their_documents(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn display_and_columns_menus_host_thread_legend_and_card_details(cx: &mut TestAppContext) {
+fn display_and_columns_menus_host_the_thread_legend(cx: &mut TestAppContext) {
     let mut novel = board_novel(cx);
     novel.keys("ctrl-alt-v c");
     assert!(!novel.drawn("thread-legend"));
@@ -160,11 +157,6 @@ fn display_and_columns_menus_host_thread_legend_and_card_details(cx: &mut TestAp
     novel.click("planning-choice-Show thread legend");
     novel.keys("escape");
     assert!(novel.drawn("thread-legend"));
-    novel.click("corkboard-display");
-    novel.type_text("details");
-    novel.click("planning-choice-Card details…");
-    assert!(novel.drawn("planning-choice-Open project settings"));
-    novel.keys("escape");
 
     novel.keys("ctrl-alt-v o c escape");
     assert!(!novel.drawn("thread-legend"));
@@ -173,4 +165,99 @@ fn display_and_columns_menus_host_thread_legend_and_card_details(cx: &mut TestAp
     novel.click("planning-choice-Show thread legend");
     novel.keys("escape");
     assert!(novel.drawn("thread-legend"));
+}
+
+#[gpui::test]
+fn structure_columns_open_folders_and_reorder_siblings(cx: &mut TestAppContext) {
+    let mut book = board_novel(cx);
+    book.keys("ctrl-alt-v c backspace c m home");
+    let drag_before = |book: &mut Novel<'_>, source, target| {
+        let from = book.cx.debug_bounds(source).unwrap().center();
+        let over = book.cx.debug_bounds(target).unwrap();
+        assert!(from.x > over.right());
+        let to = point(over.left() + px(12.), over.center().y);
+        book.cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+        book.cx.simulate_mouse_move(from + point(px(6.), px(0.)), MouseButton::Left, Modifiers::none());
+        book.cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+        book.cx.run_until_parked();
+        assert!(book.drawn("board-drop-line"));
+        book.cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+        book.cx.run_until_parked();
+    };
+    book.keys("right");
+    assert_eq!(book.selected(), Some(BinderRef::Section(super::slug("chapter-2"))));
+    book.keys("left down");
+    assert_eq!(book.selected(), Some(scene("untitled-scene")));
+    book.keys("up enter");
+    assert!(book.drawn("planning-up-parent"));
+    assert!(book.drawn("corkboard-columns"));
+    let column = book.cx.debug_bounds("board-col-doc-harbour").unwrap();
+    let card = book.cx.debug_bounds("card-harbour").unwrap();
+    assert_eq!(column.size.width, card.size.width);
+    drag_before(&mut book, "card-harbour", "card-untitled-scene");
+    book.keys("home");
+    assert_eq!(book.selected(), Some(scene("harbour")));
+    book.keys("backspace");
+    drag_before(&mut book, "card-section-chapter-2", "card-section-chapter-1");
+    book.keys("home");
+    assert_eq!(book.selected(), Some(BinderRef::Section(super::slug("chapter-2"))));
+    book.double_click("card-section-chapter-1");
+    assert!(book.drawn("planning-up-parent"));
+    assert!(!book.drawn("card-storm"));
+}
+
+#[gpui::test]
+fn display_fits_all_choices_in_one_column(cx: &mut TestAppContext) {
+    let mut book = board_novel(cx);
+    book.keys("ctrl-alt-v c");
+    book.click("corkboard-display");
+    let menu = book.cx.debug_bounds("planning-dropdown").unwrap();
+    let first = book.cx.debug_bounds("planning-choice-Compact cards").unwrap();
+    let last = book.cx.debug_bounds("planning-choice-Show thread legend").unwrap();
+    assert_eq!(last.left(), first.left());
+    assert!(last.top() > first.bottom());
+    assert!(last.bottom() <= menu.bottom());
+    book.cx.simulate_resize(size(px(900.), px(420.)));
+    book.cx.run_until_parked();
+    let short = book.cx.debug_bounds("planning-dropdown").unwrap();
+    assert!(short.top() >= px(0.) && short.bottom() <= px(420.));
+    assert!(short.size.height < menu.size.height);
+    book.cx.simulate_resize(size(px(900.), px(640.)));
+    book.cx.run_until_parked();
+    let restored = book.cx.debug_bounds("planning-dropdown").unwrap();
+    assert_eq!(restored.size.height, menu.size.height);
+}
+
+#[gpui::test]
+fn corkboard_filters_open_independently(cx: &mut TestAppContext) {
+    let mut book = board_novel(cx);
+    book.workspace.update(book.cx, |ws, cx| {
+        let chapter = ws.project.structure.sections[0].id.clone();
+        ws.project.set_section_hint(&chapter, Some(longhand_core::structure::CollationHint::Chapter)).unwrap();
+        ws.story_changed(cx);
+    });
+    book.cx.run_until_parked();
+    book.keys("ctrl-alt-v c backspace");
+    assert!(!book.drawn("filter-scenes"));
+    book.open_first_filter();
+    assert!(book.drawn("planning-choice-Any Hint"));
+    assert!(!book.drawn("planning-choice-Prologue"));
+    assert!(!book.drawn("planning-choice-Draft"));
+    book.click("planning-choice-Chapter");
+    assert!(book.drawn("planning-matches-1"));
+    book.click("planning-choice-Any Hint");
+    assert!(!book.drawn("clear-filters"));
+    book.keys("escape");
+    book.click("filter-status");
+    assert!(book.drawn("planning-choice-Any Status"));
+    assert!(!book.drawn("planning-choice-Scene"));
+    book.click("planning-choice-Draft");
+    assert!(!book.drawn("planning-dropdown"));
+    book.click("filter-missing");
+    book.workspace.read_with(book.cx, |ws, _| {
+        assert_eq!(ws.planning.filters.status, Some(SceneStatus::Draft));
+        assert!(ws.planning.filters.missing_synopsis);
+    });
+    book.keys("shift-f");
+    assert!(!book.drawn("clear-filters"));
 }

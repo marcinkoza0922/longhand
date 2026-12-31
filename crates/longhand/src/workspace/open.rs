@@ -21,6 +21,18 @@ pub(super) enum Arrival {
 }
 
 impl Workspace {
+    /// Open a scene with the cursor at a place in it.
+    pub(super) fn open_scene_at(&mut self, scene: &Slug, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.leave_place(cx);
+        self.open_scene(scene.clone(), true, window, cx);
+        // Not if the open document couldn't be left.
+        if self.open_scene_id() == Some(scene)
+            && let Some(editor) = self.prose_editor(cx)
+        {
+            editor.update(cx, |editor, cx| editor.set_cursor(at, window, cx));
+        }
+    }
+
     pub(super) fn open_beginning(&mut self, target: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
         let arrival = Arrival::Beginning(self.pane.reading.clone());
         match target {
@@ -186,7 +198,7 @@ impl Workspace {
         let checker = self.scene_checker(&id);
         let passages = self.project.scene_passages(&id);
         let finding_cards = Rc::new(self.finding_cards(&passages));
-        let meta = self.pending_meta.get(&id).unwrap_or(scene.meta());
+        let meta = self.pane.pending_meta.get(&id).unwrap_or(scene.meta());
         let title = meta.title.clone();
         let chapter = self.project.scene_parent(&id).map(|s| s.title.clone());
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
@@ -213,7 +225,7 @@ impl Workspace {
                     if let Some(id) = this.open_scene_id()
                         && let Some(scene) = this.project.scene(id)
                     {
-                        let mut meta = this.pending_meta.get(id).unwrap_or(scene.meta()).clone();
+                        let mut meta = this.pane.pending_meta.get(id).unwrap_or(scene.meta()).clone();
                         meta.title.clone_from(title);
                         this.scene_meta_edited(&meta, window, cx);
                         this.inspector_dirty = true;
@@ -374,7 +386,8 @@ impl Workspace {
         self.review_dirty = true;
         self.pane.reading = None;
         self.pane.pending_save = None;
-        self.pending_meta.clear();
+        self.pane.missing = None;
+        self.pane.pending_meta.clear();
         if let Some(path) = self.pane.open.take().as_ref().and_then(OpenDoc::note_path) {
             self.project.reparse_note(path);
         }

@@ -135,6 +135,8 @@ pub struct MenuToggles {
     pub can_suggest: bool,
     pub typewriter: bool,
     pub has_cuts: bool,
+    pub has_related: bool,
+    pub has_media: bool,
     pub two_panes: bool,
     pub folder_combination: bool,
     pub merge_previous: bool,
@@ -166,8 +168,14 @@ fn is_checked(command: &str, cx: &App) -> bool {
     if cx.try_global::<crate::editor::MarkSettings>().is_some_and(|m| m.checked(command)) {
         return true;
     }
-    if command == "scene_editor::ThemeColors" {
-        return cx.try_global::<crate::editor::draft::Screen>().is_some_and(|s| s.theme);
+    if let Some(page) = command.strip_prefix("workspace::Page") {
+        use crate::config::PageAppearance;
+        return page == match cx.try_global::<Config>().map(|c| c.prose.page).unwrap_or_default() {
+            PageAppearance::Theme => "FollowTheme",
+            PageAppearance::White => "White",
+            PageAppearance::Sepia => "Sepia",
+            PageAppearance::Dark => "Dark",
+        };
     }
     if command == "workspace::ToggleTypewriterScrolling" {
         return cx.try_global::<Config>().is_some_and(|c| c.editor.typewriter);
@@ -209,6 +217,9 @@ fn command_item(label: &str, command: &str, checked: bool, cx: &App) -> Option<M
     let disabled = crate::editor::ProseSelection::shown(cx).lacks(command).is_some()
         || (command == "workspace::Suggesting" && !toggles.is_some_and(|t| t.can_suggest))
         || (command == "workspace::ShowCuts" && !toggles.is_some_and(|t| t.has_cuts))
+        || (command == "workspace::RelatedItems" && !toggles.is_some_and(|t| t.has_related))
+        || ((command == "workspace::PlayRecording" || command.starts_with("workspace::Recording"))
+            && !toggles.is_some_and(|t| t.has_media))
         || (command == "workspace::ClosePane" && !toggles.is_some_and(|t| t.two_panes))
         || (command == "workspace::ConsolidateFolder" && !toggles.is_some_and(|t| t.folder_combination))
         || (command == "workspace::MergeWithPreviousFile" && !toggles.is_some_and(|t| t.merge_previous))

@@ -3,7 +3,7 @@
 
 use gpui_base::input::{MoveDown, MoveUp};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::{ActiveTheme as _, v_flex};
+use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom;
 
@@ -113,7 +113,8 @@ impl SceneEditor {
     pub(super) fn render_title(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let title = self.title.as_ref().filter(|_| !self.focus_mode)?;
         let state = self.state.clone();
-        let muted = cx.theme().muted_foreground;
+        let theme = crate::theme::document::theme(cx);
+        let muted = theme.muted_foreground;
         let on_down = cx.listener(|this, _: &MoveDown, window, cx| {
             cx.stop_propagation();
             this.focus_at(0, window, cx);
@@ -139,6 +140,8 @@ impl SceneEditor {
                     .child(
                         Input::new(&title.input)
                             .aria_label("Scene title")
+                            .caret_color(Some(theme.caret))
+                            .selection_color(Some(theme.selection))
                             .appearance(false)
                             .bordered(false)
                             .p_0()

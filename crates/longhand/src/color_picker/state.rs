@@ -9,6 +9,7 @@ pub enum Choice {
     Mixed,
     Inherit,
     Rgb(Color),
+    Slot(longhand_core::color_palette::Slot),
 }
 #[derive(Clone, Copy, PartialEq)]
 pub enum Axis {

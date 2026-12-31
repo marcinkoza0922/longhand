@@ -75,8 +75,8 @@ pub enum Collection {
     Helix,
     Kitty,
     Ghostty,
-    /// Imported or written by the writer.
-    User,
+    Zenbones,
+    Oxocarbon,
 }
 
 impl Collection {
@@ -87,7 +87,8 @@ impl Collection {
             Collection::Helix => "helix",
             Collection::Kitty => "kitty",
             Collection::Ghostty => "ghostty",
-            Collection::User => "user",
+            Collection::Zenbones => "zenbones",
+            Collection::Oxocarbon => "oxocarbon",
         }
     }
 
@@ -97,7 +98,8 @@ impl Collection {
             Collection::Helix => "Helix",
             Collection::Kitty => "kitty",
             Collection::Ghostty => "Ghostty",
-            Collection::User => "Your themes",
+            Collection::Zenbones => "Zenbones",
+            Collection::Oxocarbon => "Oxocarbon",
         }
     }
 }
@@ -129,6 +131,16 @@ pub struct Theme {
     /// `thread-1` … `thread-8`, `manuscript` and `codex`, used as given; derived when absent.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub semantic: BTreeMap<String, Color>,
+    /// Optional, in permanent document slot order.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document: Option<DocumentPalette>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DocumentPalette {
+    pub text: [Color; 8],
+    pub background: [Color; 8],
 }
 
 /// The base tokens. Only the background and foreground are required; the
@@ -274,7 +286,7 @@ impl Theme {
     /// The collection in [`Self::source`], if any.
     pub fn collection(&self) -> Option<Collection> {
         let key = self.source.as_deref()?.split_once(':')?.0;
-        [Collection::Longhand, Collection::Helix, Collection::Kitty, Collection::Ghostty, Collection::User]
+        [Collection::Longhand, Collection::Helix, Collection::Kitty, Collection::Ghostty, Collection::Zenbones, Collection::Oxocarbon]
             .into_iter()
             .find(|c| c.key() == key)
     }

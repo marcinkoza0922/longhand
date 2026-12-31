@@ -317,7 +317,29 @@ fn go_to_entity_follows_a_name_in_the_prose(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn editing_a_sheet_autosaves_and_marks_it_human(cx: &mut TestAppContext) {
+fn idle_commit_waits_for_the_pending_entry(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    let initial = head_summary(&root);
+    cx.simulate_input("Earlier scene edit. ");
+    cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    cx.run_until_parked();
+    select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
+    cx.simulate_keystrokes("f2 ctrl-a");
+    cx.simulate_input("Pending.");
+    cx.run_until_parked();
+    workspace.read_with(cx, |ws, _| assert!(!ws.pane.is_saved()));
+    cx.executor().advance_clock(super::super::IDLE_COMMIT_DELAY);
+    cx.run_until_parked();
+    assert_eq!(head_summary(&root), initial);
+    assert!(!fs::read_to_string(root.join(MARA)).unwrap().contains("Pending."));
+    cx.simulate_keystrokes("ctrl-s");
+    cx.run_until_parked();
+    assert!(fs::read_to_string(root.join(MARA)).unwrap().contains("Pending."));
+    assert_ne!(head_summary(&root), initial);
+}
+
+#[gpui::test]
+fn editing_a_sheet_requires_save_and_marks_it_human(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
     // F2 on an open sheet goes to its name field.
@@ -453,4 +475,26 @@ fn entities_are_listed_and_moved_in_subtypes(cx: &mut TestAppContext) {
     // Filtering by an entity keeps its subtype; by a subtype, all that's in it.
     assert_eq!(rows_of(&workspace, "character", "lira", cx), ["Minor (1)", "  Lira Hale"]);
     assert_eq!(rows_of(&workspace, "character", "minor", cx), ["Minor (1)", "  Lira Hale"]);
+}
+
+#[gpui::test]
+fn idle_commit_also_waits_for_discard_in_the_other_pane(cx: &mut TestAppContext) {
+    let (_dir, root, workspace, cx) = setup(cx);
+    let initial = head_summary(&root);
+    cx.simulate_input("Earlier scene edit. ");
+    cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
+    select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
+    cx.simulate_keystrokes("f2 ctrl-a");
+    cx.simulate_input("Pending.");
+    workspace.update_in(cx, |ws, window, cx| ws.open_to_side(BinderRef::Scene(slug("untitled-scene")), window, cx));
+    workspace.update(cx, |ws, cx| {
+        assert!(ws.idle_commit.is_some() && ws.beside_unsaved());
+        ws.idle_commit_due(cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(head_summary(&root), initial);
+    workspace.update_in(cx, |ws, window, cx| { ws.switch_pane(window, cx); ws.close_pane(window, cx); });
+    super::toolbar::click("leave-discard", cx);
+    assert!(!fs::read_to_string(root.join(MARA)).unwrap().contains("Pending."));
+    assert_ne!(head_summary(&root), initial);
 }

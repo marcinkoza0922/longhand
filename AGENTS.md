@@ -14,10 +14,26 @@ authorize activity in upstream repositories.
 
 ## Start here
 
-- `docs/design/` is the source of truth for product decisions and the
-  milestone plan. Start at `docs/design/README.md`, which indexes the
-  parts; read the ones your change touches before proposing or
-  implementing anything, and update them when a decision changes.
+- Start with the [behavioral specification](docs/spec/README.md). Its
+  numbered requirements define intended behavior. Read the relevant
+  sections and their tests. The user's latest explicit decisions take
+  precedence. Update affected requirements and tests in the same change.
+- The running app and code establish current behavior. When the spec is
+  silent, preserve deliberate refinements, including visual changes made
+  after trying a design. Check tests, recent commits and, for visual
+  questions, the app or `cargo xtask shot`. Never revert a refinement just
+  to match an older design or manual.
+- When code and spec disagree, check the evidence for a later decision
+  or a regression. Record unresolved cases as observations and surface
+  decisions that need the user's judgment. Don't turn a possible bug
+  into a requirement just because it exists.
+- Link a non-obvious rule from the code or test that enforces it, for
+  example `docs/spec/persistence.md#save-012`. Explain the reason locally.
+  Keep IDs stable and references selective. Ordinary implementation
+  details need no spec comment. The documentation lint checks the links.
+- [Design](docs/design/README.md) records rationale, proposals, milestone
+  history and the roadmap. Read the parts your change touches and keep
+  active plans current. Preserve historical context.
 - `docs/spikes/` holds technical investigations and their conclusions.
 - `crates/longhand/manual/` is the user manual, shown in the app. When a
   change alters what the writer sees or does (a command, a key, a setting,

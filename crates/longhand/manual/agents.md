@@ -64,7 +64,11 @@ choose **Custom · Terminal** or **Custom · Desktop**. See
 Longhand keeps the setup in the project. It adds skills for updating the
 Codex and checking continuity under
 `.agents/skills/` or `.claude/skills/`. It keeps customized skills and
-existing server entries. If setup stops, correct the reported file and
+existing server entries. Review the file list before applying setup. Longhand
+uses the saved manuscript instructions, stage and links to individual books.
+It keeps your text outside the generated blocks.
+
+If setup stops, correct the reported file and
 choose **Retry**. Longhand leaves your agent’s profile alone.
 
 Every project starts with three files.
@@ -189,6 +193,11 @@ the change for your decision. Further updates by the same agent can
 build on its pending suggestion while the original stays the same.
 Explicit suggestions stay separate, so you can compare alternatives.
 
+When an agent asks to delete a route, custom unit, travel mode or coordinate
+frame, review the deletion in **Issues**. Longhand checks the file again
+when you accept. If it has changed, ask for a fresh suggestion. Rejecting
+the suggestion keeps the item.
+
 ## Reviewing suggestions
 <!-- keywords: approve, inbox, ai changes, review proposals, comments and suggestions, project review -->
 
@@ -205,7 +214,8 @@ for discussion, navigation and filters.
 
 - **Accept** saves any open edits first. For a Codex entry, Longhand applies
   the proposed fields and Notes together, keeping your edits to other fields
-  and the entry’s provenance.
+  intact. Accepting an edit to an unreviewed entry marks it as yours.
+  Future agent edits to that entry need your review.
 - If you changed a proposed value, check the comparison in Issues.
   Ask for a fresh suggestion when the changes conflict. For other changes,
   Longhand checks the whole original before accepting.
@@ -268,8 +278,17 @@ by other programs and by you in a text editor:
   version over the file. Both cover what you changed in the inspector too.
 - Comments and suggestions are merged, never overwritten, so a note an
   agent adds while you are writing in the same scene is kept.
-- If the open document is deleted outside, it closes and the status bar
-  says so.
+- If the file disappears, a saved document closes with a notice.
+  If you have unsaved edits, Longhand pauses saving and keeps the editor
+  open. Choose **Recover edits…** in the status bar, press **Save** or
+  try to leave the document.
+
+Choose **Save a copy** to keep your edits in a new folder beginning with
+`Recovered-` in the project. The status bar shows its location. The copy
+includes scene annotations and each edited document in a combined Draft.
+You can find it in the project folder and in future project archives.
+**Discard** permanently drops the unsaved edits in that pane. **Cancel**
+keeps the editor open so you can decide later.
 
 Agents can't change scenes, so a conflict with an agent can only happen in
 the Codex and the story: an entry, a type, an event, a fact or a thread.

@@ -7,6 +7,25 @@ use zip::write::SimpleFileOptions;
 use super::*;
 
 #[test]
+fn ignored_files_travel_in_both_archive_modes() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = project(dir.path());
+    fs::write(root.join(".gitignore"), "research/map.txt\nprivate.txt\n").unwrap();
+    fs::write(root.join("private.txt"), "Draft notes").unwrap();
+    fs::create_dir(root.join("Recovered-abc")).unwrap();
+    fs::write(root.join("Recovered-abc/arrival.html"), "Recovered edits").unwrap();
+    for include_history in [false, true] {
+        let archive = dir.path().join("out/Harbour.longhand.zip");
+        write(&root, &archive, ArchiveOptions { include_history, ..Default::default() }).unwrap();
+        let files = names(&archive);
+        assert!(files.contains(&"Harbour/research/map.txt".to_owned()));
+        assert!(files.contains(&"Harbour/private.txt".to_owned()));
+        assert!(files.contains(&"Harbour/Recovered-abc/arrival.html".to_owned()));
+        assert!(!files.iter().any(|path| path.starts_with("Harbour/exports/")));
+    }
+}
+
+#[test]
 fn the_archive_and_project_can_share_a_directory() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("Draft 1.2.longhand");

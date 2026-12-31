@@ -15,7 +15,7 @@
 //!   fires: the project now holds the disk version).
 //! - The open scene's annotations file changed: merged into the editor's
 //!   annotations (`SceneEditor::merge_annotations`), no prompt.
-//! - The open document deleted: closed, with a note in the status bar.
+//! - A deleted document closes if clean. A dirty pane stays open for recovery.
 //! - Entities or types: the `codex_changed` path (binder, links, cards,
 //!   checker); scenes or structure: the binder; `longhand.toml`: the
 //!   checker (dictionary); proposals or annotations: the Review panel.
@@ -177,6 +177,8 @@ impl Workspace {
         // for merging a change into the editor's.
         let base = self.open_scene_id().map(|id| self.project.annotations(id));
         let known = self.project.problems.clone();
+        self.check_missing(cx);
+        self.in_other_pane(cx, Self::check_missing);
         let changes = self.project.refresh();
         self.reload_related(cx);
         for problem in self.project.problems.iter().filter(|p| !known.contains(p)) {
@@ -267,6 +269,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.check_missing(cx) { return; }
         let Some(open) = &self.pane.open else { return };
         let target = open.target.clone();
         // What the open document is, its id and whether it changed.
@@ -311,7 +314,7 @@ impl Workspace {
             | Doc::Import(_) => false,
         };
         // A scene edited in the inspector from a story view counts as open.
-        let inspected = self.pending_meta.keys().any(|id| changes.scenes.contains(id));
+        let inspected = self.pane.pending_meta.keys().any(|id| changes.scenes.contains(id));
         let saved = matches!(self.pane.save_state, SaveState::Saved);
 
         if (changed || type_changed) && let Some(editor) = open.prose(cx)
@@ -321,21 +324,22 @@ impl Workspace {
             return;
         }
 
-        if changed
+        if saved && changed
             && !self.exists(&target)
             && let Some((what, id, _)) = document
         {
-            let lost = if saved { "" } else { "; its unsaved edits were dropped" };
             self.close_open(cx);
             // A note is known by its path, so moving it looks the same.
             let gone = if matches!(what, "note" | "research file") { "moved or deleted" } else { "deleted" };
-            self.report(format!("The open {what} {id} was {gone} outside Longhand{lost}.").into(), cx);
+            self.report(format!("The open {what} {id} was {gone} outside Longhand.").into(), cx);
         } else if (changed || type_changed) && saved {
             let focus = self.prose_editor(cx).is_some_and(|editor| editor.read(cx).is_focused(window, cx));
             self.reopen(focus, window, cx);
         } else {
             if changed || inspected {
-                // Unsaved edits: stop autosave and ask (the status bar).
+                // Refresh already accepted the disk version into the project.
+                // Only the pane still knows there is a conflict. Stop autosave
+                // until the writer decides (`docs/spec/persistence.md#save-012`).
                 self.pane.pending_save = None;
                 self.pane.save_state = SaveState::Conflict;
                 self.record_local_save();

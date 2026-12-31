@@ -19,6 +19,39 @@ fn prepare(root: &Path, client: Client) {
 }
 
 #[test]
+fn setup_previews_current_guidance_and_refuses_a_stale_plan() {
+    use crate::levels::Stage;
+    let dir = novel();
+    let root = dir.path().join("My book");
+    let mut project = Project::open(&root).unwrap();
+    let agents = root.join("AGENTS.md");
+    let mut manifest = project.manifest.clone();
+    manifest.manuscript.stage = Some(Stage::Draft);
+    fs::write(root.join("longhand.toml"), toml::to_string(&manifest).unwrap()).unwrap();
+    fs::write(&agents, "Writer rules").unwrap();
+    let plan = AgentSetup::preview(&root, Client::Codex).unwrap();
+    assert_eq!(fs::read_to_string(&agents).unwrap(), "Writer rules");
+    assert!(plan.changes().any(|path| path == "AGENTS.md"));
+    manifest.manuscript.stage = Some(Stage::Revision);
+    fs::write(root.join("longhand.toml"), toml::to_string(&manifest).unwrap()).unwrap();
+    assert!(plan.apply().is_err());
+    prepare(&root, Client::Codex);
+    let text = fs::read_to_string(&agents).unwrap();
+    assert!(text.starts_with("Writer rules") && text.contains("Stage: Revision"));
+    project.refresh();
+    let first = project.convert_to_series("One").unwrap();
+    project.create_section(&crate::Slug::new("manuscript").unwrap(), "Two", Some(&first)).unwrap();
+    let page = root.join(format!("editorial/manuscripts/{first}.md"));
+    if page.exists() { fs::remove_file(&page).unwrap(); }
+    let plan = AgentSetup::preview(&root, Client::Portable).unwrap();
+    assert!(plan.changes().any(|path| path.ends_with(&format!("{first}.md"))));
+    assert!(!page.exists());
+    plan.apply().unwrap();
+    assert!(fs::read_to_string(&agents).unwrap().contains(&format!("editorial/manuscripts/{first}.md")));
+    assert!(fs::read_to_string(page).unwrap().contains("Stage: Revision"));
+}
+
+#[test]
 fn preview_then_share_skills_and_keep_customizations() {
     let dir = novel();
     let root = dir.path().join("My book");

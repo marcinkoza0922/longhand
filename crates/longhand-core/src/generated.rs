@@ -75,11 +75,34 @@ pub(crate) fn refresh_agents_with_guidelines(
     manuscript_guidelines: &str,
 ) -> crate::Result<bool> {
     let before = read_optional(root, AGENTS_FILE)?;
-    let replacement = format!("{manuscript_guidelines}## Layout");
-    let block = AGENTS_SECTION.replace("## Layout", &replacement);
+    let block = guidance_block(manuscript_guidelines);
     let Some(text) = update_section(before.as_deref(), &block).map_err(Error::Invalid)? else { return Ok(false) };
     write_checked(&root.join(AGENTS_FILE), before.as_deref(), &text)?;
     Ok(true)
+}
+
+fn guidance_block(guidelines: &str) -> String {
+    AGENTS_SECTION.replace("## Layout", &format!("{guidelines}## Layout"))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Change {
+    name: String,
+    before: Option<String>,
+    after: Option<String>,
+}
+
+impl Change {
+    fn apply(&self, root: &Path) -> crate::Result<()> {
+        let path = root.join(&self.name);
+        if read_optional(root, &self.name)? != self.before {
+            return Err(Error::ChangedOnDisk(path));
+        }
+        match &self.after {
+            Some(text) => write_checked(&path, self.before.as_deref(), text),
+            None => fs::remove_file(&path).map_err(|e| Error::io(path, e)),
+        }
+    }
 }
 
 impl Project {
@@ -121,7 +144,7 @@ pub fn guidelines(project: &Project, book: Option<&crate::Slug>) -> String {
 
 const GUIDELINE_MARKER: &str = "<!-- Longhand generates this file from Manuscript settings. -->";
 
-fn prune_guidelines(root: &Path, keep: &std::collections::BTreeSet<String>) -> crate::Result<()> {
+fn plan_pruning(root: &Path, keep: &std::collections::BTreeSet<String>, changes: &mut Vec<Change>) -> crate::Result<()> {
     let dir = match checked_path(root, MANUSCRIPT_GUIDELINES_DIR) {
         Ok(dir) => dir,
         Err(Error::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -142,10 +165,23 @@ fn prune_guidelines(root: &Path, keep: &std::collections::BTreeSet<String>) -> c
         let path = entry.path();
         let bytes = fs::read(&path).map_err(|e| Error::io(&path, e))?;
         if bytes.starts_with(GUIDELINE_MARKER.as_bytes()) {
-            fs::remove_file(&path).map_err(|e| Error::io(&path, e))?;
+            let name = format!("{MANUSCRIPT_GUIDELINES_DIR}/{}", name.to_string_lossy());
+            let before = String::from_utf8(bytes).map_err(|e| Error::parse(&path, e))?;
+            changes.push(Change { name, before: Some(before), after: None });
         }
     }
+    // Reading the directory again at apply time can yield a different order.
+    changes.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(())
+}
+
+fn sync_manuscript_guidelines(project: &Project) -> crate::Result<String> {
+    let mut changes = Vec::new();
+    let body = plan_guidelines(project, &mut changes)?;
+    for change in changes {
+        change.apply(project.root())?;
+    }
+    Ok(body)
 }
 
 /// Build the `## Manuscript guidelines` section for `AGENTS.md`.
@@ -157,11 +193,11 @@ fn prune_guidelines(root: &Path, keep: &std::collections::BTreeSet<String>) -> c
 /// For multi-manuscript projects (2+ books), each manuscript's resolved
 /// guidelines are written to `editorial/manuscripts/<book-id>.md` (pruning
 /// stale files), and `AGENTS.md` gets a compact one-line-per-book index.
-pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<String> {
+fn plan_guidelines(project: &Project, changes: &mut Vec<Change>) -> crate::Result<String> {
     let root = project.root();
     let books: Vec<_> = project.manuscripts().collect();
     if books.len() < 2 {
-        prune_guidelines(root, &Default::default())?;
+        plan_pruning(root, &Default::default(), changes)?;
         let single_id = books.first().map(|b| &b.id);
         let body = guidelines(project, single_id);
         if body.is_empty() {
@@ -190,8 +226,7 @@ pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<Str
             return Err(Error::Invalid(format!("Keep your file at {relative}. Move it to another name to generate manuscript guidance.")));
         }
         if before.as_deref() != Some(content.as_str()) {
-            let path = root.join(&relative);
-            write_checked(&path, before.as_deref(), &content)?;
+            changes.push(Change { name: relative.clone(), before, after: Some(content) });
         }
         let summary = style.summary();
         let detail = if summary.is_empty() {
@@ -202,7 +237,7 @@ pub(crate) fn sync_manuscript_guidelines(project: &Project) -> crate::Result<Str
         index.push_str(&format!("- `{}` — {}{detail}: `{relative}`\n", book.id, book.title));
     }
 
-    prune_guidelines(root, &keep)?;
+    plan_pruning(root, &keep, changes)?;
 
     if index.is_empty() {
         Ok(String::new())

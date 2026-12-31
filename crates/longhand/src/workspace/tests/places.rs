@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use gpui::{Entity, Modifiers, MouseButton, NavigationDirection, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::test::TestWindowExt as _;
 use longhand_core::{Project, Slug};
 
 use super::{init, open_with_root as open, select};
@@ -47,6 +48,22 @@ fn here(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<Bin
 
 fn cursor(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> usize {
     workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap().read(cx).cursor(cx))
+}
+
+#[gpui::test]
+fn travel_arrows_show_shortcuts_in_tooltips(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    go(&workspace, scene("harbour"), cx);
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        let back = window.find("pane-back");
+        let forward = window.find("pane-forward");
+        assert_eq!(back.label(), Some("Back"));
+        assert_eq!(forward.label(), Some("Forward"));
+        assert_eq!(back.description(), Some("Back (Alt+Left)"));
+        assert_eq!(forward.description(), Some("Forward (Alt+Right)"));
+        assert_eq!(back.bounds().size, forward.bounds().size);
+    });
 }
 
 #[gpui::test]

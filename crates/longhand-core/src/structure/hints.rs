@@ -33,7 +33,7 @@ impl HintCategory {
 }
 
 /// Optional collation hint on a binder folder or document.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CollationHint {
     Volume,
@@ -319,5 +319,14 @@ impl Structure {
             .filter(|(_, excluded)| !*excluded)
             .flat_map(|(section, _)| section.scenes.iter())
             .collect()
+    }
+
+    /// A section's share of the active draft, including inherited exclusions.
+    pub fn included_scenes_in(&self, id: &Slug) -> impl Iterator<Item = &Slug> {
+        let mask = self.excluded_mask();
+        self.subtree(id).unwrap_or_default()
+            .filter(move |&ix| mask.get(ix) == Some(&false))
+            .filter_map(|ix| self.sections.get(ix))
+            .flat_map(|section| &section.scenes)
     }
 }

@@ -133,7 +133,7 @@ impl Workspace {
             }
         }
         let mut event_threads: Vec<Slug> = Vec::new();
-        for t in depicting.iter().flat_map(|e| &e.threads) {
+        for t in depicting.iter().flat_map(|e| self.project.event_threads(e)) {
             if !meta.threads.contains(t) && !inherited_threads.contains(t) && !event_threads.contains(t) {
                 event_threads.push(t.clone());
             }
@@ -176,7 +176,7 @@ impl Workspace {
     }
 
     /// An event, fact or thread for the inspector.
-    pub(super) fn record_info(&self, target: &BinderRef) -> Option<RecordInfo> {
+    pub(super) fn record_info(&self, target: &BinderRef, cx: &gpui_kit::App) -> Option<RecordInfo> {
         let cached = self.story_cache();
         let timeline = &cached.timeline;
         let (record, story_target, kind, title, provenance, summary, details) = match target {
@@ -198,7 +198,7 @@ impl Workspace {
                     ("When", vec![when]),
                     ("Participants", e.participants.iter().map(|p| self.entity_link(p)).collect()),
                     ("Location", e.location.iter().map(|p| self.entity_link(p)).collect()),
-                    ("Threads", e.threads.iter().map(|t| self.record_link(RecordKind::Thread, t)).collect()),
+                    ("Threads", self.project.event_threads(e).map(|t| self.record_link(RecordKind::Thread, t)).collect()),
                     ("Shown in", e.depicted_in.iter().map(|s| self.scene_link(s)).collect()),
                     ("Leads to", e.leads_to.iter().map(|l| self.record_link(RecordKind::Event, l)).collect()),
                 ];
@@ -208,9 +208,17 @@ impl Workspace {
             BinderRef::Fact(id) => {
                 let f = self.project.record::<Fact>(id)?;
                 let truth = if f.truth { "True" } else { "False (believed by some)" };
+                let matrix = self.pane.open.as_ref().and_then(|open| {
+                    let Doc::Knowledge(view) = &open.doc else { return None };
+                    Some(view.read(cx))
+                });
                 let who = (f.states.iter())
                     .map(|s| {
-                        let now = s.changes.last().map(|c| c.state.label().to_lowercase()).unwrap_or_default();
+                        let state = match matrix {
+                            Some(view) => Some(view.state_at_scrubber(f, &s.who)),
+                            None => s.changes.last().map(|c| c.state),
+                        };
+                        let now = state.map(|s| s.label().to_lowercase()).unwrap_or_default();
                         let name = |n: String| if now.is_empty() { n } else { format!("{n} ({now})") };
                         match Slug::new(&s.who).ok().filter(|id| self.project.entity(id).is_some()) {
                             Some(entity) => {
@@ -230,7 +238,7 @@ impl Workspace {
             }
             BinderRef::Thread(id) => {
                 let t = self.project.record::<Thread>(id)?;
-                let members = thread_members(t, self.project.records::<Event>(), timeline);
+                let members = thread_members(t, self.project.records::<Event>());
                 let details = vec![
                     ("Kind", vec![Link::text(t.kind.label())]),
                     ("Events", members.iter().map(|e| self.record_link(RecordKind::Event, e)).collect()),

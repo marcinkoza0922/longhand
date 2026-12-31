@@ -21,7 +21,7 @@ under **Codex** (sorted in story order). Below a **World** divider sit
 **Timeline**, **Knowledge Matrix**, and **Calendars**; **Timeline** and
 **Knowledge Matrix** are always visible even when empty. **Issues** sits under
 **Editorial**, and **Threads** is a manuscript view alongside **Corkboard**,
-**Outline**, and **Continuous draft**. Items written from scenes that have changed since
+**Outline**, and **Draft**. Items written from scenes that have changed since
 are marked "● stale".
 
 ## Switching views
@@ -78,9 +78,9 @@ You can choose from:
 
 ### The calendar editor
 
-A calendar opens in a **Visual** graphical editor (switch to **TOML** in the
-header at any time to edit the raw file by hand) beside an interactive
-**Date converter & sync** sidebar:
+A calendar opens in the **Visual** editor. Choose **TOML** to edit the raw
+file by hand. **Date converter & sync** sits beside the editor or below it
+in a narrow pane. You can scroll each area separately.
 
 - **General & day length**: set the calendar's name (fictional calendars only;
   built-in real-world calendars keep their fixed name), era label (such as `AC`
@@ -101,7 +101,7 @@ header at any time to edit the raw file by hand) beside an interactive
   festivals (such as a 7-day festival) at the top, or view curated built-in
   holidays (with synced Gregorian dates on non-Gregorian real-world calendars)
   below.
-- **Date converter & sync** (sidebar): enter any date to see its weekday,
+- **Date converter & sync**: enter any date to see its weekday,
   equivalent dates in every synced calendar, and any holidays falling on that
   day, along with the month list for that year and timeline placement.
 
@@ -262,7 +262,7 @@ causes), **Depicted in** (scenes that show it on the page), **Threads**,
 manuscript prose by default, though any explicit **Aliases** do.
 
 **Threads** and **Facts** open in their own form, saved after a pause like
-a Codex entry. At the top: its title, its kind and ID, and who wrote it; if it
+a scene. At the top: its title, its kind and ID, and who wrote it; if it
 is stale, the scenes that changed and **Mark up to date** (see
 [Staleness](#staleness)).
 
@@ -270,9 +270,11 @@ is stale, the scenes that changed and **Mark up to date** (see
 subplot); **Color** (Automatic, or one of eight colors); Summary; **Events**,
 numbered in the
 thread's order, each with its date, and with buttons to move it up or down
-or remove it; **Add event…**. Under **Also in it** are events that name the
-thread in their own **Threads** but aren't in its order yet; **+** puts one
-at the end.
+or remove it. Choose **Add event…** and add the thread to **Threads** on
+the event. An event appears in the thread once both links are in place.
+Under **Unlinked events**, choose **+** to finish linking an event that
+already names this thread. Removing either link ends membership. A scene
+can still belong through its own tags or a folder.
 
 **Fact**: the statement (auto-generated from live entry names for structured or
 field-backed facts, or custom phrasing); optional **Codex field** link when
@@ -421,10 +423,14 @@ right. In a narrow pane, the fact label shrinks to keep a character in
 view. In the smallest panes the reader scrolls with the other characters.
 Use the arrow keys to move between cells and read the selected fact below.
 
-Click **Select fact…** to pick an existing fact, canonical Codex field
-(such as a character's alias or a location's parent location), or Codex event
-into the matrix, then click **Add character…** to add characters (or the
-reader) and choose what each knows about it. Each cell shows what that character knows of the fact at the current point
+Click **Select fact…** to find a saved fact. To track a Codex field
+(such as a character's alias) or an event, choose a row marked **Create
+fact…**. Review the statement and click **Create fact** to save it.
+In an empty matrix, start with **Create fact…**.
+
+Click **Add character…** to add a character or the reader and choose what
+they know. The inspector follows the same position and order as the grid.
+Each cell shows what that character knows of the fact at the current point
 in the story, as an icon and a word: unaware, suspects, knows, mistaken (believes
 otherwise) or forgot. A cell where the reader knows more than the character has
 a dashed outline: dramatic irony. Facts whose subjects have been removed stay
@@ -479,18 +485,22 @@ Choose **Threads** above the manuscript or use **Open the thread graph**
 New thread…** to start one. Select its title to see its summary and
 where it last appears. A warning mark means the thread is stale.
 
-**Show** ({thread_graph::ToggleMode}) switches between **Scenes** in
-manuscript order and **Events** in story order. Try selecting *The Summer
+**Rename…** and **Delete…** apply to the selected scene, event or thread.
+To act on a chapter, select it in the binder.
+
+Choose **Scenes** for manuscript order or **Events** for story order.
+Switch between them with {thread_graph::ToggleMode}. Try selecting *The Summer
 House* in the sample novel and switching to Events. The selection follows
 the event the scene shows, decades earlier. If several items match, Longhand
 prefers the same thread. If none match, look at the lane title.
 
 ### See where a subplot disappears
 
-Choose **Overview** ({thread_graph::ZoomFit}) to fit the manuscript.
-**Compact** shows scene titles and **Cards** adds word counts and POV.
+Open **Display** to the right of the filters. Choose **Overview**
+({thread_graph::ZoomFit}) to fit the manuscript. **Compact** shows scene
+titles and **Cards** adds word counts and POV.
 Use {thread_graph::ZoomIn} and {thread_graph::ZoomOut} or hold `Ctrl` and
-turn the wheel. Under **Spacing**, choose **Equal** for equal columns
+turn the wheel. In **Display**, choose **Equal** for equal columns
 or **By words** to give long scenes more room. Short scenes keep a minimum
 width. {thread_graph::ToggleSpacing} switches between the two.
 
@@ -546,11 +556,10 @@ sideways) or drag the background. When the graph extends past the right edge, dr
 ### To scale
 <!-- keywords: time gaps, proportional -->
 
-By order, every event takes the same room, so the graph shows the order
-of events but not how far apart they are. **To scale** spaces them out
-along story time instead: the gap between two nodes shows how much time
-passes. Switch with the **Spacing** chips in the header, or
-{thread_graph::ToggleSpacing}.
+In **Events**, open **Display** and choose **By order** for one column
+per event or **To scale** to space events along story time. The gap
+between two nodes then shows how much time passes. Switch between the
+two with {thread_graph::ToggleSpacing}.
 
 - A node starts at its event's time. An event known only to a year, a
   month, a day or a range is a bar as long as that time, when it's longer
@@ -567,9 +576,10 @@ passes. Switch with the **Spacing** chips in the header, or
 - Undated events come after the dated ones, past the dashed line, as by
   order.
 
-{thread_graph::ZoomIn} and {thread_graph::ZoomOut} zoom in and out around
-the selected event, and {thread_graph::ZoomFit} fits all of story time in
-the view (the graph opens fitted). `Ctrl` with the wheel zooms around the
+In **To scale**, use **+** ({thread_graph::ZoomIn}) and **−**
+({thread_graph::ZoomOut}) to zoom around the selected event. **Fit**
+({thread_graph::ZoomFit}) fits all of story time in the view.
+`Ctrl` with the wheel zooms around the
 pointer. The spacing and the zoom are remembered with the project's view
 state.
 
@@ -727,7 +737,7 @@ To find out how many words Mara narrates in each chapter of the sample novel, st
 3. Choose **Calculate** and pick **Sum · Words**. The two totals are 610 and 129. Select a source count to see the scenes behind that total. Choose a scene to open it.
 4. Choose **Calculate › Gap between matches · words**. The 82 words in the flashback still count toward the distance between Mara’s scenes. The gap excludes the scenes at either end.
 
-Use the first two buttons to switch datasets and scope. In a series, select a book or choose **Project** explicitly. Unplaced scenes have no position. For custom chapter fields choose **Sections · Chapter**. Choose a specific Codex type to include its fields. Remove a condition with its ×.
+Use the first two buttons to switch datasets and scope. Choosing the current dataset again keeps your changes. Switching to a different dataset, section level or Codex type resets the query and chart but keeps the scope. In a series, select a book or choose **Project** explicitly. Unplaced scenes have no position. Choose a specific Codex type to include its fields. Remove a condition with its ×.
 
 Open **Columns** to see which columns are visible. Check a column to add it at the end, or uncheck one to hide it. Keep at least one selected. **Show all columns** restores the first 64 available columns in their original order. When the table groups rows, you can choose among the grouping columns. The calculation stays visible.
 

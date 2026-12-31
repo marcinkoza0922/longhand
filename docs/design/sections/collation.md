@@ -73,10 +73,14 @@ command palette.
   items) with **Auto** detection. The writer can optionally scope to a
   single top-level folder (for multi-book projects) or switch the base rule
   to *Chapters & Scenes*, *Acts › Chapters › Scenes*, *Every Document is a
-  Chapter*, or *Single Continuous Draft*.
+  Chapter*, or *Single Continuous Draft*. In a series, **Whole manuscript**
+  lets the writer select a book in Export. A folder selected in Collate
+  sets the scope for Export. Both paths preserve this run's choices,
+  including exclusions on folders above the selected book.
 - **Assembly tree**: shows every binder item in reading order with:
-  - an **Include** checkbox (pre-checked from the binder's non-excluded
-    items),
+  - an **Include** checkbox that starts from the binder's exclusions.
+    A child can override an unchecked parent. Clearing that choice returns
+    the child to the parent's current setting for this run,
   - its resolved designation (`Act (auto)`, `Prologue (hint)`,
     `Chapter (override)`), editable per row for this collation run —
     including **Continue** (join seamlessly into the previous document with

@@ -46,6 +46,11 @@ impl Project {
         )
     }
 
+    /// Effective links for an event. One-sided references remain editable in the two forms.
+    pub fn event_threads<'a>(&'a self, event: &'a crate::story::Event) -> impl Iterator<Item = &'a Slug> {
+        event.threads.iter().filter(|id| self.story.threads.get(*id).is_some_and(|t| t.events.contains(&event.id)))
+    }
+
     /// Direct, inherited (from enclosing sections), and event-derived threads for `scene_id`.
     pub fn scene_effective_threads(&self, scene_id: &Slug) -> (Vec<Slug>, Vec<Slug>, Vec<Slug>) {
         let direct = self.scene(scene_id).map(|s| s.meta().threads.clone()).unwrap_or_default();
@@ -67,19 +72,11 @@ impl Project {
         let mut from_events = Vec::new();
         for event in self.story.events.values() {
             if event.depicted_in.contains(scene_id) {
-                for t in &event.threads {
+                for t in self.event_threads(event) {
                     if !from_events.contains(t) && !direct.contains(t) && !inherited.contains(t) {
                         from_events.push(t.clone());
                     }
                 }
-            }
-        }
-        for thread in self.story.threads.values() {
-            let has = thread.events.iter().any(|ev| {
-                self.story.events.get(ev).is_some_and(|e| e.depicted_in.contains(scene_id))
-            });
-            if has && !from_events.contains(&thread.id) && !direct.contains(&thread.id) && !inherited.contains(&thread.id) {
-                from_events.push(thread.id.clone());
             }
         }
         (direct, inherited, from_events)

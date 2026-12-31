@@ -1,0 +1,18 @@
+name = "Forestbones Dark"
+mode = "dark"
+author = "Michael Chris Lopez"
+license = "MIT"
+source = "zenbones:forestbones_dark"
+upstream = "https://github.com/zenbones-theme/zenbones.nvim/blob/8304d8df9b823ff11e103afa62f38c39f534abe6/extras/ghostty/forestbones_dark"
+
+[colors]
+background = "#2C343A"
+foreground = "#E7DCC4"
+accent = "#7FBCB4"
+red = "#E67C7F"
+green = "#A9C181"
+yellow = "#DDBD7F"
+blue = "#7FBCB4"
+magenta = "#D69AB7"
+cyan = "#83C193"
+selection = "#615B51"

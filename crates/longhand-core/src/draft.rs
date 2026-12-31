@@ -102,6 +102,7 @@ pub fn valid(key: &str, value: &str) -> bool {
         "bold" | "italic" | "underline" | "strike" | "caps" => matches!(value, "yes" | "no"),
         "color" | "highlight" => {
             value == "auto"
+                || crate::color_palette::Slot::parse(value).is_some()
                 || value.strip_prefix('#').is_some_and(|s| s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit()))
         }
         "align" => matches!(value, "left" | "center" | "right" | "justify"),

@@ -76,6 +76,11 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.pane.target() == Some(&BinderRef::Entity(id.clone())) && self.check_missing(cx) {
+            return self.ask_to_leave(move |window, cx| {
+                if let Some(then) = after_save { then(window, cx); }
+            }, window, cx);
+        }
         if matches!(self.save_state_for_entity(id), Some(SaveState::Conflict)) {
             return;
         }

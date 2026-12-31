@@ -2,7 +2,7 @@
 
 <!-- Written by `cargo xtask themes update`; don't edit. -->
 
-Longhand bundles the color themes that Helix, kitty and Ghostty all ship: 53 themes are in all three, and 48 of them are bundled. The collections have many more:
+The snapshot updater checks the overlap between Helix, kitty and Ghostty: 53 themes are in all three, and 48 of them are bundled. The collections have many more:
 
 - Helix: 218 themes (https://github.com/helix-editor/helix at `ffcec2edeb99`).
 - kitty: 484 themes (https://github.com/kovidgoyal/kitty-themes at `12bc00548606`).

@@ -41,7 +41,7 @@ fn toolbar_applies_to_the_selection_and_returns_to_typing(cx: &mut TestAppContex
     select(&workspace, 5..9, cx);
     click("fmt-color", cx);
     click("swatch-Ink", cx);
-    assert_eq!(editor_text(&workspace, cx), "Dear [Mara]{.run color=#244989}");
+    assert_eq!(editor_text(&workspace, cx), "Dear [Mara]{.run color=palette-0}");
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     click("fmt-color", cx);
@@ -101,7 +101,7 @@ fn highlighter_paints_repeatedly_until_escape(cx: &mut TestAppContext) {
     click("swatch-Sky", cx);
     cx.run_until_parked();
     drag_text(&ws, 5..9, cx);
-    assert_eq!(inspect(cx), (Some(HighlightColor::Gold), Some(HighlightColor::Rgb(0x93CEFF)), 9..9));
+    assert_eq!(inspect(cx), (Some(HighlightColor::Gold), Some(HighlightColor::Palette(longhand_core::color_palette::Slot::SKY)), 9..9));
     cx.simulate_keystrokes("ctrl-z escape");
     cx.run_until_parked();
     drag_text(&ws, 5..9, cx);
@@ -161,7 +161,7 @@ fn highlights_panel_recolors_and_removes_a_mark_with_undo(cx: &mut TestAppContex
     click("swatch-Sky", cx);
     assert_eq!(color(cx), Some(HighlightColor::Gold));
     click("apply-color", cx);
-    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
+    assert_eq!(color(cx), Some(HighlightColor::Palette(longhand_core::color_palette::Slot::SKY)));
     menu(cx, "menu-item-Remove highlight");
     assert_eq!(color(cx), None);
     ws.update_in(cx, |ws, window, cx| {
@@ -169,7 +169,7 @@ fn highlights_panel_recolors_and_removes_a_mark_with_undo(cx: &mut TestAppContex
     });
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
-    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
+    assert_eq!(color(cx), Some(HighlightColor::Palette(longhand_core::color_palette::Slot::SKY)));
 }
 
 #[gpui::test]
@@ -216,7 +216,7 @@ fn highlights_are_annotations_with_color_and_undo(cx: &mut TestAppContext) {
     click("highlight-color", cx);
     click("swatch-Sky", cx);
     cx.run_until_parked();
-    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
+    assert_eq!(color(cx), Some(HighlightColor::Palette(longhand_core::color_palette::Slot::SKY)));
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     assert_eq!(color(cx), Some(HighlightColor::Gold));
@@ -225,7 +225,7 @@ fn highlights_are_annotations_with_color_and_undo(cx: &mut TestAppContext) {
     assert_eq!(color(cx), None);
     cx.simulate_keystrokes("ctrl-y ctrl-y");
     cx.run_until_parked();
-    assert_eq!(color(cx), Some(HighlightColor::Rgb(0x93CEFF)));
+    assert_eq!(color(cx), Some(HighlightColor::Palette(longhand_core::color_palette::Slot::SKY)));
     select(&workspace, 6..6, cx);
     cx.simulate_keystrokes("ctrl-h");
     cx.run_until_parked();
@@ -342,7 +342,7 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     cx.update(|w, cx| w.draw(cx).clear(cx));
 
     // Toolbar is visible right away with the full scene controls.
-    assert!(cx.debug_bounds("format-toolbar").is_some(), "toolbar visible in continuous draft");
+    assert!(cx.debug_bounds("format-toolbar").is_some(), "toolbar visible in Draft");
     for id in ["fmt-style", "fmt-font", "fmt-size", "fmt-bold", "fmt-underline", "fmt-clear", "fmt-center"] {
         assert!(cx.debug_bounds(id).is_some(), "missing control {id}");
     }
@@ -367,9 +367,9 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     assert_eq!(active_text(&workspace, cx), "[]{.para align=center}Dear [Mara]{.run underline=yes}");
     click("fmt-color", cx);
     click("swatch-Ink", cx);
-    assert!(active_text(&workspace, cx).contains("color=#244989"));
+    assert!(active_text(&workspace, cx).contains("color=palette-0"));
 
-    // Focus mode hides the toolbar in continuous draft too.
+    // Focus mode hides the toolbar in Draft too.
     cx.dispatch_action(ToggleFocusMode);
     cx.run_until_parked();
     cx.update(|w, cx| w.draw(cx).clear(cx));

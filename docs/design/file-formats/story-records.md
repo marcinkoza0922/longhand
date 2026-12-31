@@ -34,12 +34,11 @@ are **undated** and come after, in reading order. Reading order is
 by default the next unused one), `summary`, `events`, `provenance`,
 `source_hashes`.
 
-- **Membership** is the union of the events whose `threads` name the
-  thread and the events in its `events` list; `events` gives the order
-  (listed ones first, as listed, then the other members in story order).
-  So an event joins a thread by naming it, without writing the thread's
-  file. A scene belongs to the threads in its `threads` field and
-  those of the events it depicts.
+- **Membership** requires reciprocal links. The thread lists each event
+  in order and the event names the thread. Either link can be edited
+  independently. One-sided links stay on disk for the writer to complete.
+  A scene can also have direct and inherited threads
+  ([STORY-007](../../spec/story.md#story-007)).
 - The thread graph's edges are consecutive members of a thread, plus
   `leads_to`, which may cross threads.
 

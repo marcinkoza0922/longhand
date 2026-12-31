@@ -43,9 +43,9 @@ impl ResearchView {
                     .small()
                     .ghost()
                     .label(if self.linked.is_some() {
-                        "Remove link"
+                        "Remove link…"
                     } else {
-                        "Remove"
+                        "Delete file…"
                     })
                     .on_click(move |_, window, cx| {
                         workspace

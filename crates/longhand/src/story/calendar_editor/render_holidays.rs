@@ -95,13 +95,14 @@ impl CalendarEditor {
                 )
                 .child(
                     h_flex()
+                        .flex_wrap()
                         .gap_2()
                         .items_center()
                         .child(div().w(px(160.)).child(Select::new(&self.visual.new_holiday_month).small()))
-                        .child(req("Day"))
-                        .child(div().w(px(58.)).child(Input::new(&self.visual.new_holiday_day).small()))
-                        .child(req("Length (days)"))
-                        .child(div().w(px(58.)).child(Input::new(&self.visual.new_holiday_days).small())),
+                        .child(h_flex().gap_2().child(req("Day"))
+                            .child(div().w_16().child(Input::new(&self.visual.new_holiday_day).small())))
+                        .child(h_flex().gap_2().child(req("Length (days)"))
+                            .child(div().w_16().child(Input::new(&self.visual.new_holiday_days).small()))),
                 )
                 .child(
                     h_flex()

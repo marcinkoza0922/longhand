@@ -1,6 +1,8 @@
 //! One horizontal scroll position for the header and every visible row.
 //! Scene names, chapter headings and the vertical scrollbar stay in place.
 
+use gpui_kit::component::ActiveTheme as _;
+use longhand_core::num::LossyFrom as _;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -125,5 +127,72 @@ impl OutlineView {
                 let edge = px(GUTTERS / 2. - 1.) + self.width(Column::Title);
                 row.child(div().absolute().top_0().bottom_0().left(edge).w(px(1.)).bg(divider))
             })
+    }
+}
+
+#[derive(Clone, Copy)]
+struct ResizeColumn {
+    owner: EntityId,
+    column: Column,
+    width: Pixels,
+}
+
+impl Render for ResizeColumn {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+impl OutlineView {
+    pub(super) fn resize_handle(&self, column: Column, cx: &mut Context<Self>) -> impl IntoElement {
+        let key = column.key(&self.manuscript).to_owned();
+        let selector = format!("outline-resize-{key}");
+        let accent = cx.theme().primary;
+        let view = cx.entity().downgrade();
+        let drag = ResizeColumn { owner: cx.entity_id(), column, width: self.width(column) };
+        div()
+            .id(SharedString::from(format!("resize-{key}")))
+            .debug_selector(move || selector.clone())
+            .absolute()
+            .right_0()
+            .top_0()
+            .bottom_0()
+            .w(px(7.))
+            .cursor(CursorStyle::ResizeLeftRight)
+            .border_r_1()
+            .border_color(cx.theme().border)
+            .hover(move |s| s.bg(accent))
+            .on_click(|_, _, cx| cx.stop_propagation())
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, event: &MouseDownEvent, _, _| {
+                this.resize_start = event.position.x;
+            }))
+            .on_drag(drag, move |drag, _, _, cx| {
+                let view = view.clone();
+                cx.new(|cx| {
+                    // Save once when GPUI releases the drag preview, even outside the header.
+                    cx.on_release(move |_, cx| {
+                        // The pane may have closed during the drag.
+                        view.update(cx, |_, cx| cx.emit(super::StoryEvent::StateChanged)).ok();
+                    }).detach();
+                    *drag
+                })
+            })
+            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<ResizeColumn>, _, cx| {
+                let drag = event.drag(cx);
+                if drag.owner != cx.entity_id() || drag.column != column {
+                    return;
+                }
+                let width = drag.width + (event.event.position.x - this.resize_start);
+                let width = u16::lossy_from(width.as_f32().round()).clamp(56, 960);
+                // Hold the left edge still when earlier prose columns fill spare space.
+                let preceding: Vec<_> = this.columns().take_while(|c| *c != column)
+                    .filter(|c| this.share(*c) > 0.)
+                    .map(|c| (c.key(&this.manuscript).to_owned(), u16::lossy_from(this.width(c).as_f32().round())))
+                    .collect();
+                this.widths.extend(preceding);
+                this.widths.insert(key.to_owned(), width);
+                this.list.remeasure();
+                cx.notify();
+            }))
     }
 }

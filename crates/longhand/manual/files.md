@@ -143,6 +143,10 @@ You can edit any file in the project with another program while Longhand
 is open; it follows the change. See
 [When files change outside Longhand](agents.md#when-files-change-outside-longhand).
 
+If an edited file disappears, choose **Recover edits…** in the status bar.
+**Save a copy** writes your edits in a new `Recovered-` folder at the
+project root. Project archives include these folders.
+
 A file Longhand can't read (a typo in a TOML file, say) is left as it is
 and reported: the status bar counts "file problems"; click the count for
 the list of files and what is wrong with each (the terminal Longhand was
@@ -179,7 +183,8 @@ project works with all the usual tools. The commands for it are under **File
 ### When Longhand commits
 <!-- keywords: autosave, auto commit, snapshot, backup -->
 
-- after you stop writing for five minutes;
+- after you stop writing for five minutes. If either pane has an unsaved
+  Codex entry, the entire commit waits until you save or discard the edit.
 - when you quit, or open another project;
 - before deleting a scene, an entry, a type, an event, a fact, a thread or a
   calendar, and before replacing all, restoring a version or accepting an
@@ -392,6 +397,12 @@ Select a Word, OpenDocument or Rich Text reference to preview it.
 attach the existing reference. **Import into manuscript…** asks for a
 position and opens the split preview. Both leave the reference in place.
 
+**Delete file…** deletes a project copy. **Remove link…** leaves the
+external original in place. Check the warning for files History cannot
+recover and for attachments or related links that will point to missing
+items. To detach a file from just one page, use **Remove attachment**
+on that page. The file stays in the binder.
+
 Use **Cancel import** in the status bar to stop before the next file.
 Longhand keeps completed imports. Under **Settings › Images**, choose
 the preferred action and whether to confirm large drops.
@@ -487,7 +498,7 @@ Click the elapsed time to enter seconds, minutes and seconds, or hours,
 minutes and seconds. For example, `1:05.250` means 65¼ seconds.
 
 Switch to the draft with **F6**. Keep listening even when a narrow
-window or focus mode hides the recording. Use **Edit › Recording** or
+window or focus mode hides the recording. Use **Media** or
 the command palette to control playback while writing. These commands
 start without shortcuts. Assign them in **Settings › Keyboard**.
 With two recordings open the active pane takes priority. Playing one

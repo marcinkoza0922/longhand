@@ -67,7 +67,7 @@ impl Workspace {
         match self.target(cx) {
             Some(BinderRef::Scene(id)) => {
                 let Some(scene) = self.project.scene(&id) else { return };
-                let meta = self.pending_meta.get(&id).unwrap_or(scene.meta());
+                let meta = self.pane.pending_meta.get(&id).unwrap_or(scene.meta());
                 let title = crate::scene_title::field_text(&meta.title).to_owned();
                 let word = self
                     .project
@@ -219,7 +219,7 @@ impl Workspace {
                     Some((BinderRef::Scene(open), Doc::Scene(editor))) if open == &id => Some(editor.read(cx).text(cx)),
                     _ => None,
                 };
-                if self.project.is_blank_scene(&id, self.pending_meta.get(&id), live_prose.as_deref()) {
+                if self.project.is_blank_scene(&id, self.pane.pending_meta.get(&id), live_prose.as_deref()) {
                     return self.delete_scene(&id, cx);
                 }
                 let title = format!("Delete the scene “{}”?", self.scene_label(&id));

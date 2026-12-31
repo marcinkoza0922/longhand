@@ -217,8 +217,8 @@ impl Workspace {
             .text_sm()
             .text_color(color)
             .when(leads, |this| {
-                this.child(self.travel_button(true, !compact, cx))
-                    .child(self.travel_button(false, false, cx))
+                this.child(self.travel_button(true, cx))
+                    .child(self.travel_button(false, cx))
             })
             .child(title)
             .children(prose)
@@ -239,8 +239,8 @@ impl Workspace {
                 )
             })
             .when(prose_header && view.is_some(), |row| row.child(self.reading_button(cx)))
-            .when_some(view, |this, current| {
-                this.child(self.planning_buttons(pane, current, compact, icons_only, cx))
+            .when(view.is_some() || prose_header, |this| {
+                this.child(self.planning_buttons(pane, view.unwrap_or(ManuscriptView::Reading), compact, icons_only, cx))
             });
         if self.beside.is_none() {
             return header.when(pane.open.is_some(), |this| {
@@ -266,26 +266,18 @@ impl Workspace {
         )
     }
 
-    fn travel_button(&self, back: bool, show_key: bool, cx: &mut Context<Self>) -> Button {
-        let (id, icon, tip) = if back {
-            (
-                "pane-back",
-                IconName::ArrowLeft,
-                crate::keys::tooltip("Back", &Back, cx),
-            )
+    fn travel_button(&self, back: bool, cx: &mut Context<Self>) -> Button {
+        let (id, icon, label, action): (_, _, _, &dyn Action) = if back {
+            ("pane-back", IconName::ArrowLeft, "Back", &Back)
         } else {
-            (
-                "pane-forward",
-                IconName::ArrowRight,
-                crate::keys::tooltip("Forward", &Forward, cx),
-            )
+            ("pane-forward", IconName::ArrowRight, "Forward", &Forward)
         };
         Button::new(id)
             .ghost()
             .xsmall()
             .icon(icon)
-            .when(show_key, |b| b.when_some(crate::keys::keys(&Back, cx), |b, key| b.label(key)))
-            .tooltip(tip)
+            .accessibility_label(label)
+            .tooltip(crate::keys::tooltip(label, action, cx))
             .disabled(!self.can_travel(back, cx))
             .on_click(cx.listener(move |this, _, window, cx| this.on_side_button(back, window, cx)))
     }
@@ -316,7 +308,7 @@ impl Workspace {
                                 PopupMenuItem::new(view.label())
                                     .icon(view.icon())
                                     .checked(current == view)
-                                    .action(view.open()),
+                                    .when(current != view, |item| item.action(view.open())),
                             )
                         },
                     )
@@ -334,7 +326,7 @@ impl Workspace {
             .rounded_md()
             .border_1()
             .border_color(border)
-            .children(ManuscriptView::ALL.map(|view| {
+            .children(ManuscriptView::ALL.into_iter().map(|view| {
                 let tip = crate::keys::tooltip(view.label(), view.open().as_ref(), cx);
                 let active = current == view;
                 let button = Button::new(view.key())
@@ -348,7 +340,11 @@ impl Workspace {
                     .when(active, |b| b.bg(active_bg).text_color(fg).font_semibold())
                     .when(!active, |b| b.text_color(muted))
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.switch_manuscript(view, window, cx)
+                        if active {
+                            this.focus_open(window, cx);
+                        } else {
+                            this.switch_manuscript(view, window, cx);
+                        }
                     }));
                 div()
                     .debug_selector(move || format!("pane-view-{}", view.key()))

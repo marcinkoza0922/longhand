@@ -80,13 +80,16 @@ impl Cache {
         Ok(cache)
     }
 }
+fn owner_item(relation: &Relation) -> BinderRef {
+    match relation.kind {
+        Kind::Scene => BinderRef::Scene(relation.owner.clone()),
+        Kind::Entry => BinderRef::Entity(relation.owner.clone()),
+    }
+}
+
 impl Row {
     fn owner(&self) -> BinderRef {
-        let id = self.relation.owner.clone();
-        match self.relation.kind {
-            Kind::Scene => BinderRef::Scene(id),
-            Kind::Entry => BinderRef::Entity(id),
-        }
+        owner_item(&self.relation)
     }
     fn label(&self, ws: &Workspace, forward: bool) -> String {
         let mut name = if forward {
@@ -171,6 +174,41 @@ fn choose<T: 'static>(
 }
 
 impl Workspace {
+    /// Read the on-disk links at both prompt and confirmation. A detail can
+    /// change without changing either the total or the visible owner name.
+    pub(in crate::workspace) fn relations_at(
+        &self,
+        item: &NotePath,
+        index: &Index,
+    ) -> longhand_core::Result<Vec<Relation>> {
+        let data = Relations::read(self.root())?;
+        Ok(data.rows().iter().filter(|row| {
+            index.record(row.item)
+                .filter(|record| !record.missing)
+                .and_then(|record| record.path.note_path())
+                .is_some_and(|p| p == *item || p.is_in(item))
+        }).cloned().collect())
+    }
+
+    pub(in crate::workspace) fn related_warning(&self, links: &[Relation]) -> String {
+        if links.is_empty() {
+            return String::new();
+        }
+        let names = links.iter().map(|link| {
+            self.title_of(&owner_item(link))
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| link.owner.to_string())
+        }).collect::<std::collections::BTreeSet<_>>();
+        let mut owners = names.iter().take(4).map(|name| format!("“{name}”")).collect::<Vec<_>>().join(", ");
+        if names.len() > 4 {
+            owners.push_str(&format!(" and {} more", names.len() - 4));
+        }
+        match links.len() {
+            1 => format!("\n1 related link will break in {owners}."),
+            n => format!("\n{n} related links will break in {owners}."),
+        }
+    }
+
     pub(in crate::workspace) fn reload_related(&mut self, cx: &mut Context<Self>) {
         let mut cache = Cache::load(self.root());
         cache.collapsed = self.related.collapsed;

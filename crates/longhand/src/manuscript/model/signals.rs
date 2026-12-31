@@ -273,7 +273,7 @@ impl<'a> Reader<'a> {
     /// Its own threads, those inherited from enclosing sections, and those its events put it in.
     fn threads(&self, meta: &SceneMeta, section_threads: &[Slug], events: &[&Event]) -> Vec<ThreadMark> {
         let mut ids: Vec<Slug> = Vec::new();
-        for id in meta.threads.iter().chain(section_threads).chain(events.iter().flat_map(|event| &event.threads)) {
+        for id in meta.threads.iter().chain(section_threads).chain(events.iter().flat_map(|event| self.project.event_threads(event))) {
             if !ids.contains(id) {
                 ids.push(id.clone());
             }

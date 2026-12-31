@@ -45,7 +45,6 @@ destinations. Never silently switch sections.
 | **Files…** | Bring other files such as PDFs, images and recordings into Notes or Research using the existing file chooser and storage options. |
 | **Web Bookmark…** | Save a web address and notes in Notes or Research using the existing bookmark editor. |
 | **Scrivener Project…** | Keep the separate importer that creates a new project. |
-| **Theme…** | Keep the existing theme importer. |
 
 On the welcome screen **Document…** still starts a new project from the
 import preview. Keep **Scrivener Project…** available there too.
