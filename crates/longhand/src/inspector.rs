@@ -73,7 +73,7 @@ pub enum Subject {
 }
 
 impl Subject {
-    fn same_identity(&self, other: &Self) -> bool {
+    pub(crate) fn same_identity(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::None, Self::None) => true,
             (Self::Section(a), Self::Section(b)) => a.id == b.id,
@@ -143,6 +143,7 @@ pub struct EntityInfo {
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
+    ReviewHover(Option<ReviewTarget>),
     RevealAnnotation(String),
     RevealPassage(Slug, usize),
     Jump(Rc<crate::story::issues_view::Row>,usize),
@@ -406,7 +407,6 @@ impl Inspector {
         }
     }
 
-    #[cfg(test)]
     pub fn subject(&self) -> &Subject {
         &self.subject
     }
@@ -460,6 +460,13 @@ impl Inspector {
             self.synopsis.update(cx, |input, cx| input.set_value(meta.synopsis.clone(), window, cx));
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ReviewTarget {
+    Annotation(String),
+    Passage(Slug, usize),
+    Prose(std::ops::Range<usize>),
 }
 
 /// Whether an input has focus, and its text.

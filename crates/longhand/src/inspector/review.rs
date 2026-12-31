@@ -379,6 +379,7 @@ impl Inspector {
             ReviewKey::Stale(_) => id.to_string(),
         };
         let jump = item.reveal();
+        let target = item.hover_target();
         let button = Button::new(id.clone())
             .ghost()
             .small()
@@ -411,7 +412,12 @@ impl Inspector {
                 let theme = cx.theme();
                 col.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(theme.primary))
             })
-            .child(div().when(expanded, |header| header.bg(cx.theme().list_active)).child(button))
+            .child(div().id("review-header")
+                .on_hover(cx.listener(move |_, hovered: &bool, _, cx| {
+                    cx.emit(super::InspectorEvent::ReviewHover(if *hovered { target.clone() } else { None }));
+                }))
+                .when(expanded, |header| header.bg(cx.theme().list_active))
+                .child(button))
             .when(expanded, |col| {
                 col.child(
                     div()

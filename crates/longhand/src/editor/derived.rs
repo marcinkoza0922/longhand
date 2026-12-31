@@ -55,6 +55,7 @@ impl SceneEditor {
 
     pub(super) fn text_changed_inner(&mut self, read_state: bool, cx: &mut Context<Self>) {
         self.clear_arrival(cx);
+        self.review_hover.clear(cx);
         if read_state {
             self.text = self.text(cx).into();
         }

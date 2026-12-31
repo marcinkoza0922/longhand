@@ -239,6 +239,7 @@ pub struct SceneEditor {
     /// cursor dimmed, by its own decoration collection.
     focus_mode: bool,
     arrival: TextDecorationCollection,
+    review_hover: TextDecorationCollection,
     arrival_active: bool,
     arrival_task: Option<Task<()>>,
     dim: TextDecorationCollection,
@@ -294,6 +295,7 @@ impl SceneEditor {
         let marks = marks::Marks::new(&state, cx);
         // Brief jump arrival pulse sits above syntax/links, below focus dimming.
         let arrival = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
+        let review_hover = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         // After the styling, which wins where both set a property; dimming
         // only fades.
         let dim = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
@@ -377,6 +379,7 @@ impl SceneEditor {
             applied_beyond: None,
             focus_mode: false,
             arrival,
+            review_hover,
             arrival_active: false,
             arrival_task: None,
             dim,

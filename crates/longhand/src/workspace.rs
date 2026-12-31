@@ -84,6 +84,7 @@ pub struct Workspace {
     show_binder: bool,
     show_inspector: bool,
     inspector: Entity<Inspector>,
+    review_hover: Option<WeakEntity<SceneEditor>>,
     /// The inspector shows stale data; refreshed on the next render.
     inspector_dirty: bool,
     /// Under the editor: Review and Diagnostics (`review`).
@@ -269,6 +270,7 @@ impl Workspace {
             show_inspector: !restored.hide_inspector,
             inspector,
             inspector_dirty: true,
+            review_hover: None,
             bottom_panel,
             palette,
             history_view,

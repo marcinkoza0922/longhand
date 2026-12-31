@@ -17,13 +17,33 @@ use longhand_core::{
 };
 
 impl Item {
+    pub(super) fn hover_target(&self) -> Option<super::super::ReviewTarget> {
+        use super::super::ReviewTarget;
+        if let Some(mark) = &self.mark {
+            return mark.offset.map(|_| ReviewTarget::Annotation(mark.id.clone()));
+        }
+        if !self.passages.is_empty() {
+            let passage = self.first_passage()?;
+            return Some(ReviewTarget::Passage(passage.finding.clone(), passage.passage));
+        }
+        let location = self.saved.as_ref()?.summary.locations.get(self.location?)?;
+        if location.field.is_some() || !matches!(location.availability, Availability::Changed | Availability::Current) {
+            return None;
+        }
+        Some(ReviewTarget::Prose(location.range.clone()?))
+    }
+
+    fn first_passage(&self) -> Option<&super::super::ScenePassageRow> {
+        self.passages.iter().filter(|p| p.offset.is_some()).min_by_key(|p| p.offset)
+    }
+
     pub(super) fn reveal(&self) -> Option<InspectorEvent> {
         if let Some(mark) = &self.mark {
             return (mark.offset.is_some() && !matches!(mark.kind, Mark::Cut | Mark::SceneVersion))
                 .then(|| InspectorEvent::RevealAnnotation(mark.id.clone()));
         }
         if !self.passages.is_empty() {
-            let passage = self.passages.iter().filter(|p| p.offset.is_some()).min_by_key(|p| p.offset)?;
+            let passage = self.first_passage()?;
             return Some(InspectorEvent::RevealPassage(passage.finding.clone(), passage.passage));
         }
         self.saved_jump()
