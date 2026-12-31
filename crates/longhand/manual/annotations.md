@@ -169,7 +169,8 @@ it: it is kept in the file and listed under **Resolved** in the inspector.
 - **Review** in the inspector lists **Comments**, **Suggestions** and
   **Issues** in passage order within each group. Click a heading to fold
   or unfold it. Longhand remembers your choices as you switch documents.
-  A short line beside a quoted passage matches the color of the group icon.
+  A short line beside each quoted passage sits directly under the group
+  icon and matches its color.
   Hover over an item to highlight its passage if it’s in view. The page stays in place.
   Select a row to jump to the passage and see the full discussion or proposed change.
   A highlighted header and a line down the full row mark the open item. Choose

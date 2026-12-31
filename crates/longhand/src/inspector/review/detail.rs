@@ -163,27 +163,25 @@ pub(super) fn preview_column(
     v_flex()
         .w_full()
         .min_w_0()
+        .pl(super::CONTENT_START)
         .gap_0p5()
         .when(!quote.is_empty(), |col| {
             col.child(
                 div()
                     .debug_selector(|| format!("{selector}-quote"))
                     .relative()
-                    .pl_2()
-                    .text_sm()
-                    .text_color(c.fg.blend(c.muted.opacity(0.4)))
-                    .truncate()
-                    .child(quote)
+                    .child(div().text_sm().text_color(c.fg.blend(c.muted.opacity(0.4))).truncate().child(quote))
                     .when_some(accent, |line, color| {
                         line.child(
                             div()
                                 .debug_selector(|| format!("{selector}-quote-line"))
                                 .absolute()
-                                .left_0()
+                                .left(-super::BADGE_TO_LABEL)
+                                .ml(px(-1.))
                                 .top_0()
                                 .bottom_0()
                                 .w(px(2.))
-                                .bg(color),
+                                .bg(color.opacity(0.75)),
                         )
                     }),
             )
@@ -191,7 +189,7 @@ pub(super) fn preview_column(
         .when(!body.is_empty(), |col| {
             col.child(
                 div()
-                    .pl_2()
+                    .debug_selector(|| format!("{selector}-body"))
                     .text_sm()
                     .text_color(c.fg)
                     .whitespace_normal()
@@ -200,13 +198,13 @@ pub(super) fn preview_column(
             )
         })
         .when(!meta.is_empty(), |col| {
-            col.child(div().pl_2().text_xs().text_color(c.muted).truncate().child(meta))
+            col.child(div().text_xs().text_color(c.muted).truncate().child(meta))
         })
 }
 
 impl Inspector {
     pub(super) fn review_detail(&mut self, item: &Item, c: Colors, cx: &mut Context<Self>) -> AnyElement {
-        let mut body = v_flex().px_1().gap_1().text_sm();
+        let mut body = v_flex().debug_selector(|| "review-detail".into()).pr_1().gap_1().text_sm();
         let mut actions = h_flex().gap_1().flex_wrap();
         let key = item.key.clone();
         if let Some(mark) = &item.mark {

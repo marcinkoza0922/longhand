@@ -23,6 +23,12 @@ use longhand_core::{
 };
 use std::{collections::HashMap, rc::Rc};
 
+// The small header button has 0.5 rem padding, a 0.75 rem chevron and
+// 0.25 rem gaps on either side of the 1 rem badge.
+const BADGE_CENTER: Rems = rems(2.);
+const BADGE_TO_LABEL: Rems = rems(0.75);
+const CONTENT_START: Rems = rems(BADGE_CENTER.0 + BADGE_TO_LABEL.0);
+
 #[derive(Default)]
 pub(super) struct Review {
     pub groups: Rc<Groups>,
@@ -317,6 +323,7 @@ impl Inspector {
             .child(badge(icon, color).debug_selector(move || selector.to_string()))
             .child(
                 div()
+                    .debug_selector(move || format!("review-{fold:?}-label"))
                     .flex_1()
                     .min_w_0()
                     .truncate()
@@ -386,8 +393,6 @@ impl Inspector {
             .small()
             .h_auto()
             .py_1()
-            // The button clips its content. Give the preview its left inset
-            // so the quote line fits without taking space from the text.
             .pl_0()
             .w_full()
             .track_focus(&handle)
@@ -408,19 +413,17 @@ impl Inspector {
             .flex_none()
             .relative()
             .gap_1()
-            .pl_3()
-            .when(separated, |col| col.border_t_1().border_color(c.border.opacity(0.55)).pt_1())
-            .when(expanded, |col| {
-                let theme = cx.theme();
-                col.child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(theme.primary))
+            .when(separated, |col| {
+                col.child(
+                    div().ml(BADGE_CENTER).h(px(1.)).bg(c.border.opacity(0.55))
+                        .debug_selector(|| "review-separator".into()),
+                )
             })
             .child(div().when(expanded, |header| header.bg(cx.theme().list_active)).child(button))
             .when(expanded, |col| {
-                col.child(
-                    div()
-                        .debug_selector(|| "review-detail".into())
-                        .child(self.review_detail(item, c, cx)),
-                )
+                // Paint the selection line over the button's hover fill.
+                col.child(div().pl(CONTENT_START).child(self.review_detail(item, c, cx)))
+                    .child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(cx.theme().primary))
             })
             .into_any_element()
     }

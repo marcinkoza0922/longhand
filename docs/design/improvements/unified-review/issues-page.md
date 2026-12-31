@@ -152,8 +152,10 @@ empty search. Indicate automatic checks still running as described in
   active scene in Continuous draft. Selecting an item opens its detail and
   jumps to its first placed passage in the current document. Clicking a mark
   selects its detail. In collapsed rows, mark the quoted passage with a
-  2 px line in the group icon's color. Use the existing inset so the text
-  stays aligned even when a row has no quote. Soften the quote and row
+  2 px line centered under the group icon. Use the icon's color at 75%
+  opacity. Start separators at the icon center. Align the quote, feedback,
+  metadata and expanded details with the group label, even when a row
+  has no quote. Soften the quote and row
   separators to give the feedback or replacement the most contrast. Keep
   the author and reply count small and muted. When a row opens, replace
   the short line with a 2 px primary accent along the whole item's left

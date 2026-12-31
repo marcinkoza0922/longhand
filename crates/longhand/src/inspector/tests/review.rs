@@ -15,6 +15,7 @@ fn quote_line_tracks_the_passage_and_yields_to_the_open_item(cx: &mut TestAppCon
     let mut comment = Annotation::new(Kind::Comment, "reader");
     comment.body = "Who is here?\nIs the boat still at the quay?".into();
     notes.add(comment, Some(0..4), "Here we are.");
+    notes.add(Annotation::new(Kind::Comment, "reader"), Some(5..7), "Here we are.");
     let mut list = AnnotationList::new(&notes, "Here we are.");
     list.open[0].id = "note".into();
     click(cx, "inspector-tab-review");
@@ -22,6 +23,14 @@ fn quote_line_tracks_the_passage_and_yields_to_the_open_item(cx: &mut TestAppCon
     redraw(cx);
     let quote = cx.debug_bounds("annotation-note-quote").unwrap();
     let line = cx.debug_bounds("annotation-note-quote-line").unwrap();
+    let badge = cx.debug_bounds("review-Comments").unwrap();
+    let label = cx.debug_bounds("review-Comments-label").unwrap();
+    let body = cx.debug_bounds("annotation-note-body").unwrap();
+    let separator = cx.debug_bounds("review-separator").unwrap();
+    assert_eq!(line.center().x, badge.center().x);
+    assert_eq!(separator.left(), badge.center().x);
+    assert_eq!(quote.left(), label.left());
+    assert_eq!(body.left(), label.left());
     assert_eq!(line.top(), quote.top());
     assert_eq!(line.bottom(), quote.bottom());
     assert!(line.size.height > gpui::px(0.));
@@ -29,9 +38,9 @@ fn quote_line_tracks_the_passage_and_yields_to_the_open_item(cx: &mut TestAppCon
 
     click(cx, "annotation-note");
     redraw(cx);
-    assert!(cx.debug_bounds("review-detail").is_some());
+    assert_eq!(cx.debug_bounds("review-detail").unwrap().left(), label.left());
     assert!(cx.debug_bounds("annotation-note-quote-line").is_none());
-    assert_eq!(cx.debug_bounds("annotation-note-quote").unwrap().size, quote.size);
+    assert_eq!(cx.debug_bounds("annotation-note-quote").unwrap(), quote);
     click(cx, "annotation-note-quote");
     redraw(cx);
     assert_eq!(cx.debug_bounds("annotation-note-quote-line"), Some(line));
@@ -41,6 +50,7 @@ fn quote_line_tracks_the_passage_and_yields_to_the_open_item(cx: &mut TestAppCon
     redraw(cx);
     assert!(cx.debug_bounds("annotation-note").is_some());
     assert!(cx.debug_bounds("annotation-note-quote-line").is_none());
+    assert_eq!(cx.debug_bounds("annotation-note-body").unwrap().left(), label.left());
 }
 
 #[gpui::test]
