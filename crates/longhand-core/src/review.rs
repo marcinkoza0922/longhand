@@ -95,7 +95,6 @@ pub enum Kind {
     Comment,
     Suggestion,
     Issue,
-    PreviousEdit,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

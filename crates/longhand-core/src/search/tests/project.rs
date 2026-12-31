@@ -129,13 +129,13 @@ fn replacing_a_closed_scene_moves_its_annotations_exactly() {
 }
 
 #[test]
-fn replacements_create_no_previous_edits() {
+fn replacements_create_no_annotations() {
     let (_dir, mut project) = project();
     let b = slug("b");
     let corpus = Corpus::build(&project, Scope::Manuscript);
     let edits = plan_doc(corpus.doc(&DocRef::Scene(b.clone())).unwrap(), &query("calder"), "Kade");
     project.replace_text(&DocRef::Scene(b.clone()), &edits).unwrap();
-    assert!(project.annotations(&b).revision_marks().is_empty());
+    assert!(project.annotations(&b).is_empty());
 }
 
 #[test]

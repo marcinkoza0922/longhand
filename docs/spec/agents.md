@@ -139,8 +139,8 @@ pending references, including proposals for removed manuscript fields.
 
 MCP MUST NOT offer direct changes to manuscript prose,
 structure, stage, scene reviews, calendars, settings or the writer's
-decisions. Annotation listings MUST exclude private highlights, previous
-edits, reminders, cuts and versions. The following rules govern upserts.
+decisions. Annotation listings MUST exclude private highlights, unsupported
+annotation kinds, reminders, cuts and versions. The following rules govern upserts.
 
 | Target | Permitted result of a validated change |
 |---|---|

@@ -148,7 +148,7 @@ for scenes and entries. Avoid rebuilding the project review index in render.
 | Resolved | Circle check | Muted | Folded |
 
 Keep existing TODO and provisional marks in their own **Draft marks**
-fold after Issues. Retain applicable **Stale records**, **Previous edits**
+fold after Issues. Retain applicable **Stale records**
 and **Scene cuts** before Resolved, with existing actions and muted
 history icons. Keep open lost annotations placeable, including link
 overrides. Do not expose unrelated hidden annotation types.

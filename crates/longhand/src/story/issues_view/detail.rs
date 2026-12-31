@@ -17,17 +17,10 @@ pub(crate) fn decision_buttons<T: 'static>(
     decide: fn(&mut T, Rc<Row>, bool, &mut Context<T>),
 ) -> Div {
     let mut actions = h_flex().flex_wrap().gap_2();
-    let previous = row.summary.kind == Kind::PreviousEdit;
-    let choices = if previous {
-        [(true, "Keep change", "keep-change"), (false, "Revert change", "revert-change")]
-    } else {
-        [(true, "Accept", "proposal-accept"), (false, "Reject", "proposal-reject")]
-    };
+    let choices = [(true, "Accept", "proposal-accept"), (false, "Reject", "proposal-reject")];
     for (accept, label, id) in choices {
         let enabled = writable
-            && if previous {
-                row.summary.availability == Availability::Current && row.note.as_ref().is_some_and(|note| note.original.is_some())
-            } else if accept {
+            && if accept {
                 row.summary.can_accept()
             } else {
                 row.summary.can_reject()
@@ -54,29 +47,12 @@ pub(crate) fn decision_buttons<T: 'static>(
     actions
 }
 
-pub(crate) fn copy_original(text: &str) -> Button {
-    let text = text.to_owned();
-    Button::new("copy-original").ghost().small().label("Copy original")
-        .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(text.clone())))
-}
-
 pub(crate) fn text_preview(note: &longhand_core::annotation::Annotation, cx: &App) -> AnyElement {
     let before = note
         .expected
         .as_ref()
         .or(note.anchor.as_ref())
         .map_or("", |a| a.quote.as_str());
-    if note.is_revision() {
-        let original = note.original.as_deref().unwrap_or_default();
-        let display = |text: &str| if text.is_empty() { "—".to_owned() } else { text.to_owned() };
-        return v_flex().gap_1()
-            .child(div().font_medium().child("Before"))
-            .child(display(original))
-            .child(copy_original(original))
-            .child(div().font_medium().child("Current"))
-            .child(display(before))
-            .into_any_element();
-    }
     let after = note.replacement.as_deref().unwrap_or_default();
     let diff = longhand_core::diff::lines(before, after);
     v_flex()
@@ -114,7 +90,7 @@ impl IssuesView {
             .gap_2()
             .text_sm()
             .child(div().font_semibold().child(row.kind.clone()))
-            .when(summary.kind != Kind::PreviousEdit, |body| body.child(div().text_base().font_medium().child(row.title.clone())))
+            .child(div().text_base().font_medium().child(row.title.clone()))
             .child(div().text_xs().text_color(c.muted).child(byline))
             .when(summary.uncertain, |body| body.child("Uncertain"))
             .when_some(summary.decided_at.as_ref(), |body, time| {
@@ -123,11 +99,6 @@ impl IssuesView {
             .children(row.evidence.iter().cloned());
         let mut actions = h_flex().flex_wrap().gap_2();
         let writable = !self.model.readonly && summary.availability != Availability::Unreadable;
-        if summary.kind == Kind::PreviousEdit && summary.outcome == Outcome::Open {
-            actions = actions.child(decision_buttons(row, writable, cx, |_, row, keep, cx| {
-                cx.emit(Event::Decide(row, keep))
-            }));
-        }
         if summary.kind == Kind::Suggestion && summary.outcome == Outcome::Open {
             actions = actions.child(decision_buttons(row, writable, cx, |_, row, accept, cx| {
                 cx.emit(Event::Decide(row, accept))
@@ -269,12 +240,9 @@ impl IssuesView {
             }
         }
         if let Some(note) = &row.note
-            && matches!(summary.kind, Kind::Suggestion | Kind::PreviousEdit)
+            && summary.kind == Kind::Suggestion
         {
             body = body.child(text_preview(note, cx));
-            if note.is_revision() && summary.availability == Availability::Unplaced {
-                body = body.child("Jump to the scene, select the passage and choose Place at selection in Review.");
-            }
         }
         if row.diagnostic.is_some() {
             body = body.child(check_buttons(row,writable,false,cx,|_,row,action,cx|cx.emit(Event::Proofread(row,action))));

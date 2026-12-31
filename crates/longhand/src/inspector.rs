@@ -4,7 +4,7 @@
 //! For a scene, three tabs separate its tasks: **Details** (its metadata form),
 //! **Story** (continuity, Codex mentions, ambiguous names,
 //! events shown and records derived from it), and **Review** (orphaned notes,
-//! findings, open comments and suggestions, revision marks and closed notes).
+//! findings, open comments and suggestions, and closed notes).
 //! For an entity: whether it's stale, the scenes that mention it and what
 //! refers to it. For an event, fact or thread: a summary, whether it's stale
 //! and what refers to it. For a finding: its passages and what to do about it

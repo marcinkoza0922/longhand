@@ -14,15 +14,15 @@ if implementation spans sessions.
 
 Format 13 uses `issues/` and `suggestions/`. The development command
 `cargo xtask upgrade-review SOURCE DEST` stages a copy with history.
-The conversion fixtures cover old decisions, original evidence, a returned
-insertion and a revision deletion. The existing series tests exercise a
+The conversion fixtures cover old decisions, original evidence and a returned
+insertion. The existing series tests exercise a
 shared Codex entry. The archive, merge and task undo tests exercise the
 new folders. Phase 2 starts with shared operations on these records.
 
 - Create Rust fixtures covering a fresh project, the sample novel, two
   books sharing an entry, and a disposable pre-change project with all
   existing types of feedback. Include a returned insertion, an agent
-  suggestion, a closed comment and an outstanding revision deletion.
+  suggestion and a closed comment.
   Capture expected source content and links before changing anything.
 - Implement the [format transition](transition.md). Start with core
   `manifest.rs`, `project.rs`, `project/settings.rs`, `finding.rs`,
@@ -132,8 +132,9 @@ before retiring any remaining bottom-panel diagnostic code.
 
 Named passes are retired. The last valid decision in the scene log
 determines the current review. Progress and Manuscript settings share the
-checked stage write. Issues uses the selected scope for priority and
-retained marks have individual decisions. Phase 7 connects MCP.
+checked stage write. Issues uses the selected scope for priority.
+[Removing Previous Edits](../remove-previous-edits.md) supersedes the
+original handling of retained marks. Phase 7 connects MCP.
 
 Implement [Progress and previous revisions](progress.md) and
 [Manuscript stages](stages.md). Start in core `project/{reviews,revision,series}.rs`,

@@ -165,7 +165,7 @@ impl Inspector {
                 );
             }
             let draft = matches!(mark.kind, Mark::Todo | Mark::Provisional);
-            if mark.status.is_open() && (draft || mark.offset.is_none() && mark.kind != Mark::Revision) {
+            if mark.status.is_open() && (draft || mark.offset.is_none()) {
                 let delete = mark.id.clone();
                 actions = actions.child(
                     Button::new("delete-mark")
@@ -271,7 +271,7 @@ impl Inspector {
                     cx,
                     |_, row, action, cx| cx.emit(InspectorEvent::Proofread(row, action)),
                 ));
-            } else if matches!(row.summary.kind, Kind::Suggestion | Kind::PreviousEdit) {
+            } else if row.summary.kind == Kind::Suggestion {
                 if let Some(note) = &row.note {
                     body = body.child(issues_view::text_preview(note, cx));
                 }

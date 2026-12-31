@@ -13,7 +13,7 @@ and [risks](risks.md).
 - [File formats](file-formats/README.md): scenes, entity sheets, story records, annotations and provenance.
 - [Agents](agents/README.md): the MCP server, proposals, conflicts with the writer's edits.
 - [Editor](editor/README.md): the formatted writing page, entity links, language tools, writing aids.
-- [Revision tools](revision-tools.md): comments, suggestions, revision passes, snapshots.
+- [Revision tools](revision-tools.md): comments, suggestions, scene reviews, snapshots.
 - [Version control](version-control/README.md): automatic commits, remotes, images and large files.
 - [UI](ui/README.md): layout, startup, the views, keymaps, themes and help.
 - [Import and export](import-export/README.md): manuscripts, the project archive, Scrivener, DOCX and ODT import.

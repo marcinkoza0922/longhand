@@ -316,17 +316,20 @@ fn lists_annotations_and_proposals() {
 }
 
 #[test]
-fn revision_marks_and_writing_aids_are_not_listed_and_survive_agent_writes() {
+fn unknown_annotations_and_writing_aids_are_not_listed_and_survive_agent_writes() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("novel");
     let mut project = sample_project(&root);
     let dockside = slug("dockside");
     let mut annotations = project.annotations(&dockside);
     let at = PROSE.find("evening").unwrap();
-    annotations.add(Annotation::revision("dialogue", "morning"), Some(at..at + "evening".len()), PROSE);
+    let mut old = Annotation::new(Kind::Other("revision".into()), "human");
+    old.original = Some("morning".into());
+    annotations.add(old.clone(), Some(at..at + "evening".len()), PROSE);
     // An empty mark: text the writer deleted.
     let at = PROSE.find(" The harbourmaster").unwrap();
-    annotations.add(Annotation::revision("dialogue", " Nobody else."), Some(at..at), PROSE);
+    old.original = Some(" Nobody else.".into());
+    annotations.add(old, Some(at..at), PROSE);
     let aids = [Kind::NextTime, Kind::Cut, Kind::SceneVersion, Kind::ReaderHighlight];
     for kind in aids.iter().cloned() {
         let mut note = Annotation::new(kind, "human");

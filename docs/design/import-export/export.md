@@ -41,7 +41,7 @@ and hierarchy determine divisions, numbered chapters, unnumbered sections
 (Prologue, Interlude, Epilogue) and scene breaks. Group folders are transparent.
 The **status filter** accepts all statuses by default, with options like
 “Final only” and “Revised and up”. Export omits unplaced scenes, scene titles,
-synopses, annotations, revision marks and story records.
+synopses, annotations and story records.
 
 *Settings.* Per project, in `longhand.toml`, committed with the book:
 

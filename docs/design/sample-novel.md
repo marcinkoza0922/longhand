@@ -2,7 +2,7 @@
 
 A novel under way, "Harbour": eight scenes in four chapters across two parts,
 characters, a calendar of its own, events, facts, threads, findings,
-comments, revision marks and six
+comments, suggestions and six
 weeks of writing sessions. A new writer can look around in it before they
 have anything of their own (milestone 20).
 

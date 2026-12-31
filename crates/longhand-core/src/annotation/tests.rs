@@ -36,7 +36,7 @@ fn kinds_serialize_as_kebab_case_and_unknown_kinds_round_trip() {
         (Kind::Suggestion, "\"suggestion\""),
         (Kind::Link, "\"link\""),
         (Kind::NoLink, "\"no-link\""),
-        (Kind::Revision, "\"revision\""),
+        (Kind::Other("revision".into()), "\"revision\""),
         (Kind::Todo, "\"todo\""),
         (Kind::Provisional, "\"provisional\""),
         (Kind::Other("highlight".into()), "\"highlight\""),

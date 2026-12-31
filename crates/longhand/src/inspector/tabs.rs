@@ -258,7 +258,7 @@ impl Inspector {
                 InspectorTab::Story if story_alert => "Continuity, mentions and derived entries — warnings or stale items need attention",
                 InspectorTab::Story => "Continuity, Codex mentions, events and derived entries",
                 InspectorTab::Review if review_alert => "Check this scene’s issues and unplaced feedback",
-                InspectorTab::Review => "Issues, comments, suggestions and previous edits in this scene",
+                InspectorTab::Review => "Issues, comments and suggestions in this scene",
             };
             let btn = crate::choice_button::tab((ElementId::from("inspector-tab"), tab.key()), tab.label(), active, cx)
                 .debug_selector(move || format!("inspector-tab-{}", tab.key()))

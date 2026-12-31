@@ -206,7 +206,7 @@ The same [metadata rules](structure.md#combining-documents) apply to both comman
 
 Nothing that belongs to the text is lost:
 
-- comments, suggestions, previous edits and issues stay with their words, in whichever scene those are;
+- comments, suggestions and issues stay with their words, in whichever scene those are;
 - what named a scene that was merged (an event shown in it, a character's change of mind, a time after it) names the scene it is part of now;
 - after a split, what named the scene still names its first half. If an event is now shown in the second, change it on [the event's form](story.md#event-fact-and-thread-forms);
 - footnotes go with the text that refers to them.

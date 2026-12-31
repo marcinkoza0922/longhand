@@ -20,7 +20,7 @@ sources.
 
 | Item | Identity | Source |
 |---|---|---|
-| Scene comment, text suggestion or previous edit | Scene ID and root ID | `annotations/<scene>.jsonl` |
+| Scene comment or text suggestion | Scene ID and root ID | `annotations/<scene>.jsonl` |
 | Entry comment or text suggestion | Entry ID and root ID | `entry-annotations/<entry>.jsonl` |
 | Issue | Issue ID | `issues/<id>.toml` |
 | Record suggestion | Suggestion ID | `suggestions/<id>.toml` |
@@ -31,8 +31,12 @@ sources.
 
 The binder count MUST include each open Feedback root
 once and exclude automatic checks. Private highlights, cuts, versions,
-reminders, link overrides, TODO and provisional marks MUST stay out of
-Issues. Entry **Notes** belongs to its entry. Separate Notes and Research
+reminders, link overrides, TODO and provisional marks and unsupported
+annotation kinds MUST stay out of Issues and feedback counts. Unsupported
+scene annotations MUST remain hidden in the editor and Review, even when
+unplaced. Ordinary saves MUST retain their stored metadata, including the
+original wording of legacy `revision` records. Generic anchor rules apply.
+Entry **Notes** belongs to its entry. Separate Notes and Research
 documents are outside the review scope.
 
 ### REVIEW-004
@@ -210,10 +214,7 @@ survive. Rejection MUST leave the travel data untouched.
 ### REVIEW-022
 
 In the scene editor, accepting or rejecting a suggestion
-and resolving a comment MUST support undo. For previous edits already
-present in older projects, **Keep change** MUST remove the mark and
-**Revert change** MUST restore the original words and remove the mark.
-Both actions MUST support undo.
+and resolving a comment MUST support undo.
 
 ## Checks
 
@@ -265,7 +266,7 @@ scene status, review decisions, editing mode and export choices.
 ### REVIEW-029
 
 Stage priority MUST put issues first in Plan and Revision.
-Editing MUST order suggestions, comments, issues and previous edits.
+Editing MUST order suggestions, comments and issues.
 Proofreading MUST put spelling and grammar before feedback. Draft and
 Complete MUST preserve ordinary feedback order.
 

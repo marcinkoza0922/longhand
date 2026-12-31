@@ -325,7 +325,7 @@ fn marks_menu_checks_the_visible_kinds(cx: &mut TestAppContext) {
             labels(submenu(find(&menus, "View"), "Marks")).into_iter().filter(|s| s.ends_with(" *")).collect::<Vec<_>>()
         };
         cx.set_global(marks);
-        assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Highlights *", "Issues *", "Previous Edits *", "Spelling and Grammar *"]);
+        assert_eq!(checked(cx), ["Entry Links *", "Comments *", "Highlights *", "Issues *", "Spelling and Grammar *"]);
         cx.set_global(MarkSettings { clean_page: true, ..marks });
         assert_eq!(checked(cx), ["Hide All Marks *", "Highlights *"]);
     });

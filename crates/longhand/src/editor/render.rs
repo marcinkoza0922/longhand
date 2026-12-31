@@ -149,7 +149,6 @@ impl Render for SceneEditor {
         let root = Self::prose_key_actions(root, cx);
         let root = Self::clipboard_actions(root, cx);
         let root = self.draft_actions(root, cx);
-        let root = Self::revision_actions(root, cx);
         let root = Self::context_menu_actions(root, cx);
         let root = Self::to_codex_actions(root, cx);
         let this = cx.entity().downgrade();
@@ -242,7 +241,6 @@ impl Render for SceneEditor {
                                 .w(px(marks::GUTTER_WIDTH))
                                 .child(self.render_gutter(cx)),
                         )
-                        .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx)))
                         .children(images::render_image_cards(self, cx.weak_entity(), cx)),
                 )
                 .children(mode)
@@ -303,8 +301,6 @@ impl Render for SceneEditor {
                             .w(px(marks::GUTTER_WIDTH))
                             .child(self.render_gutter(cx)),
                     )
-                    // Empty revision marks, over the text.
-                    .child(div().absolute().top_0().bottom_0().left_0().right_0().child(self.render_caret_marks(cx)))
                     .children(images::render_image_cards(self, cx.weak_entity(), cx)),
                 )
                 .child(self.desk_side("desk-right", cx)),

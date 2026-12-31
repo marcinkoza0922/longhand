@@ -35,7 +35,7 @@ AddressSanitizer.
 
 Not panicking is the least of it. A target checks what the code's own docs
 promise: ranges can be sliced out of the text, a file that parses survives
-being saved, reverting every mark of a revision pass gives the prose back, an
+being saved, placed annotations survive a round trip, an
 exported package is well-formed, an agent can't write outside the project. When
 a check fails, decide which is wrong, the code or the promise, and fix that.
 

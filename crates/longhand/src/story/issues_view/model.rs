@@ -282,7 +282,6 @@ pub fn filtered(model: &Model, f: &Filters, order: Order, search: &str) -> Vec<R
                     Kind::Suggestion => 0,
                     Kind::Comment => 1,
                     Kind::Issue => 2,
-                    Kind::PreviousEdit => 3,
                 },
                 Stage::Draft | Stage::Complete | Stage::Proofreading => 0,
             }

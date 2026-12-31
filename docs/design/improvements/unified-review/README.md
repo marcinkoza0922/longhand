@@ -43,7 +43,7 @@ each assignment focused. Earlier phases supply the contracts for later ones.
 - [Suggesting while typing](suggesting.md) specifies optional editing behavior, including insertion, deletion, undo and safety.
 - [Automatic checks](checks.md) covers project-wide spelling and grammar, live edits, stale records and background work.
 - [Manuscript stages](stages.md) defines the optional setting, inheritance, agent guidance and priorities.
-- [Progress and previous revisions](progress.md) removes passes, defines scene review and accounts for outstanding changes.
+- [Progress and previous revisions](progress.md) removes passes, defines scene review and records how outstanding changes were handled before [their removal](../remove-previous-edits.md).
 - [Agent tools](agents.md) specifies MCP contracts, attribution, permissions and example calls.
 - [Development format transition](transition.md) covers breaking changes, development copies and older review data.
 - [Implementation and verification](implementation.md) gives the sequence, code locations, format transition, tests and release criteria.

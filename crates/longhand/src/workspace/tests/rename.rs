@@ -95,8 +95,6 @@ fn done_opens_review_and_subset_applies_in_one_checkpoint(cx: &mut TestAppContex
     let (_, place) = notes.iter().find(|(a, _)| a.kind == Kind::Comment).unwrap();
     assert_eq!(&prose[place.unwrap().clone()], "said");
     assert_eq!(notes.iter().find_map(|(a, _)| a.cut_text()), Some(CLOSED));
-    assert!(notes.revision_marks().is_empty());
-    assert!(p.annotations(&scene).revision_marks().is_empty());
     assert_eq!(head_summary(&root), "Update mentions of “Mara Kader”: 2 in 2 scenes");
     ws.update_in(cx, |ws, window, cx| ws.open_scene(scene.clone(), true, window, cx));
     run(cx, "ctrl-z ctrl-s");

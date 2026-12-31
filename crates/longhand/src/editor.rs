@@ -49,7 +49,7 @@ mod navigation;
 mod search;
 mod selection;
 pub(crate) use selection::ProseSelection;
-pub mod revision;
+mod feedback_history;
 mod spacing;
 mod style;
 pub(crate) mod suggesting;
@@ -210,8 +210,8 @@ pub struct SceneEditor {
     cuts: cuts::CutHistory,
     /// The findings' passages in the scene (`findings`).
     findings: findings::FindingLayer,
-    /// Previous edits and their undo history (`revision`).
-    revision: revision::RevisionLayer,
+    /// Restores feedback locations and proofreading decisions on undo.
+    feedback_history: feedback_history::FeedbackHistory,
     /// The text an edit the editor made itself ([`Self::apply`]) applies
     /// to: `text` already holds the result when its edit event arrives.
     edit_base: Option<SharedString>,
@@ -260,7 +260,7 @@ impl SceneEditor {
     }
 
     /// Create an editor and apply initial configuration (`styles`, `links`,
-    /// `annotations`, `findings`, `revision`, `title`, `checker`) before
+    /// `annotations`, `findings`, `feedback_history`, `title`, `checker`) before
     /// running the initial derived-state, decoration, token and spacing pass
     /// once.
     pub fn new_with(
@@ -317,7 +317,7 @@ impl SceneEditor {
                 }
                 this.history_replayed(event, cx);
                 this.cut_replayed(event, cx);
-                this.revision_history_replayed(event, cx);
+                this.feedback_history_replayed(event, cx);
                 this.autocorrect_replayed(event, cx);
             }),
             // After the change the typing made.
@@ -363,7 +363,7 @@ impl SceneEditor {
             annotations: annotations::AnnotationLayer::default(),
             cuts: cuts::CutHistory::default(),
             findings: findings::FindingLayer::default(),
-            revision: revision::RevisionLayer::default(),
+            feedback_history: Default::default(),
             edit_base: None,
             formatting: false,
             diagnostics: diagnostics::DiagnosticLayer::default(),

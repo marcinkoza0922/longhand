@@ -452,7 +452,7 @@ mod replace;
 mod research;
 mod returned;
 mod review;
-pub(crate) mod revision;
+mod revision;
 mod save;
 pub(crate) mod suggesting;
 mod collate;

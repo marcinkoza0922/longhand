@@ -50,7 +50,7 @@ pub const TARGETS: &[Target] = &[
     },
     Target {
         name: "annotations",
-        about: "Comments and revision marks through edits, saving and reading back",
+        about: "Comments and suggestions through edits, saving and reading back",
         run: targets::annotations::run,
         seeds: seeds::annotations,
         words: seeds::JSON,

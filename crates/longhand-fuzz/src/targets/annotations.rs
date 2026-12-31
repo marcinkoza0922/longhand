@@ -1,4 +1,4 @@
-//! `annotations`: a scene's comments and revision marks while the prose is
+//! `annotations`: a scene's comments and suggestions while the prose is
 //! edited, saved and read back.
 
 use std::ops::Range;
@@ -42,21 +42,21 @@ fn file(jsonl: &str, prose: &str) {
     in_prose(&merged, prose);
 }
 
-/// Edits move annotations and retained marks to places that exist.
+/// Edits move comments and suggestions to places that exist.
 fn moving(prose: &str, mut edits: Input) {
     let mut now = prose.to_owned();
     let mut comments = SceneAnnotations::default();
-    let mut marks = SceneAnnotations::default();
-    marks.add(Annotation::revision("trim", "old"), Some(0..prose.len()), prose);
+    let mut suggestions = SceneAnnotations::default();
+    suggestions.add(Annotation::new(Kind::Suggestion, "human"), Some(0..prose.len()), prose);
     while !edits.is_empty() {
         let range = edits.range(&now);
         let typed = edits.pick(TYPED).unwrap_or_default();
         comments.add(Annotation::new(Kind::Comment, "human"), Some(range.clone()), &now);
         comments.apply_edit(range.clone(), typed.len());
-        marks.apply_edit(range.clone(), typed.len());
+        suggestions.apply_edit(range.clone(), typed.len());
         now = check::spliced(&now, &range, typed);
         in_prose(&comments, &now);
-        in_prose(&marks, &now);
+        in_prose(&suggestions, &now);
     }
     let saved = comments.to_jsonl(&now);
     let (mut again, _) = SceneAnnotations::parse(&saved);

@@ -54,7 +54,7 @@ There is no requirement to support every historical development snapshot.
    intact. Read old pass metadata as historical data only. Stop emitting
    pass configuration. Keep unknown manifest values through `toml_edit`.
    Never call the existing delete-pass operation, which accepts its marks.
-   See [previous edits](progress.md). For an existing text suggestion
+   See [Removing Previous Edits](../remove-previous-edits.md). For an existing text suggestion
    without `expected`, prefer the returned original anchor, otherwise use
    its saved anchor as the best available baseline. Capture it before
    attaching to live prose and persist it as `expected` on the next

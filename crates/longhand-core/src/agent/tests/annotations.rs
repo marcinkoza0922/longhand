@@ -130,7 +130,7 @@ fn missing_quotes_and_bad_places_are_explained() {
 fn checks_each_kind() {
     let (_dir, mut project) = project();
     let scene = scene_with_prose(&mut project);
-    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Revision, "She left")));
+    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Other("revision".into()), "She left")));
     assert!(error.contains("comment, suggestion, link and no-link"), "{error}");
     let mut empty = note(&scene, Kind::Comment, "She left");
     empty.body = "  ".into();

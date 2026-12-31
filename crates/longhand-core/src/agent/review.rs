@@ -113,7 +113,6 @@ impl Project {
             Kind::Suggestion => self.decide_suggestion(&key, false)?,
             Kind::Link
             | Kind::NoLink
-            | Kind::Revision
             | Kind::NextTime
             | Kind::Cut
             | Kind::SceneVersion

@@ -186,8 +186,6 @@ context = "SceneEditor"
 "ctrl-alt-," = "scene_editor::PreviousAnnotation"
 "ctrl-alt-k" = "scene_editor::LinkSelectionToEntity"
 "ctrl-alt-shift-k" = "scene_editor::DontLinkHere"
-# Revision marks: next and previous; Ctrl+Alt+A and Ctrl+Alt+X (apply and
-# reject) accept and revert the mark under the cursor.
 
 # Show Ctrl+V as the default Paste binding (gpui-base registers
 # Shift+Insert after Ctrl+V).

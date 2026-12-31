@@ -35,9 +35,6 @@ impl SceneEditor {
                 (self.name_for_codex(cx).is_some(), "on a name that isn't in the Codex yet")
             }
             "scene_editor::GoToEntity" | "scene_editor::GoToEntityToSide" => (self.target_at(at).is_some_and(|t| t.is_name()), "on a linked name"),
-            "scene_editor::AcceptRevisionMark" | "scene_editor::RevertRevisionMark" => {
-                (self.mark_for_command(cx).is_some(), "on a previous edit")
-            }
             "scene_editor::NextDiagnostic" | "scene_editor::PreviousDiagnostic" => {
                 (!issues.is_empty(), "where there are spelling or grammar issues")
             }

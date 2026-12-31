@@ -188,12 +188,7 @@ impl IssuesView {
             (Kind::Issue, "Issues"),
             (Kind::Comment, "Comments"),
             (Kind::Suggestion, "Suggestions"),
-            (Kind::PreviousEdit, "Previous edits"),
         ] {
-            if kind == Kind::PreviousEdit && !self.model.rows.iter().any(|r| r.summary.kind == kind)
-            {
-                continue;
-            }
             choices.push((
                 label.into(),
                 Choice::Type(Some(kind), None, Some(Group::Feedback)),

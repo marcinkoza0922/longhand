@@ -11,7 +11,6 @@ use longhand_core::format::Edit;
 
 use super::super::{SceneEditor, SceneEditorEvent};
 use super::super::links::Target;
-use super::super::revision::is_mark;
 use super::{
     AcceptSuggestion, ClearDraftMark, DeleteAnnotation, DontLinkHere, LinkSelectionToEntity, NextAnnotation, Placed,
     PreviousAnnotation, RejectSuggestion, RemoveLinkOverride, ResolveComment, StatusChange, excerpt,
@@ -82,28 +81,19 @@ impl SceneEditor {
         }
     }
 
-    /// The suggestion or revision mark Apply and Reject (Accept and Revert
-    /// on a mark) act on.
-    pub(crate) fn suggestion_or_mark(&self, cx: &App) -> Option<(String, bool)> {
-        let marks = self.visibility.revisions();
-        let id = self.annotation_for_command(|a| is_open_suggestion(a) || marks && is_mark(a), cx)?;
-        let mark = self.annotations.annotations.get(&id).is_some_and(is_mark);
-        Some((id, mark))
+    pub(crate) fn suggestion_for_command(&self, cx: &App) -> Option<String> {
+        self.annotation_for_command(is_open_suggestion, cx)
     }
 
     fn on_accept_suggestion(&mut self, _: &AcceptSuggestion, window: &mut Window, cx: &mut Context<Self>) {
-        match self.suggestion_or_mark(cx) {
-            Some((id, true)) => self.accept_revision_mark(&id, cx),
-            Some((id, false)) => self.apply_suggestion(&id, window, cx),
-            None => {}
+        if let Some(id) = self.suggestion_for_command(cx) {
+            self.apply_suggestion(&id, window, cx);
         }
     }
 
-    fn on_reject_suggestion(&mut self, _: &RejectSuggestion, window: &mut Window, cx: &mut Context<Self>) {
-        match self.suggestion_or_mark(cx) {
-            Some((id, true)) => self.revert_revision_mark(&id, window, cx),
-            Some((id, false)) => self.set_annotation_status(&id, Status::Rejected, cx),
-            None => {}
+    fn on_reject_suggestion(&mut self, _: &RejectSuggestion, _: &mut Window, cx: &mut Context<Self>) {
+        if let Some(id) = self.suggestion_for_command(cx) {
+            self.set_annotation_status(&id, Status::Rejected, cx);
         }
     }
 

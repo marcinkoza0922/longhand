@@ -89,7 +89,7 @@ Derive identity from the MCP client. Never accept an author, path, raw
 record file, bypass flag or decision supplied by the client. Agents cannot
 accept or reject as the writer, resolve or dismiss issues, change stages,
 complete scene reviews, edit manuscript prose, or see or alter private
-highlights, previous edits, reminders or cuts. Keep the existing distinction
+highlights, unsupported annotations, reminders or cuts. Keep the existing distinction
 between direct Codex maintenance and review. Existing upserts may still
 create records, maintain agent-owned records and refresh sources under
 their established rules. An explicit review command never takes that path.

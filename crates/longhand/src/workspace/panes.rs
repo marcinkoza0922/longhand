@@ -217,7 +217,7 @@ impl Render for Workspace {
         let root = Self::cut_actions(Self::reminder_actions(Self::reading_actions(root, cx), cx), cx);
         let root = Self::split_merge_actions(Self::manuscript_doc_actions(Self::pane_actions(root, cx), cx), cx);
         let root = Self::root_creation(Self::mark_actions(root, cx), cx);
-        Self::search_actions(Self::revision_actions(root, cx), cx)
+        Self::search_actions(Self::progress_actions(root, cx), cx)
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_mouse_down(MouseButton::Navigate(NavigationDirection::Back), cx.listener(|this, _, window, cx| {

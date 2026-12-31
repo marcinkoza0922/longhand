@@ -160,8 +160,8 @@ it: it is kept in the file and listed under **Resolved** in the inspector.
   cursor at the start of the first highlighted passage and open its
   details in **Review**. Longhand keeps an existing selection.
 - **The overview ruler** is the thin line on the scrollbar. Its ticks
-  show where marks fall in the whole scene. Comments, suggestions, issues
-  and previous edits sit on the left, spelling and grammar issues on the right.
+  show where marks fall in the whole scene. Comments, suggestions and issues
+  sit on the left. Spelling and grammar issues sit on the right.
   Point at a tick to preview the passage. Longhand highlights the passage
   and its gutter icon if they're in view. Point at a gutter icon to find
   its tick. When several marks share a tick, the preview counts them by
@@ -270,7 +270,7 @@ text again: where it was, then where the surrounding text matches best,
 then a close match. Anything it can't place with confidence is orphaned
 rather than put in the wrong place.
 
-See [Previous edits](revision.md#previous-edits) for changes retained from older projects.
+Use [History](files.md#history) to compare a scene with an earlier draft.
 
 ## Spelling and grammar
 <!-- keywords: spell check, spellcheck, proofreading, typos, red underline, grammar check -->

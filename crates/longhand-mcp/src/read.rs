@@ -106,7 +106,6 @@ pub fn kind_name(kind: &Kind) -> &str {
         Kind::Suggestion => "suggestion",
         Kind::Link => "link",
         Kind::NoLink => "no-link",
-        Kind::Revision => "revision mark",
         Kind::NextTime => "reminder",
         Kind::Cut => "cut",
         Kind::SceneVersion => "scene version",

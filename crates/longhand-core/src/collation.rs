@@ -314,7 +314,6 @@ pub(crate) fn scene_draft_marks_in(
                 | Kind::Suggestion
                 | Kind::Link
                 | Kind::NoLink
-                | Kind::Revision
                 | Kind::NextTime
                 | Kind::Cut
                 | Kind::SceneVersion

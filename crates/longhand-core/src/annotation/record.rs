@@ -21,8 +21,6 @@ pub enum Kind {
     Link,
     /// Suppresses automatic links in the anchored text.
     NoLink,
-    /// A revision-pass mark (milestone 7).
-    Revision,
     /// A reminder at the writer's cursor.
     NextTime,
     /// A passage set aside from the draft.
@@ -148,11 +146,7 @@ pub struct Annotation {
     /// For a reply: the id of the comment that starts the thread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply_to: Option<String>,
-    /// For a revision mark: the id of its pass.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pass: Option<String>,
-    /// For a revision mark, the text before the pass touched it. For a cut
-    /// or a scene version, the exact source to put back.
+    /// For a cut or scene version, the exact source to put back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original: Option<String>,
     #[serde(default, skip_serializing_if = "Status::is_open")]
@@ -182,7 +176,6 @@ impl Annotation {
             field: None,
             field_value: None,
             reply_to: None,
-            pass: None,
             original: None,
             status: Status::Open,
             extra: serde_json::Map::new(),

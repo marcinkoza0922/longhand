@@ -87,7 +87,7 @@ Manuscript Corkboard, Manuscript Outline, Threads
 Mode (`Ctrl+Alt+Z`),
 Reading Mode, Page Appearance ▸ Follow Theme, White, Sepia, Dark · Typewriter Scrolling (panels, modes and typewriter scrolling
 are checked while active), Marks ▸ Hide All Marks (`Ctrl+Alt+H`),
-Entry Links, Comments, Suggestions, Issues, Previous Edits, Spelling and
+Entry Links, Comments, Suggestions, Issues, Spelling and
 Grammar, Zoom ▸ Zoom In (`Ctrl+=`), Zoom Out (`Ctrl+-`), Reset Zoom
 (`Ctrl+0`) · Color Theme… (`Ctrl+K Ctrl+T`), Keymap ▸ Standard, Helix, Vim
 (checked: the active one).

@@ -21,7 +21,6 @@ labels to recover identity.
 | Suggested field, entry or other record change | Record, suggestion ID | `suggestions/<id>.toml` |
 | Language check | Document, text slot, rule, range and source revision | Memory only |
 | Stale record | Stale, typed record reference | Derived from existing source hashes |
-| Previous edit | Scene, scene slug, revision annotation ID | Existing annotation until decided |
 
 A root produces one row. Replies and locations belong in detail. Group both
 suggestion representations under **Suggestions** and use a single decision

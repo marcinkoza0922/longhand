@@ -11,10 +11,10 @@ impl SceneAnnotations {
     /// stays with the first.
     pub(crate) fn split(
         &self,
-        place: impl Fn(&Annotation, &Range<usize>) -> (bool, Option<Range<usize>>),
+        place: impl Fn(&Range<usize>) -> (bool, Option<Range<usize>>),
     ) -> (Self, Self) {
         let placed: Vec<(bool, Option<Range<usize>>)> =
-            self.iter().map(|(item, range)| range.map_or((false, None), |range| place(item, range))).collect();
+            self.ranges.iter().map(|range| range.as_ref().map_or((false, None), &place)).collect();
         let (mut first, mut second) = (Self::default(), Self::default());
         for line in &self.lines {
             let ix = match line {
@@ -29,8 +29,7 @@ impl SceneAnnotations {
             if to_second { &mut second } else { &mut first }.append(item.clone(), range.clone());
         }
         for i in &self.ignored {
-            let marker = Annotation::new(super::Kind::Other("ignored-proofreading".into()), super::AUTHOR_HUMAN);
-            let (next, range) = place(&marker, &i.range());
+            let (next, range) = place(&i.range());
             if let Some(range) = range.filter(|r| r.len() == i.range().len()) {
                 let mut moved = i.clone();
                 moved.anchor.hint = range.start;
@@ -41,15 +40,14 @@ impl SceneAnnotations {
     }
 
     /// Put each annotation where `place` says it is now.
-    pub(crate) fn moved(mut self, place: impl Fn(&Annotation, &Range<usize>) -> Option<Range<usize>>) -> Self {
-        let marker = Annotation::new(super::Kind::Other("ignored-proofreading".into()), super::AUTHOR_HUMAN);
+    pub(crate) fn moved(mut self, place: impl Fn(&Range<usize>) -> Option<Range<usize>>) -> Self {
         self.ignored.retain_mut(|i| {
-            let Some(r) = place(&marker, &i.range()).filter(|r| r.len() == i.range().len()) else { return false };
+            let Some(r) = place(&i.range()).filter(|r| r.len() == i.range().len()) else { return false };
             i.anchor.hint = r.start;
             true
         });
-        for (item, slot) in self.items.iter().zip(&mut self.ranges) {
-            *slot = slot.take().and_then(|range| place(item, &range));
+        for slot in &mut self.ranges {
+            *slot = slot.take().and_then(|range| place(&range));
         }
         self
     }

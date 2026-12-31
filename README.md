@@ -56,7 +56,7 @@ Keep a character's notes beside your scene, trace a subplot across chapters, che
 ### Revise with confidence
 
 - **Scene cuts:** Save trimmed passages and alternate versions right beside the scene so you can compare them or bring them back later.
-- **Revision passes and annotations:** Leave comments, suggestions, and revision marks, and work through everything in **Scene review** and **Project review**.
+- **Review and Issues** — Leave comments and suggestions. Review the current scene in the inspector or open **Issues** for feedback across the project.
 - **Returned drafts:** Use **Compare Returned Draft…** to bring in a beta reader's or editor's marked-up Word (DOCX) file, compare it against the copy you sent and your current text, and pull their comments and edits straight into review.
 - **Snapshots and sync:** Name important drafts in **History** or **Export**, compare any two versions, or connect a Git remote to sync between computers with built-in fetch and merge.
 
@@ -174,7 +174,7 @@ You can also read the manual chapters directly here on GitHub:
 - [The Codex](crates/longhand/manual/codex.md) — entries, types, auto-linking, and renaming across a project
 - [Events, facts, threads and views](crates/longhand/manual/story.md) — calendars, Timeline, Knowledge Matrix, Threads, and Findings
 - [Planning and reading](crates/longhand/manual/planning.md) — Corkboard, Outline, Continuous draft, and Reading mode
-- [Revision](crates/longhand/manual/revision.md) — Scene cuts and revision passes
+- [Revision](crates/longhand/manual/revision.md) — Scene cuts and scene reviews
 - [Import and export](crates/longhand/manual/export.md) — DOCX, ODT, EPUB, PDF book layout, submissions, and returned drafts
 - [Agents](crates/longhand/manual/agents.md) — connecting AI tools, editorial guidelines, and proposals
 - [Keyboard](crates/longhand/manual/keyboard.md) — Standard, Helix, and Vim presets, pickers, and custom bindings

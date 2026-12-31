@@ -192,7 +192,7 @@ impl ExportDialog {
             "No cover image"
         };
         column = column.child(note(cover.into()));
-        column = column.child(note("Comments, suggestions, cuts and previous edits stay private.".into()));
+        column = column.child(note("Comments, suggestions and cuts stay private.".into()));
         if !sample.draft_marks.is_empty() {
             column = column.child(
                 div().debug_selector(|| "export-draft-marks".into()).text_color(cx.theme().warning)

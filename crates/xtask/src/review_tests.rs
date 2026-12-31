@@ -27,7 +27,6 @@ fn check(project: &Project) {
     assert_eq!(notes.get("reader").unwrap().replacement.as_deref(), Some("Once "));
     assert_eq!(notes.get("s2c9e1").unwrap().author, "agent:claude");
     assert!(!notes.get("d6a090").unwrap().status.is_open());
-    assert_eq!(notes.revert_edit("v1a003").unwrap().1, "; the Admiralty's new taxes, too");
     let issue = project.finding(&Slug::new("whose-letter-it-is").unwrap()).unwrap().finding();
     assert_eq!(issue.records, ["event:mara-reads-the-letter", "entity:mara-voss"]);
     assert_eq!(issue.passages.len(), 2);

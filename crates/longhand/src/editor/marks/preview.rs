@@ -12,7 +12,7 @@ use gpui_kit::*;
 use super::{Mark, MarkKind, SceneEditor, capitalize, summary};
 use crate::editor::annotations::{AnnotationLayer, excerpt};
 use crate::editor::links::Target;
-use crate::editor::{diagnostics, revision};
+use crate::editor::diagnostics;
 
 #[cfg(test)]
 mod tests;
@@ -109,7 +109,7 @@ impl SceneEditor {
             MarkKind::Finding(..) => self.finding_target_at(mark.range.start),
             MarkKind::Closed => None,
             MarkKind::Comment | MarkKind::Suggestion | MarkKind::Reminder | MarkKind::Todo
-            | MarkKind::Provisional | MarkKind::Revision(_) => {
+            | MarkKind::Provisional => {
                 let note = self.mark_annotation(mark)?;
                 Some(Target::Annotation { range: mark.range.clone(), id: note.id.clone() })
             }
@@ -121,8 +121,7 @@ impl SceneEditor {
             (r == Some(&mark.range)
                 && !a.is_reply()
                 && self.visibility.annotation(&a.kind)
-                && ((matches!(mark.kind, MarkKind::Revision(_)) && a.is_revision())
-                    || AnnotationLayer::note_kind(a) == Some(mark.kind)))
+                && AnnotationLayer::note_kind(a) == Some(mark.kind))
                 .then_some(a)
         })
     }
@@ -194,12 +193,8 @@ impl SceneEditor {
             | MarkKind::Provisional
             | MarkKind::Comment
             | MarkKind::Suggestion
-            | MarkKind::Closed
-            | MarkKind::Revision(_) => {
+            | MarkKind::Closed => {
                 let note = self.mark_annotation(mark)?;
-                if note.is_revision() {
-                    return Some(capitalize(&revision::mark_summary(note, self.text.get(range.clone())?, 100)));
-                }
                 if mark.kind == MarkKind::Suggestion
                     && let Some(replacement) = &note.replacement
                 {

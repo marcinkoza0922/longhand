@@ -28,14 +28,14 @@ impl SceneEditor {
         let base = self.edit_base.take().filter(|base| edits.first().is_some_and(|(edit, after)| fits(base, edit, after)));
         let mut before = base.unwrap_or_else(|| self.text.clone());
         let formatting = std::mem::take(&mut self.formatting);
-        self.begin_revision_edits(event.is_replay(), cx);
+        self.begin_feedback_edits(event.is_replay(), cx);
         for (ix, (edit, after)) in edits.iter().enumerate() {
             let (range, new_len) = narrow_edit(&before, edit, after);
             if !formatting && self.has_pending_style() {
                 let inserted = after.slice(range.start..range.start + new_len).to_string();
                 self.pending_style_edited(&range, new_len, &inserted, event.is_replay());
             }
-            self.follow_edit(range.clone(), new_len);
+            self.annotations.edited(range.clone(), new_len);
             self.findings.edited(&range, new_len);
             self.diagnostics.edited(range, new_len);
             if !self.annotations().ignored().is_empty() {
@@ -45,7 +45,7 @@ impl SceneEditor {
                 before = after.to_string().into();
             }
         }
-        self.end_revision_edits(event.is_replay());
+        self.end_feedback_edits(event.is_replay());
         self.finish_cut(cx);
     }
 
@@ -160,7 +160,6 @@ impl SceneEditor {
         }
         decorations.extend(self.annotations.decorations(theme, self.visibility));
         decorations.extend(self.finding_decorations(cx));
-        decorations.extend(self.revision_decorations(cx));
         if self.show_diagnostics() {
             decorations.extend(self.diagnostics.decorations(theme));
         }

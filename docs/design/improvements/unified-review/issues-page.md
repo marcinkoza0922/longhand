@@ -81,7 +81,7 @@ Filter by   Scope              Type           Author         Status
 | Control | Behavior |
 |---|---|
 | Scope | Whole project by default. Choose a manuscript, folder/chapter subtree, scene, all Codex entries or an entry. Offer the previous scene or entry by name. Use stable IDs. |
-| Type | All types, Issues, Comments, Suggestions, Spelling, Grammar, Stale records. Issues offers the six existing kinds. Include Previous edits while any remain. |
+| Type | All types, Issues, Comments, Suggestions, Spelling, Grammar, Stale records. Issues offers the six existing kinds. |
 | Author | Everyone, Me, individual readers and agents, Automatic checks. A stored Harper suggestion has author Harper. Use the root author for threads. Group unnamed local writers as Me. |
 | Status | Open by default, Closed, All. Closed includes decided saved items with specific outcome labels. Allow narrowing to an outcome such as Dismissed. Live checks have no closed history. |
 | Order | Stage priority, Reading order, Newest first. Stage priority is the initial choice. Preserve a manual order. |

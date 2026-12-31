@@ -31,7 +31,7 @@ cargo xtask upgrade-review Harbour.longhand Harbour-copy.longhand
 
 Open the new folder. The copy includes project history and saved feedback.
 It leaves exports and local Git settings, including remotes, in the source
-folder. The conversion keeps earlier review logs and previous edits and
+folder. The conversion keeps earlier review logs and
 removes the named pass settings.
 
 ## The project folder
@@ -50,7 +50,7 @@ removes the named pass settings.
 | `codex/facts/<id>.toml` | Tracked facts: who knows what, and from when. |
 | `threads/<id>.toml` | Plot threads. |
 | `issues/<id>.toml` | Problems found in the story: contradictions, plot holes, loose ends (see [Issues](story.md#issues)). |
-| `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, previous edits, reminders, cuts and scene versions, one per line. |
+| `annotations/<scene>.jsonl` | Comments, suggestions, link overrides, reminders, cuts and scene versions, one per line. |
 | `entry-annotations/<entry>.jsonl` | Comments and text suggestions on a Codex entry, its fields or Notes. |
 | `suggestions/<id>.toml` | Proposed changes to the Codex and Story, including accepted and rejected changes. |
 | `stats/sessions.jsonl` | Your writing sessions, one per line. |

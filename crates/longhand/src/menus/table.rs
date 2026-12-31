@@ -254,7 +254,6 @@ pub const MENUS: &[Menu] = &[
                     cmd("Highlights", "workspace::ToggleHighlightMarks"),
                     cmd("Suggestions", "workspace::ToggleSuggestionMarks"),
                     cmd("Issues", "workspace::ToggleFindingMarks"),
-                    cmd("Previous Edits", "workspace::ToggleRevisionMarks"),
                     cmd("Spelling and Grammar", "workspace::ToggleDiagnosticMarks"),
                 ],
             },

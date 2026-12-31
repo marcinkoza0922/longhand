@@ -88,7 +88,7 @@ Export MUST filter by minimum scene status before counting, omit empty scenes an
 
 ### IO-017
 
-Preview MUST identify the selection, exclusions, counts, first and last passages, partial chapters and included scenes in reading order. Non-PDF pagination is approximate. Manuscript outputs MUST omit private highlights, review records, revision marks, cuts, scene metadata, Codex and story records. Text backgrounds MUST require opt-in and a supporting layout.
+Preview MUST identify the selection, exclusions, counts, first and last passages, partial chapters and included scenes in reading order. Non-PDF pagination is approximate. Manuscript outputs MUST omit private highlights, review records, unsupported annotations, cuts, scene metadata, Codex and story records. Text backgrounds MUST require opt-in and a supporting layout.
 
 Preview MUST count open TODOs and provisional marks overlapping sampled text, including reachable footnotes, once each. **Continue** MUST preserve source scenes for preview and recording.
 

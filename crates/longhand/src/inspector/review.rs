@@ -63,7 +63,7 @@ impl Review {
     fn collapsed(&self, fold: Fold) -> bool {
         self.folded.get(&fold).copied().unwrap_or(matches!(
             fold,
-            Fold::Spelling | Fold::Grammar | Fold::Previous | Fold::Resolved
+            Fold::Spelling | Fold::Grammar | Fold::Resolved
         ))
     }
 
@@ -282,7 +282,6 @@ impl Inspector {
             Fold::Grammar => ("Grammar", IconName::WholeWord, crate::theme::manuscript_color(cx)),
             Fold::Unplaced => ("Unplaced", IconName::Link2Off, theme.warning),
             Fold::Stale => ("Stale records", IconName::Clock, c.muted),
-            Fold::Previous => ("Previous edits", IconName::Clock, c.muted),
             Fold::Cuts => ("Scene cuts", IconName::Scissors, c.muted),
             Fold::Resolved => ("Resolved", IconName::CircleCheck, c.muted),
         };

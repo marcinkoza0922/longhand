@@ -114,14 +114,16 @@ fn an_unplaced_scene_splits_into_unplaced_ones() {
 }
 
 #[test]
-fn a_mark_on_text_that_goes_stays_at_the_end() {
+fn a_comment_on_a_removed_separator_loses_its_place() {
     let (_dir, mut project) = novel();
     project.save_scene_prose(&slug("arrival"), "One.\n\n***\n\nTwo.").unwrap();
     let mut set = SceneAnnotations::default();
-    set.add(Annotation::revision("pass", "# # #"), Some(6..9), "One.\n\n***\n\nTwo.");
+    let id = set.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(6..9), "One.\n\n***\n\nTwo.");
     project.set_annotations(&slug("arrival"), set).unwrap();
     split_at(&mut project, "Two");
-    assert_eq!(project.annotations(&slug("arrival")).revision_marks()[0].1, Some(4..4));
+    let notes = project.annotations(&slug("arrival"));
+    assert!(notes.get(&id).is_some());
+    assert_eq!(notes.range(&id), None);
 }
 
 /// The finding's passages: the scene and the text of each.

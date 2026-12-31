@@ -118,11 +118,9 @@ fn the_tools_copy_opens_cleanly() {
     let prose = project.scene(&scene).unwrap().prose();
     let no_link = notes.range("n4e877").unwrap();
     assert!(prose[no_link.start..].starts_with("Hale said"), "{no_link:?}");
-    // Revision marks of two passes, one of them where text was deleted.
-    let marks: Vec<_> = notes.iter().filter(|(a, _)| a.is_revision()).map(|(_, r)| r.cloned().unwrap()).collect();
-    assert_eq!(marks.len(), 4);
-    let empty = notes.range("v1a003").unwrap();
-    assert!(empty.is_empty() && prose[empty.start..].starts_with(". She let him."), "{empty:?}");
+    assert!(project.structure.scenes().all(|id| project.annotations(id).iter().all(|(a, _)| {
+        !matches!(&a.kind, crate::annotation::Kind::Other(kind) if kind == "revision")
+    })));
     // Proposals: an entity and a type, both still current.
     let (proposals, problems) = project.proposals();
     assert!(problems.is_empty(), "{problems:?}");

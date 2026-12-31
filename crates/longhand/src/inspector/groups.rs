@@ -21,7 +21,6 @@ pub(super) enum Fold {
     Grammar,
     Unplaced,
     Stale,
-    Previous,
     Cuts,
     Resolved,
 }
@@ -60,7 +59,6 @@ fn classify(row: &Row, lost: bool) -> Fold {
         Kind::Comment => Fold::Comments,
         Kind::Suggestion => Fold::Suggestions,
         Kind::Issue => Fold::Issues,
-        Kind::PreviousEdit => Fold::Previous,
     }
 }
 
@@ -81,7 +79,6 @@ pub(super) fn group(
             .iter()
             .chain(&list.orphaned)
             .chain(&list.closed)
-            .chain(&list.revisions)
             .chain(&list.cuts)
         {
             live.insert(ReviewKey::Scene(scene.clone(), mark.id.clone()), mark);
@@ -158,7 +155,6 @@ pub(super) fn group(
             .iter()
             .chain(&list.orphaned)
             .chain(&list.closed)
-            .chain(&list.revisions)
             .chain(&list.cuts)
         {
             let key = ReviewKey::Scene(scene.clone(), mark.id.clone());
@@ -196,7 +192,6 @@ fn mark_fold(mark: &AnnotationRow) -> Fold {
     match mark.kind {
         Mark::Comment => Fold::Comments,
         Mark::Suggestion => Fold::Suggestions,
-        Mark::Revision => Fold::Previous,
         Mark::Todo | Mark::Provisional => Fold::Draft,
         Mark::Link
         | Mark::NoLink
