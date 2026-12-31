@@ -57,16 +57,16 @@ Inserting supported artwork MUST reuse a project media path or copy original byt
 
 ### EDIT-027
 
-Block quote MUST toggle whole touched paragraphs, including wrapped rows
-and hard breaks. A selection ending at the start of the next paragraph
-MUST leave it unchanged. Indentation MUST use paragraph geometry.
+Block quote MUST toggle paragraph indentation across wraps and hard breaks
+for each touched paragraph, excluding one starting at the selection end.
 
 ### EDIT-028
 
-Insert table and Insert grid MUST allow 1–32 rows and 1–6 columns of
-editable cells. The editor MUST conceal structural markers, align cells
-in equal columns and support undo and reopening. Reading and export
-MUST retain cell contents in row order.
+Tables and grids MUST support inserting 1–32 rows and 1–6 equal columns,
+editing, undo and reopening. Structural markers MUST stay hidden.
+Rows MUST top-align cells and match the tallest cell’s height. Empty cells
+count as one line. Borders, selections, caret movement and hit testing
+MUST share this layout. Reading and export MUST preserve cell contents in row order.
 
 ## Marks, placement and decisions
 

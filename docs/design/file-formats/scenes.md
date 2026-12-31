@@ -1,8 +1,13 @@
 # Scenes
 
-Each scene is a UTF-8 HTML file in `manuscript/scenes/<id>.html`. Format 4
-uses a small XML-well-formed subset of HTML so a text editor, browser and
-XML parser can all read it. The body is the sole copy of the prose. The
+Each scene is a UTF-8 HTML file in `manuscript/scenes/<id>.html`. Use HTML
+and CSS when editing the file directly. The editor and MCP work with a
+[text representation](#editor-and-mcp-text) that uses Markdown conventions.
+
+## HTML on disk
+
+Longhand uses a small XML-well-formed subset of HTML so a text editor,
+browser and XML parser can all read it. The body is the sole copy of the prose. The
 inert template holds XML-escaped YAML for the inspector. Editing prose
 keeps the YAML including comments. Editing the details retains unknown
 fields.
@@ -66,39 +71,23 @@ the class.
 <p class="lh-letter" style="text-indent:-8pt;">Dear <span style="font-family:'Source Serif 4';color:#2456AB;">Mára</span></p>
 ```
 
-In the internal editor buffer the same paragraph reads
-
-```markdown
-[]{.para style=letter first=-8}Dear [Mára]{.run color=#2456AB font=Source+Serif+4}
-```
-
-An empty paragraph marker goes first. Inline spans nest. Unsupported
-properties or incomplete syntax stay literal. Font names encode spaces
-as `+` and a literal plus as `%2B`. A style reference is a stable slug
+A style reference is a stable slug
 in the project's `[styles]` table. Each definition has a display name,
 a paragraph flag and a properties table. Without an explicit paragraph
 style, use `body` if defined. Resolve paragraph properties first, followed
 by character style and direct character properties. The project checks the class against its effective style definitions and requires the appropriate paragraph or character type.
 
-- Character properties include `font`, `size` (6–144 points), `color` and
-  `highlight` (text background). Both accept `auto`, literal `#RRGGBB` or
-  [permanent color slots](../ui/themes.md#page-appearance) `palette-0` to
-  `palette-7`. Use `yes` or `no` for `bold`, `italic`,
-  `underline`, `strike` and `caps`.
-- Paragraphs also accept `align` (left, center, right or justify), a line
-  spacing multiplier `line` (1–4), and `left`, `right`, `first`, `above` and
-  `below` (0–288 points). A negative `first` gives a hanging indent.
-
-CSS accepts the following declarations with the ranges above.
+The following CSS declarations are supported in scene files.
 
 | Property | Values |
 |---|---|
 | `font-family` | One single-quoted family name using letters, digits, spaces, hyphens, periods, plus signs and underscores |
-| `font-size`, `margin-left`, `margin-right`, `text-indent`, `margin-top`, `margin-bottom` | Decimal points with a `pt` suffix |
+| `font-size` | 6–144 points with a `pt` suffix |
+| `margin-left`, `margin-right`, `text-indent`, `margin-top`, `margin-bottom` | 0–288 points with a `pt` suffix. A hanging indent can use a negative `text-indent` down to `-288pt`. |
 | `font-weight`, `font-style`, `font-variant-caps` | Respectively `bold`, `italic`, `small-caps` or `normal` |
 | `--lh-underline`, `--lh-strike` | `0.06em` to draw the line or `0` to suppress it |
 | `color`, `background-color` | RGB hex, `var(--color-palette-0)` or `var(--highlight-palette-0)` through slot 7, respectively `CanvasText` or `transparent` for automatic |
-| `text-align`, `line-height` | Alignment and unitless spacing multiplier |
+| `text-align`, `line-height` | `left`, `center`, `right` or `justify` for alignment and a unitless multiplier of 1–4 for spacing |
 
 An optional `data-lh-order` lists property keys in the original editor order
 when needed to keep annotation offsets stable. Values come from CSS and the
@@ -118,6 +107,31 @@ A table contains one `tbody` of `tr` rows with `td` cells. A grid uses
 Both are rectangular with 1–32 rows and 1–6 columns. Cells contain one
 line of inline prose. Reading and export preserve row order as paragraphs.
 
+## Editor and MCP text
+
+Longhand decodes HTML into a shared text buffer. Editor commands, MCP
+tools, searches, annotations and export readers use its text and offsets.
+For example, the first scene above contains `<em>nobody</em>` on disk and
+`*nobody*` in the buffer. The writer sees *nobody*. Saving converts the
+buffer back to HTML.
+
+The [formatted paragraph above](#draft-formatting) becomes
+
+```text
+[]{.para first=-8 style=letter}Dear [Mára]{.run color=#2456AB font=Source+Serif+4}
+```
+
+The paragraph marker goes first. Inline spans nest. Unsupported properties
+or incomplete syntax typed in the buffer stay literal. Font names encode
+spaces as `+` and a literal plus as `%2B`.
+
+- Character properties include `font`, `size`, `color` and `highlight` (text
+  background). Both colors accept `auto`, literal `#RRGGBB` or
+  [permanent color slots](../ui/themes.md#page-appearance) `palette-0` to
+  `palette-7`. Use `yes` or `no` for `bold`, `italic`, `underline`, `strike` and `caps`.
+- Paragraphs also accept `align`, `line`, `left`, `right`, `first`, `above` and
+  `below`. Point measurements omit the CSS `pt` suffix.
+
 In the buffer, rows are consecutive lines with a kind and column count,
 a separator between cells and a closing marker. The following table has
 two rows. The grid uses `grid` in the same position.
@@ -127,13 +141,10 @@ two rows. The grid uses `grid` in the same position.
 ⟪table:2⟫Dockside⟫⟪Dusk⟪/⟫
 ```
 
-## Markdown dialect
+### Markdown dialect
 
-The editor decodes the HTML into a common text buffer with a small set of
-Markdown conventions. Editor commands, MCP
-tools, searches, annotations and export readers use its text and offsets.
-Saving turns it back into HTML. Each blank line separating paragraphs is a
-block boundary. A backslash and newline represent a hard line break.
+In the buffer, a blank line separating paragraphs marks a block boundary.
+A backslash and newline represent a hard line break.
 
 - Paragraphs
 - *Emphasis* and **strong**

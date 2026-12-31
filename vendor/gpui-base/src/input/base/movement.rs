@@ -137,17 +137,32 @@ impl<M: InputModeKind> InputBaseState<M> {
                 .min(max_display_row),
             move_lines > 0,
         );
+        let column_anchor = column_anchor
+            .or_else(|| self.preferred_column_for_with_affinity(offset, line_end_affinity));
+        // longhand: Down from the last line of a short cell skips the
+        // blank space below it. Otherwise the caret would never advance.
+        let buffer_row = self.text.offset_to_point(offset).row;
+        let target_display_row = if move_lines > 0
+            && let Some((x, _)) = column_anchor
+            && let Some(height) = last_layout.line(buffer_row).and_then(|line| line.cell_height_at(x))
+            && let Some(rows) = self.display_map.buffer_line_to_display_row_range(buffer_row)
+            && rows.contains(&target_display_row)
+            && target_display_row >= rows.start + height
+        {
+            self.display_map.text_display_row(rows.end, true)
+        } else {
+            target_display_row
+        };
         let target_wrap_row = self
             .display_map
             .display_row_to_wrap_row(target_display_row)
             .unwrap_or(display_point.row);
 
         display_point.row = target_wrap_row;
+        display_point.local_row = 0;
         display_point.column = 0;
         let mut new_offset = self.display_map.wrap_display_point_to_offset(display_point);
 
-        let column_anchor = column_anchor
-            .or_else(|| self.preferred_column_for_with_affinity(offset, line_end_affinity));
         let mut new_affinity = false;
         if let Some((preferred_x, column)) = column_anchor {
             // Get display point again to update local_row.
@@ -164,7 +179,8 @@ impl<M: InputModeKind> InputBaseState<M> {
                     Point {
                         x: preferred_x,
                         // longhand: at this line's row height.
-                        y: next_display_point.local_row * line.row_height(last_layout.line_height),
+                        y: line.visual_row(next_display_point.local_row)
+                            * line.row_height(last_layout.line_height),
                     },
                     last_layout,
                 ) {

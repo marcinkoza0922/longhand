@@ -2030,7 +2030,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 let newline = is_last && range.start <= end && range.end > end;
                 if start_ix < end_ix || newline {
                     // longhand: cell continuations share a visual row.
-                    let y = y - row * row_height + line.visual_row(row) * row_height;
+                    let y = y + line.visual_row(row) * row_height;
                     let row_x = line.row_x(row, last_layout.content_width);
                     let left = row_x + shaped.x_for_index(start_ix.min(end) - offset);
                     let right = row_x
@@ -2047,9 +2047,8 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                     });
                 }
                 offset = end;
-                y += row_height;
             }
-            y += spacer_below;
+            y += line.visual_count() * row_height + spacer_below;
         }
         (!corners.is_empty()).then_some(corners)
     }
@@ -2886,11 +2885,11 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
             {
                 let (spacer_above, spacer_below) = last_layout.spacers(ix);
                 offset_y += spacer_above;
-                let rows = line.wrapped_lines.len();
+                let rows = line.visual_count();
                 if state.display_map.is_folded_at(buffer_line)
                     && let Some(last) = line.wrapped_lines.last()
                 {
-                    let end = line.row_x(rows - 1, last_layout.content_width) + last.width;
+                    let end = line.row_x(line.wrapped_lines.len() - 1, last_layout.content_width) + last.width;
                     folded.push((buffer_line, offset_y, rows, end));
                 }
                 // longhand: at this line's row height.
@@ -3510,9 +3509,8 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 // longhand: place all fragments in the same coordinates as
                 // the caret, hit testing, selection and vertical movement.
                 let para = crate::input::rich::paragraph(rich, line_start..line_start+text.len());
-                let mut cell_rows = Vec::new();
-                let mut continuation = 0;
-                for range in ranges {
+                let cells = state.display_map.line(row).and_then(|line| line.cells.clone());
+                for (fragment, range) in ranges.into_iter().enumerate() {
                     let justify = para.is_some_and(|p| p.align.as_ref() == "justify") && range.end < text.len();
                     let mut fragments = Vec::new();
                     let mut offset = range.start;
@@ -3588,27 +3586,12 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                     }
                     // longhand: keep each cell's fragments and hit targets in
                     // its own equal-width column, including continuation rows.
-                    if let Some(para) = para.filter(|p| p.columns > 0) {
+                    if let Some(piece) = cells.as_deref().and_then(|cells| cells.get(fragment)) {
+                        let columns = para.map_or(1, |p| p.columns.max(1));
                         let width = state.display_map.wrap_width().unwrap_or(x)
-                            / f32::from(u16::try_from(para.columns).unwrap_or(u16::MAX));
-                        let head = text.get(..range.start).unwrap_or_default();
-                        let mut column = head.matches("⟫⟪").count();
-                        let mut shift = width * f32::from(u16::try_from(column).unwrap_or(u16::MAX));
-                        if head.ends_with("⟫⟪") {
-                            continuation = 0;
-                        }
-                        cell_rows.push((continuation, shift));
-                        continuation += 1;
+                            / f32::from(u16::try_from(columns).unwrap_or(u16::MAX));
                         for f in &mut fragments {
-                            let original = f.x;
-                            f.x += shift;
-                            let part = text.get(range.start + f.range.start..range.start + f.range.end);
-                            if part == Some("⟫⟪") {
-                                continuation = 1;
-                                column += 1;
-                                f.x = width * f32::from(u16::try_from(column).unwrap_or(u16::MAX)) - f.width;
-                                shift = f.x - original;
-                            }
+                            f.x += width * piece.column;
                         }
                     } else if let Some(para) = para {
                         let (left, width) = para.edges(
@@ -3649,7 +3632,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> TextElement<M, R> {
                 run_offset += text.len() + 1;
                 LineLayout::new()
                     .inline_lines(lines)
-                    .with_cell_rows(cell_rows, para, state.display_map.wrap_width())
+                    .with_cell_rows(cells, para, state.display_map.wrap_width())
                     .wrap_indent(wrap_indent)
                     .with_background(line_has_background)
             })
@@ -5529,7 +5512,7 @@ impl<M: InputModeKind, R: EditorLineNumberRenderer> Element for TextElement<M, R
                     window,
                     cx,
                 );
-                line_numbers.push((line_no, line.wrapped_lines.len()));
+                line_numbers.push((line_no, line.visual_count()));
             }
             Some(line_numbers)
         } else {

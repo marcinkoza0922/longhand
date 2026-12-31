@@ -307,6 +307,7 @@ fn measured_wrap_ranges(
         start = end;
     }
     MeasuredWrap {
+        cells: Vec::new(),
         boundaries: result,
         valid_widths,
     }
@@ -440,6 +441,8 @@ fn estimated_rows(
 /// A line with soft wrapped lines info.
 #[derive(Debug, Clone)]
 pub(crate) struct LineItem {
+    // longhand: shared by the display map and the shaped layout.
+    pub(crate) cells: Option<Rc<[crate::input::rich::CellPiece]>>,
     /// The byte length of the line, without the end `\n`.
     len: usize,
     /// Number of leading characters of the line reserved as indentation for continuation wrapped
@@ -469,8 +472,17 @@ impl LineItem {
     /// Get number of soft wrapped lines of this line (include the first line).
     #[inline]
     pub(crate) fn lines_len(&self) -> usize {
-        self.wrapped_lines.len()
+        visual_count(self.cells.as_deref().unwrap_or_default(), self.wrapped_lines.len())
     }
+
+    fn visual_row(&self, fragment: usize) -> usize {
+        self.cells.as_deref().unwrap_or_default().get(fragment).map_or(fragment, |piece| piece.row)
+    }
+}
+
+// longhand: docs/spec/editor.md#edit-028. Count the tallest column once.
+fn visual_count(cells: &[crate::input::rich::CellPiece], fragments: usize) -> usize {
+    cells.iter().map(|piece| piece.row + 1).max().unwrap_or(fragments)
 }
 
 /// Summary of a subtree of [`LineItem`]s, maintained incrementally by the [`SumTree`].
@@ -772,6 +784,7 @@ impl TextWrapper {
                         estimated_rows(&self.text, line_start, line.len, bytes_per_row);
                     line_start += line.len + 1;
                     LineItem {
+                        cells: None,
                         indent: 0,
                         wrapped_lines,
                         valid_widths: WidthRange::empty(),
@@ -1155,7 +1168,8 @@ impl TextWrapper {
         let fast_non_ascii = self.fast_non_ascii;
         let mut wrap_line = |line_str: &str, wrap_width: Pixels, line_start: usize| {
             if let Some(para) = crate::input::rich::paragraph(&rich, line_start..line_start + line_str.len()) {
-                return MeasuredWrap::uncached(crate::input::rich::wrap(
+                let mut cells = Vec::new();
+                let mut measured = MeasuredWrap::uncached(crate::input::rich::wrap(
                     line_str,
                     line_start,
                     wrap_width,
@@ -1165,7 +1179,10 @@ impl TextWrapper {
                     &font,
                     font_size,
                     para,
+                    &mut cells,
                 ));
+                measured.cells = cells;
+                return measured;
             }
             let mut fragments = Vec::new();
             let mut offset = 0;
@@ -1592,6 +1609,7 @@ impl TextWrapper {
         F: FnMut(&str, Pixels, usize) -> MeasuredWrap + ?Sized,
     {
         let mut wrapped_lines = SmallVec::<[Range<usize>; 1]>::new();
+        let mut cells = None;
         let mut prev_boundary_ix = 0;
         let mut indent_chars = 0;
         let mut valid_widths = WidthRange::all();
@@ -1604,6 +1622,7 @@ impl TextWrapper {
                     // result will empty.
                     let measured = wrap_line(line_str, wrap_width, line_start);
                     valid_widths.intersect(measured.valid_widths);
+                    cells = (!measured.cells.is_empty()).then(|| measured.cells.into());
                     for boundary in measured.boundaries {
                         wrapped_lines.push(prev_boundary_ix..boundary.ix);
                         prev_boundary_ix = boundary.ix;
@@ -1615,7 +1634,13 @@ impl TextWrapper {
                     // wrapped as is.
                     let boundaries = wrap_line(line_str, wrap_width, line_start);
                     valid_widths.intersect(boundaries.valid_widths);
-                    if let Some(first_ix) = boundaries.boundaries.first().map(|b| b.ix) {
+                    if !boundaries.cells.is_empty() {
+                        cells = Some(boundaries.cells.into());
+                        for boundary in boundaries.boundaries {
+                            wrapped_lines.push(prev_boundary_ix..boundary.ix);
+                            prev_boundary_ix = boundary.ix;
+                        }
+                    } else if let Some(first_ix) = boundaries.boundaries.first().map(|b| b.ix) {
                         wrapped_lines.push(prev_boundary_ix..first_ix);
                         prev_boundary_ix = first_ix;
 
@@ -1638,6 +1663,7 @@ impl TextWrapper {
         }
 
         LineItem {
+            cells,
             len: line_str.len(),
             indent: indent_chars,
             wrapped_lines,
@@ -1837,7 +1863,7 @@ impl TextWrapper {
                 range.contains(&local_offset) || (line_end_affinity && local_offset == range.end);
             if matches {
                 return WrapDisplayPoint::new(
-                    wrapped_row + ix,
+                    wrapped_row + line.visual_row(ix),
                     ix,
                     local_offset.saturating_sub(range.start),
                 );
@@ -1846,8 +1872,8 @@ impl TextWrapper {
 
         // Otherwise return the eof of the line.
         let last_range = line.wrapped_lines.last().unwrap_or(&(0..0));
-        let ix = line.lines_len().saturating_sub(1);
-        return WrapDisplayPoint::new(wrapped_row + ix, ix, last_range.len());
+        let ix = line.wrapped_lines.len().saturating_sub(1);
+        return WrapDisplayPoint::new(wrapped_row + line.visual_row(ix), ix, last_range.len());
     }
 
     /// Return byte offset in the text from the given display point (with soft wrap).
@@ -1865,7 +1891,14 @@ impl TextWrapper {
 
         let line_start = self.text.line_start_offset(row);
         let local_row = point.row.saturating_sub(wrapped_row);
-        if let Some(range) = line.wrapped_lines.get(local_row) {
+        // A round trip retains the source fragment. A row-only lookup starts
+        // at the first cell occupying that visual row.
+        let fragment = if line.visual_row(point.local_row) == local_row {
+            point.local_row
+        } else {
+            line.cells.as_deref().unwrap_or_default().iter().position(|piece| piece.row == local_row).unwrap_or(local_row)
+        };
+        if let Some(range) = line.wrapped_lines.get(fragment) {
             line_start + (range.start + point.column).min(range.end)
         } else {
             // If not found, return the end of the line.
@@ -1964,15 +1997,15 @@ impl<'a> LinesFrom<'a> {
 /// A display point within the soft-wrapped text.
 ///
 /// This represents a position in the text after soft-wrapping,
-/// with an additional `local_row` field tracking the wrap line
+/// with an additional `local_row` field tracking the source fragment
 /// within the original buffer line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct WrapDisplayPoint {
     /// The 0-based soft wrapped row index in the text.
     pub row: usize,
-    /// The 0-based row index in local line (include first line).
+    /// The 0-based source fragment index in the buffer line.
     ///
-    /// This value only valid when return from [`TextWrapper::offset_to_display_point`], otherwise it will be ignored.
+    /// This value only valid when return from [`TextWrapper::offset_to_display_point`], otherwise use zero.
     pub local_row: usize,
     /// The 0-based column byte index in the display line (with soft wrap).
     pub column: usize,
@@ -1991,7 +2024,8 @@ impl WrapDisplayPoint {
 /// The layout info of a line with soft wrapped lines.
 pub(crate) struct LineLayout {
     // longhand: source-ordered runs can share a visual row in a table or grid.
-    cell_rows: Vec<(usize, Pixels)>,
+    cells: Option<Rc<[crate::input::rich::CellPiece]>>,
+    cell_width: Pixels,
     cell_border: Option<(usize, Pixels, gpui::Hsla, bool)>,
     /// Total bytes length of this line.
     len: usize,
@@ -2018,7 +2052,8 @@ pub(crate) struct LineLayout {
 impl LineLayout {
     pub(crate) fn new() -> Self {
         Self {
-            cell_rows: Vec::new(),
+            cells: None,
+            cell_width: px(0.),
             cell_border: None,
             len: 0,
             longest_width: px(0.),
@@ -2126,16 +2161,36 @@ impl LineLayout {
         self
     }
 
-    // longhand: store the continuation number and the left edge of the
-    // first column in each piece. Adjacent short cells share one piece.
-    pub(crate) fn with_cell_rows(mut self, rows: Vec<(usize, Pixels)>, para: Option<&crate::input::rich::ParagraphLayout>, width: Option<Pixels>) -> Self {
-        self.cell_rows = rows;
-        self.cell_border = para.and_then(|p| p.cell_border.map(|(color, ruled)| (p.columns, width.unwrap_or(self.longest_width), color, ruled)));
+    // longhand: reuse the same source-to-visual mapping as the display map.
+    pub(crate) fn with_cell_rows(
+        mut self,
+        cells: Option<Rc<[crate::input::rich::CellPiece]>>,
+        para: Option<&crate::input::rich::ParagraphLayout>,
+        width: Option<Pixels>,
+    ) -> Self {
+        self.cells = cells;
+        if let Some(para) = para.filter(|p| p.columns > 0) {
+            let total = width.unwrap_or(self.longest_width);
+            self.cell_width = total / f32::from(u16::try_from(para.columns).unwrap_or(u16::MAX));
+            self.cell_border = para.cell_border.map(|(color, ruled)| (para.columns, total, color, ruled));
+        }
         self
     }
 
     pub(crate) fn visual_row(&self, index: usize) -> usize {
-        self.cell_rows.get(index).map_or(index, |(row, _)| *row)
+        self.cells.as_deref().unwrap_or_default().get(index).map_or(index, |piece| piece.row)
+    }
+
+    pub(crate) fn visual_count(&self) -> usize {
+        visual_count(self.cells.as_deref().unwrap_or_default(), self.wrapped_lines.len())
+    }
+
+    // longhand: a short column can end before the last visual row.
+    pub(crate) fn cell_height_at(&self, x: Pixels) -> Option<usize> {
+        let cells = self.cells.as_deref()?;
+        cells.iter().rev()
+            .find(|piece| piece.column == 0 || self.cell_width * piece.column <= x)
+            .map(|piece| piece.row + 1)
     }
 
     pub(crate) fn with_whitespaces(mut self, indicators: Option<WhitespaceIndicators>) -> Self {
@@ -2257,13 +2312,17 @@ impl LineLayout {
         last_layout: &LastLayout,
     ) -> Option<(usize, usize, Pixels)> {
         let mut offset = 0;
-        if !self.cell_rows.is_empty() {
+        if let Some(cells) = &self.cells {
+            if pos.y < px(0.) || pos.y >= self.size(last_layout.line_height).height {
+                return None;
+            }
             let height = self.row_height(last_layout.line_height);
             let mut closest = None;
-            for (i, (line, &(row, left))) in self.wrapped_lines.iter().zip(&self.cell_rows).enumerate() {
+            for (i, (line, piece)) in self.wrapped_lines.iter().zip(cells.iter()).enumerate() {
+                let left = self.cell_width * piece.column;
                 if left <= pos.x || closest.is_none() {
-                    let top = row * height;
-                    if top <= pos.y || row == 0 {
+                    let top = piece.row * height;
+                    if top <= pos.y || piece.row == 0 {
                         closest = Some((i, offset, pos.x));
                     }
                 }
@@ -2305,6 +2364,13 @@ impl LineLayout {
         let (i, offset, x) = self.wrapped_line_at(pos, last_layout)?;
         let line = &self.wrapped_lines[i];
         let ix = line.closest_index_for_x(x);
+        // longhand: the space to the right of a short cell belongs to the
+        // end of its contents. Its concealed divider opens the next column.
+        if self.cells.is_some() {
+            if let Some(body) = line.text.strip_suffix("⟫⟪").or_else(|| line.text.strip_suffix("⟪/⟫")) {
+                return Some((offset + ix.min(body.len()), false));
+            }
+        }
         let line_end_affinity = i + 1 < self.wrapped_lines.len() && ix == line.len;
 
         Some((offset + ix, line_end_affinity))
@@ -2361,7 +2427,7 @@ impl LineLayout {
             .map(|(ix, line)| line.width + self.line_indent(ix))
             .max()
             .unwrap_or(self.longest_width);
-        size(width, self.wrapped_lines.len() * line_height)
+        size(width, self.visual_count() * line_height)
     }
 
     /// Paint only the glyph background quads of this line.
@@ -2409,7 +2475,7 @@ impl LineLayout {
         // longhand: paint the boundaries once per row, including empty
         // columns and the full height of wrapped cells.
         if let Some((columns, total, color, ruled)) = self.cell_border.filter(|(n, _, _, _)| *n > 0) {
-            let height = self.wrapped_lines.len() * line_height;
+            let height = self.visual_count() * line_height;
             let width = total / f32::from(u16::try_from(columns).unwrap_or(u16::MAX));
             let mut rule = |x, y, w, h| {
                 window.paint_quad(gpui::fill(gpui::Bounds::new(pos + point(x, y), size(w, h)), color));
@@ -2949,6 +3015,7 @@ mod tests {
         wrapper.lines = SumTree::from_iter(
             vec![
                 LineItem {
+                    cells: None,
                     len: 2,
                     indent: 0,
                     wrapped_lines: smallvec::smallvec![0..2],
@@ -2956,6 +3023,7 @@ mod tests {
                     generation: 0,
                 },
                 LineItem {
+                    cells: None,
                     len: 4,
                     indent: 0,
                     wrapped_lines: smallvec::smallvec![0..2, 2..4],
@@ -2963,6 +3031,7 @@ mod tests {
                     generation: 0,
                 },
                 LineItem {
+                    cells: None,
                     len: 1,
                     indent: 0,
                     wrapped_lines: smallvec::smallvec![0..1],
@@ -3138,6 +3207,7 @@ mod tests {
         wrapper.lines = SumTree::from_iter(
             vec![
                 LineItem {
+                    cells: None,
                     len: Rope::from("first line").len(),
                     indent: 0,
                     wrapped_lines: smallvec::smallvec![0..10],
@@ -3145,6 +3215,7 @@ mod tests {
                     generation: 0,
                 },
                 LineItem {
+                    cells: None,
                     len: Rope::from("this one wraps").len(),
                     indent: 0,
                     wrapped_lines: smallvec::smallvec![0..9, 9..14],
@@ -3198,6 +3269,7 @@ mod tests {
             vec![
                 // range: 0..15
                 LineItem {
+                    cells: None,
                     len: Rope::from("Hello, 世界!\r").len(),
                     indent: 0,
                     wrapped_lines: smallvec::smallvec![0..15],
@@ -3206,6 +3278,7 @@ mod tests {
                 },
                 // range: 16..36
                 LineItem {
+                    cells: None,
                     len: Rope::from("This is second line.\n").len(),
                     indent: 0,
                     wrapped_lines: smallvec::smallvec![0..10, 10..20],
@@ -3214,6 +3287,7 @@ mod tests {
                 },
                 // range: 37..56
                 LineItem {
+                    cells: None,
                     len: Rope::from("This is third line.\n").len(),
                     indent: 0,
                     wrapped_lines: smallvec::smallvec![0..9, 9..15, 15..20],
@@ -3222,6 +3296,7 @@ mod tests {
                 },
                 // range: 57..79
                 LineItem {
+                    cells: None,
                     len: Rope::from("这里是第 4 行。").len(),
                     indent: 0,
                     wrapped_lines: smallvec::smallvec![0..22],

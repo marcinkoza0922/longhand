@@ -34,3 +34,26 @@ scope. Breaking format changes are acceptable during development.
    repair, browser rendering, editor controls, wrapping, cell edits and undo.
    Run the full agent nextest profile and both repository lints. Review the
    diff independently and fix regressions before committing.
+
+## Wrapped table and grid rows
+
+The editor currently paints the first line of every cell at the same height,
+but counts consecutive source fragments when reserving space. The existing
+top-alignment test allows an arbitrary gap before the next row.
+
+1. Reproduce the gap in Draft. Measure from the first line of a row to the
+   first line of its successor. In a row whose cells occupy one, three and
+   two lines, the distance must be three line heights. An empty cell occupies
+   one line. Include cases where the longest cell comes first and last.
+2. During wrapping, retain a mapping between each source fragment and its
+   column and visual line. Keep byte ranges in source order for editing.
+   Compute the row height from the maximum line count of any cell. Share
+   that measurement between the display map, scrolling, painting and rules.
+   Ordinary prose must keep its existing wrapping and spacing.
+3. Make caret positions, mouse hit testing, selections and vertical movement
+   agree with the shared lines. Exercise Tab between cells, editing, undo
+   and reflow after resizing. Verify all text remains visible and reachable.
+4. Extend the editor geometry tests for tables and grids, including multiple
+   wrapped cells and the following paragraph. Check a headless screenshot,
+   update the behavioral specification and vendor notes, then run nextest
+   and both lints. The HTML and stored prose stay unchanged.

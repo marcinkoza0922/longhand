@@ -64,6 +64,8 @@ impl WidthRange {
 
 /// The exact upstream break sequence plus the range over which its measured decisions hold.
 pub(super) struct MeasuredWrap {
+    // longhand: cell fragments already include all continuation breaks.
+    pub(super) cells: Vec<crate::input::rich::CellPiece>,
     /// Byte offsets and continuation indentation, unchanged from the original algorithm.
     pub(super) boundaries: Vec<Boundary>,
     /// Valid only for the same text, font, wrapping policy and inline geometry.
@@ -74,6 +76,7 @@ impl MeasuredWrap {
     /// A line kept on one row, whose fit holds over `valid_widths`.
     pub(super) fn unbroken(valid_widths: WidthRange) -> Self {
         Self {
+            cells: Vec::new(),
             boundaries: Vec::new(),
             valid_widths,
         }
@@ -82,6 +85,7 @@ impl MeasuredWrap {
     /// Preserve a result for which no measured reuse interval is available.
     pub(super) fn uncached(boundaries: Vec<Boundary>) -> Self {
         Self {
+            cells: Vec::new(),
             boundaries,
             valid_widths: WidthRange::empty(),
         }
