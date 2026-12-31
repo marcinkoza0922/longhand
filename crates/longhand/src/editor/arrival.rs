@@ -18,13 +18,14 @@ const FRAME: Duration = Duration::from_millis(30);
 const PEAK_OPACITY: f32 = 0.22;
 
 impl SceneEditor {
-    pub(crate) fn highlight_review(&self, range: Option<Range<usize>>, cx: &mut App) {
+    pub(crate) fn highlight_review(&self, range: Option<Range<usize>>, cx: &mut Context<Self>) {
+        cx.notify();
         let Some(range) = range.filter(|r| !r.is_empty() && self.text_str().get(r.clone()).is_some()) else {
             self.review_hover.clear(cx);
             return;
         };
         let color = crate::theme::document::theme(cx).primary;
-        let style = HighlightStyle { background_color: Some(color.opacity(PEAK_OPACITY)), ..Default::default() };
+        let style = HighlightStyle { background_color: Some(color.opacity(0.32)), ..Default::default() };
         self.review_hover.set(vec![TextDecoration::new(range, style)], cx);
     }
 

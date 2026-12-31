@@ -290,12 +290,13 @@ impl SceneEditor {
         });
         let spacing = std::rc::Rc::new(spacing::Spacing::default());
         state.update(cx, |state, cx| state.set_spacer_provider(Some(spacing.clone()), cx));
+        // The first collection wins overlapping backgrounds, including comments.
+        let review_hover = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         let decorations = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         let frames = state.update(cx, |state, cx| state.create_range_decorations_collection(Vec::new(), cx));
         let marks = marks::Marks::new(&state, cx);
         // Brief jump arrival pulse sits above syntax/links, below focus dimming.
         let arrival = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
-        let review_hover = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         // After the styling, which wins where both set a property; dimming
         // only fades.
         let dim = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));

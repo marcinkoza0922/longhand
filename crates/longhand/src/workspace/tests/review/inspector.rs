@@ -36,19 +36,28 @@ fn hovering_review_previews_the_passage_without_moving_the_cursor(cx: &mut TestA
     workspace.update_in(cx, |ws, window, cx| ws.set_inspector_shown(true, window, cx));
     click(cx, "inspector-tab-review");
     let before = cursor(&workspace, cx);
+    let painted = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let color = crate::theme::document::theme(cx).primary.opacity(0.32);
+            window.painted_quads().into_iter().filter(|q| q.background.as_solid() == Some(color)).count()
+        })
+    };
+    let resting = painted(cx);
     let highlights = |cx: &mut VisualTestContext| {
         workspace.update_in(cx, |ws, _, cx| ws.prose_editor(cx).unwrap().read(cx).review_highlights(cx))
     };
     for (row, range) in [("annotation-h1", 5..11), ("annotation-w1", 15..23)] {
         let point = cx.debug_bounds(row).unwrap().center();
         cx.simulate_mouse_move(point, None, Modifiers::none());
-        redraw(cx);
+        cx.run_until_parked();
         assert_eq!(highlights(cx), vec![range]);
+        assert!(painted(cx) > resting, "hover must paint over the existing background of {row}");
         assert_eq!(cursor(&workspace, cx), before);
         assert!(cx.debug_bounds("review-detail").is_none());
     }
     cx.simulate_mouse_move(gpui::point(gpui::px(1.), gpui::px(1.)), None, Modifiers::none());
-    redraw(cx);
+    cx.run_until_parked();
+    assert_eq!(painted(cx), resting);
     assert!(highlights(cx).is_empty());
 }
 
