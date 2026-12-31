@@ -15,6 +15,8 @@ const ITEM_KINDS: &[&str] = &[
 impl ShotArgs {
     pub(crate) fn parse(args: &[String]) -> Result<Self> {
         let mut parsed = Self {
+            compare: false,
+            binary: None,
             items: Vec::new(),
             beside: None,
             hide_navigation: false,

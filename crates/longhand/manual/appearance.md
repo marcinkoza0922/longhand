@@ -35,7 +35,7 @@ Longhand remembers which panels were shown and their sizes for each project.
 The binder, inspector and bottom panel slide open and closed when you
 toggle them. Binder folders also open and close with a short animation.
 When two panes fit, the divider slides as you split or close a pane.
-In the inspector, **Related Material** opens and closes with a short animation.
+In the inspector, Related Material, Story sections and Review groups open and close with a short animation. Pane headers move with the sidebars, and the toolbars adjust as you switch between Editing and Suggesting.
 With reduced motion enabled in your system settings, all these changes happen
 immediately.
 

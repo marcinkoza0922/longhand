@@ -6,6 +6,9 @@ review remain. The [post-release ideas](backlog.md) have no delivery dates.
 
 ## Before sharing the app
 
+The [testing plan](testing/README.md) breaks these checks into repeatable
+experiments and lists which ones need a packaged build.
+
 - **Polish the everyday path.** Try a clean install, start a novel, import
   a draft, write and undo across scenes, close and reopen, then export.
   Repeat with *Harbour* and a large series. Fix obvious breakage and

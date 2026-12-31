@@ -4,6 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
+#[cfg(not(test))]
 use std::io::Write as _;
 use std::path::PathBuf;
 
@@ -113,13 +114,28 @@ impl Workspace {
     fn write_recovery(&self, cx: &App) -> Result<PathBuf, Box<dyn std::error::Error>> {
         let open = self.pane.open.as_ref().ok_or("The document closed.")?;
         let missing = self.pane.missing.as_ref().ok_or("The document changed.")?;
-        let dir = tempfile::Builder::new()
+        let create = || tempfile::Builder::new()
             .prefix("Recovered-")
-            .tempdir_in(self.project.root())?;
+            .tempdir_in(self.project.root());
+        #[cfg(test)]
+        let dir = longhand_core::test_support::io(self.project.root(), longhand_core::test_support::Op::Directory, |_| create())?;
+        #[cfg(not(test))]
+        let dir = create()?;
         let write = |name: &str, text: &str| -> std::io::Result<()> {
-            let mut file = File::create_new(dir.path().join(name))?;
-            file.write_all(text.as_bytes())?;
-            file.sync_all()
+            let path = dir.path().join(name);
+            #[cfg(test)]
+            {
+                use longhand_core::test_support::{self, Op};
+                let target = self.project.root().join(name);
+                let mut file = test_support::io(&target, Op::Create, |_| File::create_new(path))?;
+                test_support::write(&target, &mut file, text.as_bytes())
+            }
+            #[cfg(not(test))]
+            {
+                let mut file = File::create_new(path)?;
+                file.write_all(text.as_bytes())?;
+                file.sync_all()
+            }
         };
         for id in self.edited_scenes(cx) {
             let mut file = match missing.scenes.get(&id).or_else(|| self.project.scene(&id)) {

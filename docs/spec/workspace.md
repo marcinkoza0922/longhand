@@ -226,13 +226,32 @@ See the [pane transition tests](../../crates/longhand/src/workspace/tests/panes/
 
 ### UI-020
 
-An explicit toggle of **Related Material** SHOULD reveal or cover the rows
+An explicit toggle of **Related Material**, a Story section or a Review group SHOULD reveal or cover the rows
 and the gap below the heading together. A second toggle SHOULD reverse the
 transition from its current height. The saved choice MUST change immediately.
 Closing MUST remove the rows from keyboard navigation and hit testing at once.
 Reduced motion and changes of subject or tab MUST settle the section immediately.
 
-See the [related material tests](../../crates/longhand/src/workspace/tests/panes/related.rs).
+Review SHOULD reveal each group from the top with one moving edge.
+Review MUST preserve individual scroll targets and clear the preview and
+selection on group collapse.
+
+See the [inspector tests](../../crates/longhand/src/inspector/tests/review.rs)
+and [section motion tests](../../crates/longhand/src/workspace/tests/panes/related.rs).
+
+### UI-021
+
+Pane headers SHOULD follow the sliding sidebar edges, including the divider
+position calculated from the current split and minimum pane widths. Switching
+between Editing and Suggesting SHOULD reveal or cover formatting tools over
+100 ms. The toolbar stack SHOULD move directly between its measured heights
+even when the editorial controls wrap. The compact Notes controls SHOULD
+fade in both directions.
+The new mode and its commands MUST take effect immediately. Reduced motion
+MUST settle both changes immediately.
+
+See the [pane tests](../../crates/longhand/src/workspace/tests/panes/motion.rs)
+and [Suggesting tests](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs).
 
 ## Design history
 

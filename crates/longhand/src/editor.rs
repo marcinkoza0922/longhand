@@ -149,7 +149,6 @@ impl SceneEditorEvent {
         }
     }
 }
-
 /// What the editor needs to link entity names
 /// (`docs/design/editor/entity-links.md`).
 #[derive(Clone)]
@@ -159,7 +158,6 @@ pub struct Links {
     /// An entity not to link: the one whose sheet this editor shows.
     pub exclude: Option<longhand_core::Slug>,
 }
-
 pub struct SceneEditor {
     state: Entity<EditorState>,
     suggesting: Option<suggesting::Mode>,
@@ -173,6 +171,7 @@ pub struct SceneEditor {
     quick_color: Option<Entity<crate::color_picker::Picker>>,
     style_history: std::collections::BTreeMap<u64, draft::StyleEdit>,
     resolved_runs: std::cell::OnceCell<Vec<longhand_core::draft::edit::Run>>,
+    pub(crate) toolbar_motion: toolbar::ToolbarMotion,
     toolbar_state: Option<draft::Current>,
     pending_style: draft::PendingStyle,
     font_picker: Option<toolbar::ToolbarFontPicker>,
@@ -342,6 +341,7 @@ impl SceneEditor {
             quick_color: None,
             style_history: Default::default(),
             resolved_runs: Default::default(),
+            toolbar_motion: Default::default(),
             toolbar_state: None,
             pending_style: draft::PendingStyle::default(),
             font_picker: None,

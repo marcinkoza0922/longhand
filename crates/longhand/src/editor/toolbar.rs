@@ -4,6 +4,8 @@
 mod color;
 mod editorial;
 mod font;
+mod motion;
+pub(crate) use motion::ToolbarMotion;
 mod size;
 
 pub(crate) use font::ToolbarFontPicker;
@@ -96,7 +98,9 @@ impl SceneEditor {
 
     /// Compact formatting controls (Bold, Italic, Block quote) embedded in the
     /// Notes section header of an entity sheet.
-    pub(crate) fn inline_toolbar(&mut self, cx: &mut Context<Self>) -> Div {
+    pub(crate) fn inline_toolbar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
+        self.toolbar_motion.sample(window, cx);
+        let opacity = self.toolbar_motion.inline_opacity();
         let focus = self.state.read(cx).focus_handle(cx);
         if self.toolbar_state.is_none() {
             self.toolbar_state = Some(self.current_format(cx));
@@ -127,6 +131,7 @@ impl SceneEditor {
             control(id, b).when(mixed, |d| d.child(indicator(cx.theme().muted_foreground)))
         };
         h_flex()
+            .opacity(opacity)
             .debug_selector(|| "format-toolbar".into())
             .flex_none()
             .items_center()
@@ -145,8 +150,10 @@ impl SceneEditor {
         if !scene {
             return self.formatting_toolbar(f32::INFINITY, window, cx);
         }
+        self.toolbar_motion.sample(window, cx);
         let settings = cx.try_global::<crate::menus::MenuToggles>().copied().unwrap_or_default().toolbars;
-        let bars = v_flex().relative().flex_none().w_full()
+        self.toolbar_motion.prepare(settings);
+        let bars = v_flex().relative().flex_none().w_full().bg(cx.theme().sidebar)
             .when(settings.hide_editorial && self.suggesting(), |bars| bars.child(self.suggesting_button(cx)));
         if settings.hide_formatting && settings.hide_editorial {
             return bars;
@@ -158,7 +165,7 @@ impl SceneEditor {
         let hint = self.toolbar_width_hint.take();
         let available = hint.unwrap_or(*width.read(cx)) / window.rem_size();
         let editor = cx.weak_entity();
-        bars.child(canvas(move |bounds, _, cx| {
+        let bars = bars.child(canvas(move |bounds, _, cx| {
             if *width.read(cx) != bounds.size.width {
                 cx.defer(move |cx| {
                     if hint.is_some_and(|hint| hint != bounds.size.width) && let Some(editor) = editor.upgrade() {
@@ -171,12 +178,14 @@ impl SceneEditor {
                 });
             }
         }, |_, (), _, _| ()).absolute().size_full())
-            .when(!settings.hide_formatting && !self.suggesting(), |bars| {
-                bars.child(self.formatting_toolbar(available, window, cx))
+            .when(!settings.hide_formatting, |bars| {
+                let content = (!self.suggesting()).then(|| self.formatting_toolbar(available, window, cx).into_any_element());
+                bars.children(self.toolbar_motion.formatting(content))
             })
             .when(!settings.hide_editorial, |bars| {
-                bars.child(self.editorial_toolbar(available < NARROW, cx))
-            })
+                bars.child(self.toolbar_motion.editorial(self.editorial_toolbar(available, cx)))
+            });
+        self.toolbar_motion.stack(bars, self.suggesting())
     }
 
     fn formatting_toolbar(&mut self, available: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {

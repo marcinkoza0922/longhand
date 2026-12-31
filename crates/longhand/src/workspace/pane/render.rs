@@ -27,6 +27,15 @@ impl Workspace {
         (width * split).clamp(min, width - min)
     }
 
+    /// The divider is measured from the moving left edge. Apply the same
+    /// minimum pane widths as the live layout at both widths.
+    pub(in crate::workspace) fn header_offsets(
+        &self, width: Pixels, start: Pixels, end: Pixels,
+    ) -> (Pixels, Pixels, Pixels) {
+        let middle = start + self.left_width(width + end - start) - self.left_width(width);
+        (start, middle, end)
+    }
+
     pub(in crate::workspace) fn render_panes(
         &self,
         width: Pixels,
@@ -222,10 +231,18 @@ impl Workspace {
         let compact = width < if prose.is_some() { px(850.) } else { px(560.) };
         let icons_only = prose.is_some() && width < px(575.);
         let divider_color = theme.border;
+        let (start, middle, end) = self.panels.header_edges;
+        let (start, end) = match side {
+            "left" => (start, middle),
+            "right" => (middle, end),
+            _ => (start, end),
+        };
         let header = h_flex()
             .debug_selector(move || format!("pane-header-{side}"))
             .flex_none()
-            .w_full()
+            .when(start != px(0.) || end != px(0.), |row| {
+                row.relative().left(start).w(width + end - start)
+            }).when(start == px(0.) && end == px(0.), |row| row.w_full())
             .h(px(36.))
             .px_1p5()
             .gap_1p5()

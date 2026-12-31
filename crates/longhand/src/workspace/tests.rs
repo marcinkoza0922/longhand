@@ -372,6 +372,7 @@ mod settings;
 mod split_merge;
 mod snapshots;
 mod status_bar;
+mod stateful;
 mod story_doc;
 mod story_inspector;
 mod story_rows;

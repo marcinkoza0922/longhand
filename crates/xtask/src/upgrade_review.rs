@@ -15,6 +15,10 @@ use toml_edit::{DocumentMut, Item, value};
 use crate::Result;
 
 pub fn run(args: &[String]) -> Result<()> {
+    run_with(args, convert)
+}
+
+pub(crate) fn run_with(args: &[String], convert_copy: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
     let [source, dest] = args else {
         return Err("Usage: cargo xtask upgrade-review <source.longhand> <new.longhand>".into());
     };
@@ -38,7 +42,7 @@ pub fn run(args: &[String]) -> Result<()> {
     if content(&source)? != content(&copy)? {
         return Err("Archive changed or omitted project data".into());
     }
-    convert(&copy)?;
+    convert_copy(&copy)?;
     check_destination(&dest)?;
     fs::rename(&copy, &dest)?;
     println!("Converted project at {}", dest.display());
@@ -86,7 +90,7 @@ fn move_folder(root: &Path, old: &str, new: &str) -> Result<()> {
     Ok(())
 }
 
-fn convert(root: &Path) -> Result<()> {
+pub(crate) fn convert(root: &Path) -> Result<()> {
     let path = root.join(MANIFEST_FILE);
     let text = fs::read_to_string(&path)?;
     let manifest: Manifest = toml::from_str(&text)?;

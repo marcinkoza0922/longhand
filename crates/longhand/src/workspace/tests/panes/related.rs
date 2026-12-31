@@ -201,3 +201,35 @@ fn other_pane_page_is_first_and_listed_once(cx: &mut TestAppContext) {
     n.keys("escape");
     assert!(!n.root.join("related.toml").exists());
 }
+
+#[gpui::test]
+fn story_and_review_disclosures_move_and_reverse(cx: &mut TestAppContext) {
+    let mut n = setup(cx);
+    n.cx.dispatch_action(crate::workspace::suggesting::Suggesting);
+    n.type_text("A");
+    n.cx.dispatch_action(crate::workspace::suggesting::Suggesting);
+    n.cx.run_until_parked();
+    n.workspace.update_in(n.cx, |ws, window, cx| {
+        ws.set_inspector_shown(true, window, cx);
+    });
+    n.cx.run_until_parked();
+    n.cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    for (header, body) in [
+        ("section-mentions", "mentions-reveal"),
+        ("review-Suggestions", "review-reveal-Suggestions"),
+    ] {
+        n.click(if header == "section-mentions" { "inspector-tab-story" } else { "inspector-tab-review" });
+        frame(&mut n, 0);
+        n.click(header);
+        frame(&mut n, 30);
+        let middle = n.cx.debug_bounds(body).unwrap().size.height;
+        assert!(middle > px(0.));
+        n.click(header);
+        frame(&mut n, 0);
+        assert_eq!(n.cx.debug_bounds(body).unwrap().size.height, middle);
+        frame(&mut n, 150);
+    }
+}

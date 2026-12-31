@@ -63,6 +63,7 @@ image = { version = "0.25", default-features = false, features = ["ico"] }
 embed-resource = "3"
 
 [dev-dependencies]
+longhand-core = { workspace = true, features = ["test-support"] }
 # GPUI's headless test platform. `gpui` must name the same crate gpui-kit uses,
 # because the `#[gpui::test]` macro refers to it by that name.
 gpui = { version = "0.3.0", features = ["test-support"] }

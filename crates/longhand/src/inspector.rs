@@ -42,7 +42,7 @@ mod review;
 mod section_threads;
 mod story;
 mod subjects;
-mod disclosure;
+use crate::disclosure;
 pub(crate) mod related;
 mod tabs;
 mod threads;
@@ -232,9 +232,9 @@ pub struct Inspector {
     /// Explicit section collapse overrides (true = collapsed, false = expanded).
     section_overrides: HashMap<Section, bool>,
     subject: Subject,
-    disclosure: disclosure::Disclosure,
+    disclosure: std::collections::BTreeMap<Section, disclosure::Disclosure>,
     #[cfg(test)]
-    pub(crate) related_header: Option<FocusHandle>,
+    pub(crate) shot_headers: HashMap<String, (FocusHandle, bool)>,
     related: Vec<related::Material>,
     cards: Cards,
     focus: FocusHandle,
@@ -312,7 +312,7 @@ impl Inspector {
             subject: Subject::None,
             disclosure: Default::default(),
             #[cfg(test)]
-            related_header: None,
+            shot_headers: HashMap::new(),
             related: Vec::new(),
             all_facts: false,
             expanded_facts: HashSet::new(),

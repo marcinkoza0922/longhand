@@ -49,10 +49,17 @@ pub(super) struct Review {
     scroll: ScrollHandle,
     handles: HashMap<ReviewKey, Row>,
     headers: HashMap<Fold, FocusHandle>,
+    pub(super) motion: std::collections::BTreeMap<Fold, crate::disclosure::Disclosure>,
 }
 
 impl Review {
+    pub(super) fn sample_motion(&mut self, window: &mut Window, cx: &mut App) {
+        for group in self.motion.values_mut() {
+            group.sample(window, cx);
+        }
+    }
     pub fn reset(&mut self) {
+        self.motion.clear();
         self.hovered = None;
         self.preview = None;
         self.expanded = None;
@@ -138,6 +145,7 @@ impl Inspector {
     }
 
     pub(super) fn group_review(&mut self) {
+        self.review.motion.clear();
         let (doc, passages) = match &self.subject {
             Subject::Scene(info) => (Document::Scene(info.meta.id.clone()), info.findings.as_slice()),
             Subject::Entity(info) => (Document::Entry(info.id.clone()), &[][..]),
@@ -169,6 +177,7 @@ impl Inspector {
     }
 
     pub(crate) fn reveal_review(&mut self, key: &ReviewKey, cx: &mut Context<Self>) {
+        self.review.motion.clear();
         self.end_preview(cx);
         self.show_review_tab(cx);
         if self.review.find(key).is_none() && self.review_field.is_some() {
@@ -233,16 +242,22 @@ impl Inspector {
         let groups = self.review.groups.clone();
         for (&fold, items) in groups.iter() {
             let (header, accent) = self.fold_header(fold, items.len(), c, cx);
-            rows.push(header);
-            if self.review.collapsed(fold) {
-                continue;
-            }
-            for (index, item) in items.iter().enumerate() {
-                if self.review.reveal.as_ref() == Some(&item.key) {
-                    self.review.scroll.scroll_to_item(rows.len());
-                    self.review.reveal = None;
+            rows.push(div().pt_1().child(header).into_any_element());
+            let content = (!self.review.collapsed(fold)).then(|| {
+                let mut group = v_flex();
+                for (index, item) in items.iter().enumerate() {
+                    let mut row = div().pt_1().child(self.review_item(item, index > 0, accent, c, cx));
+                    if self.review.reveal.as_ref() == Some(&item.key) {
+                        self.review.reveal = None;
+                        row = row.relative().child(preview::reveal_target(self.review.scroll.clone()));
+                    }
+                    group = group.child(row);
                 }
-                rows.push(self.review_item(item, index > 0, accent, c, cx));
+                group.into_any_element()
+            });
+            let motion = self.review.motion.entry(fold).or_default();
+            if let Some(body) = motion.body(content, format!("review-reveal-{fold:?}"), false) {
+                rows.push(body);
             }
         }
         if !self.review.ignored.is_empty() {
@@ -276,9 +291,9 @@ impl Inspector {
                     .id("review-list")
                     .size_full()
                     .px_2()
-                    .pt_2()
+                    .pt_1()
                     .pb_3()
-                    .gap_1()
+                    .gap(px(0.))
                     .text_color(c.fg)
                     .overflow_y_scroll()
                     .track_scroll(&self.review.scroll)
@@ -320,6 +335,8 @@ impl Inspector {
             .entry(fold)
             .or_insert_with(|| cx.focus_handle().tab_stop(true))
             .clone();
+        #[cfg(test)]
+        self.shot_headers.insert(selector.to_string(), (handle.clone(), !closed));
         let header = Button::new(id)
             .ghost()
             .small()
@@ -350,7 +367,8 @@ impl Inspector {
                     .child(label),
             )
             .child(div().text_xs().text_color(c.muted).child(count.to_string()))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.review.motion.entry(fold).or_default().toggle(closed, window, cx);
                 this.end_preview(cx);
                 this.review.folded.insert(fold, !closed);
                 if !closed

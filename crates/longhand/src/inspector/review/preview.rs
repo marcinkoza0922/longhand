@@ -109,6 +109,10 @@ impl Inspector {
             self.end_preview(cx);
             return;
         };
+        if self.review.motion.values().any(crate::disclosure::Disclosure::running) {
+            self.review.motion.clear();
+            cx.notify();
+        }
         self.preview(&key, Source::Keyboard, cx);
         self.review.blur = Some(cx.on_blur(&handle, window, move |this, _, cx| {
             if this.review.preview.as_ref() == Some(&(key.clone(), Source::Keyboard)) {
@@ -143,4 +147,25 @@ impl Item {
             }
         })
     }
+}
+/// The group clips its rows together. Measure the requested row in the
+/// scroll viewport after layout so a jump still targets the individual item.
+pub(super) fn reveal_target(scroll: ScrollHandle) -> impl IntoElement {
+    canvas(
+        move |bounds, window, _| {
+            let viewport = scroll.bounds();
+            let delta = if bounds.size.height > viewport.size.height || bounds.top() < viewport.top() {
+                viewport.top() - bounds.top()
+            } else {
+                (viewport.bottom() - bounds.bottom()).min(px(0.))
+            };
+            if delta != px(0.) {
+                let mut offset = scroll.offset();
+                offset.y += delta;
+                scroll.set_offset(offset);
+                window.request_animation_frame();
+            }
+        },
+        |_, (), _, _| {},
+    ).absolute().inset_0()
 }

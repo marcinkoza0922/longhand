@@ -35,6 +35,8 @@ pub mod folder_icon;
 pub mod format;
 pub mod frontmatter;
 mod fsutil;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 pub mod generated;
 pub mod id;
 pub mod import;

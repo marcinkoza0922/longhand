@@ -27,6 +27,13 @@ pub(super) struct SectionOpts {
 }
 
 impl Inspector {
+    #[cfg(test)]
+    pub(crate) fn focus_group_for_shot(&self, key: &str, window: &mut Window, cx: &mut App) -> bool {
+        let (handle, expanded) = self.shot_headers.get(key).expect("visible inspector heading");
+        handle.focus(window, cx);
+        *expanded
+    }
+
     /// The next focus handle in drawing order.
     pub(super) fn next_stop(&mut self, cx: &mut Context<Self>) -> FocusHandle {
         let handle = match self.stops.get(self.next_stop) {
@@ -70,9 +77,7 @@ impl Inspector {
         let collapsed = self.is_collapsed(section, expand_when_alert);
         let handle = self.next_stop(cx);
         #[cfg(test)]
-        if section == Section::RelatedMaterial {
-            self.related_header = Some(handle.clone());
-        }
+        self.shot_headers.insert(section.key().into(), (handle.clone(), !collapsed));
         let chevron = if collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
         let tip = match opts.tooltip {
             Some(extra) => extra,
@@ -101,14 +106,20 @@ impl Inspector {
             .child(div().flex_1().min_w_0().truncate().child(section.title().to_uppercase()))
             .children(opts.detail.map(|d| div().flex_none().font_normal().text_color(detail_color).child(d)))
             .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
-                if section == Section::RelatedMaterial {
-                    this.disclosure.toggle(this.is_collapsed(section, expand_when_alert), window, cx);
+                if section == Section::RelatedMaterial || this.tab == super::InspectorTab::Story {
+                    let opening = this.is_collapsed(section, expand_when_alert);
+                    this.disclosure.entry(section).or_default().toggle(opening, window, cx);
                 }
                 this.toggle_section(section, expand_when_alert, cx);
             }));
         let content = (!collapsed).then(|| body(self, cx));
-        if section == Section::RelatedMaterial {
-            return v_flex().child(header).children(self.disclosure.body(content)).into_any_element();
+        if section == Section::RelatedMaterial || self.tab == super::InspectorTab::Story {
+            let id = if section == Section::RelatedMaterial {
+                "related-reveal".into()
+            } else {
+                format!("{}-reveal", section.key())
+            };
+            return v_flex().child(header).children(self.disclosure.entry(section).or_default().body(content, id, true)).into_any_element();
         }
         v_flex().gap_1p5().child(header).children(content).into_any_element()
     }
@@ -258,11 +269,14 @@ pub(super) fn header(c: Colors, cx: &App) -> Div {
 
 impl Render for Inspector {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.disclosure.sample(self.is_collapsed(Section::RelatedMaterial, false), window, cx);
+        for motion in self.disclosure.values_mut() {
+            motion.sample(window, cx);
+        }
+        self.review.sample_motion(window, cx);
         self.next_stop = 0;
         #[cfg(test)]
         {
-            self.related_header = None;
+            self.shot_headers.clear();
         }
         let c = Colors::new(cx);
         let subject = self.subject.clone();

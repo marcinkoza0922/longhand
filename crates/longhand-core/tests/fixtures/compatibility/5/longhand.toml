@@ -1,0 +1,19 @@
+format = 5
+id = "00000000-0000-4000-8000-000000000005"
+title = "The Crossing"
+
+[[manuscript.level]]
+id = "book"
+name = "Book"
+role = "manuscript"
+
+[[manuscript.level]]
+id = "chapter"
+name = "Chapter"
+parent = "book"
+
+[[manuscript.level]]
+id = "scene"
+name = "Scene"
+parent = "chapter"
+in_book = false

@@ -12,6 +12,7 @@ use crate::workspace::{SaveState, Workspace};
 mod navigation_tests;
 mod motion;
 mod related;
+mod desktop;
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }
@@ -19,7 +20,6 @@ fn slug(s: &str) -> Slug {
 fn scene(id: &str) -> BinderRef {
     BinderRef::Scene(slug(id))
 }
-
 fn entity(id: &str) -> BinderRef {
     BinderRef::Entity(slug(id))
 }

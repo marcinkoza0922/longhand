@@ -20,6 +20,7 @@ and [risks](risks.md).
 - [Improvements](improvements/README.md) includes [Unified review and manuscript stages](improvements/unified-review/README.md) and the [novelist’s review](improvements/novelist-review.md).
 - [The sample novel](sample-novel.md): a novel under way to look around in, shared with the development tools (milestone 20, done).
 - [Risks](risks.md): technical risks and how each turned out.
+- [Testing plan](testing/README.md) covers generated novels, recovery and regression testing.
 - [Roadmap](roadmap.md) covers release preparation and platform targets.
 - [Backlog](backlog.md) collects post-release ideas.
 

@@ -170,6 +170,9 @@ impl Journal {
     ) -> Result<()> {
         for (path, old, new) in edits(before, after) {
             replace(root, repo, path, old, new)?;
+            #[cfg(test)]
+            crate::test_support::io(&root.join(path), crate::test_support::Op::Installed, |_| Ok(()))
+                .map_err(|e| Error::io(root.join(path), e))?;
         }
         let old = history::resolve(repo, &self.before)?;
         let new = history::resolve(repo, &self.after)?;
@@ -180,6 +183,9 @@ impl Journal {
         let expected = PreviousValue::MustExistAndMatch(gix::refs::Target::Object(old));
         let edit = RefEdit::update(name, new, expected, "Longhand: update from origin");
         repo.edit_references_as([edit], Some(who.to_ref(&mut Default::default()))).map_err(vcs)?;
+        #[cfg(test)]
+        crate::test_support::io(&root.join(JOURNAL), crate::test_support::Op::Advanced, |_| Ok(()))
+            .map_err(|e| Error::io(root.join(JOURNAL), e))?;
         finish(root, repo, new)
     }
 

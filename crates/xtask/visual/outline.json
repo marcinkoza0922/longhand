@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-30T12:00:00Z",
+  "fixture": "Harbour",
+  "fonts": "c08dc689b0af78361094be0f79456f266053d5705ebaa417aa9c90b2ec01de53",
+  "item": "manuscript:outline",
+  "keys": null,
+  "locale": "C.UTF-8",
+  "renderer": "Linux GPUI headless (Mesa Lavapipe)",
+  "revision": "60f359753da86ac2a2b97d278e139f4286de9886",
+  "scale": 1.0,
+  "size": [
+    1280,
+    800
+  ],
+  "theme": "Longhand Light",
+  "tick_ms": 20,
+  "timezone": "UTC",
+  "wait_ms": 4000
+}

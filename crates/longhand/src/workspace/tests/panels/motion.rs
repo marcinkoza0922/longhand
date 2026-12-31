@@ -69,12 +69,15 @@ fn bottom_panel_moves_vertically_and_focus_reveals_search(cx: &mut TestAppContex
 fn binder_slide_reverses_and_reduced_motion_finishes_it(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     enable(cx);
+    let header = bounds(cx, "pane-header-single").left();
     let start = bounds(cx, "binder-hide").right();
     keys(cx, "ctrl-alt-b");
     assert!(!shown(&workspace, cx).0);
     assert!(!is_drawn(cx, "binder-hide"));
     assert_eq!(binder_edge(cx), px(28.));
+    assert_eq!(bounds(cx, "pane-header-single").left(), header);
     tick(cx, 30);
+    assert!(bounds(cx, "pane-header-single").left() < header);
     let exit = cx.update(|window, _| window.painted_quads().into_iter()
         .any(|quad| quad.bounds.right() > px(80.).scale(window.scale_factor())
             && quad.bounds.right() < px(230.).scale(window.scale_factor())

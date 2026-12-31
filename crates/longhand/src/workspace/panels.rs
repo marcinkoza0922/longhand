@@ -52,6 +52,7 @@ const BOTTOM: Limits = Limits { default: px(300.), min: px(120.), max: px(900.) 
 /// The sizes of the panels.
 pub(super) struct Panels {
     slide: slide::Slide,
+    pub(super) header_edges: (Pixels, Pixels, Pixels),
     pub(super) pane_motion: slide::PaneMotion,
     /// The binder, the editor area and the inspector.
     columns: Entity<ResizableState>,
@@ -60,7 +61,7 @@ pub(super) struct Panels {
     /// The two panes of the editor area.
     panes: Entity<ResizableState>,
     /// How much of their width the left one has, if the writer dragged it.
-    pane_split: Option<f32>,
+    pub(super) pane_split: Option<f32>,
     /// There was room for both when the window was last drawn.
     both_fit: bool,
     /// Show both panes by borrowing sidebar space until the window grows.
@@ -81,6 +82,7 @@ impl Panels {
         cx.observe(&rows, |_, _, cx| cx.notify()).detach();
         Self {
             slide: Default::default(),
+            header_edges: Default::default(),
             pane_motion: Default::default(),
             columns,
             rows,
@@ -339,7 +341,10 @@ impl Workspace {
         let edge = self.panel_edge(Panel::Binder, editor_width, window, cx);
         let right = self.panel_edge(Panel::Inspector, editor_width, window, cx);
         let right_extent = if show_inspector { inspector_width } else { rail };
-        let displacement = edge.map(|extent| extent - left).or_else(|| right.map(|extent| right_extent - extent));
+        let start = edge.map_or(px(0.), |x| x - left);
+        let end = right.map_or(px(0.), |x| right_extent - x);
+        let displacement = edge.map(|_| start).or_else(|| right.map(|_| end));
+        self.panels.header_edges = self.header_offsets(editor_width, start, end);
         self.position_sheet(displacement, editor_width, window, cx);
         let mut binder = panel(&BINDER, show_binder, binder_width);
         if collapsing == Some(BINDER_IX) {

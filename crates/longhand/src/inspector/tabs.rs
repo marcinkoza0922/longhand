@@ -65,7 +65,7 @@ impl InspectorTab {
 }
 
 /// The panel's collapsible sections.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(super) enum Section {
     Scene,
     Continuity,
@@ -193,6 +193,7 @@ impl Inspector {
     pub(crate) fn show_review_tab(&mut self, cx: &mut Context<Self>) {
         if self.tab != InspectorTab::Review {
             self.disclosure = Default::default();
+            self.review.motion.clear();
             self.tab = InspectorTab::Review;
             cx.notify();
         }
@@ -229,6 +230,7 @@ impl Inspector {
     pub(super) fn switch_tab(&mut self, tab: InspectorTab, cx: &mut Context<Self>) {
         if self.tab != tab {
             self.disclosure = Default::default();
+            self.review.motion.clear();
             if self.tab == InspectorTab::Review {
                 self.end_preview(cx);
                 cx.emit(InspectorEvent::ReviewSelection(None));

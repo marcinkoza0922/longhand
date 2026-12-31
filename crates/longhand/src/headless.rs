@@ -87,12 +87,51 @@ fn shoot() {
             let app = root.read(cx).view().clone().downcast::<LonghandApp>().expect("Longhand root view");
             let inspector = app.read(cx).shot_inspector(cx);
             inspector.update(cx, |inspector, cx| {
-                inspector.related_header.as_ref().expect("visible Related Material").focus(window, cx);
-                inspector.collapsed_overrides().iter().any(|key| key == "+related-material")
+                inspector.focus_group_for_shot("related-material", window, cx)
             })
         }).expect("focus Related Material");
         let directions = if expanded { ["close", "open"] } else { ["open", "close"] };
         panel_frames(&mut cx, window, &png, ["enter"; 2], directions, None).expect("capture Related Material");
+    }
+    if let Ok(target) = env::var("LONGHAND_SHOT_INSPECTOR_GROUP") {
+        let expanded = cx.update_window(window, |root, window, cx| {
+            let root = root.downcast::<gpui_kit::base::Root>().expect("headless root");
+            let app = root.read(cx).view().clone().downcast::<LonghandApp>().expect("Longhand root view");
+            let inspector = app.read(cx).shot_inspector(cx);
+            inspector.update(cx, |inspector, cx| inspector.focus_group_for_shot(&target, window, cx))
+        }).expect("focus inspector heading");
+        let directions = if expanded { ["close", "open"] } else { ["open", "close"] };
+        panel_frames(&mut cx, window, &png, ["enter"; 2], directions, None).expect("capture inspector group");
+    }
+    if env::var_os("LONGHAND_SHOT_SUGGESTING_MOTION").is_some() {
+        panel_frames(&mut cx, window, &png, ["suggesting"; 2], ["suggesting", "editing"], None)
+            .expect("capture editing mode");
+    }
+    if let Ok(item) = env::var("LONGHAND_SHOT_EXPECT") {
+        cx.update_window(window, |root, window, cx| {
+            use gpui::Focusable as _;
+            let root = root.downcast::<gpui_kit::base::Root>().expect("headless root");
+            let app = root.read(cx).view().clone().downcast::<LonghandApp>().expect("Longhand root view");
+            let app = app.read(cx);
+            let state = app.walkthrough_state(false, window, cx);
+            if item == "welcome" {
+                assert_eq!(state["welcome"], true, "expected Welcome");
+                return;
+            }
+            assert_eq!(state["active"], item, "wrong destination");
+            let binder = app.shot_binder(cx).read(cx);
+            let selected = binder.selected_item().map(|row| row.id.as_ref());
+            // Issues has its own button. Harbour's planning views open on Part One.
+            let expected = match item.as_str() {
+                "view:issues" => None,
+                "manuscript:corkboard" | "manuscript:outline" => Some("section:part-one"),
+                other => Some(other),
+            };
+            assert_eq!(selected, expected, "wrong binder selection");
+            if env::var_os("LONGHAND_KEYS").is_some() {
+                assert!(binder.focus_handle(cx).is_focused(window), "expected keyboard focus in binder");
+            }
+        }).expect("inspect destination");
     }
     capture(&mut cx, window, &png).expect("save the screenshot");
 }
@@ -124,6 +163,10 @@ fn panel_frames(
     }
     for (direction, shortcut) in directions.into_iter().zip(shortcuts) {
         cx.update_window(window, |_, window, cx| {
+            if shortcut == "suggesting" {
+                window.dispatch_action(Box::new(crate::workspace::suggesting::Suggesting), cx);
+                return;
+            }
             let key = gpui::Keystroke::parse(shortcut).expect("panel shortcut");
             crate::env_keys::Step::Key(key).run(&mut None, window, cx);
         })?;

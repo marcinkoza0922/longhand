@@ -25,6 +25,7 @@ mod export;
 mod fuzz;
 mod import;
 mod lint;
+mod perf;
 mod sample;
 mod shot;
 mod themes;
@@ -49,8 +50,10 @@ Commands:
   run [OPTIONS] [-- ARGS...] Build both and launch Longhand with ARGS.
       --release              Build both in release mode (default debug)
       --no-default-features  Omit PDF export from Longhand
+  perf-compare BASELINE CANDIDATE  Compare benchmark logs for matching workloads.
   upgrade-review SOURCE DEST  Convert a closed development project into a separate copy.
   ux help                    Run a usability walkthrough, replay it or check results (docs/usability.md).
+  shot compare [CASE...]     Compare settled Linux screenshots. Use --update CASE... to record.
   shot [OPTIONS] [ITEM...]   Run Longhand on each ITEM in turn and screenshot it, without
                              opening a window.
                              ITEM is a binder id: scene:<id>, entity:<id>, type:<id>,
@@ -162,11 +165,13 @@ fn main() -> ExitCode {
     };
     let result = match command {
         Some("build" | "run") => bundle::run(command == Some("run"), rest),
+        Some("shot") if rest.first().is_some_and(|arg| arg == "compare") => shot::compare::run(rest),
         Some("shot") => shot::ShotArgs::parse(rest).and_then(shot::run),
         Some("ux") => ux::run(rest),
         Some("export") => export::ExportArgs::parse(rest).and_then(export::run),
         Some("themes") => themes::run(rest),
         Some("fuzz") => fuzz::FuzzArgs::parse(rest).and_then(fuzz::run),
+        Some("perf-compare") => perf::run(rest),
         Some("lint") => lint::run(rest),
         Some("upgrade-review") => upgrade_review::run(rest),
         Some("help" | "-h" | "--help") | None => {

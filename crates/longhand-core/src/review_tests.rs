@@ -137,8 +137,10 @@ fn insertion_recovery_never_inserts_twice() {
     assert_eq!(reopened.review(Some(&Document::Scene(scene))).0.first().unwrap().outcome, Outcome::Accepted);
 }
 
-#[test]
-fn independent_fields_merge_and_overlapping_changes_stay_pending() {
+#[path = "review_tests/properties.rs"]
+mod properties;
+
+fn field_proposals(summary: &str, role: &str) -> (tempfile::TempDir, Slug, [String; 3]) {
     let (dir, mut project, id) = fixture();
     let propose = |project: &mut Project, key: &str, value: &str| {
         let mut draft = project.entity(&id).unwrap().clone();
@@ -147,9 +149,15 @@ fn independent_fields_merge_and_overlapping_changes_stay_pending() {
         draft.set_meta(meta).unwrap();
         project.suggest_entry(&draft, "human", "", None).unwrap()
     };
-    let first = propose(&mut project, "summary", "Green eyes");
-    let second = propose(&mut project, "role", "rival");
+    let first = propose(&mut project, "summary", summary);
+    let second = propose(&mut project, "role", role);
     let third = propose(&mut project, "summary", "Brown eyes");
+    (dir, id, [first, second, third])
+}
+
+#[test]
+fn independent_fields_merge_and_overlapping_changes_stay_pending() {
+    let (dir, id, [first, second, third]) = field_proposals("Green eyes", "rival");
     for pending in [&second, &first] {
         let mut reopened = Project::open(dir.path()).unwrap();
         reopened.accept_proposal(pending).unwrap();
@@ -184,4 +192,27 @@ fn text_slots_are_independent_and_missing_entries_keep_feedback() {
     project.decide_suggestion(&other, false).unwrap();
     assert_ne!(project.create_entity(&Slug::new("character").unwrap(), "Mara").unwrap(), id);
     assert_eq!(Project::open(dir.path()).unwrap().review(Some(&Document::Entry(id))).0.len(), 2);
+}
+
+#[test]
+fn conflicting_field_blocks_entire_proposal() {
+    let (dir, mut project, id) = fixture();
+    let mut draft = project.entity(&id).unwrap().clone();
+    let mut meta = draft.meta().clone();
+    meta.set_field("role", Some("rival".into()));
+    meta.set_field("summary", Some("Green eyes".into()));
+    draft.set_meta(meta).unwrap();
+    let key = project.suggest_entry(&draft, "human", "", None).unwrap();
+
+    // The changed summary blocks even the independent role (docs/spec/review.md#review-020).
+    let mut meta = project.entity(&id).unwrap().meta().clone();
+    meta.set_field("summary", Some("Brown eyes".into()));
+    project.save_entity(meta, "Writer's new notes").unwrap();
+    assert!(project.accept_proposal(&key).is_err());
+    let reopened = Project::open(dir.path()).unwrap();
+    let entry = reopened.entity(&id).unwrap();
+    assert_eq!(entry.meta().field("summary"), Some("Brown eyes".into()));
+    assert_eq!(entry.meta().field("role"), None);
+    assert_eq!(entry.prose().trim(), "Writer's new notes");
+    assert!(reopened.proposal(&key).is_ok());
 }

@@ -9,6 +9,36 @@ fn tick(cx: &mut VisualTestContext, ms: u64) {
 }
 
 #[gpui::test]
+fn uneven_headers_follow_the_moving_split(cx: &mut TestAppContext) {
+    let mut novel = setup(cx);
+    novel.workspace.update(novel.cx, |ws, cx| {
+        ws.panels.pane_split = Some(0.7);
+        cx.notify();
+    });
+    novel.beside(scene("harbour"));
+    novel.cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    tick(novel.cx, 0);
+    let left = novel.cx.debug_bounds("pane-header-left").unwrap();
+    let right = novel.cx.debug_bounds("pane-header-right").unwrap();
+    novel.keys("ctrl-alt-b");
+    tick(novel.cx, 0);
+    let first = novel.cx.debug_bounds("pane-header-left").unwrap();
+    assert!((first.right() - left.right()).abs() <= px(2.), "{first:?} vs {left:?}");
+    tick(novel.cx, 30);
+    let moving = novel.cx.debug_bounds("pane-header-left").unwrap();
+    let other = novel.cx.debug_bounds("pane-header-right").unwrap();
+    assert!(moving.left() < first.left());
+    let width = other.right() - moving.left();
+    let expected = novel.workspace.read_with(novel.cx, |ws, _| ws.left_width(width));
+    assert!((moving.size.width - expected).abs() <= px(2.));
+    assert!((other.left() - moving.right()).abs() <= px(2.));
+    assert!((other.right() - right.right()).abs() <= px(2.));
+}
+
+#[gpui::test]
 fn pane_motion_reverses_and_keeps_keyboard_input_live(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.cx.update(|window, cx| {

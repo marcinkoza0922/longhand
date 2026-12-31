@@ -2,6 +2,9 @@
 //! `cargo run --release -p longhand-core --example perf -- [--write-fixture DIR]`.
 #![expect(clippy::unwrap_used, reason = "benchmark tool; a panic is its error report")]
 
+#[path = "perf/report.rs"]
+mod report;
+
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
@@ -88,10 +91,8 @@ fn make_scene_prose(seed: usize, paragraphs: usize) -> String {
     out
 }
 
-fn build_large_novel(dir: &Path) -> PathBuf {
-    if dir.exists() {
-        std::fs::remove_dir_all(dir).unwrap();
-    }
+fn build_large_novel(dir: &Path, workload: &str) -> PathBuf {
+    assert!(!dir.exists(), "choose a fresh fixture directory");
     let mut project = Project::create(dir, "The Long Harbour").unwrap();
     let initial_chapter = project.structure.chapters(project.levels()).next().unwrap().id.clone();
     let initial_scene = project.structure.scenes().next().cloned().unwrap();
@@ -133,7 +134,12 @@ fn build_large_novel(dir: &Path) -> PathBuf {
         for sc in 1..=3 {
             let idx = (ch - 1) * 3 + (sc - 1);
             let scene_id = project.create_scene(&chapter_id, &format!("Scene {ch}.{sc}")).unwrap();
-            let prose = make_scene_prose(idx * 17, 16);
+            let paragraphs = match workload {
+                "short" => 11,
+                "long" => 76,
+                _ => 16,
+            };
+            let prose = make_scene_prose(idx * 17, paragraphs);
             project.save_scene_prose(&scene_id, &prose).unwrap();
             let mut meta = project.scene(&scene_id).unwrap().meta().clone();
             meta.pov = character_ids.get(idx % 6).cloned();
@@ -183,6 +189,13 @@ fn build_large_novel(dir: &Path) -> PathBuf {
                 cursor = at + 400;
             }
         }
+        if workload == "marks" {
+            for (i, (offset, word)) in prose.match_indices(char::is_alphabetic).take(2000).enumerate() {
+                let mut mark = Annotation::new(Kind::Comment, "human");
+                mark.body = format!("Detail {i}");
+                set.add(mark, Some(offset..offset + word.len()), &prose);
+            }
+        }
         project.set_annotations(&mega_scene, set).unwrap();
     }
 
@@ -193,10 +206,13 @@ fn build_large_novel(dir: &Path) -> PathBuf {
         th.summary = format!("Arc tracking plot thread {t} across the harbour.");
         project.overwrite_record(th).unwrap();
     }
-    for e in 0..60 {
+    for e in 0..if workload == "timeline" { 2000 } else { 60 } {
         let id = Slug::new(format!("event-{e}")).unwrap();
         let mut ev = Event::new(id, &format!("Harbour Event {e}"));
         ev.depicted_in = scene_ids.get(e * 2).cloned().into_iter().collect();
+        if workload == "timeline" {
+            ev.time = Some(longhand_core::story::time::TimeSpec::at((1000 + e).to_string()));
+        }
         ev.summary = format!("Event {e} occurs during the tide.");
         project.overwrite_record(ev).unwrap();
     }
@@ -246,6 +262,29 @@ fn build_large_novel(dir: &Path) -> PathBuf {
         project.save_note(&path, None, &note_text).unwrap();
     }
 
+    if workload == "series" {
+        use longhand_core::structure::SectionRole::{Chapter, Manuscript};
+        for n in 2..=5 {
+            let book = project.add_top_level(Manuscript, &format!("Volume {n}")).unwrap();
+            project.create_document(Chapter, "Return", Some(&book), None, &make_scene_prose(n, 16), |_| {}).unwrap();
+        }
+        assert_eq!(project.manuscripts().count(), 5);
+    }
+    if workload == "codex" {
+        // Serialize the extra sheets in one batch to avoid rebuilding the mention
+        // index ten thousand times during fixture preparation.
+        use longhand_core::entity::{EntityFile, EntityMeta};
+        let path = project.entity_path(character_ids.first().unwrap()).unwrap();
+        for i in project.entities().count()..10_000 {
+            let id = Slug::new(format!("sailor-{i}")).unwrap();
+            let file = path.with_file_name(format!("{id}.md"));
+            let meta = EntityMeta::new(id, char_kind.clone(), format!("Sailor {i}"));
+            let entity = EntityFile::new(meta, "Serves on a ship.").unwrap();
+            std::fs::write(file, entity.to_text()).unwrap();
+        }
+        project = Project::open(dir).unwrap();
+        assert_eq!(project.entities().count(), 10_000);
+    }
     let mut vcs = Vcs::open_or_init(project.root()).unwrap();
     let author = vcs.author(&project.manifest.author);
     vcs.commit_all(Some("Seed large novel fixture"), &author, &project.manifest.versioning).unwrap();
@@ -280,6 +319,10 @@ fn bench_project(label: &str, root: &Path) {
         project = Some(p);
     }
     let mut project = project.unwrap();
+    let mut report = report::Report::new(label, &project);
+    let (first, rest) = open_times.split_first().expect("three measured opens");
+    report.timings("open_first", std::slice::from_ref(first));
+    report.timings("reopen", rest);
     let total_words: usize = project.scenes().map(|(_, s)| longhand_core::text::word_count(s.prose())).sum();
     let (rss, anon, hwm) = read_rss_mb();
     println!(
@@ -314,6 +357,8 @@ fn bench_project(label: &str, root: &Path) {
     let t0 = Instant::now();
     let _ = project.refresh();
     let refresh_warm = t0.elapsed();
+    report.timings("refresh_first", &[refresh_cold]);
+    report.timings("refresh_warm", &[refresh_warm]);
     println!(
         "  Project::refresh:        first={:.2}ms  warm={:.2}ms",
         refresh_cold.as_secs_f64() * 1000.0,
@@ -364,9 +409,12 @@ fn bench_project(label: &str, root: &Path) {
     let query = Query::new("harbour", Options::default()).unwrap();
     let t0 = Instant::now();
     let results = search::search(&corpus, &query);
+    let search_time = t0.elapsed();
+    report.timings("search", &[search_time]);
+    assert!(results.total > 0);
     println!(
         "  search('harbour'):       corpus={corpus_ms:.2}ms  search={:.2}ms ({} hits in {} docs)",
-        t0.elapsed().as_secs_f64() * 1000.0,
+        search_time.as_secs_f64() * 1000.0,
         results.total,
         results.total_docs,
     );
@@ -375,7 +423,10 @@ fn bench_project(label: &str, root: &Path) {
     edited.push_str("\nOne more sentence at the end.\n");
     let t0 = Instant::now();
     project.save_scene_prose(&longest_id, &edited).unwrap();
-    println!("  save_scene_prose:        {:.2}ms", t0.elapsed().as_secs_f64() * 1000.0);
+    let save = t0.elapsed();
+    report.timings("save", &[save]);
+    println!("  save_scene_prose:        {:.2}ms", save.as_secs_f64() * 1000.0);
+    assert_eq!(Project::open(root).unwrap().scene(&longest_id).unwrap().prose(), edited);
     project.save_scene_prose(&longest_id, &longest_prose).unwrap();
 
     let (rss_before, anon_before, _) = read_rss_mb();
@@ -392,6 +443,9 @@ fn bench_project(label: &str, root: &Path) {
     let t0 = Instant::now();
     let _ = checker.check(&one_para_edit);
     let harper_check_inc = t0.elapsed();
+    report.timings("language_build", &[harper_build]);
+    report.timings("language_edit", &[harper_check_inc]);
+    report.finish();
     println!(
         "  Harper build:            {:.2}ms | check(cold)={:.2}ms ({} diags) | check(1-para edit)={:.2}ms",
         harper_build.as_secs_f64() * 1000.0,
@@ -406,17 +460,20 @@ fn bench_project(label: &str, root: &Path) {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args = std::env::args().skip(1);
     let mut write_fixture: Option<PathBuf> = None;
-    let mut i = 0;
-    while i < args.len() {
-        if args.get(i).map(String::as_str) == Some("--write-fixture") {
-            write_fixture = args.get(i + 1).map(PathBuf::from);
-            i += 2;
-        } else {
-            i += 1;
+    let mut workload = "standard".to_owned();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--write-fixture" => write_fixture = Some(args.next().expect("fixture directory").into()),
+            "--workload" => workload = args.next().expect("workload name"),
+            _ => {
+                eprintln!("unknown option {arg}");
+                std::process::exit(2);
+            }
         }
     }
+    assert!(matches!(workload.as_str(), "standard" | "short" | "long" | "codex" | "marks" | "timeline" | "series"));
 
     let tmp = tempfile::tempdir().unwrap();
     let sample_dir = tmp.path().join("sample");
@@ -424,13 +481,15 @@ fn main() {
 
     let large_dir = write_fixture.unwrap_or_else(|| tmp.path().join("large-novel"));
     let t0 = Instant::now();
-    let large_root = build_large_novel(&large_dir);
+    let large_root = build_large_novel(&large_dir, &workload);
     println!(
         "Built large novel fixture in {:.2}s at {}",
         t0.elapsed().as_secs_f64(),
         large_root.display()
     );
 
+    report::begin(2, 1);
     bench_project("Sample novel (Harbour)", &sample_dir);
-    bench_project("Large novel (121 scenes, ~100k words)", &large_root);
+    bench_project(&format!("Large novel ({workload})"), &large_root);
+    report::end();
 }
