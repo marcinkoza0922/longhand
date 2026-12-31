@@ -5,7 +5,7 @@ use crate::bottom_panel::{Colors, diff_view};
 use gpui_kit::component::{
     ActiveTheme as _, Disableable as _, Sizable as _, StyledExt as _,
     button::{Button, ButtonVariants as _},
-    h_flex, v_flex,
+    h_flex, v_flex, Icon, IconName,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use longhand_core::review::{Availability, Kind};
@@ -26,9 +26,13 @@ pub(crate) fn decision_buttons<T: 'static>(
                 row.summary.can_reject()
             };
         let row = row.clone();
+        let icon = if accept { IconName::Check } else { IconName::Close };
+        let color = if accept { cx.theme().green } else { cx.theme().red };
         actions = actions.child(
-            div().debug_selector(move || id.into()).child(
+            div().flex_1().min_w(px(100.)).debug_selector(move || id.into()).child(
                 Button::new(id)
+                    .w_full()
+                    .icon(Icon::new(icon).when(enabled, |icon| icon.text_color(color)))
                     .small()
                     .outline()
                     .label(label)
@@ -53,13 +57,22 @@ pub(crate) fn text_preview(note: &longhand_core::annotation::Annotation, cx: &Ap
         .as_ref()
         .or(note.anchor.as_ref())
         .map_or("", |a| a.quote.as_str());
-    let after = note.replacement.as_deref().unwrap_or_default();
-    let diff = longhand_core::diff::lines(before, after);
+    let Some(after) = note.replacement.as_deref() else {
+        return div().child("Replacement unavailable").into_any_element();
+    };
+    let colors = Colors::new(cx);
+    let (old, new) = longhand_core::diff::words(before, after);
     v_flex()
         .gap_1()
-        .when(before.is_empty(), |d| d.child("Inserted"))
-        .when(after.is_empty(), |d| d.child("Removed"))
-        .child(diff_view::prose(&diff, cx))
+        .min_w_0()
+        .child(div().text_xs().text_color(colors.muted).font_semibold().child("Before"))
+        .child(div().debug_selector(|| "suggestion-before".into())
+            .when(before.is_empty(), |d| d.child("No text here yet"))
+            .when(!before.is_empty(), |d| d.child(diff_view::passage(&old, colors.removed))))
+        .child(div().text_xs().text_color(colors.muted).font_semibold().child("After"))
+        .child(div().debug_selector(|| "suggestion-after".into())
+            .when(after.is_empty(), |d| d.child("Remove this passage"))
+            .when(!after.is_empty(), |d| d.child(diff_view::passage(&new, colors.added))))
         .into_any_element()
 }
 
@@ -85,22 +98,29 @@ impl IssuesView {
             byline.push_str(" · ");
             byline.push_str(outcome_label(summary.outcome));
         }
+        let suggestion = row.note.as_ref().filter(|_| summary.kind == Kind::Suggestion);
         let mut body = v_flex()
             .p_4()
             .gap_2()
             .text_sm()
             .child(div().font_semibold().child(row.kind.clone()))
-            .child(div().text_base().font_medium().child(row.title.clone()))
+            .when(suggestion.is_none(), |d| d.child(div().text_base().font_medium().child(row.title.clone())))
             .child(div().text_xs().text_color(c.muted).child(byline))
             .when(summary.uncertain, |body| body.child("Uncertain"))
             .when_some(summary.decided_at.as_ref(), |body, time| {
                 body.child(crate::editor::annotations::time_label(time))
             })
+            .when_some(suggestion, |d, note| {
+                d.child(text_preview(note, cx))
+                    .when(!note.body.is_empty() && !row.evidence.contains(&note.body), |d| {
+                        d.child(div().debug_selector(|| "suggestion-reason".into()).child(note.body.clone()))
+                    })
+            })
             .children(row.evidence.iter().cloned());
         let mut actions = h_flex().flex_wrap().gap_2();
         let writable = !self.model.readonly && summary.availability != Availability::Unreadable;
         if summary.kind == Kind::Suggestion && summary.outcome == Outcome::Open {
-            actions = actions.child(decision_buttons(row, writable, cx, |_, row, accept, cx| {
+            body = body.child(decision_buttons(row, writable, cx, |_, row, accept, cx| {
                 cx.emit(Event::Decide(row, accept))
             }));
             let link = key.clone();
@@ -238,11 +258,6 @@ impl IssuesView {
                     cx.theme().mono_font_family.clone(),
                 ));
             }
-        }
-        if let Some(note) = &row.note
-            && summary.kind == Kind::Suggestion
-        {
-            body = body.child(text_preview(note, cx));
         }
         if row.diagnostic.is_some() {
             body = body.child(check_buttons(row,writable,false,cx,|_,row,action,cx|cx.emit(Event::Proofread(row,action))));

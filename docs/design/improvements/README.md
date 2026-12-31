@@ -2,6 +2,8 @@
 
 ## Workspace usability
 
+- [Suggestion previews](suggestion-previews.md) plans Before and After passages and aligned decision buttons in Review and Issues.
+
 - [Removing Previous Edits](remove-previous-edits.md) records the removal of revision marks, review actions and tracking code while keeping the current manuscript intact.
 - [Adding documents to the project](adding-documents.md) describes manuscript import at the drop position, editable notes and previews of original documents.
 - [Notes and Research](notes-and-research/README.md) maps eight phases, their impact on Longhand and implementation specs through Phase 7.

@@ -388,7 +388,9 @@ impl Inspector {
             .clone();
         let (quote, body, meta) = item.preview();
         let name = format!("{quote} {body} {meta}");
-        let body = if expanded
+        let show_passage = expanded && item.has_text_preview();
+        let quote = if show_passage { String::new() } else { quote };
+        let body = if show_passage || expanded
             && item.saved.as_ref().is_some_and(|row| {
                 matches!(
                     row.summary.kind,

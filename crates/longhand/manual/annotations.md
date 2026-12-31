@@ -135,6 +135,10 @@ showing, or else the one under the cursor:
 | **Next comment or suggestion** | {scene_editor::NextAnnotation} |
 | **Previous comment or suggestion** | {scene_editor::PreviousAnnotation} |
 
+Open a suggestion in **Review** or **Issues** to compare the original
+wording under **Before** with the proposed wording under **After**.
+Choose **Accept** to apply the change or **Reject** to keep your draft.
+
 Applying a suggestion replaces the text. If the passage changed, Longhand
 shows the original, current and suggested wording. The suggestion stays
 pending. Check the text and make any changes yourself. The same rule applies

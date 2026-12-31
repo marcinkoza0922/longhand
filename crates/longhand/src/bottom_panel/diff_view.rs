@@ -118,6 +118,20 @@ fn chip(spans: &[Span], bg: Hsla, strong: Hsla, struck: bool) -> impl IntoElemen
 
 /// Highlights for spans: `base` on all of the text, and a stronger
 /// background and an underline on the changed words.
+pub(crate) fn passage(spans: &[Span], tint: Hsla) -> StyledText {
+    let text = spans.iter().map(|span| span.text.as_str()).collect::<String>();
+    let mut offset = 0;
+    let changes = spans.iter().filter_map(|span| {
+        let start = offset;
+        offset += span.text.len();
+        span.changed.then_some((start..offset, HighlightStyle {
+            background_color: Some(tint),
+            ..HighlightStyle::default()
+        }))
+    });
+    StyledText::new(text).with_highlights(changes)
+}
+
 fn highlights(spans: &[Span], strong: Hsla, base: HighlightStyle) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
     let mut out = Vec::new();
     let mut at = 0;

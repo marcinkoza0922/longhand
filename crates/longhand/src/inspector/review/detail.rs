@@ -6,7 +6,7 @@ use super::super::{
 use crate::story::issues_view::{self, outcome_label};
 use gpui_kit::component::{
     ActiveTheme as _, Sizable as _,
-    button::Button,
+    button::{Button, ButtonVariants as _},
     h_flex, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -55,6 +55,13 @@ impl Item {
         let loc = row.summary.locations.get(ix)?;
         matches!(loc.availability, Availability::Changed | Availability::Current)
             .then(|| InspectorEvent::Jump(row.clone(), ix))
+    }
+
+    pub(super) fn has_text_preview(&self) -> bool {
+        self.saved.as_ref().is_some_and(|row| {
+            row.summary.kind == Kind::Suggestion
+                && row.note.as_ref().is_some_and(|note| note.replacement.is_some())
+        })
     }
 
     pub(super) fn preview(&self) -> (String, String, String) {
@@ -197,7 +204,7 @@ pub(super) fn preview_column(
 impl Inspector {
     pub(super) fn review_detail(&mut self, item: &Item, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let mut body = v_flex().debug_selector(|| "review-detail".into()).pr_1().gap_1().text_sm();
-        let mut actions = h_flex().gap_1().flex_wrap();
+        let mut actions = h_flex().gap_2().flex_wrap();
         let key = item.key.clone();
         if let Some(mark) = &item.mark {
             let id = mark.id.clone();
@@ -254,12 +261,12 @@ impl Inspector {
                         })),
                 );
             }
-            if !mark.body.is_empty() {
+            if !mark.body.is_empty() && !item.has_text_preview() {
                 body = body.child(mark.body.clone());
             }
         }
         if let Some(row) = &item.saved {
-            if item.mark.is_none() {
+            if item.mark.is_none() && !item.has_text_preview() {
                 if row.issue.is_some() {
                     body = body.child(div().text_xs().text_color(c.muted).child(row.kind.clone()));
                 }
@@ -351,6 +358,11 @@ impl Inspector {
             } else if row.summary.kind == Kind::Suggestion {
                 if let Some(note) = &row.note {
                     body = body.child(issues_view::text_preview(note, cx));
+                    if !note.body.is_empty() && !row.evidence.contains(&note.body)
+                        && !item.passages.iter().any(|p| p.row.note == note.body)
+                    {
+                        body = body.child(note.body.clone());
+                    }
                 }
                 if let Some(p) = &row.proposal
                     && let Some(diff) = self.comparisons.get(&p.reviewed.id)
@@ -420,9 +432,9 @@ impl Inspector {
                     .child(text.clone());
             }
             if row.ignored.is_none() { actions = actions.child(
-                Button::new("show-issues").flex_1().min_w(px(122.))
+                Button::new("show-issues").flex_1().min_w(px(100.))
                     .small()
-                    .outline()
+                    .ghost()
                     .label("Show in Issues")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(InspectorEvent::ShowInIssues(key.clone())))),
             ); }
@@ -434,9 +446,9 @@ impl Inspector {
         };
         if item.passages.is_empty() && let Some(jump) = jump {
             actions = actions.child(
-                Button::new("jump").flex_1().min_w(px(122.))
+                Button::new("jump").flex_1().min_w(px(100.))
                     .small()
-                    .outline()
+                    .ghost()
                     .label("Jump to")
                     .on_click(cx.listener(move |_, _, _, cx| cx.emit(jump.clone()))),
             );

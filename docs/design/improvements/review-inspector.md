@@ -181,7 +181,8 @@ ordering after refresh. Test that every existing item remains reachable.
   two lines of feedback or proposed change, and muted author and reply
   count when relevant. Omit missing metadata. For diagnostics show the
   flagged text and explanation. Expand in place for full text, evidence,
-  diff, thread and applicable actions. Reuse existing handlers. Preserve
+  comparison, thread and applicable actions. See [Suggestion previews](suggestion-previews.md).
+  Reuse existing handlers. Preserve
   jump, **Show in Issues**, reattachment, decision and destructive
   confirmation paths. A nested action must not toggle its row.
 - Track expanded detail by document and stable item key, never row index.

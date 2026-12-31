@@ -50,7 +50,7 @@ fn project(dir: &tempfile::TempDir) -> PathBuf {
     fs::write(root.join("manuscript/scenes/untitled-scene.html"), scene("untitled-scene", "Arrival", FIRST)).unwrap();
     fs::write(root.join("manuscript/scenes/harbour.html"), scene("harbour", "Harbour", SECOND)).unwrap();
     let first = [
-        note("h1", "suggestion", "harper", "walked", 5, r#","replacement":"strode""#),
+        note("h1", "suggestion", "harper", "walked", 5, r#","replacement":"strode","body":"More decisive.""#),
         note("w1", "comment", "human", "Dockside", 15, r#","body":"Mine.""#),
         note(
             "d1",
@@ -199,10 +199,17 @@ fn issues_lists_all_open_roots_and_preserves_selection(cx: &mut TestAppContext) 
     assert_eq!(rows(&workspace, cx).len(), 5);
     run(cx, "ctrl-shift-r");
     assert!(panel_focused(&workspace, cx));
-    assert_eq!(
-        selected(&workspace, cx).summary.key,
-        ReviewKey::Scene(slug("untitled-scene"), "h1".into())
-    );
+    redraw(cx);
+    let before = cx.debug_bounds("suggestion-before").unwrap();
+    let after = cx.debug_bounds("suggestion-after").unwrap();
+    let accept = cx.debug_bounds("proposal-accept").unwrap();
+    let reject = cx.debug_bounds("proposal-reject").unwrap();
+    let reason = cx.debug_bounds("suggestion-reason").unwrap();
+    assert!(before.bottom() <= after.top() && after.bottom() <= reason.top() && reason.bottom() <= accept.top());
+    assert_eq!((accept.top(), accept.size.width), (reject.top(), reject.size.width));
+    assert_eq!((before.left(), after.right()), (accept.left(), reject.right()));
+    let first = ReviewKey::Scene(slug("untitled-scene"), "h1".into());
+    assert_eq!(selected(&workspace, cx).summary.key, first);
     run(cx, "end");
     assert_eq!(selected(&workspace, cx).proposal.as_ref().unwrap().record, "Mara Voss");
     redraw(cx);

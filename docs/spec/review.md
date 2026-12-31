@@ -191,8 +191,10 @@ one side of the original context.
 
 ### REVIEW-018
 
-The writer MUST be able to compare a change before
-accepting. A replaced suggestion MUST require renewed review. Missing
+The writer MUST be able to compare a change before accepting.
+Review and Issues MUST show the original and proposed wording of text
+suggestions under **Before** and **After**, including insertions and
+deletions. A replaced suggestion MUST require renewed review. Missing
 or conflicting targets MUST block acceptance and allow rejection of
 readable open suggestions. Rejection MUST leave the source unchanged.
 Accepted and rejected suggestions MUST retain their decisions and
