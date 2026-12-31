@@ -22,12 +22,15 @@ its passage without scrolling the document or changing the selection.
 Hover MUST preserve focus. The preview MUST highlight visible text and
 connect the item to it with a faint line in the group color. For a passage
 wholly above or below the viewport, the line MUST end in a directional
-arrow at that edge. Items without a located passage omit the preview.
+arrow at that edge, aligned horizontally with the passage when known
+or estimated from its position on the line. Items without a located passage omit the preview.
 Only the latest preview MUST appear. It MUST clear on pointer exit or
 keyboard blur of its source, closing Review, switching documents or editing
 the prose. Opening the item MUST remove the connector, jump to the passage
-and highlight the destination. A fresh hover or keyboard visit is required
-to preview again.
+and keep the destination highlighted while the item is selected in Review.
+The selected item MUST stay free of connectors on hover and keyboard focus.
+The highlight MUST clear on collapse, closing Review, switching documents
+or editing the prose.
 
 ### REVIEW-002
 

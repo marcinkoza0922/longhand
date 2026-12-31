@@ -85,6 +85,7 @@ pub struct Workspace {
     show_inspector: bool,
     inspector: Entity<Inspector>,
     review_hover: Option<(longhand_core::review::ReviewKey, WeakEntity<SceneEditor>)>,
+    review_selection: Option<WeakEntity<SceneEditor>>,
     /// The inspector shows stale data; refreshed on the next render.
     inspector_dirty: bool,
     /// Under the editor: Review and Diagnostics (`review`).
@@ -271,6 +272,7 @@ impl Workspace {
             inspector,
             inspector_dirty: true,
             review_hover: None,
+            review_selection: None,
             bottom_panel,
             palette,
             history_view,
@@ -391,15 +393,6 @@ impl Workspace {
         *self.story_cache.borrow_mut() = None;
     }
 
-    /// Save everything, remember the UI state and commit. Called when the
-    /// app quits or another project replaces this one.
-    pub fn shutdown(&mut self, cx: &mut Context<Self>) {
-        self.save_now(cx);
-        self.end_session(cx);
-        self.persist_ui_state(cx);
-        crate::recent_projects::note(&self.project, cx);
-        self.commit_blocking(None, cx);
-    }
 }
 mod annotations;
 mod ask;

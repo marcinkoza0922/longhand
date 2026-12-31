@@ -184,6 +184,7 @@ impl Workspace {
     pub(super) fn set_inspector_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<Self>) {
         if !shown {
             self.clear_review_hover(cx);
+            self.clear_review_selection(cx);
         }
         self.panels.prefer_panes = false;
         if self.has_details() {

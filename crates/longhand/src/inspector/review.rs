@@ -128,6 +128,9 @@ impl Inspector {
         self.review.status = status;
         self.review.problems = problems;
         self.group_review();
+        if self.review.expanded.is_none() {
+            cx.emit(super::InspectorEvent::ReviewSelection(None));
+        }
         if self.review.preview.as_ref().is_some_and(|(key, _)| self.review.find(key).is_none()) {
             self.end_preview(cx);
         }
@@ -172,6 +175,9 @@ impl Inspector {
             self.set_review_field(None, cx);
         }
         if let Some(fold) = self.review.find(key) {
+            if self.review.expanded.as_ref() != Some(key) {
+                cx.emit(super::InspectorEvent::ReviewSelection(None));
+            }
             self.review.folded.insert(fold, false);
             self.review.expanded = Some(key.clone());
             self.review.reveal = Some(key.clone());
@@ -355,6 +361,7 @@ impl Inspector {
                         .is_some_and(|key| this.review.find(key) == Some(fold))
                 {
                     this.review.expanded = None;
+                    cx.emit(super::InspectorEvent::ReviewSelection(None));
                 }
                 cx.notify();
             }))
@@ -400,6 +407,7 @@ impl Inspector {
             ReviewKey::Stale(_) => id.to_string(),
         };
         let jump = item.reveal();
+        let selection = (!expanded).then(|| item.hover_target()).flatten();
         let origin = row.measure(accent).into_any_element();
         let button = Button::new(id.clone())
             .ghost()
@@ -416,6 +424,7 @@ impl Inspector {
                 this.review.pointer = Some(window.mouse_position());
                 this.end_preview(cx);
                 this.review.expanded = (!expanded).then(|| key.clone());
+                cx.emit(super::InspectorEvent::ReviewSelection(selection.clone()));
                 if !expanded && let Some(jump) = &jump {
                     cx.emit(jump.clone());
                 }

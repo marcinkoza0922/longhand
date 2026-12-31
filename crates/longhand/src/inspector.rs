@@ -144,6 +144,7 @@ pub struct EntityInfo {
 #[derive(Debug, Clone, PartialEq)]
 pub enum InspectorEvent {
     ReviewPreview(Option<(longhand_core::review::ReviewKey, ReviewTarget)>),
+    ReviewSelection(Option<ReviewTarget>),
     RevealAnnotation(String),
     RevealPassage(Slug, usize),
     Jump(Rc<crate::story::issues_view::Row>,usize),

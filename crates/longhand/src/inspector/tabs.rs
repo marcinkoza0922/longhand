@@ -225,6 +225,7 @@ impl Inspector {
         if self.tab != tab {
             if self.tab == InspectorTab::Review {
                 self.end_preview(cx);
+                cx.emit(InspectorEvent::ReviewSelection(None));
             }
             self.tab = tab;
             cx.emit(InspectorEvent::TabChanged(tab));

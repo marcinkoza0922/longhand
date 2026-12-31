@@ -16,6 +16,16 @@ pub(super) enum CommitState {
 }
 
 impl Workspace {
+    /// Save everything, remember the UI state and commit. Called when the
+    /// app quits or another project replaces this one.
+    pub fn shutdown(&mut self, cx: &mut Context<Self>) {
+        self.save_now(cx);
+        self.end_session(cx);
+        self.persist_ui_state(cx);
+        crate::recent_projects::note(&self.project, cx);
+        self.commit_blocking(None, cx);
+    }
+
     /// Commit after [`IDLE_COMMIT_DELAY`] without further edits.
     pub(crate) fn schedule_commit(&mut self, cx: &mut Context<Self>) {
         if self.vcs.is_none() {

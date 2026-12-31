@@ -98,11 +98,31 @@ fn selecting_feedback_jumps_once_and_keeps_the_detail_open(cx: &mut TestAppConte
     assert_eq!(cursor(&workspace, cx).0, 5);
     assert!(cx.debug_bounds("review-detail").is_some());
     assert!(cx.debug_bounds("annotation-card").is_none());
+    let editor = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    cx.executor().advance_clock(std::time::Duration::from_secs(1));
+    cx.run_until_parked();
+    assert!(!editor.read_with(cx, |e, _| e.has_arrival_highlight()));
+    for row in ["annotation-w1", "annotation-h1"] {
+        let center = cx.debug_bounds(row).unwrap().center();
+        cx.simulate_mouse_move(center, None, Modifiers::none());
+        cx.run_until_parked();
+        assert_eq!(editor.read_with(cx, |e, cx| e.selected_review_ranges(cx)), vec![5..11]);
+        assert_eq!(workspace.read_with(cx, |ws, _| ws.review_hover.is_some()), row == "annotation-w1");
+    }
+    cx.update(|window, cx| {
+        let state = editor.read(cx).state().read(cx);
+        let point = state.range_to_bounds(&(5..11)).unwrap().center().scale(window.scale_factor());
+        let color = crate::theme::document::theme(cx).primary.opacity(0.32);
+        assert!(window.painted_quads().iter().any(|q| {
+            q.bounds.contains(&point) && q.background.as_solid() == Some(color)
+        }));
+    });
     // The expanded row's bounds include the detail below the toggle.
     let bounds = cx.debug_bounds("annotation-h1").unwrap();
     cx.simulate_click(gpui::point(bounds.center().x, bounds.top() + gpui::px(12.)), Modifiers::none());
     redraw(cx);
     assert!(cx.debug_bounds("review-detail").is_none());
+    assert!(editor.read_with(cx, |e, cx| e.selected_review_ranges(cx)).is_empty());
     click(cx, "annotation-w1");
     assert_eq!(cursor(&workspace, cx).0, 15);
 }

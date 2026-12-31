@@ -175,7 +175,9 @@ it: it is kept in the file and listed under **Resolved** in the inspector.
   A line connects the item to the highlighted text. An arrow points up or down
   when the passage is off screen. The page stays in place.
   Click the item or press Enter to jump to the passage and open the details.
-  The line disappears and the passage is highlighted.
+  The line disappears. The passage stays highlighted while the item is
+  selected in **Review**, even if you preview another item. Editing the
+  text clears the highlight.
   A highlighted header and a line down the full row mark the open item. Choose
   **Jump to** to return to the passage or **Show in Issues** to open the item
   there. **Resolved** holds past

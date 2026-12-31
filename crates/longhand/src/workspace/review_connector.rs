@@ -69,17 +69,28 @@ fn paint_connector(
             let dot = Bounds::centered_at(end, size(px(5.), px(5.)));
             window.paint_quad(fill(dot, color.opacity(0.55)).corner_radii(px(2.5)));
         }
-        RangeLocation::Above | RangeLocation::Below => {
-            let up = location == RangeLocation::Above;
+        RangeLocation::Above(x) | RangeLocation::Below(x) => {
+            let up = matches!(location, RangeLocation::Above(_));
             let y = if up {
                 viewport.top() + px(5.)
             } else {
                 viewport.bottom() - px(5.)
             };
             let offset = if up { px(7.) } else { px(-7.) };
-            let tip = point(viewport.right() - px(14.), y);
+            let tip = point(
+                x.clamp(viewport.left() + px(5.), viewport.right() - px(5.)),
+                y,
+            );
             let base = tip + point(px(0.), offset);
-            line.cubic_bezier_to(base, point(tip.x, start.y), point(tip.x, base.y + offset));
+            let rail = viewport.right() - px(12.);
+            let bend = if up { px(24.) } else { px(-24.) };
+            line.cubic_bezier_to(
+                point(rail, start.y - bend),
+                point(rail, start.y),
+                point(rail, start.y),
+            );
+            line.line_to(point(rail, base.y + bend));
+            line.cubic_bezier_to(base, point(rail, base.y), point(tip.x, base.y + offset));
             line.line_to(tip);
             let mut arrow = PathBuilder::fill();
             arrow.add_polygon(

@@ -902,8 +902,10 @@ impl<M: InputModeKind> EventEmitter<InputTypedEvent> for InputBaseState<M> {}
 /// Location of a passage relative to the input viewport.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RangeLocation {
-    Above,
-    Below,
+    /// Estimated window x coordinate of the passage.
+    Above(Pixels),
+    /// Estimated window x coordinate of the passage.
+    Below(Pixels),
     Visible(Bounds<Pixels>),
 }
 
@@ -5508,20 +5510,20 @@ impl<M: InputModeKind> InputBaseState<M> {
         if range.is_empty() || range.end > self.text.len() {
             return None;
         }
+        let origin = viewport.origin + point(layout.text_origin_x, px(0.));
         if range.end <= layout.visible_range_offset.start {
-            return Some(RangeLocation::Above);
+            return Some(RangeLocation::Above(origin.x + self.unlaid_passage_x(range, layout)));
         }
         if range.start >= layout.visible_range_offset.end {
-            return Some(RangeLocation::Below);
+            return Some(RangeLocation::Below(origin.x + self.unlaid_passage_x(range, layout)));
         }
-        let origin = viewport.origin + point(layout.text_origin_x, px(0.));
         let mut direction = None;
         for row in TextElement::<M>::layout_range_corners(range, layout)? {
             let bounds = Bounds::from_corners(origin + row.top_left, origin + row.bottom_right);
             if bounds.bottom() <= viewport.top() {
-                direction = Some(RangeLocation::Above);
+                direction = Some(RangeLocation::Above(bounds.center().x));
             } else if bounds.top() >= viewport.bottom() {
-                return direction.or(Some(RangeLocation::Below));
+                return direction.or(Some(RangeLocation::Below(bounds.center().x)));
             } else if bounds.right() > viewport.left() && bounds.left() < viewport.right() {
                 return Some(RangeLocation::Visible(bounds.intersect(&viewport)));
             } else {
@@ -5529,6 +5531,31 @@ impl<M: InputModeKind> InputBaseState<M> {
             }
         }
         direction
+    }
+
+    // longhand: the wrap map covers rows outside the shaped viewport. Estimate
+    // the passage center from its share of that row without shaping the document.
+    fn unlaid_passage_x(&self, range: &Range<usize>, layout: &LastLayout) -> Pixels {
+        let row = self.text.offset_to_point(range.start).row;
+        let position = self.display_map.offset_to_wrap_display_point(range.start);
+        let Some(line) = self.display_map.line(row) else {
+            return layout.content_width * 0.5;
+        };
+        let Some(wrap) = line.wrapped_lines.get(position.local_row) else {
+            return layout.content_width * 0.5;
+        };
+        let start = self.text.line_start_offset(row) + wrap.start;
+        let end = (start + wrap.len()).min(self.text.len());
+        if start >= end || range.start < start || range.start >= end {
+            return layout.content_width * 0.5;
+        }
+        let center = (range.start - start) as f32 + (range.end.min(end) - range.start) as f32 * 0.5;
+        let width = if position.local_row + 1 < line.wrapped_lines.len() {
+            layout.content_width
+        } else {
+            (layout.space_width * (end - start) as f32).min(layout.content_width)
+        };
+        width * (center / (end - start) as f32)
     }
 
     /// Return the rendered bounds for a UTF-8 byte range in the current input contents.

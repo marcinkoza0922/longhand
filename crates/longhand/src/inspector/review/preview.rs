@@ -61,6 +61,10 @@ impl Inspector {
     }
 
     fn preview(&mut self, key: &ReviewKey, source: Source, cx: &mut Context<Self>) {
+        if self.review.expanded.as_ref() == Some(key) {
+            self.end_preview(cx);
+            return;
+        }
         if self
             .review
             .preview

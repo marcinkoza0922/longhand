@@ -240,6 +240,7 @@ pub struct SceneEditor {
     focus_mode: bool,
     arrival: TextDecorationCollection,
     review_hover: TextDecorationCollection,
+    review_selection: TextDecorationCollection,
     arrival_active: bool,
     arrival_task: Option<Task<()>>,
     dim: TextDecorationCollection,
@@ -291,7 +292,9 @@ impl SceneEditor {
         let spacing = std::rc::Rc::new(spacing::Spacing::default());
         state.update(cx, |state, cx| state.set_spacer_provider(Some(spacing.clone()), cx));
         // The first collection wins overlapping backgrounds, including comments.
-        let review_hover = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
+        let (review_selection, review_hover) = state.update(cx, |state, cx| {
+            (state.create_decorations_collection(Vec::new(), cx), state.create_decorations_collection(Vec::new(), cx))
+        });
         let decorations = state.update(cx, |state, cx| state.create_decorations_collection(Vec::new(), cx));
         let frames = state.update(cx, |state, cx| state.create_range_decorations_collection(Vec::new(), cx));
         let marks = marks::Marks::new(&state, cx);
@@ -381,6 +384,7 @@ impl SceneEditor {
             focus_mode: false,
             arrival,
             review_hover,
+            review_selection,
             arrival_active: false,
             arrival_task: None,
             dim,
@@ -490,10 +494,6 @@ impl SceneEditor {
             };
             state.set_cursor_position(position, window, cx);
         });
-    }
-
-    pub(crate) fn state(&self) -> &Entity<EditorState> {
-        &self.state
     }
 
 }

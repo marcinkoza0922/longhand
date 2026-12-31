@@ -18,11 +18,11 @@ pointer stays on the item or the button keeps focus.
 | Leave the owning row or move keyboard focus off the owning header | Clear that preview. Do not fall back to an older hover or focus. |
 | Click or press Enter to open | Clear the connector immediately, open the detail and jump once. Highlight the landing passage. |
 | Collapse the item | Clear the preview without jumping. |
-| Move within a just-activated row, repaint or finish scrolling after a jump | Stay clear until a fresh pointer entry or keyboard traversal onto a header. |
+| Hover or tab to the selected row | Keep the selected passage highlighted without a connector. |
 
 Keep the existing quote marker, selected header, full-height selection line
-and keyboard focus ring. Selection alone never draws a connector. A fresh
-visit can preview an already open item. Detail controls retain their own
+and keyboard focus ring. The selected passage has its own decoration so
+it stays highlighted during another row's preview. Detail controls retain their own
 actions. Tabbing into a reply or decision control starts no preview.
 
 ## 1. Prove the endpoint geometry
@@ -99,7 +99,8 @@ has no current geometry or the row is entirely clipped.
 - Route a thin curve through the right margin, approaching a visible
   passage horizontally with a small dot. Keep the long vertical stretch
   out of the prose. For off-screen text, turn vertically and end with an
-  up or down arrow just inside the text viewport near its right edge.
+  up or down arrow just inside the text viewport. Use the horizontal center
+  of the shaped passage or estimate it from the wrap map for unlaid text.
   Keep the arrow clear of the scrollbar, toolbar and status bar.
 - Use the group icon's theme color at 35% opacity and a 1.5 px stroke.
   The dot uses 55% opacity and the arrow uses 65%. Show and clear the
@@ -116,7 +117,7 @@ Keep the existing formatted-background and jump-once regressions.
 | Check | Expected evidence |
 |---|---|
 | Hover A, Tab to B, leave A, Shift+Tab back | Only the current row connects. Preview preserves prose focus for hover and preserves selection and document scroll for both inputs. |
-| Click or Enter, then repaint with pointer parked | No line or arrow on the first jump frame or later. Landing highlight remains visible. Fresh entry works. |
+| Click or Enter, then leave and revisit the selected row | The highlight persists without a connector until the row closes or the text changes. |
 | Scroll a wrapped passage through both edges | Arrow, dot and opposite arrow replace one another. A visible middle never gets an arrow. |
 | Scroll Review, resize a split pane, change zoom | Endpoints follow their controls. No line crosses into another editor. |
 | Edit, switch subjects, fold or remove a row, visit an unplaced item | No stale connector or preview decoration. |
