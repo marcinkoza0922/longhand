@@ -201,7 +201,7 @@ impl Workspace {
         }
         match &self.pane.open.as_ref()?.doc {
             Doc::Progress(view) => Some(view.clone()),
-            Doc::Scene(_) | Doc::Entity(_) | Doc::Note(_) | Doc::Research(_) | Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Issues(_) | Doc::Record(_) | Doc::Calendar(_) | Doc::Manual(_) | Doc::History(_) | Doc::Manuscript(_) | Doc::Import(_) => None,
+            Doc::Document(_) | Doc::Entity(_) | Doc::Note(_) | Doc::Research(_) | Doc::Timeline(_) | Doc::Knowledge(_) | Doc::Issues(_) | Doc::Record(_) | Doc::Calendar(_) | Doc::Manual(_) | Doc::History(_) | Doc::Manuscript(_) | Doc::Import(_) => None,
         }
     }
 }

@@ -1,5 +1,5 @@
 //! Read-only comparison of a draft and the saved working files. Follow
-//! scene IDs through moves, including the removal of a whole chapter.
+//! document IDs through moves, including the removal of a whole chapter.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -11,7 +11,7 @@ use similar::{Algorithm, DiffOp, capture_diff_slices};
 
 use super::{CATALOGUE, Snapshot};
 use crate::diff::{self, Diff};
-use crate::scene::{SCENES_DIR, SceneFile, SceneMeta, UNTITLED};
+use crate::scene::{SCENES_DIR, DocumentFile, DocumentMeta, UNTITLED};
 use crate::structure::{STRUCTURE_FILE, Structure};
 use crate::vcs::history::{self, ChangeKind, FileChange};
 use crate::vcs::{Vcs, vcs};
@@ -19,15 +19,15 @@ use crate::{Error, Result, Slug};
 
 #[derive(Debug, Default)]
 pub struct Comparison {
-    pub added: Vec<SceneChange>,
-    pub moved: Vec<SceneChange>,
-    pub changed: Vec<SceneChange>,
-    pub removed: Vec<SceneChange>,
+    pub added: Vec<DocumentChange>,
+    pub moved: Vec<DocumentChange>,
+    pub changed: Vec<DocumentChange>,
+    pub removed: Vec<DocumentChange>,
     pub other: Vec<FileChange>,
 }
 
 #[derive(Debug)]
-pub struct SceneChange {
+pub struct DocumentChange {
     pub id: Slug,
     pub title: String,
     pub before: Option<String>,
@@ -99,13 +99,13 @@ pub fn compare(root: &Path, draft: &Snapshot) -> Result<Comparison> {
 
     let mut result = Comparison::default();
     let mut seen = BTreeSet::new();
-    // Visit surviving scenes in today's reading order, removals in the
-    // draft's. Any unplaced scene files follow in ID order.
+    // Visit documents in current binder order, then the snapshot's
+    // order for removals. Unplaced files follow in ID order.
     let unplaced: Vec<Slug> = files
         .keys()
         .filter_map(|path| Slug::new(path.strip_prefix(SCENES_DIR)?.strip_prefix('/')?.strip_suffix(".html")?).ok())
         .collect();
-    for id in after.scenes().chain(before.scenes()).chain(&unplaced) {
+    for id in after.documents().chain(before.documents()).chain(&unplaced) {
         if !seen.insert(id) {
             continue;
         }
@@ -123,16 +123,16 @@ pub fn compare(root: &Path, draft: &Snapshot) -> Result<Comparison> {
             crate::fsutil::read_to_string(&root.join(&path))?
         };
         let text = if new.is_empty() { old } else { &new };
-        let title = SceneFile::parse(Path::new(&path), text, || SceneMeta::new(id.clone(), UNTITLED))
-            .map(|scene| {
-                if scene.meta().title == UNTITLED {
-                    crate::text::first_words(scene.prose(), 6)
+        let title = DocumentFile::parse(Path::new(&path), text, || DocumentMeta::new(id.clone(), UNTITLED))
+            .map(|document| {
+                if document.meta().title == UNTITLED {
+                    crate::text::first_words(document.prose(), 6)
                 } else {
-                    scene.meta().title.clone()
+                    document.meta().title.clone()
                 }
             })
             .unwrap_or_default();
-        let scene = SceneChange {
+        let document = DocumentChange {
             id: id.clone(),
             title: if title.trim().is_empty() { id.to_string() } else { title },
             before: place(&before, id),
@@ -140,10 +140,10 @@ pub fn compare(root: &Path, draft: &Snapshot) -> Result<Comparison> {
             diff: diff::scene(old, &new),
         };
         match change {
-            Some(ChangeKind::Added) => result.added.push(scene),
-            Some(ChangeKind::Deleted) => result.removed.push(scene),
-            Some(ChangeKind::Modified) | None if moved => result.moved.push(scene),
-            Some(ChangeKind::Modified) | None => result.changed.push(scene),
+            Some(ChangeKind::Added) => result.added.push(document),
+            Some(ChangeKind::Deleted) => result.removed.push(document),
+            Some(ChangeKind::Modified) | None if moved => result.moved.push(document),
+            Some(ChangeKind::Modified) | None => result.changed.push(document),
         }
     }
     result.other = files.into_iter().map(|(path, kind)| FileChange { path, kind }).collect();
@@ -157,13 +157,14 @@ fn structure(text: &str) -> Result<Structure> {
 }
 
 pub(in crate::vcs) fn place(structure: &Structure, id: &Slug) -> Option<String> {
-    let (chapter, index) = structure.position(id)?;
-    let section = structure.sections.get(chapter)?;
+    let (section_index, index) = structure.position(id)?;
+    let section = structure.sections.get(section_index)?;
     Some(format!("{} · scene {}", section.title, index + 1))
 }
 
-/// A simple position comparison would mark every scene after an insertion
-/// as moved. Keep a common subsequence with unchanged containing sections.
+/// Compare document IDs together with their full paths of section IDs.
+/// A common subsequence keeps an insertion from making every later
+/// document appear to move.
 pub(in crate::vcs) fn stationary(before: &Structure, after: &Structure) -> BTreeSet<Slug> {
     fn order(structure: &Structure) -> Vec<(&Slug, Vec<&Slug>)> {
         let mut order = Vec::new();

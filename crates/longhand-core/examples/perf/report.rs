@@ -26,10 +26,10 @@ fn output(program: &str, args: &[&str]) -> Option<String> {
 
 impl Report {
     pub fn new(label: &str, project: &Project) -> Self {
-        let words: usize = project.scenes().map(|(_, s)| longhand_core::text::word_count(s.prose())).sum();
+        let words: usize = project.documents().map(|(_, s)| longhand_core::text::word_count(s.prose())).sum();
         let mut prose = blake3::Hasher::new();
         let mut marks = 0;
-        for (id, scene) in project.scenes() {
+        for (id, scene) in project.documents() {
             prose.update(id.as_str().as_bytes());
             prose.update(blake3::hash(scene.prose().as_bytes()).as_bytes());
             marks += project.annotations(id).iter().count();
@@ -39,7 +39,7 @@ impl Report {
             "prose": prose.finalize().to_hex().to_string(),
             "marks": marks,
             "events": project.records::<longhand_core::story::records::Event>().len(),
-            "scenes": project.scenes().count(),
+            "scenes": project.documents().count(),
             "entities": project.entities().count(),
             "words": words,
             "books": project.manuscripts().count(),

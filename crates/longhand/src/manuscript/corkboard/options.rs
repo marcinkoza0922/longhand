@@ -3,11 +3,11 @@
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 use super::Corkboard;
 use crate::manuscript::dropdown::{Dropdown, Row};
-use crate::manuscript::model::SceneRow;
+use crate::manuscript::model::DocumentRow;
 use crate::story::StoryEvent;
 use crate::story::colors::thread_color;
 
@@ -74,7 +74,7 @@ impl CardSize {
     }
 }
 
-/// Optional 3 px left edge stripe painted on each scene card.
+/// Optional 3 px left edge stripe painted on each document card.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum ColorBy {
     #[default]
@@ -124,7 +124,7 @@ impl ColorBy {
     }
 }
 
-/// How scenes are grouped on the board (view-only; never changes the manuscript).
+/// How documents are grouped on the board (view-only; never changes the manuscript).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) enum GroupBy {
     #[default]
@@ -189,19 +189,19 @@ impl LayoutMode {
     }
 }
 
-/// Semantic color for a scene status badge or edge stripe.
-pub(super) fn status_color(status: SceneStatus, cx: &App) -> Hsla {
+/// Semantic color for a document status badge or edge stripe.
+pub(super) fn status_color(status: DocumentStatus, cx: &App) -> Hsla {
     match status {
-        SceneStatus::Idea => cx.theme().muted_foreground,
-        SceneStatus::Outline => crate::theme::semantic_color("thread-7", cx),
-        SceneStatus::Draft => crate::theme::semantic_color("thread-1", cx),
-        SceneStatus::Revised => crate::theme::semantic_color("thread-4", cx),
-        SceneStatus::Final => crate::theme::semantic_color("thread-3", cx),
+        DocumentStatus::Idea => cx.theme().muted_foreground,
+        DocumentStatus::Outline => crate::theme::semantic_color("thread-7", cx),
+        DocumentStatus::Draft => crate::theme::semantic_color("thread-1", cx),
+        DocumentStatus::Revised => crate::theme::semantic_color("thread-4", cx),
+        DocumentStatus::Final => crate::theme::semantic_color("thread-3", cx),
     }
 }
 
 /// Optional accent color for a card's left edge stripe under the active `ColorBy`.
-pub(super) fn card_stripe(scene: &SceneRow, mode: ColorBy, cx: &App) -> Option<Hsla> {
+pub(super) fn card_stripe(scene: &DocumentRow, mode: ColorBy, cx: &App) -> Option<Hsla> {
     match mode {
         ColorBy::None => None,
         ColorBy::Status => Some(status_color(scene.meta.status, cx)),
@@ -224,8 +224,8 @@ pub(super) enum OptionAction {
 
 impl Corkboard {
     /// The consolidated "Display" dropdown: card size, color coding, grouping,
-    /// rows vs. columns, opening-prose fallback, scene numbers, thread legend,
-    /// and scene metadata.
+    /// rows vs. columns, opening-prose fallback, document numbers, thread legend,
+    /// and document metadata.
     pub(super) fn options_menu(&self, menu: &Dropdown, cx: &mut Context<Self>) -> AnyElement {
         let mut rows = Vec::new();
         for size in [CardSize::Compact, CardSize::Medium, CardSize::Large] {

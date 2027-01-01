@@ -1,5 +1,5 @@
 //! A one-line reminder at the cursor. The Inbox keeps a copy even after
-//! dismissal. The scene owns the live point, so it follows edits and moves.
+//! dismissal. The document owns the live point, so it follows edits and moves.
 
 use std::collections::HashSet;
 use std::ops::Range;
@@ -13,7 +13,7 @@ use longhand_core::Slug;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
 
 use super::{Doc, Workspace};
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 use crate::editor::annotations::{excerpt, time_label};
 
 actions!(workspace, [NextTime, JumpToReminder, DismissReminder]);
@@ -27,8 +27,8 @@ pub(super) struct ActiveReminder {
     pub(super) place: Option<Range<usize>>,
 }
 
-// A merge can bring more than one reminder into a scene. Show each in turn.
-fn latest(editor: &SceneEditor) -> Option<&Annotation> {
+// A merge can bring more than one reminder into a document. Show each in turn.
+fn latest(editor: &ProseEditor) -> Option<&Annotation> {
     editor.annotations().iter().map(|(a, _)| a).filter(|a| a.kind == Kind::NextTime).max_by_key(|a| &a.created)
 }
 
@@ -44,7 +44,7 @@ impl Workspace {
     }
 
     /// Find the most recently created active reminder across the project,
-    /// preferring live editor state for any open scene.
+    /// preferring live editor state for any open document.
     pub(super) fn active_reminder(&self, cx: &App) -> Option<ActiveReminder> {
         let mut open_scenes = HashSet::new();
         let mut best: Option<ActiveReminder> = None;
@@ -52,7 +52,7 @@ impl Workspace {
             if best.as_ref().is_none_or(|b| note.created > b.note.created) {
                 let scene_title = self
                     .project
-                    .scene(scene_id)
+                    .document(scene_id)
                     .map_or_else(|| scene_id.to_string(), |s| s.meta().title.clone());
                 best = Some(ActiveReminder { scene_id: scene_id.clone(), scene_title, note: note.clone(), place });
             }
@@ -60,7 +60,7 @@ impl Workspace {
 
         for pane in self.panes() {
             if let Some(open) = &pane.open
-                && let (Some(scene_id), Doc::Scene(editor)) = (open.scene_id(), &open.doc)
+                && let (Some(scene_id), Doc::Document(editor)) = (open.document_id(), &open.doc)
             {
                 open_scenes.insert(scene_id.clone());
                 let ed = editor.read(cx);
@@ -75,7 +75,7 @@ impl Workspace {
             }
         }
 
-        for scene_id in self.project.structure.scenes() {
+        for scene_id in self.project.structure.documents() {
             if open_scenes.contains(scene_id) {
                 continue;
             }
@@ -158,13 +158,13 @@ impl Workspace {
         });
     }
 
-    /// Open the scene containing the active reminder, jump to its position,
+    /// Open the document containing the active reminder, jump to its position,
     /// and display the reminder in a read-only modal.
     pub(super) fn open_active_reminder(&mut self, show_modal: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(active) = self.active_reminder(cx) else {
             return self.report("There is no active reminder.".into(), cx);
         };
-        self.open_scene(active.scene_id.clone(), true, window, cx);
+        self.open_document(active.scene_id.clone(), true, window, cx);
         if let Some(place) = &active.place
             && let Some(editor) = self.annotated_editor(cx)
         {
@@ -248,8 +248,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.open_scene_id() != Some(scene_id) {
-            self.open_scene(scene_id.clone(), true, window, cx);
+        if self.open_document_id() != Some(scene_id) {
+            self.open_document(scene_id.clone(), true, window, cx);
         }
         if let Some(editor) = self.annotated_editor(cx) {
             editor.update(cx, |editor, cx| {
@@ -292,7 +292,7 @@ impl Workspace {
         )
     }
 
-    pub(super) fn scene_with_reminder(&self, editor: &Entity<SceneEditor>, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn scene_with_reminder(&self, editor: &Entity<ProseEditor>, cx: &mut Context<Self>) -> AnyElement {
         let Some(text) = latest(editor.read(cx)).map(|note| note.body.clone()) else {
             return editor.clone().into_any_element();
         };

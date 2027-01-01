@@ -1,4 +1,5 @@
-//! Scenes: `manuscript/scenes/<id>.html`.
+//! Document prose and metadata in `manuscript/scenes/<id>.html`. The
+//! filename stem is the document ID, independent of the binder section ID.
 
 use std::collections::BTreeMap;
 
@@ -6,20 +7,20 @@ use serde::{Deserialize, Serialize};
 
 use crate::Slug;
 mod html;
-pub use html::SceneFile;
+pub use html::DocumentFile;
 pub(crate) use html::stylesheet;
 
 pub(crate) mod compose;
 
-/// Whether a scene with this prose can be split at `at`: there is text before
-/// it and after it, apart from footnotes and scene breaks.
+/// A document can split at `at` if there is text on both sides after
+/// accounting for footnotes and scene breaks.
 pub fn can_split(prose: &str, at: usize) -> bool {
     compose::split(prose, at).is_some()
 }
 
 pub const SCENES_DIR: &str = "manuscript/scenes";
 
-/// The format 4 placeholder for a scene the writer hasn't named.
+/// The format 4 placeholder retained for untitled documents.
 pub const UNTITLED: &str = "Untitled scene";
 
 /// The reserved slug for the built-in narrator POV (not a codex character).
@@ -47,8 +48,8 @@ pub fn should_include_narrator(characters: impl IntoIterator<Item = (impl AsRef<
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SceneMeta {
-    /// Require a visible separator before this scene when there is preceding prose.
+pub struct DocumentMeta {
+    /// Require a visible scene break before this document when prose precedes it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub visible_break: bool,
     pub id: Slug,
@@ -57,22 +58,22 @@ pub struct SceneMeta {
     pub template: Option<Slug>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pov: Option<Slug>,
-    /// Optional Codex location (or subtype) where this scene takes place.
+    /// Optional Codex location (or subtype) where this document takes place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<Slug>,
-    /// Optional author override for this scene; inherits from enclosing folder,
-    /// manuscript byline, or project author when omitted.
+    /// Optional document author. A blank inherits from the binder item,
+    /// ancestor folders and bylines (docs/spec/project.md#project-019).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
     #[serde(default)]
-    pub status: SceneStatus,
+    pub status: DocumentStatus,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub synopsis: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub threads: Vec<Slug>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub goal_words: Option<u32>,
-    /// The scene's story time; else the events it depicts give it one.
+    /// The document's story time; else the events it depicts give it one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<crate::story::TimeSpec>,
     /// Fields this version doesn't model yet, or that the
@@ -81,7 +82,7 @@ pub struct SceneMeta {
     pub extra: BTreeMap<String, serde_json::Value>,
 }
 
-impl SceneMeta {
+impl DocumentMeta {
     pub fn new(id: Slug, title: impl Into<String>) -> Self {
         Self {
             id,
@@ -90,7 +91,7 @@ impl SceneMeta {
             pov: None,
             location: None,
             author: None,
-            status: SceneStatus::default(),
+            status: DocumentStatus::default(),
             visible_break: false,
             synopsis: String::new(),
             threads: Vec::new(),
@@ -104,7 +105,7 @@ impl SceneMeta {
 /// Ordered from `Idea` to `Final`, so an export can keep "revised and up".
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum SceneStatus {
+pub enum DocumentStatus {
     Idea,
     Outline,
     #[default]
@@ -113,7 +114,7 @@ pub enum SceneStatus {
     Final,
 }
 
-impl SceneStatus {
+impl DocumentStatus {
     pub fn label(self) -> &'static str {
         match self {
             Self::Idea => "Idea",

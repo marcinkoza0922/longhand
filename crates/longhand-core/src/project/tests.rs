@@ -14,7 +14,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn first_scene(project: &Project) -> Slug {
-    project.structure.scenes().next().unwrap().clone()
+    project.structure.documents().next().unwrap().clone()
 }
 
 mod entities;

@@ -1,4 +1,4 @@
-//! Dated scene reviews. A log per scene follows its ID like annotations.
+//! Dated document reviews. A log per document follows its ID like annotations.
 //! The last valid decision wins, including older lines with a pass key.
 
 use std::path::{Path, PathBuf};
@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::{files_with_extension, no_scene};
+use super::{files_with_extension, no_document};
 use crate::stats::{append_line, parse_lines};
 use crate::story::stale::prose_hash;
 use crate::{Error, Problem, Project, Result, Slug};
@@ -29,9 +29,9 @@ enum Review {
 }
 
 #[derive(Default, Debug, PartialEq, Eq)]
-pub(super) struct SceneReviews(Option<Decision>);
+pub(super) struct DocumentReviews(Option<Decision>);
 
-impl SceneReviews {
+impl DocumentReviews {
     pub(super) fn read(text: &str, path: &Path) -> (Self, Vec<Problem>) {
         let (lines, problems) = parse_lines::<Decision>(text, path);
         // File order breaks ties, including reopen and finish in one second.
@@ -56,7 +56,7 @@ impl Project {
         let files = files_with_extension(&self.root.join(REVIEWS_DIR), "jsonl", problems);
         let loaded = super::map_batch(files, |(scene, path)| {
             crate::fsutil::read_to_string(&path)
-                .map(|text| (scene, SceneReviews::read(&text, &path)))
+                .map(|text| (scene, DocumentReviews::read(&text, &path)))
                 .map_err(|e| Problem { path, message: e.to_string() })
         });
         for result in loaded {
@@ -82,7 +82,7 @@ impl Project {
     }
 
     /// Date and prose hash of the current completed review, if any.
-    pub fn scene_review(&self, scene: &Slug) -> Option<(Timestamp, &str)> {
+    pub fn document_review(&self, scene: &Slug) -> Option<(Timestamp, &str)> {
         let decision = self.reviews.get(scene)?.0.as_ref()?;
         match &decision.decision {
             Review::Finished { hash } => Some((decision.at, hash)),
@@ -92,8 +92,8 @@ impl Project {
 
     /// Record only a transition. Repeating Finish on unchanged text never
     /// moves a previous day's work into today.
-    pub fn set_scene_review(&mut self, scene: &Slug, finished: bool, at: Timestamp) -> Result<bool> {
-        let prose = self.scene(scene).ok_or_else(|| no_scene(scene))?.prose();
+    pub fn set_document_review(&mut self, scene: &Slug, finished: bool, at: Timestamp) -> Result<bool> {
+        let prose = self.document(scene).ok_or_else(|| no_document(scene))?.prose();
         let decision = if finished {
             self.check_unchanged_on_disk(scene)?;
             Review::Finished { hash: prose_hash(prose) }

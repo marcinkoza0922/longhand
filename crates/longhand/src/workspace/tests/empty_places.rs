@@ -155,7 +155,7 @@ fn a_first_finding_starts_with_its_scene(cx: &mut TestAppContext) {
     cx.simulate_input("Where did it come from?");
     cx.simulate_keystrokes("ctrl-enter");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.findings().len(), 1));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.issues().len(), 1));
 }
 
 #[gpui::test]

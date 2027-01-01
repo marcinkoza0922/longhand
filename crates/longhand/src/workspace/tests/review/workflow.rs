@@ -21,7 +21,7 @@ fn scene_issue_with_agent_reply_and_a_sibling_pane_edit(cx: &mut TestAppContext)
     cx.simulate_input("Mara changes roles");
     run(cx, "ctrl-enter");
     ws.update_in(cx, |ws, window, cx| {
-        let record = ws.project.finding(&issue).unwrap().finding();
+        let record = ws.project.issue(&issue).unwrap().issue();
         assert_eq!(record.passages.first().unwrap().scene, first);
         ws.link_location(issue.clone(), Location::Scene(second.clone(), 0..8), window, cx);
     });
@@ -80,7 +80,7 @@ fn scene_issue_with_agent_reply_and_a_sibling_pane_edit(cx: &mut TestAppContext)
     let meta = p.entity(&entry).unwrap().meta();
     assert_eq!(meta.field("summary"), Some(json!("A new detail")));
     assert_eq!(meta.field("role"), Some(json!("rival")));
-    let record = p.finding(&issue).unwrap().finding();
+    let record = p.issue(&issue).unwrap().issue();
     assert_eq!(record.replies.len(), 1);
     assert!(record.replies.first().unwrap().author.starts_with("agent:"));
     let rows = p.review(None).0;
@@ -96,6 +96,6 @@ fn a_replaced_suggestion_requires_a_new_comparison(cx: &mut TestAppContext) {
     propose(&root, "p-1a2b", &PROPOSED.replace("Grey eyes.", "Blue eyes."));
     run(cx, "ctrl-alt-a");
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), MARA_TEXT);
-    assert!(Project::open(&root).unwrap().proposal("p-1a2b").is_ok());
+    assert!(Project::open(&root).unwrap().open_record_suggestion("p-1a2b").is_ok());
     assert!(notice(&workspace, cx).unwrap().contains("Review it again"));
 }

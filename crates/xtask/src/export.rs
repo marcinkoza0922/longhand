@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use longhand_core::{Project, Slug};
 use longhand_core::export::{self, Contact, EpubOptions, Format, ManuscriptFont, ManuscriptOptions, PageSize};
 use longhand_core::manuscript::{Book, BookOptions};
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 use crate::{Result, sample_project};
 
@@ -25,7 +25,7 @@ pub struct ExportArgs {
     page: PageSize,
     font: ManuscriptFont,
     /// `None`: the project's `[export] include`.
-    include: Option<SceneStatus>,
+    include: Option<DocumentStatus>,
 }
 
 impl ExportArgs {
@@ -80,7 +80,7 @@ impl ExportArgs {
                 "--include" => {
                     let status = value("--include")?;
                     parsed.include = Some(match status.as_str() {
-                        "all" => SceneStatus::Idea,
+                        "all" => DocumentStatus::Idea,
                         other => toml::Value::String(other.into()).try_into().map_err(|_| {
                             format!("--include must be all, idea, outline, draft, revised or final, not {other:?}")
                         })?,
@@ -180,8 +180,8 @@ mod tests {
         assert_eq!(parsed.format, Format::Pdf);
         assert!(parsed.manuscript_pdf);
         assert_eq!(parsed.page, PageSize::A4);
-        assert_eq!(parsed.include, Some(SceneStatus::Revised));
-        assert_eq!(ExportArgs::parse(&args(&["md", "--include", "all"])).unwrap().include, Some(SceneStatus::Idea));
+        assert_eq!(parsed.include, Some(DocumentStatus::Revised));
+        assert_eq!(ExportArgs::parse(&args(&["md", "--include", "all"])).unwrap().include, Some(DocumentStatus::Idea));
         assert!(ExportArgs::parse(&args(&["rtf"])).is_err());
         assert!(ExportArgs::parse(&args(&["docx", "--include", "done"])).is_err());
         assert!(ExportArgs::parse(&[]).is_err());

@@ -1,4 +1,4 @@
-//! Leaving the open document: scenes and other documents are saved first, and
+//! Leaving the open document: documents and other documents are saved first, and
 //! if a save can't finish (the file changed on disk, the disk is full, a
 //! calendar has a mistake in it), the writer is asked before the edits are
 //! dropped. Codex entries are never autosaved, so leaving one with unsaved
@@ -53,7 +53,7 @@ impl Workspace {
         if self.save_to_leave(cx) {
             return true;
         }
-        let inspected = matches!(item, BinderRef::Scene(id) if self.pane.pending_meta.contains_key(id));
+        let inspected = matches!(item, BinderRef::Document(id) if self.pane.pending_meta.contains_key(id));
         !(self.is_open_in(item) || inspected)
     }
 

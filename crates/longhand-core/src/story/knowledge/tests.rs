@@ -2,7 +2,7 @@
 use super::*;
 use crate::story::calendar::Calendars;
 use crate::story::time::TimeSpec;
-use crate::story::timeline::SceneTime;
+use crate::story::timeline::DocumentTime;
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -37,9 +37,9 @@ fn story() -> Story {
     .collect();
     let scenes = [("a", Some("1182-01-01")), ("b", None), ("c", Some("1181")), ("u", Some("1180"))]
         .map(|(id, at)| (slug(id), at.map(TimeSpec::at)));
-    let scene_times: Vec<SceneTime<'_>> = scenes
+    let scene_times: Vec<DocumentTime<'_>> = scenes
         .iter()
-        .map(|(id, time)| SceneTime { id, title: id.as_str(), time: time.as_ref(), threads: &[], pov: None })
+        .map(|(id, time)| DocumentTime { id, title: id.as_str(), time: time.as_ref(), threads: &[], pov: None })
         .collect();
     let reading: Vec<Slug> = ["a", "b", "c"].map(slug).to_vec();
     let timeline = Timeline::build(&Calendars::default(), &events, &scene_times, &reading);

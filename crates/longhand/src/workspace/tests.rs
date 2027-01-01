@@ -75,16 +75,16 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
 }
 
 fn editor_text(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).text(cx))
+    workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).text(cx))
 }
 
 fn token_count(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> usize {
-    workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).state().read(cx).tokens().len())
+    workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).state().read(cx).tokens().len())
 }
 
 fn select(workspace: &Entity<Workspace>, range: std::ops::Range<usize>, cx: &mut VisualTestContext) {
     workspace.update(cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().clone();
+        let editor = ws.document_editor().unwrap().clone();
         editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(range, cx)));
     });
     cx.run_until_parked();
@@ -139,8 +139,8 @@ fn scene_paragraph_and_line_breaks_survive_saving(cx: &mut TestAppContext) {
     let html = fs::read_to_string(root.join(SCENE)).unwrap();
     assert!(html.contains("<p>Wait.</p>\n<p>Why?<br/>The light.</p>"), "{html}");
     let reopened = Project::open(root).unwrap();
-    let id = reopened.structure.scenes().next().unwrap();
-    assert_eq!(reopened.scene(id).unwrap().prose(), editor_text(&workspace, cx));
+    let id = reopened.structure.documents().next().unwrap();
+    assert_eq!(reopened.document(id).unwrap().prose(), editor_text(&workspace, cx));
 }
 
 #[gpui::test]
@@ -243,8 +243,8 @@ fn restores_scene_cursor(cx: &mut TestAppContext) {
     }
     let (workspace, cx) = open(cx, &root, UiStateStore::at(state));
     workspace.read_with(cx, |ws, cx| {
-        assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2");
-        assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 5);
+        assert_eq!(ws.open_document_id().unwrap().as_str(), "untitled-scene-2");
+        assert_eq!(ws.document_editor().unwrap().read(cx).cursor(cx), 5);
     });
     // Leaving also ended the writing session and committed.
     assert_eq!(

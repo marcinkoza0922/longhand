@@ -224,7 +224,7 @@ fn metadata(entry: &Entry, gap: Option<&str>, side: Option<Side>, inset: f32, c:
         row.child(div().min_w_0().truncate().child(date.to_owned()))
             .when_some(gap, |row, gap| row.child(div().min_w_0().truncate().italic().child(gap.to_owned())))
             .child(div().flex_1())
-            .when(side.is_none() && entry.is_scene(), |row| row.child(place_cell(entry, c)))
+            .when(side.is_none() && entry.is_document(), |row| row.child(place_cell(entry, c)))
     };
     div().child(
         div().id(("timeline-meta", side.map_or(2, Side::index)))

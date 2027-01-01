@@ -128,12 +128,12 @@ impl Workspace {
 
     fn search_file(&self, cx: &App) -> Option<BinderRef> {
         if let Some(ManuscriptDoc::Reading(view)) = self.manuscript() {
-            return view.read(cx).top_scene().cloned().map(BinderRef::Scene);
+            return view.read(cx).top_document().cloned().map(BinderRef::Document);
         }
         self.pane.target().cloned()
     }
 
-    /// Follow navigation, including pane switches and moving between inline scenes.
+    /// Follow navigation, including pane switches and moving between inline documents.
     pub(super) fn sync_search_file(&mut self, cx: &mut Context<Self>) {
         let panel = self.search.panel.read(cx);
         if !panel.entire_project() && !panel.query_text(cx).is_empty() && self.search.file != self.search_file(cx) {
@@ -146,9 +146,9 @@ impl Workspace {
     fn open_search_doc(&self, cx: &App) -> Option<SearchDoc> {
         let open = self.pane.open.as_ref()?;
         match (&self.search_file(cx)?, &open.doc) {
-            (BinderRef::Scene(id), Doc::Scene(_) | Doc::Manuscript(ManuscriptDoc::Reading(_))) => {
-                let scene = self.project.scene(id)?;
-                let prose = open.editor_for_scene(id, cx).map_or_else(|| scene.prose().to_owned(), |ed| ed.read(cx).text(cx));
+            (BinderRef::Document(id), Doc::Document(_) | Doc::Manuscript(ManuscriptDoc::Reading(_))) => {
+                let scene = self.project.document(id)?;
+                let prose = open.editor_for_document(id, cx).map_or_else(|| scene.prose().to_owned(), |ed| ed.read(cx).text(cx));
                 let title = self.pane.pending_meta.get(id).unwrap_or(scene.meta()).title.clone();
                 let group = self
                     .project
@@ -190,7 +190,7 @@ impl Workspace {
         if areas.research {
             corpus.add_research_pages(&self.project);
         }
-        // Include edits outside the active scene (docs/spec/editor.md#edit-022).
+        // Include edits outside the active document (docs/spec/editor.md#edit-022).
         if areas.manuscript {
             for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
                 if let Doc::Manuscript(ManuscriptDoc::Reading(view)) = &open.doc {
@@ -314,7 +314,7 @@ impl Workspace {
             return;
         };
         let item = match &doc {
-            DocRef::Scene(id) => BinderRef::Scene(id.clone()),
+            DocRef::Scene(id) => BinderRef::Document(id.clone()),
             DocRef::Section(id) => BinderRef::Section(id.clone()),
             DocRef::Entity(id) => BinderRef::Entity(id.clone()),
             DocRef::Event(id) => BinderRef::Event(id.clone()),

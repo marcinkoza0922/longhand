@@ -1,19 +1,18 @@
 //! The inspector: the right panel, showing context for the open item
 //! (`docs/design/ui/README.md#layout`).
 //!
-//! For a scene, three tabs separate its tasks: **Details** (its metadata form),
-//! **Story** (continuity, Codex mentions, ambiguous names,
-//! events shown and records derived from it), and **Review** (orphaned notes,
-//! findings, open comments and suggestions, and closed notes).
-//! For an entity: whether it's stale, the scenes that mention it and what
-//! refers to it. For an event, fact or thread: a summary, whether it's stale
-//! and what refers to it. For a finding: its passages and what to do about it
-//! (`finding`). Every completed edit in the form is reported to the workspace
-//! as the scene's whole new metadata.
+//! A document's **Details** tab edits its metadata. **Story** shows
+//! continuity, Codex mentions, ambiguous names, depicted events and
+//! records derived from the document. **Review** groups feedback for
+//! the current document or Codex entry (docs/spec/review.md#review-001).
+//! Entries show mentions, references and staleness. Events, facts and
+//! threads show a summary, staleness and references. An issue shows its
+//! passages and available actions (`finding`). Completing a document
+//! field reports the full updated metadata to the workspace.
 //!
 //! Keyboard: every control, section header and row that leads somewhere is a
 //! tab stop (Tab and Shift-Tab come from GPUI Kit's root); Enter or Space
-//! activates a row or toggles a section; Ctrl+PageUp/PageDown switch scene tabs.
+//! activates a row or toggles a section; Ctrl+PageUp/PageDown switch document tabs.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -23,7 +22,7 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::select::{SelectItem, SelectState};
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::scene::{SceneMeta, SceneStatus};
+use longhand_core::scene::{DocumentMeta, DocumentStatus};
 use longhand_core::story::Calendars;
 
 use crate::binder::BinderRef;
@@ -50,11 +49,11 @@ mod threads;
 mod time;
 pub use annotations::{AnnotationList, AnnotationRequest, AnnotationRow};
 pub(crate) use editing::parse_goal;
-pub use finding::{FindingAction, FindingInfo, PassagePlace, PassageRow, ScenePassageRow};
+pub use finding::{IssueAction, IssueInfo, PassagePlace, PassageRow, DocumentPassageRow};
 pub(crate) use render::thousands;
 use render::{empty_note, field, field_with_tooltip};
 pub use section_threads::SectionInfo;
-pub use story::{Link, RecordInfo, StaleScene, TimeShown};
+pub use story::{Link, RecordInfo, StaleDocument, TimeShown};
 pub use tabs::InspectorTab;
 use tabs::Section;
 
@@ -68,21 +67,21 @@ actions!(inspector, [CancelValue, NextTab, PreviousTab]);
 pub enum Subject {
     None,
     Section(SectionInfo),
-    Scene(SceneInfo),
+    Document(DocumentInfo),
     Entity(EntityInfo),
     /// An event, fact or thread.
     Record(RecordInfo),
-    Finding(FindingInfo),
+    Issue(IssueInfo),
 }
 
 #[derive(Clone)]
-pub struct SceneInfo {
-    pub meta: SceneMeta,
+pub struct DocumentInfo {
+    pub meta: DocumentMeta,
     pub item: Option<Box<longhand_core::project::ItemSettings>>,
-    /// Entities mentioned in the scene's prose (as saved), most mentioned first.
+    /// Entries mentioned in the document's prose (as saved), most mentioned first.
     pub mentions: Vec<(Slug, usize)>,
-    /// Names in the prose that more than one entity uses: the name, the
-    /// entities, and how often it occurs.
+    /// Names in the prose that more than one entry uses: the name, the
+    /// entries, and how often it occurs.
     pub ambiguous: Vec<(String, Vec<Slug>, usize)>,
     /// Its story time, resolved.
     pub time: TimeShown,
@@ -92,7 +91,7 @@ pub struct SceneInfo {
     pub locations: Vec<(Slug, String)>,
     /// Every thread in the project, `(id, title)`, for the threads field.
     pub threads: Vec<(Slug, String)>,
-    /// Threads inherited from enclosing sections, besides the scene's own.
+    /// Threads inherited from enclosing folders, besides the document's own.
     pub inherited_threads: Vec<Slug>,
     /// Threads it's in through the events it shows, besides its own.
     pub event_threads: Vec<Slug>,
@@ -101,11 +100,11 @@ pub struct SceneInfo {
     /// Records derived from it (`source_hashes`): target, title, kind
     /// ("Event", "Character"), and whether it's stale.
     pub based_on: Vec<(BinderRef, String, String, bool)>,
-    pub continuity: Rc<continuity::SceneContinuity>,
-    /// The open findings with a passage in it, and those of deleted scenes
+    pub continuity: Rc<continuity::DocumentContinuity>,
+    /// The open issues with a passage in it, and those of deleted documents
     /// that could be placed here.
-    pub findings: Vec<ScenePassageRow>,
-    /// Every scene id, to read a relative time's bare id as a scene's.
+    pub findings: Vec<DocumentPassageRow>,
+    /// Every document id, to read a relative time's bare id as a document's.
     pub scenes: Rc<HashSet<Slug>>,
     /// The novel's calendars, to read a date as it's typed.
     pub calendars: Rc<Calendars>,
@@ -115,14 +114,14 @@ pub struct SceneInfo {
 pub struct EntityInfo {
     pub id: Slug,
     pub provenance: longhand_core::entity::Provenance,
-    /// Scenes that mention the entity, in reading order: id, title, count.
+    /// Documents that mention the entry, in reading order: id, title, count.
     pub mentioned_in: Vec<(Slug, String, usize)>,
-    /// What refers to the entity: where to go, a label such as "POV of
+    /// What refers to the entry: where to go, a label such as "POV of
     /// Dockside" or "owner of The Brass Key", and how, for story records
     /// ("event · participants").
     pub referenced_by: Vec<(BinderRef, String, String)>,
-    /// The scenes that changed since it was written, if it's stale.
-    pub stale: Vec<StaleScene>,
+    /// The documents that changed since it was written, if it's stale.
+    pub stale: Vec<StaleDocument>,
 }
 
 #[expect(clippy::large_enum_variant, reason = "held one at a time, not in bulk; boxing would only add indirection")]
@@ -141,51 +140,51 @@ pub enum InspectorEvent {
     Proofread(Rc<crate::story::issues_view::Row>,crate::story::issues_view::Proofread),
     Reply(longhand_core::review::ReviewKey),
     ShowInIssues(longhand_core::review::ReviewKey),
-    /// The writer edited the scene's metadata in the inspector.
-    SceneMetaChanged(SceneMeta),
+    /// The writer edited the document's metadata in the inspector.
+    DocumentMetaChanged(DocumentMeta),
     ItemChanged { before: Box<longhand_core::project::ItemSettings>, after: Box<longhand_core::project::ItemSettings> },
-    /// The writer edited a section's synopsis in the inspector.
+    /// The writer edited a folder's synopsis in the inspector.
     SectionSynopsisChanged { section: Slug, synopsis: String },
-    /// The writer edited a section's author override in the inspector.
+    /// The writer edited a folder's author override in the inspector.
     SectionAuthorChanged { section: Slug, author: Option<String> },
-    /// The writer edited a section's threads in the inspector.
+    /// The writer edited a folder's threads in the inspector.
     SectionThreadsChanged { section: Slug, threads: Vec<Slug> },
-    /// The writer switched the inspector's active scene tab.
+    /// The writer switched the inspector's active document tab.
     TabChanged(InspectorTab),
     /// The writer collapsed or expanded an inspector section.
     SectionsChanged,
-    /// Choose the scene's time in a panel.
+    /// Choose the document's time in a panel.
     ChooseTime,
     /// The writer picked something to open.
     Open(BinderRef),
     /// The writer typed the name of something new in a picker.
     Create(Create),
-    /// The writer acted on an annotation of the open scene.
+    /// The writer acted on an annotation of the open document.
     Annotation(AnnotationRequest),
-    /// The writer acted on a finding or one of its passages.
-    Finding(FindingAction),
-    /// The writer checked a stale record (an entity, event, fact or
-    /// thread) against its changed scenes.
+    /// The writer acted on an issue or one of its passages.
+    Issue(IssueAction),
+    /// The writer checked a stale record (an entry, event, fact or
+    /// thread) against its changed documents.
     MarkUpToDate(BinderRef),
     ReviewFact(Slug),
     TrackFact { fact: Slug, scene: Slug, track: bool },
 }
 
-pub(crate) const STATUSES: [SceneStatus; 5] =
-    [SceneStatus::Idea, SceneStatus::Outline, SceneStatus::Draft, SceneStatus::Revised, SceneStatus::Final];
+pub(crate) const STATUSES: [DocumentStatus; 5] =
+    [DocumentStatus::Idea, DocumentStatus::Outline, DocumentStatus::Draft, DocumentStatus::Revised, DocumentStatus::Final];
 
 /// A row in the status select.
 #[derive(Clone)]
-pub(crate) struct StatusItem(pub(crate) SceneStatus);
+pub(crate) struct StatusItem(pub(crate) DocumentStatus);
 
 impl SelectItem for StatusItem {
-    type Value = SceneStatus;
+    type Value = DocumentStatus;
 
     fn title(&self) -> SharedString {
         self.0.label().into()
     }
 
-    fn value(&self) -> &SceneStatus {
+    fn value(&self) -> &DocumentStatus {
         &self.0
     }
 }
@@ -227,7 +226,7 @@ pub struct Inspector {
     expanded_facts: HashSet<Slug>,
     /// Long lists currently expanded past their default cap, by list key.
     expanded_lists: HashSet<String>,
-    /// Active scene tab.
+    /// Active document tab.
     tab: InspectorTab,
     /// Explicit section collapse overrides (true = collapsed, false = expanded).
     section_overrides: HashMap<Section, bool>,
@@ -247,19 +246,19 @@ pub struct Inspector {
     location_delegate: ChoiceDelegate<Slug>,
     author: Entity<InputState>,
     synopsis: Entity<TextareaState>,
-    /// The scene's story time as text (`crate::story::time_text`).
+    /// The document's story time as text (`crate::story::time_text`).
     time: Entity<InputState>,
-    /// Inline filter for large entity/record mention and reference lists.
+    /// Inline filter for large entry/record mention and reference lists.
     list_filter: Entity<InputState>,
     /// Why the time field's text isn't applied.
     time_error: Option<SharedString>,
     /// A valid edit that hasn't been accepted or cancelled yet.
     draft: Option<editing::Draft>,
-    /// The open scene's annotations, when a scene is shown.
+    /// The open document's annotations, when a document is shown.
     annotations: Option<AnnotationList>,
     review_field:Option<String>,
     review:review::Review,
-    scene_review: Option<longhand_core::stats::revision::ReviewState>,
+    document_review: Option<longhand_core::stats::revision::ReviewState>,
     comparisons:HashMap<String,longhand_core::diff::Diff>,
     feedback: Vec<Rc<crate::story::issues_view::Row>>,
     /// Focus handles for section headers and rows, in the order they're
@@ -339,7 +338,7 @@ impl Inspector {
             annotations: None,
             review_field:None,
             review:review::Review::default(),
-            scene_review: None,
+            document_review: None,
             comparisons:Default::default(),
             feedback: Vec::new(),
             stops: vec![cx.focus_handle().tab_stop(true)],
@@ -352,8 +351,8 @@ impl Inspector {
         let same = self.subject.same_identity(&subject);
         self.sync_item(&subject, same, window, cx);
         self.cards = cards;
-        if let Subject::Scene(info) = &subject {
-            self.load_scene(&info.meta, &info.locations, &info.inherited_author, !same, window, cx);
+        if let Subject::Document(info) = &subject {
+            self.load_document(&info.meta, &info.locations, &info.inherited_author, !same, window, cx);
             self.load_time(info, !same, window, cx);
         } else if let Subject::Section(info) = &subject {
             let (focused, text) = textarea_state(&self.synopsis, window, cx);
@@ -389,18 +388,18 @@ impl Inspector {
         self.synopsis.read(cx).focus_handle(cx).is_focused(window)
     }
 
-    /// Focus the first control: the scene's first visible field on Details,
+    /// Focus the first control: the document's first visible field on Details,
     /// or the first interactive row/section header on other tabs and subjects.
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.subject {
             Subject::Section(_) => self.title.update(cx, |input, cx| input.focus(window, cx)),
-            Subject::Scene(_) if self.tab == InspectorTab::Details => {
+            Subject::Document(_) if self.tab == InspectorTab::Details => {
                 self.title.update(cx, |input, cx| input.focus(window, cx));
             }
-            Subject::Scene(_) | Subject::Entity(_) if self.tab==InspectorTab::Review=>{
+            Subject::Document(_) | Subject::Entity(_) if self.tab==InspectorTab::Review=>{
                 self.review.first_handle().unwrap_or(&self.focus).focus(window,cx);
             }
-            Subject::Scene(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
+            Subject::Document(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Issue(_) => {
                 if self.next_stop > 0
                     && let Some(first) = self.stops.first()
                 {
@@ -422,22 +421,22 @@ impl Inspector {
         self.pov.read(cx).is_open()
     }
 
-    /// The scene's metadata as last applied, if a scene is shown.
-    pub fn scene_meta(&self) -> Option<&SceneMeta> {
+    /// The document's metadata as last applied, if a document is shown.
+    pub fn document_meta(&self) -> Option<&DocumentMeta> {
         match &self.subject {
-            Subject::Scene(info) => Some(&info.meta),
-            Subject::Section(_) | Subject::None | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => None,
+            Subject::Document(info) => Some(&info.meta),
+            Subject::Section(_) | Subject::None | Subject::Entity(_) | Subject::Record(_) | Subject::Issue(_) => None,
         }
     }
 
     // ---- Loading -------------------------------------------------------
 
-    /// Put `meta` in the form. With `reset` (another scene) every field
+    /// Put `meta` in the form. With `reset` (another document) every field
     /// takes the new value; otherwise a field keeps its text while it has
     /// focus, or when the text already means the same.
-    fn load_scene(
+    fn load_document(
         &mut self,
-        meta: &SceneMeta,
+        meta: &DocumentMeta,
         locations: &[(Slug, String)],
         inherited_author: &str,
         reset: bool,

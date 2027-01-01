@@ -52,12 +52,12 @@ impl EntitySheet {
         events.sort_by_key(|(_, title)| title.to_lowercase());
         let mut scenes: Vec<(String, String)> = Vec::new();
         for id in project.reading_order() {
-            if let Some(scene) = project.scene(&id) {
+            if let Some(scene) = project.document(&id) {
                 let title = if scene.meta().title.trim().is_empty() { id.to_string() } else { scene.meta().title.clone() };
                 scenes.push((id.to_string(), title));
             }
         }
-        for (id, scene) in project.scenes() {
+        for (id, scene) in project.documents() {
             if !scenes.iter().any(|(s, _)| s == id.as_str()) {
                 let title = if scene.meta().title.trim().is_empty() { id.to_string() } else { scene.meta().title.clone() };
                 scenes.push((id.to_string(), title));
@@ -304,11 +304,11 @@ impl EntitySheet {
                 (ctrl, subs)
             }
             FieldKind::Time => {
-                let is_scene = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
+                let is_document = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
                 let text = value
                     .as_ref()
                     .and_then(|v| serde_json::from_value::<longhand_core::story::TimeSpec>(v.clone()).ok())
-                    .map(|spec| crate::story::time_text::format(&spec, is_scene))
+                    .map(|spec| crate::story::time_text::format(&spec, is_document))
                     .unwrap_or_default();
                 line(text, window, cx)
             }

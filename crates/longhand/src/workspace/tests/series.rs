@@ -22,13 +22,13 @@ fn series(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Worksp
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("Harbour");
     let mut p = Project::create(&root, "Harbour").unwrap();
-    p.save_scene_prose(&slug("untitled-scene"), "The tide turned.").unwrap();
+    p.save_document_prose(&slug("untitled-scene"), "The tide turned.").unwrap();
     let title = p.title().to_owned();
     p.convert_to_series(&title).unwrap();
     let second = p.create_section(&slug("manuscript"), "Open Water", None).unwrap();
     let chapter = p.create_section(&slug("chapter"), "Chapter 1", Some(&second)).unwrap();
-    let scene = p.create_scene(&chapter, "Departure").unwrap();
-    p.save_scene_prose(&scene, "Mara sailed.").unwrap();
+    let scene = p.append_document(&chapter, "Departure").unwrap();
+    p.save_document_prose(&scene, "Mara sailed.").unwrap();
     let (ws, cx) = open_with_root(cx, &root, UiStateStore::none());
     (dir, root, ws, cx)
 }
@@ -61,7 +61,7 @@ fn permanent_plus_starts_in_the_current_folder_and_offers_the_top_level(cx: &mut
     click(cx, "menu-item-New document…");
     submit(cx, "Second");
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.scene_parent(&slug("second")).unwrap().id, slug("chapter-1"));
+    assert_eq!(p.document_parent(&slug("second")).unwrap().id, slug("chapter-1"));
     click(cx, "binder-add-top-level");
     click(cx, "menu-item-New folder…");
     cx.simulate_input("Sequel");
@@ -75,20 +75,20 @@ fn permanent_plus_starts_in_the_current_folder_and_offers_the_top_level(cx: &mut
     click(cx, "menu-item-New document…");
     submit(cx, "Opening");
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.scene_parent(&slug("opening")).unwrap().id, slug("sequel"));
+    assert_eq!(p.document_parent(&slug("opening")).unwrap().id, slug("sequel"));
 }
 
 #[gpui::test]
 fn permanent_plus_distinguishes_identical_chapter_titles_across_books(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = series(cx);
-    ws.update_in(cx, |ws, w, cx| ws.open_scene(slug("departure"), true, w, cx));
+    ws.update_in(cx, |ws, w, cx| ws.open_document(slug("departure"), true, w, cx));
     cx.run_until_parked();
     click(cx, "binder-add-top-level");
     click(cx, "menu-item-New document…");
     submit(cx, "At sea");
     let p = Project::open(&root).unwrap();
-    let chapter = p.scene_parent(&slug("departure")).unwrap();
-    assert_eq!(p.scene_parent(&slug("at-sea")).unwrap().id, chapter.id);
+    let chapter = p.document_parent(&slug("departure")).unwrap();
+    assert_eq!(p.document_parent(&slug("at-sea")).unwrap().id, chapter.id);
     assert_eq!(chapter.parent, Some(slug("open-water")));
     click(cx, "binder-add-top-level");
     click(cx, "menu-item-New document…");
@@ -98,7 +98,7 @@ fn permanent_plus_distinguishes_identical_chapter_titles_across_books(cx: &mut T
     cx.run_until_parked();
     click(cx, "new-item-create");
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.scene_parent(&slug("at-home")).unwrap().parent, Some(slug("harbour")));
+    assert_eq!(p.document_parent(&slug("at-home")).unwrap().parent, Some(slug("harbour")));
 }
 
 #[gpui::test]
@@ -163,7 +163,7 @@ fn project_and_book_planning_keep_different_scopes(cx: &mut TestAppContext) {
 #[gpui::test]
 fn preview_move_undo_and_reopen(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = series(cx);
-    let owner = || Project::open(&root).unwrap().scene_manuscript(&slug("untitled-scene")).unwrap().id.clone();
+    let owner = || Project::open(&root).unwrap().document_manuscript(&slug("untitled-scene")).unwrap().id.clone();
     for key in ["escape", "enter"] {
         ws.update_in(cx, |ws, w, cx| {
             ws.move_into(&BinderRef::Section(slug("chapter-1")), Some(&slug("open-water")), w, cx);
@@ -201,14 +201,14 @@ fn new_scene_and_import_stay_in_the_selected_book(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-enter");
     cx.run_until_parked();
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.structure.scenes_in(&slug("harbour")).count(), 3);
-    assert_eq!(p.structure.scenes_in(&slug("open-water")).count(), 1);
+    assert_eq!(p.structure.documents_in(&slug("harbour")).count(), 3);
+    assert_eq!(p.structure.documents_in(&slug("open-water")).count(), 1);
 }
 
 #[gpui::test]
 fn export_selects_the_active_book_then_follows_a_new_choice(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = series(cx);
-    ws.update_in(cx, |ws, w, cx| ws.open_scene(slug("departure"), true, w, cx));
+    ws.update_in(cx, |ws, w, cx| ws.open_document(slug("departure"), true, w, cx));
     cx.simulate_keystrokes("ctrl-shift-x");
     cx.run_until_parked();
     check_export_selection(&root, &ws, cx);
@@ -218,7 +218,7 @@ fn export_selects_the_active_book_then_follows_a_new_choice(cx: &mut TestAppCont
 fn collating_the_whole_series_follows_the_book_chosen_in_export(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = series(cx);
     cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(960.)));
-    ws.update_in(cx, |ws, w, cx| ws.open_scene(slug("departure"), true, w, cx));
+    ws.update_in(cx, |ws, w, cx| ws.open_document(slug("departure"), true, w, cx));
     cx.dispatch_action(crate::workspace::OpenCollate);
     cx.run_until_parked();
     click(cx, "collate-export");
@@ -282,14 +282,14 @@ fn book_goal_survives_delete_and_undo(cx: &mut TestAppContext) {
 fn daily_counts_follow_the_book_across_sessions(cx: &mut TestAppContext) {
     let (_dir, _root, ws, cx) = series(cx);
     ws.update_in(cx, |ws, w, cx| {
-        ws.open_scene(slug("departure"), true, w, cx);
+        ws.open_document(slug("departure"), true, w, cx);
         ws.scene_prose_changed(cx);
         ws.count_session_words("departure", 2, 7, cx);
         ws.count_session_words("untitled-scene", 3, 6, cx);
         assert_eq!(ws.today_words(cx), 5);
         ws.end_session(cx);
         assert_eq!(ws.today_words(cx), 5);
-        ws.open_scene(slug("untitled-scene"), true, w, cx);
+        ws.open_document(slug("untitled-scene"), true, w, cx);
         assert_eq!(ws.today_words(cx), 3);
         ws.open_manuscript(ManuscriptView::Corkboard, true, w, cx);
         assert_eq!(ws.today_words(cx), 8);
@@ -306,14 +306,14 @@ fn creating_from_project_waits_for_a_destination(cx: &mut TestAppContext) {
         ws.on_new_scene(&NewScene, w, cx);
     });
     cx.run_until_parked();
-    assert_eq!(Project::open(&root).unwrap().structure.scenes().count(), 2);
+    assert_eq!(Project::open(&root).unwrap().structure.documents().count(), 2);
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
-    assert_eq!(saved.structure.scenes_in(&slug("harbour")).count(), 1);
-    assert_eq!(saved.structure.scenes_in(&slug("open-water")).count(), 2);
+    assert_eq!(saved.structure.documents_in(&slug("harbour")).count(), 1);
+    assert_eq!(saved.structure.documents_in(&slug("open-water")).count(), 2);
 }
 
 #[gpui::test]
@@ -322,7 +322,7 @@ fn editing_an_excluded_book_only_changes_scene_and_selection_counts(cx: &mut Tes
     ws.update_in(cx, |ws, window, cx| {
         ws.project.set_section_excluded(&slug("open-water"), true).unwrap();
         ws.structure_changed(cx);
-        ws.open_scene(slug("departure"), true, window, cx);
+        ws.open_document(slug("departure"), true, window, cx);
     });
     cx.run_until_parked();
     cx.simulate_keystrokes("end");

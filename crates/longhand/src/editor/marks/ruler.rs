@@ -10,11 +10,11 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
 
-use super::{Hover, MarkKind, SceneEditor, hover_listener, leading_mark};
+use super::{Hover, MarkKind, ProseEditor, hover_listener, leading_mark};
 
 /// Build alongside the thumb in prepaint, when this frame's wrapping, row
 /// heights and viewport are available. The scrollbar owns all unmarked space.
-pub(in crate::editor) fn scrollbar(editor: WeakEntity<SceneEditor>) -> EditorScrollbarRenderer {
+pub(in crate::editor) fn scrollbar(editor: WeakEntity<ProseEditor>) -> EditorScrollbarRenderer {
     Rc::new(move |track, window, cx| {
         let bar = Scrollbar::vertical(&track)
             .mode(ScrollbarMode::Scrolling)
@@ -22,11 +22,11 @@ pub(in crate::editor) fn scrollbar(editor: WeakEntity<SceneEditor>) -> EditorScr
         let Some(handle) = editor.upgrade() else {
             return bar.into_any_element();
         };
-        let scene = handle.read(cx);
-        if scene.marks.ordered.is_empty() {
+        let prose_editor = handle.read(cx);
+        if prose_editor.marks.ordered.is_empty() {
             return bar.into_any_element();
         }
-        let ruler = scene.ruler(&editor, &track, window, cx);
+        let ruler = prose_editor.ruler(&editor, &track, window, cx);
         div().relative().size_full().child(bar).child(ruler).into_any_element()
     })
 }
@@ -36,7 +36,7 @@ struct Tick {
     group: Range<usize>,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     fn ruler(&self, editor: &WeakEntity<Self>, track: &EditorScrollbarContext, window: &Window, cx: &App) -> Div {
         let state = self.state.read(cx);
         let height = track.viewport_bounds().size.height;
@@ -60,7 +60,7 @@ impl SceneEditor {
         }
 
         // Centre the hairline on the scrollbar. The marks extend to its
-        // left for annotations and findings, and its right for language.
+        // left for annotations and issues, and its right for language.
         let width = Scrollbar::width();
         div()
             .debug_selector(|| "mark-ruler".into())
@@ -143,7 +143,7 @@ impl SceneEditor {
                 cx.stop_propagation();
                 window.prevent_default();
                 // The editor can disappear with its pane.
-                editor.update(cx, |scene, cx| scene.go_to_mark(offset, window, cx)).ok();
+                editor.update(cx, |prose_editor, cx| prose_editor.go_to_mark(offset, window, cx)).ok();
             })
     }
 }

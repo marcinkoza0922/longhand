@@ -9,8 +9,8 @@ impl Workspace {
     pub(in crate::workspace) fn on_toggle_visible_break(
         &mut self, _: &crate::workspace::ToggleVisibleBreak, _: &mut Window, cx: &mut Context<Self>,
     ) {
-        let Some(item @ crate::binder::BinderRef::Scene(_)) = self.target(cx) else { return };
-        let crate::binder::BinderRef::Scene(id) = &item else { return };
+        let Some(item @ crate::binder::BinderRef::Document(_)) = self.target(cx) else { return };
+        let crate::binder::BinderRef::Document(id) = &item else { return };
         if self.project.structure.section_of(id).is_none() { return; }
         match self.toggle_visible_break(id) {
             Ok(()) => {
@@ -51,7 +51,7 @@ impl Workspace {
         let Some(section) = self.project.structure.section(id) else { return };
         if section.opening == opening && section.show_in_contents == show { return; }
         let item = if let [scene] = section.scenes.as_slice() && section.is_file(self.project.levels()) {
-            crate::binder::BinderRef::Scene(scene.clone())
+            crate::binder::BinderRef::Document(scene.clone())
         } else {
             crate::binder::BinderRef::Section(id.clone())
         };

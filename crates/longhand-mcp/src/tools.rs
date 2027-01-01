@@ -1,6 +1,6 @@
 //! The tools: their definitions (what the model reads to learn the rules)
 //! and dispatch. Read tools live in `read.rs` and `search.rs`, write tools
-//! and tasks in `write.rs`, findings in `findings.rs`; their definitions are grouped in `tools/…`.
+//! and tasks in `write.rs`, issues in `findings.rs`. Definitions are grouped in `tools/…`.
 
 use std::panic::AssertUnwindSafe;
 

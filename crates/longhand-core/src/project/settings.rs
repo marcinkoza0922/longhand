@@ -47,12 +47,12 @@ impl Project {
     }
 
     /// Build a checker using the effective style of the manuscript owning `scene`.
-    pub fn language_checker_builder_for_scene(
+    pub fn language_checker_builder_for_document(
         &self,
         scene: &crate::Slug,
     ) -> impl FnOnce() -> crate::language::Checker + Send + 'static {
         self.language_profile()
-            .builder(self.manuscript_style_for_scene(scene))
+            .builder(self.manuscript_style_for_document(scene))
     }
 
     pub fn language_profile(&self) -> crate::language::Profile {
@@ -248,7 +248,7 @@ impl Project {
 
     pub fn style_uses(&self, id: &str) -> usize {
         let prose: usize = self
-            .scenes()
+            .documents()
             .map(|(_, scene)| crate::draft::uses(scene.prose(), id))
             .sum();
         prose

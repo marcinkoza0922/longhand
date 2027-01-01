@@ -1,9 +1,9 @@
 //! The sole writing step. Validate the entire selection first, then use
-//! the existing per-scene annotation writer. Never write manuscript text.
+//! the existing per-document annotation writer. Never write manuscript text.
 
 use std::collections::BTreeMap;
 
-use crate::annotation::{Kind, SceneAnnotations};
+use crate::annotation::{Kind, DocumentAnnotations};
 use crate::{Error, Project, Result, Slug};
 
 use super::{Anchor, Annotation, Comparison, Item, Place, imported, submission};
@@ -17,7 +17,7 @@ impl Comparison {
             return Err(stale());
         }
         let mut known = imported(project);
-        let mut batch: BTreeMap<Slug, SceneAnnotations> = BTreeMap::new();
+        let mut batch: BTreeMap<Slug, DocumentAnnotations> = BTreeMap::new();
         let mut count = 0;
         for (&index, &choice) in choices {
             let item = self.items.get(index).ok_or_else(stale)?;
@@ -28,9 +28,9 @@ impl Comparison {
             let id = &place.scene;
             let scene = self.scenes.get(id).ok_or_else(stale)?;
             let book = self.draft.submission.as_ref().and_then(|s| s.manuscript.as_ref());
-            if project.scene_manuscript(id).map(|s| &s.id) != book
+            if project.document_manuscript(id).map(|s| &s.id) != book
                 || project.structure.section_of(id).is_none()
-                || project.scene(id).is_none_or(|s| s.prose() != scene.prose)
+                || project.document(id).is_none_or(|s| s.prose() != scene.prose)
                 || scene.prose.get(place.range.clone()).is_none()
             {
                 return Err(stale());

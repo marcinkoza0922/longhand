@@ -1,13 +1,11 @@
-//! Findings (`issues/<id>.toml`): plot holes, loose ends, contradictions
-//! and other problems an agent or the writer found in the story, each with
-//! the passages involved and never a fix
-//! (`docs/design/ui/views/findings.md`).
+//! Issues (`issues/<id>.toml`) describe problems the writer or an agent
+//! found in the story. Each issue cites passages, Codex entries or both.
+//! Suggestions for fixes are separate (`docs/design/ui/views/findings.md`).
 //!
-//! A passage is anchored in its scene as an annotation is ([`Anchor`]), by
-//! the same attaching code. In memory a finding is a [`PlacedIssue`]: the
-//! record, with each passage's quote kept to the prose as last saved, and
-//! where each passage is, or `None` for an orphan. [`ScenePassage`] is one
-//! passage as the editor holds it while its scene is being written.
+//! Passages use the same [`Anchor`] and placement rules as annotations.
+//! [`PlacedIssue`] tracks each passage's quote and range in the last saved
+//! prose, with `None` for an orphan. The editor moves a [`DocumentPassage`]
+//! as the writer edits the document.
 
 use std::fmt;
 use std::ops::Range;
@@ -24,7 +22,7 @@ pub const ISSUES_DIR: &str = "issues";
 /// not an essay on it.
 pub const MAX_SUMMARY: usize = 400;
 
-/// What sort of problem a finding is.
+/// What sort of problem an issue is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum IssueKind {
@@ -91,7 +89,7 @@ impl fmt::Display for IssueKind {
     }
 }
 
-/// What the writer decided about a finding.
+/// What the writer decided about an issue.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum IssueStatus {
@@ -158,7 +156,7 @@ pub struct Issue {
     pub evidence: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub uncertain: bool,
-    /// At least one; tables, so last.
+    /// An issue needs at least one passage or entry location.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub passages: Vec<Passage>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -170,14 +168,13 @@ pub struct Issue {
     pub extra: toml::Table,
 }
 
-/// One `[[passages]]` of a finding: text in a scene, and what it
-/// contributes.
+/// One `[[passages]]` table records a document excerpt and its role in the issue.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Passage {
-    /// Stable within the issue, including when its scene or position changes.
+    /// Stable within the issue, including when its document or position changes.
     pub id: Slug,
     pub scene: Slug,
-    /// The text as the scene has it now; for an orphan, as it last was.
+    /// The text as the document has it now; for an orphan, as it last was.
     pub quote: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub prefix: String,
@@ -186,10 +183,10 @@ pub struct Passage {
     /// Byte offset of the quote in the prose when last saved.
     #[serde(default)]
     pub hint: usize,
-    /// The quote as it was when the finding was made; never rewritten.
+    /// The quote as it was when the issue was made; never rewritten.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub found: String,
-    /// The quote as it was when the writer dismissed the finding, if it
+    /// The quote as it was when the writer dismissed the issue, if it
     /// wasn't `found` any more.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dismissed_as: Option<String>,
@@ -201,12 +198,12 @@ pub struct Passage {
 }
 
 impl Passage {
-    /// A passage at `range` of `prose`, `scene`'s text.
-    pub fn new(scene: Slug, prose: &str, range: Range<usize>, note: &str) -> Self {
+    /// A passage at `range` in the document's prose.
+    pub fn new(document: Slug, prose: &str, range: Range<usize>, note: &str) -> Self {
         let anchor = Anchor::new(prose, range);
         Self {
             id: Slug::new(format!("loc-{}", uuid::Uuid::new_v4().simple())).expect("a UUID is a valid location id"),
-            scene,
+            scene: document,
             found: anchor.quote.clone(),
             quote: anchor.quote,
             prefix: anchor.prefix,
@@ -244,7 +241,7 @@ impl Passage {
 }
 
 impl Issue {
-    /// An open finding made now.
+    /// An open issue made now.
     pub fn new(id: Slug, kind: IssueKind, summary: &str, author: impl Into<String>, passages: Vec<Passage>) -> Self {
         Self {
             id,
@@ -266,7 +263,7 @@ impl Issue {
     }
 
     /// Change the status, now. Dismissing keeps `reason` and what each
-    /// passage said, so that the finding may be raised again once that
+    /// passage said, so that the issue may be raised again once that
     /// changes; any other status drops both.
     pub fn set_status(&mut self, status: IssueStatus, reason: Option<&str>) {
         self.decide(status, reason, jiff::Timestamp::now());
@@ -294,21 +291,21 @@ impl Issue {
         toml::to_string(self).map_err(|e| crate::Error::serialize("issue", e))
     }
 
-    /// Parse a finding's file. Its id must be the file's name, `id`.
+    /// Parse an issue's file. Its id must be the file's name, `id`.
     pub fn parse(text: &str, id: &Slug) -> Result<Self, String> {
-        let mut finding: Self = toml::from_str(text).map_err(|e| e.to_string())?;
-        for location in &mut finding.entries {
+        let mut issue: Self = toml::from_str(text).map_err(|e| e.to_string())?;
+        for location in &mut issue.entries {
             location.extra.retain(|key, _| !crate::review::EVIDENCE_KEYS.contains(&key));
         }
-        if &finding.id != id {
-            return Err(format!("id {} doesn't match the file name; file skipped until they match", finding.id));
+        if &issue.id != id {
+            return Err(format!("id {} doesn't match the file name; file skipped until they match", issue.id));
         }
-        finding.validate()?;
-        Ok(finding)
+        issue.validate()?;
+        Ok(issue)
     }
 }
 
-/// What a new finding's id is made from: the first words of its summary.
+/// What a new issue's id is made from: the first words of its summary.
 pub fn id_base(summary: &str) -> Slug {
     const LONG_ENOUGH: usize = 32;
     let mut words = String::new();
@@ -322,28 +319,28 @@ pub fn id_base(summary: &str) -> Slug {
     Slug::from_title(&words).unwrap_or_else(|| Slug::new("issue").expect("valid"))
 }
 
-/// A finding and where its passages are.
+/// An issue and where its passages are.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlacedIssue {
-    finding: Issue,
-    /// Index-aligned with the passages: the range in the scene's prose as
+    issue: Issue,
+    /// Index-aligned with the passages: the range in the document's prose as
     /// last loaded or saved, `None` for an orphan.
     ranges: Vec<Option<Range<usize>>>,
 }
 
 impl PlacedIssue {
-    pub(crate) fn new(finding: Issue) -> Self {
-        let ranges = vec![None; finding.passages.len()];
-        Self { finding, ranges }
+    pub(crate) fn new(issue: Issue) -> Self {
+        let ranges = vec![None; issue.passages.len()];
+        Self { issue, ranges }
     }
 
-    pub fn finding(&self) -> &Issue {
-        &self.finding
+    pub fn issue(&self) -> &Issue {
+        &self.issue
     }
 
     /// Every passage with its range, in file order.
     pub fn passages(&self) -> impl Iterator<Item = (&Passage, Option<&Range<usize>>)> {
-        self.finding.passages.iter().zip(self.ranges.iter().map(Option::as_ref))
+        self.issue.passages.iter().zip(self.ranges.iter().map(Option::as_ref))
     }
 
     /// Where passage `ix` is.
@@ -351,31 +348,31 @@ impl PlacedIssue {
         self.ranges.get(ix)?.as_ref()
     }
 
-    /// Whether passage `ix` changed since the finding was made: its text
+    /// Whether passage `ix` changed since the issue was made: its text
     /// differs, or it has no place any more.
     pub fn passage_changed(&self, ix: usize) -> bool {
-        let Some(passage) = self.finding.passages.get(ix) else { return false };
+        let Some(passage) = self.issue.passages.get(ix) else { return false };
         self.range(ix).is_none() || (!passage.found.is_empty() && passage.quote != passage.found)
     }
 
     /// Whether any passage changed: the writer may have fixed the problem.
     pub fn changed(&self) -> bool {
-        (0..self.finding.passages.len()).any(|ix| self.passage_changed(ix))
+        (0..self.issue.passages.len()).any(|ix| self.passage_changed(ix))
     }
 
-    /// Whether passage `ix` still says what it said when the finding was
+    /// Whether passage `ix` still says what it said when the issue was
     /// dismissed.
     pub fn same_as_dismissed(&self, ix: usize) -> bool {
-        let Some(passage) = self.finding.passages.get(ix) else { return false };
+        let Some(passage) = self.issue.passages.get(ix) else { return false };
         let then = passage.dismissed_as.as_ref().unwrap_or(&passage.found);
         self.range(ix).is_some() && (then.is_empty() || &passage.quote == then)
     }
 
-    /// Place the passages in `scene` from its prose (`None`: the scene is
+    /// Place the passages in `document` from its prose (`None`: the document is
     /// gone, so they're orphaned), rewriting the anchors of the placed ones.
-    pub(crate) fn place(&mut self, scene: &Slug, prose: Option<&str>) {
-        for (passage, slot) in self.finding.passages.iter_mut().zip(&mut self.ranges) {
-            if &passage.scene != scene {
+    pub(crate) fn place(&mut self, document: &Slug, prose: Option<&str>) {
+        for (passage, slot) in self.issue.passages.iter_mut().zip(&mut self.ranges) {
+            if &passage.scene != document {
                 continue;
             }
             *slot = prose.and_then(|prose| passage.locate(prose));
@@ -385,34 +382,34 @@ impl PlacedIssue {
         }
     }
 
-    /// Put passage `ix` at `range` of `prose`, its scene's.
+    /// Place passage `ix` at `range` in the document's prose.
     pub(crate) fn place_at(&mut self, ix: usize, prose: &str, range: Range<usize>) {
         if prose.get(range.clone()).is_none() {
             return;
         }
-        if let Some((passage, slot)) = self.finding.passages.get_mut(ix).zip(self.ranges.get_mut(ix)) {
+        if let Some((passage, slot)) = self.issue.passages.get_mut(ix).zip(self.ranges.get_mut(ix)) {
             passage.set_anchor(prose, &range);
             *slot = Some(range);
         }
     }
 
-    /// Change the record. The passages stay as many, in the same order
-    /// ([`Self::push`] and [`Self::remove`] change them).
+    /// Edit the issue while preserving passage count and order so ranges
+    /// stay aligned. Use [`Self::push`] to add a passage and its range.
     pub(crate) fn edit(&mut self, edit: impl FnOnce(&mut Issue)) {
-        edit(&mut self.finding);
-        debug_assert_eq!(self.finding.passages.len(), self.ranges.len(), "a range for every passage");
+        edit(&mut self.issue);
+        debug_assert_eq!(self.issue.passages.len(), self.ranges.len(), "a range for every passage");
     }
 
-    /// Add a passage, which is at `range` of its scene's prose.
+    /// Add a passage, which is at `range` of its document's prose.
     pub(crate) fn push(&mut self, passage: Passage, range: Range<usize>) {
-        self.finding.passages.push(passage);
+        self.issue.passages.push(passage);
         self.ranges.push(Some(range));
     }
 
-    /// Put passage `ix` where `new` is: its scene and anchor change, its
+    /// Put passage `ix` where `new` is: its document and anchor change, its
     /// `found` and note stay.
     pub(crate) fn move_to(&mut self, ix: usize, new: Passage, range: Range<usize>) {
-        if let Some((passage, slot)) = self.finding.passages.get_mut(ix).zip(self.ranges.get_mut(ix)) {
+        if let Some((passage, slot)) = self.issue.passages.get_mut(ix).zip(self.ranges.get_mut(ix)) {
             passage.scene = new.scene;
             passage.quote = new.quote;
             passage.prefix = new.prefix;
@@ -422,11 +419,11 @@ impl PlacedIssue {
         }
     }
 
-    /// Move passage `ix` to `scene`, whose prose is `prose`, to `range` of it
-    /// or, as an orphan, nowhere.
-    pub(crate) fn move_to_scene(&mut self, ix: usize, scene: &Slug, prose: &str, range: Option<Range<usize>>) {
-        if let Some((passage, slot)) = self.finding.passages.get_mut(ix).zip(self.ranges.get_mut(ix)) {
-            passage.scene = scene.clone();
+    /// Move passage `ix` to `document`. A missing or invalid `range` leaves
+    /// the passage unplaced.
+    pub(crate) fn move_to_document(&mut self, ix: usize, document: &Slug, prose: &str, range: Option<Range<usize>>) {
+        if let Some((passage, slot)) = self.issue.passages.get_mut(ix).zip(self.ranges.get_mut(ix)) {
+            passage.scene = document.clone();
             *slot = range.filter(|range| prose.get(range.clone()).is_some());
             if let Some(range) = slot {
                 passage.set_anchor(prose, range);
@@ -434,10 +431,10 @@ impl PlacedIssue {
         }
     }
 
-    /// The passages in `scene`, for its editor.
-    pub fn in_scene(&self, scene: &Slug) -> impl Iterator<Item = ScenePassage> {
-        self.passages().enumerate().filter(move |(_, (p, _))| &p.scene == scene).map(|(ix, (p, range))| ScenePassage {
-            finding: self.finding.id.clone(),
+    /// The passages in `document`, for its editor.
+    pub fn in_document(&self, document: &Slug) -> impl Iterator<Item = DocumentPassage> {
+        self.passages().enumerate().filter(move |(_, (p, _))| &p.scene == document).map(|(ix, (p, range))| DocumentPassage {
+            finding: self.issue.id.clone(),
             passage: ix,
             found: p.found.clone(),
             range: range.cloned(),
@@ -445,19 +442,19 @@ impl PlacedIssue {
     }
 }
 
-/// A finding's passage in one scene, with its range in that scene's text:
+/// An issue's passage in one document, with its range in that document's text:
 /// what an editor holds and moves as the writer types.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ScenePassage {
+pub struct DocumentPassage {
     pub finding: Slug,
-    /// Its place among the finding's passages.
+    /// Its place among the issue's passages.
     pub passage: usize,
     /// The passage's `found`, to tell it from another that took its place.
     pub found: String,
     pub range: Option<Range<usize>>,
 }
 
-impl ScenePassage {
+impl DocumentPassage {
     /// Whether this is the same passage as `other`, wherever each is.
     pub fn is_same(&self, other: &Self) -> bool {
         self.finding == other.finding && self.passage == other.passage && self.found == other.found
@@ -465,7 +462,7 @@ impl ScenePassage {
 
     /// `edit` (bytes before the edit) was replaced by `new_len` bytes: the
     /// range follows as an annotation's does
-    /// ([`annotation::SceneAnnotations::apply_edit`]).
+    /// ([`annotation::DocumentAnnotations::apply_edit`]).
     pub fn apply_edit(&mut self, edit: &Range<usize>, new_len: usize) {
         self.range = self.range.take().and_then(|r| annotation::edited(r, edit, new_len));
     }

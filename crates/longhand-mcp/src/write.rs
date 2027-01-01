@@ -1,5 +1,5 @@
 //! Write tools and tasks. The rules themselves (read-only manuscript,
-//! provenance, proposals, validation against the types) are enforced by
+//! provenance, suggestions, validation against the types) are enforced by
 //! `longhand_core::agent`; this layer checks the arguments, explains the
 //! outcome and keeps track of what to commit.
 
@@ -63,7 +63,7 @@ pub fn upsert_entry(server: &mut Server, args: &Args) -> ToolResult {
 
     let current = id.as_ref().and_then(|id| server.project.entity(id)).cloned();
     let sources = story::sources_arg(&server.project, args, current.as_ref().map(|e| &e.meta().source_hashes))?;
-    let before = own_proposals(server);
+    let before = own_record_suggestions(server);
     let input = EntityInput { kind: kind.clone(), id, name, fields, changes, prose, sources: sources.clone(), note };
     let outcome = server.project.agent_upsert_entity(&server.agent, input).map_err(refused)?;
     let sources_only = match (&outcome, &current) {
@@ -209,7 +209,7 @@ pub fn upsert_type(server: &mut Server, args: &Args) -> ToolResult {
         extra: existing.as_ref().map(|t| t.extra.clone()).unwrap_or_default(),
     };
 
-    let before = own_proposals(server);
+    let before = own_record_suggestions(server);
     let outcome = server.project.agent_upsert_entity_type(&server.agent, &id, ty, &note).map_err(refused)?;
     Ok(report(server, outcome, "entity type", before, false))
 }
@@ -224,8 +224,8 @@ pub(crate) fn report(
     sources_only: bool,
 ) -> String {
     let mut paths = outcome.paths();
-    // Proposing again may replace the agent's earlier proposal;
-    // a write that takes its changes back withdraws it.
+    // A new write can replace the agent's earlier suggestion or withdraw
+    // it by reverting the proposed changes.
     let withdrawn: Vec<(String, PathBuf)> =
         before.into_iter().filter(|(id, _)| server.project.record_suggestion(id)
             .is_ok_and(|p| p.status == longhand_core::record_suggestion::Decision::Rejected)).collect();
@@ -271,10 +271,10 @@ pub(crate) fn report(
     text
 }
 
-/// The agent's open proposals, by id with their files, before a write.
-pub(crate) fn own_proposals(server: &Server) -> Vec<(String, PathBuf)> {
+/// The agent's open suggestions, by ID with their files, before a write.
+pub(crate) fn own_record_suggestions(server: &Server) -> Vec<(String, PathBuf)> {
     let me = server.agent.author();
-    server.project.proposals().0.into_iter().filter(|p| p.author == me).map(|p| (p.id.clone(), RecordSuggestion::file_path(&p.id))).collect()
+    server.project.open_record_suggestions().0.into_iter().filter(|p| p.author == me).map(|p| (p.id.clone(), RecordSuggestion::file_path(&p.id))).collect()
 }
 
 pub fn suggest_entry_change(server: &mut Server, args: &Args) -> ToolResult {
@@ -345,19 +345,19 @@ pub fn add_annotation(server: &mut Server, args: &Args) -> ToolResult {
             }
         }
         "link" | "no-link" => {
-            let Document::Scene(scene) = doc else { return Err("Links require a scene.".into()) };
+            let Document::Scene(document_id) = doc else { return Err("Links require a scene.".into()) };
             if args.get("position").is_some() || args.get("issue").is_some() {
                 return Err("Only suggestions take issue or position.".into());
             }
             let input = AnnotationInput {
-                scene: scene.clone(), kind: if kind == "link" { Kind::Link } else { Kind::NoLink },
+                scene: document_id.clone(), kind: if kind == "link" { Kind::Link } else { Kind::NoLink },
                 quote: args.required_str("quote")?.into(), paragraph: args.positive("paragraph")?,
                 occurrence: args.positive("occurrence")?, body: body.into(), replacement: args.str("replacement")?.map(str::to_owned),
                 target: args.slug("target")?, field: args.str("field")?.map(str::to_owned),
                 field_value: args.str("field_value")?.map(str::to_owned), reply_to: None,
             };
             let (id, _) = server.project.agent_add_annotation(&server.agent, input).map_err(refused)?;
-            ReviewKey::Scene(scene, id)
+            ReviewKey::Scene(document_id, id)
         }
         _ => return Err("`kind` must be comment, suggestion, link or no-link.".into()),
     };
@@ -366,9 +366,9 @@ pub fn add_annotation(server: &mut Server, args: &Args) -> ToolResult {
         ReviewKey::Issue(_) | ReviewKey::Record(_) | ReviewKey::Language { .. } | ReviewKey::Stale(_) => return Err("Expected an annotation.".into()),
     };
     let mut text = format!("Added {kind} `{id}` on {label} (`{}`)", crate::locations::key(&key));
-    if let ReviewKey::Scene(scene, _) = &key
-        && let Some(file) = server.project.scene(scene)
-        && let Some(range) = server.project.saved_annotations(scene).range(id)
+    if let ReviewKey::Scene(document_id, _) = &key
+        && let Some(file) = server.project.document(document_id)
+        && let Some(range) = server.project.saved_annotations(document_id).range(id)
     {
         text.push_str(&format!(", paragraph {}", crate::read::paragraph_of(&longhand_core::text::paragraphs(file.prose()), &range)));
     }

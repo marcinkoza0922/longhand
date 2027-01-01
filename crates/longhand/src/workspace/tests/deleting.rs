@@ -62,7 +62,7 @@ fn committed(root: &Path, path: &str) -> String {
 #[gpui::test]
 fn a_scene_in_conflict_asks_about_its_edits_first(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    let scene = BinderRef::Scene(slug("untitled-scene"));
+    let scene = BinderRef::Document(slug("untitled-scene"));
     cx.simulate_input("Mine.");
     fs::write(root.join(SCENE), "<html><head><template id='longhand'>id: untitled-scene\ntitle: Theirs\n</template></head><body><p>Theirs.\n</p></body></html>").unwrap();
 
@@ -87,7 +87,7 @@ fn a_scene_in_conflict_asks_about_its_edits_first(cx: &mut TestAppContext) {
 fn saved_edits_are_in_the_history(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     cx.simulate_input("Mine.");
-    ask_to_delete(&workspace, &BinderRef::Scene(slug("untitled-scene")), cx);
+    ask_to_delete(&workspace, &BinderRef::Document(slug("untitled-scene")), cx);
     press("enter", cx);
     assert!(!asking(cx), "only asked once");
     assert!(!root.join(SCENE).exists());
@@ -99,7 +99,7 @@ fn saved_edits_are_in_the_history(cx: &mut TestAppContext) {
 fn a_conflict_found_at_the_last_moment_stops_it(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     cx.simulate_input("Mine.");
-    ask_to_delete(&workspace, &BinderRef::Scene(slug("untitled-scene")), cx);
+    ask_to_delete(&workspace, &BinderRef::Document(slug("untitled-scene")), cx);
     workspace.update(cx, |ws, _| ws.pane.save_state = SaveState::Conflict);
     press("enter", cx);
     assert!(root.join(SCENE).exists());
@@ -173,7 +173,7 @@ fn another_documents_edits_dont_matter(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_scene_edited_from_a_story_view_asks(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    let scene = BinderRef::Scene(slug("untitled-scene"));
+    let scene = BinderRef::Document(slug("untitled-scene"));
     workspace.update_in(cx, |ws, window, cx| {
         ws.open_item(BinderRef::View(StoryView::Timeline), true, window, cx);
         let view = ws.pane.open.as_ref().unwrap().doc.entity_id();
@@ -181,9 +181,9 @@ fn a_scene_edited_from_a_story_view_asks(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     workspace.update(cx, |ws, cx| {
-        let mut meta = ws.project.scene(&slug("untitled-scene")).unwrap().meta().clone();
+        let mut meta = ws.project.document(&slug("untitled-scene")).unwrap().meta().clone();
         meta.synopsis = "Mara arrives.".into();
-        ws.inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta)));
+        ws.inspector.update(cx, |_, cx| cx.emit(InspectorEvent::DocumentMetaChanged(meta)));
     });
     cx.run_until_parked();
     fs::write(root.join(SCENE), "<html><head><template id='longhand'>id: untitled-scene\ntitle: Theirs\n</template></head><body><p>Theirs.\n</p></body></html>").unwrap();

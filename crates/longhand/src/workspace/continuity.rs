@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 use longhand_core::story::continuity::{Answer, Continuity, Position};
 use longhand_core::story::knowledge::Order;
 use longhand_core::story::records::{Anchor, Event, Fact, KnowledgeState, READER, RecordRef};
@@ -13,24 +13,24 @@ use longhand_core::story::timeline::Timeline;
 use super::Workspace;
 use crate::binder::BinderRef;
 use crate::inspector::Link;
-use crate::inspector::continuity::{AnachronismRow, FactRow, SceneContinuity, StateRow};
+use crate::inspector::continuity::{AnachronismRow, FactRow, DocumentContinuity, StateRow};
 
 impl Workspace {
-    pub(super) fn scene_continuity(
+    pub(super) fn document_continuity(
         &self,
-        meta: &SceneMeta,
+        meta: &DocumentMeta,
         timeline: &Timeline,
         reading: &[Slug],
         cached_orders: Option<&Continuity>,
-    ) -> SceneContinuity {
+    ) -> DocumentContinuity {
         let anachronisms: Vec<AnachronismRow> =
-            longhand_core::entity::scene_anachronisms(&self.project, timeline, reading, &meta.id)
+            longhand_core::entity::document_anachronisms(&self.project, timeline, reading, &meta.id)
                 .into_iter()
                 .map(|a| AnachronismRow { entity: a.entity, matched: a.matched, reason: a.reason })
                 .collect();
         let facts = self.project.records::<Fact>();
         if facts.is_empty() {
-            return SceneContinuity { anachronisms, ..SceneContinuity::default() };
+            return DocumentContinuity { anachronisms, ..DocumentContinuity::default() };
         }
         let owned_orders;
         let orders = match cached_orders {
@@ -65,11 +65,11 @@ impl Workspace {
                 states.push(self.state_row(position, fact, READER));
             }
             let stale: Vec<String> = self
-                .stale_scenes(&RecordRef::Fact(fact.id.clone()))
+                .stale_documents(&RecordRef::Fact(fact.id.clone()))
                 .into_iter()
                 .map(|s| {
                     let action = if s.missing { "deleted" } else { "changed" };
-                    format!("“{}” {action}", self.scene_label(&s.id))
+                    format!("“{}” {action}", self.document_label(&s.id))
                 })
                 .collect();
             let statement = Self::fact_statement(fact);
@@ -77,7 +77,7 @@ impl Workspace {
             let sources = fact
                 .source_hashes
                 .keys()
-                .map(|id| self.evidence_scene(id))
+                .map(|id| self.evidence_document(id))
                 .filter(|link| !states.iter().any(|state| state.anchors.contains(link)))
                 .collect();
             let tracked = fact.source_hashes.contains_key(&meta.id);
@@ -107,7 +107,7 @@ impl Workspace {
             let unknown = row.states.iter().all(|s| s.answer == Answer::Unknown);
             (!row.relevant, !changes, row.stale.is_empty(), !row.tracked, unknown)
         });
-        SceneContinuity { summary: summary.into(), facts: rows, anachronisms }
+        DocumentContinuity { summary: summary.into(), facts: rows, anachronisms }
     }
 
     pub(super) fn fact_statement(fact: &Fact) -> String {
@@ -124,9 +124,9 @@ impl Workspace {
             .map_or_else(|| format!("{who} (missing)"), |e| e.meta().name.clone())
     }
 
-    fn evidence_scene(&self, id: &Slug) -> Link {
-        if self.project.scene(id).is_some() {
-            Link::to(BinderRef::Scene(id.clone()), self.scene_label(id))
+    fn evidence_document(&self, id: &Slug) -> Link {
+        if self.project.document(id).is_some() {
+            Link::to(BinderRef::Document(id.clone()), self.document_label(id))
         } else {
             Link::text(format!("{id} (missing)"))
         }
@@ -152,14 +152,14 @@ impl Workspace {
             }
             match change.anchor() {
                 Some(Anchor::Start) => detail.push("From the start".into()),
-                Some(Anchor::Scene(id)) => anchors.push(self.evidence_scene(&id)),
+                Some(Anchor::Scene(id)) => anchors.push(self.evidence_document(&id)),
                 Some(Anchor::Event(id)) => {
                     if let Some(event) = self.project.record::<Event>(&id) {
                         anchors.push(Link::to(BinderRef::Event(id), event.title.clone()));
                         if let Some(scene) = e.scene {
-                            anchors.push(self.evidence_scene(scene));
+                            anchors.push(self.evidence_document(scene));
                         } else {
-                            anchors.extend(event.depicted_in.iter().map(|s| self.evidence_scene(s)));
+                            anchors.extend(event.depicted_in.iter().map(|s| self.evidence_document(s)));
                         }
                     }
                 }
@@ -183,14 +183,14 @@ impl Workspace {
         }
     }
 
-    /// Only outstanding scene or story edits affect the comparison. An
+    /// Only outstanding document or story edits affect the comparison. An
     /// unfinished note or type in another pane needn't stop a move.
     pub(super) fn save_for_continuity(&mut self, cx: &mut Context<Self>) -> bool {
         let save = |ws: &mut Self, cx: &mut Context<Self>| {
             let affects_story = matches!(
                 ws.pane.target(),
                 Some(
-                    BinderRef::Scene(_)
+                    BinderRef::Document(_)
                         | BinderRef::Fact(_)
                         | BinderRef::Event(_)
                         | BinderRef::Calendar(_)
@@ -211,7 +211,7 @@ impl Workspace {
     }
 
     pub(super) fn track_fact(&mut self, fact: &Slug, scene: &Slug, track: bool, cx: &mut Context<Self>) {
-        if self.inspected_scene().as_ref() != Some(scene) || !self.save_for_continuity(cx) {
+        if self.inspected_document().as_ref() != Some(scene) || !self.save_for_continuity(cx) {
             return;
         }
         match self.project.track_fact_source(fact, scene, track) {

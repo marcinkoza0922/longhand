@@ -16,7 +16,7 @@ use longhand_core::manifest::{
     TimelineSettings, Versioning, WorldType,
 };
 use longhand_core::research::{Convert, Downscale, ImageOverrides};
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 use crate::settings::file;
 use crate::settings::keys::keys_under;
@@ -101,7 +101,7 @@ fn full_manifest() -> Manifest {
         export: ExportSettings {
             byline: "M. K. Hale".into(),
             scene_break: Some("#".into()),
-            include: Some(SceneStatus::Revised),
+            include: Some(DocumentStatus::Revised),
             cover: Some("research/cover.jpg".into()),
             extra: toml::Table::new(),
         },

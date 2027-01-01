@@ -72,12 +72,12 @@ fn multiple_manuscripts_under_non_manuscript_sublevels_export_cleanly() {
     let trilogy = p.create_section(&slug("trilogy"), "First Trilogy", None).unwrap();
     let book1 = p.manuscripts().next().unwrap().id.clone();
     p.move_section(&book1, Some(&trilogy)).unwrap();
-    p.save_scene_prose(&slug("untitled-scene"), "Novel prose.").unwrap();
+    p.save_document_prose(&slug("untitled-scene"), "Novel prose.").unwrap();
 
     let anthology = p.create_section(&slug("anthology"), "Short Tales", None).unwrap();
     let story1 = p.create_section(&slug("story"), "The Ferry", Some(&anthology)).unwrap();
-    let story_scene = p.create_scene(&story1, "Crossing").unwrap();
-    p.save_scene_prose(&story_scene, "Short story prose.").unwrap();
+    let story_scene = p.append_document(&story1, "Crossing").unwrap();
+    p.save_document_prose(&story_scene, "Short story prose.").unwrap();
 
     let reopened = Project::open(p.root()).unwrap();
     assert_eq!(reopened.problems, []);
@@ -119,7 +119,7 @@ fn two_books_share_mara_and_keep_their_own_exports_after_a_move_and_id_change() 
     assert!(import::apply_into(&mut p, &plan, "draft.md", Some(&slug("missing-folder"))).is_err());
     assert_eq!(p.structure, before);
     import::apply_into(&mut p, &plan, "draft.md", Some(&second)).unwrap();
-    assert_eq!(p.scene_manuscript(&slug("departure")).unwrap().id, second);
+    assert_eq!(p.document_manuscript(&slug("departure")).unwrap().id, second);
     let path = p.root().join(MANIFEST_FILE);
     let text = fs::read_to_string(&path).unwrap()
         + r#"
@@ -245,7 +245,7 @@ fn stage_inheritance_and_explicit_draft_follow_books() {
     let renamed = slug("new-harbour");
     project.change_section_id(&first, &renamed).unwrap();
     assert_eq!(project.effective_stage(Some(&renamed)), Stage::Draft);
-    assert_eq!(project.scene_manuscript(&scene).unwrap().id, renamed);
+    assert_eq!(project.document_manuscript(&scene).unwrap().id, renamed);
     let edited = crate::manifest::edit::set_key(&fs::read_to_string(&path).unwrap(), &format!("manuscript.books.{renamed}.stage"), None).unwrap();
     project.write_manifest_text(&edited).unwrap();
     assert_eq!(project.effective_stage(Some(&renamed)), Stage::Revision);

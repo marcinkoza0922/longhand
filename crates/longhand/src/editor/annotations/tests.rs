@@ -9,12 +9,12 @@ use std::rc::Rc;
 
 use gpui::{Entity, EntityInputHandler as _, Modifiers, TestAppContext, VisualTestContext};
 use longhand_core::Slug;
-use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations, Status};
+use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, DocumentAnnotations, Status};
 use longhand_core::mentions::{Ambiguous, AmbiguousMention, Linker, Mention};
 
 use super::super::links::{Finder, HIDE_DELAY, HOVER_DELAY, Target};
 use super::super::marks::{Mark, MarkKind};
-use super::super::{Links, SceneEditor, SceneEditorEvent, ProseKind};
+use super::super::{Links, ProseEditor, ProseEditorEvent, ProseKind};
 use super::{
     AcceptSuggestion, DeleteAnnotation, DontLinkHere, NextAnnotation, PreviousAnnotation, RejectSuggestion,
     RemoveLinkOverride, ResolveComment,
@@ -71,14 +71,14 @@ fn links() -> (Links, Rc<dyn Finder>) {
 fn editor<'a>(
     cx: &'a mut TestAppContext,
     text: &str,
-    annotations: SceneAnnotations,
-) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+    annotations: DocumentAnnotations,
+) -> (Entity<ProseEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, ProseKind::PlainText, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new(text, ProseKind::PlainText, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.install_links(Some(links()), cx);
@@ -101,35 +101,35 @@ fn suggestion(replacement: &str) -> Annotation {
 }
 
 /// Annotations on `text`, with their ids.
-fn annotated(text: &str, items: Vec<(Annotation, Range<usize>)>) -> (SceneAnnotations, Vec<String>) {
-    let mut all = SceneAnnotations::default();
+fn annotated(text: &str, items: Vec<(Annotation, Range<usize>)>) -> (DocumentAnnotations, Vec<String>) {
+    let mut all = DocumentAnnotations::default();
     let ids = items.into_iter().map(|(a, range)| all.add(a, Some(range), text)).collect();
     (all, ids)
 }
 
-fn range_of(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, id: &str) -> Option<Range<usize>> {
+fn range_of(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, id: &str) -> Option<Range<usize>> {
     editor.read_with(cx, |e, _| e.annotations().range(id))
 }
 
-fn status_of(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, id: &str) -> Status {
+fn status_of(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, id: &str) -> Status {
     editor.read_with(cx, |e, _| e.annotations().get(id).unwrap().status)
 }
 
-fn text(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> String {
+fn text(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> String {
     editor.read_with(cx, |e, cx| e.text(cx))
 }
 
-fn set_cursor(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, at: usize) {
+fn set_cursor(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, at: usize) {
     editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(at..at, cx)));
     cx.run_until_parked();
 }
 
-fn card_shown(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Option<Target> {
+fn card_shown(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> Option<Target> {
     editor.read_with(cx, |e, _| e.shown_card().cloned())
 }
 
 /// The styles on exactly `range`, as (background, underline).
-fn styles_on(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, range: Range<usize>) -> Vec<(bool, bool)> {
+fn styles_on(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, range: Range<usize>) -> Vec<(bool, bool)> {
     editor.read_with(cx, |editor, cx| {
         (editor.decorations(cx).iter())
             .filter(|d| d.range == range)
@@ -138,12 +138,12 @@ fn styles_on(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, range: Ra
     })
 }
 
-fn changes(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Rc<RefCell<usize>> {
+fn changes(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> Rc<RefCell<usize>> {
     let count = Rc::new(RefCell::new(0));
     let sink = count.clone();
     cx.update(|_, cx| {
-        cx.subscribe(editor, move |_, event: &SceneEditorEvent, _| {
-            if matches!(event, SceneEditorEvent::AnnotationsChanged) {
+        cx.subscribe(editor, move |_, event: &ProseEditorEvent, _| {
+            if matches!(event, ProseEditorEvent::AnnotationsChanged) {
                 *sink.borrow_mut() += 1;
             }
         })
@@ -152,7 +152,7 @@ fn changes(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Rc<RefCe
     count
 }
 
-fn quote_of(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, id: &str) -> String {
+fn quote_of(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, id: &str) -> String {
     editor.read_with(cx, |e, _| e.annotations().get(id).unwrap().anchor.as_ref().unwrap().quote.clone())
 }
 
@@ -396,7 +396,7 @@ fn hovering_a_suggestion_shows_apply_and_reject(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn link_overrides_change_links(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, "Mara met the boatman. Mara waved.", SceneAnnotations::default());
+    let (editor, cx) = editor(cx, "Mara met the boatman. Mara waved.", DocumentAnnotations::default());
     assert_eq!(editor.read_with(cx, |e, _| e.mention_at(1)), Some(slug("mara")));
 
     // "Don't link here" on the name under the cursor.
@@ -431,7 +431,7 @@ fn an_editor_without_annotations_takes_none(cx: &mut TestAppContext) {
         gpui_kit::init(cx);
         crate::app::init_with(Config::default(), None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new("Mara left.", ProseKind::PlainText, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new("Mara left.", ProseKind::PlainText, window, cx));
     let added = editor.update(cx, |e, cx| e.add_annotation(comment("No"), Some(0..4), cx));
     assert_eq!(added, None, "an entity sheet's prose takes no annotations");
     assert!(editor.read_with(cx, |e, _| e.annotations().is_empty()));
@@ -463,8 +463,8 @@ fn a_hand_made_link_shows_remove_on_its_card(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_context_menu_offers_what_applies_at_the_cursor(cx: &mut TestAppContext) {
-    let (editor, cx) = editor(cx, "Mara met the boatman.", SceneAnnotations::default());
-    let labels = |editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, index: usize| {
+    let (editor, cx) = editor(cx, "Mara met the boatman.", DocumentAnnotations::default());
+    let labels = |editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, index: usize| {
         let groups = editor.read_with(cx, |e, cx| e.context_menu_groups(cx));
         groups.get(index).map(|g| g.iter().map(|(label, _)| label.to_string()).collect::<Vec<_>>()).unwrap_or_default()
     };

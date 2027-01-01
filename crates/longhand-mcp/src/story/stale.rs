@@ -1,4 +1,4 @@
-//! list_stale: the Codex and story records whose source scenes changed
+//! list_stale: the Codex and story records whose source documents changed
 //! since they were last written, and the tool that updates each.
 
 use std::collections::BTreeMap;
@@ -19,16 +19,16 @@ pub fn list_stale(server: &mut Server) -> ToolResult {
     if stale.is_empty() {
         return Ok("No stale records: every record is up to date with the scenes it was based on.\n".into());
     }
-    // Scene → why, and the records it makes stale.
-    let mut by_scene: BTreeMap<Slug, (StaleReason, Vec<RecordRef>)> = BTreeMap::new();
+    // For each source document, keep the reason and the records it made stale.
+    let mut by_source: BTreeMap<Slug, (StaleReason, Vec<RecordRef>)> = BTreeMap::new();
     for record in &stale {
-        for (scene, reason) in &record.scenes {
-            by_scene.entry(scene.clone()).or_insert((*reason, Vec::new())).1.push(record.record.clone());
+        for (source, reason) in &record.scenes {
+            by_source.entry(source.clone()).or_insert((*reason, Vec::new())).1.push(record.record.clone());
         }
     }
     let order = reading_order(project);
-    let mut scenes: Vec<(&Slug, &(StaleReason, Vec<RecordRef>))> = by_scene.iter().collect();
-    scenes.sort_by_key(|(s, _)| (order.iter().position(|o| o == *s).unwrap_or(usize::MAX), (*s).clone()));
+    let mut sources: Vec<(&Slug, &(StaleReason, Vec<RecordRef>))> = by_source.iter().collect();
+    sources.sort_by_key(|(s, _)| (order.iter().position(|o| o == *s).unwrap_or(usize::MAX), (*s).clone()));
 
     let mut out = format!(
         "# Stale records\n\n{} record{} based on {} scene{} that changed since (or were deleted). For each scene \
@@ -39,11 +39,11 @@ pub fn list_stale(server: &mut Server) -> ToolResult {
          them in `sources`.\n",
         stale.len(),
         if stale.len() == 1 { " is stale," } else { "s are stale," },
-        by_scene.len(),
-        plural(by_scene.len())
+        by_source.len(),
+        plural(by_source.len())
     );
-    for (scene, (reason, records)) in scenes {
-        match (reason, project.scene(scene)) {
+    for (scene, (reason, records)) in sources {
+        match (reason, project.document(scene)) {
             (StaleReason::Changed, Some(file)) => {
                 // Writing to a `String` can't fail, here and throughout this file.
                 writeln!(out, "\n## Scene `{scene}` ({}): changed\n", file.meta().title).ok();

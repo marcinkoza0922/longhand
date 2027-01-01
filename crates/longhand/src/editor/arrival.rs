@@ -10,14 +10,14 @@ use gpui_kit::*;
 use longhand_core::motion::{self, Object};
 use longhand_core::num::LossyFrom as _;
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 /// How long the arrival highlight lasts before fading out completely.
 pub(crate) const ARRIVAL_DURATION: Duration = Duration::from_millis(450);
 const FRAME: Duration = Duration::from_millis(30);
 const PEAK_OPACITY: f32 = 0.22;
 
-impl SceneEditor {
+impl ProseEditor {
     pub(crate) fn state(&self) -> &Entity<component::input::EditorState> {
         &self.state
     }

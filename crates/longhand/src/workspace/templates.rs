@@ -12,7 +12,7 @@ use crate::picker::{Picker, PickerItem};
 impl Workspace {
     pub(super) fn template_target(&self, cx: &App) -> Option<(Kind, Slug)> {
         let target = self.target(cx)?;
-        if let BinderRef::Scene(id) = target {
+        if let BinderRef::Document(id) = target {
             if let Some(section) = self.project.structure.section_of(&id)
                 && section.is_chapter(self.project.levels()) {
                 return Some((Kind::Chapter, section.id.clone()));
@@ -85,7 +85,7 @@ impl Workspace {
         }
         let p = &self.project;
         let (chapter, current) = match kind {
-            Kind::Scene => (p.structure.section_of(&id), p.scene(&id).and_then(|s| s.meta().template.as_ref())),
+            Kind::Scene => (p.structure.section_of(&id), p.document(&id).and_then(|s| s.meta().template.as_ref())),
             Kind::Chapter => {
                 let section = p.structure.section(&id);
                 (section, section.and_then(|s| s.template.as_ref()))
@@ -170,7 +170,7 @@ impl Example<'_> {
         let (title, pov) = if new_title.is_none()
             && let Some(s) = self.chapter
         {
-            let first = s.scenes.iter().filter_map(|id| p.scene(id)).find(|file| !file.prose().trim().is_empty());
+            let first = s.scenes.iter().filter_map(|id| p.document(id)).find(|file| !file.prose().trim().is_empty());
             (s.title.as_str(), first.and_then(|file| file.meta().pov.as_ref()))
         } else {
             (new_title.as_deref().unwrap_or_default(), scene.pov.as_ref())

@@ -77,7 +77,7 @@ fn preview_tracks_unsaved_prose_without_moving_the_editor(cx: &mut TestAppContex
     let (_dir, root, workspace, cx) = setup(cx);
     run(cx, "ctrl-shift-r");
     workspace.update_in(cx, |ws, window, cx| {
-        ws.open_to_side(crate::binder::BinderRef::Scene(slug("harbour")), window, cx);
+        ws.open_to_side(crate::binder::BinderRef::Document(slug("harbour")), window, cx);
     });
     cx.run_until_parked();
     let editor = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
@@ -133,18 +133,18 @@ fn issues_keeps_a_filtered_selection_across_back_and_split(cx:&mut TestAppContex
     let key=ReviewKey::Scene(slug("harbour"),"c2".into());
     reveal(&workspace,cx,key.clone());
     run(cx,"enter");
-    assert_eq!(workspace.read_with(cx,|ws,_|ws.open_scene_id().cloned()),Some(slug("harbour")));
+    assert_eq!(workspace.read_with(cx,|ws,_|ws.open_document_id().cloned()),Some(slug("harbour")));
     run(cx,"alt-left");
     assert!(workspace.read_with(cx,|ws,_|ws.issues().is_some()),"Back should return to Issues");
     assert_eq!(selected(&workspace,cx).summary.key,key);
     workspace.update_in(cx,|ws,window,cx|{
-        ws.open_to_side(crate::binder::BinderRef::Scene(slug("harbour")),window,cx);
+        ws.open_to_side(crate::binder::BinderRef::Document(slug("harbour")),window,cx);
     });
     cx.run_until_parked();
     run(cx,"ctrl-shift-r");
     assert!(workspace.read_with(cx,|ws,_|ws.issues().is_some()),"Open issues should focus the other pane");
     assert_eq!(selected(&workspace,cx).summary.key,key);
-    workspace.read_with(cx,|ws,_|assert!(ws.is_beside(&crate::binder::BinderRef::Scene(slug("harbour")))));
+    workspace.read_with(cx,|ws,_|assert!(ws.is_beside(&crate::binder::BinderRef::Document(slug("harbour")))));
 }
 
 #[gpui::test]

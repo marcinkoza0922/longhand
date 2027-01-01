@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
-use longhand_core::scene::SceneFile;
+use longhand_core::scene::DocumentFile;
 use longhand_core::test_support::{Effect, Op, Plan};
 use longhand_core::{Project, Slug};
 use serde::{Deserialize, Serialize};
@@ -165,7 +165,7 @@ impl Model {
 
 fn scene(path: &Path) -> String {
     let text = fs::read_to_string(path).unwrap();
-    let file = SceneFile::parse(path, &text, || panic!("missing metadata")).unwrap();
+    let file = DocumentFile::parse(path, &text, || panic!("missing metadata")).unwrap();
     assert_eq!(file.meta().title, "Untitled scene");
     file.prose().to_owned()
 }
@@ -211,12 +211,12 @@ fn observe(model: &Model, root: &Path, ws: &Entity<Workspace>, cx: &mut VisualTe
     let id = Slug::new("untitled-scene").unwrap();
     ws.read_with(cx, |ws, cx| {
         assert_eq!(
-            ws.scene_editor().map(|editor| editor.read(cx).text(cx)),
+            ws.document_editor().map(|editor| editor.read(cx).text(cx)),
             model.editor,
             "SAVE-019 editor"
         );
         assert_eq!(
-            ws.project.scene(&id).map(|file| file.prose().to_owned()),
+            ws.project.document(&id).map(|file| file.prose().to_owned()),
             model.loaded,
             "SAVE-005 model"
         );

@@ -1,4 +1,4 @@
-//! The manuscript: list_structure (its levels and scenes in reading order)
+//! The manuscript: list_structure (its levels and documents in reading order)
 //! and read_document.
 
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ use longhand_core::levels::plural as plural_name;
 use longhand_core::text::paragraphs;
 use longhand_core::{Project, Slug};
 
-use super::{find_scene, one_line, toml_block};
+use super::{find_document, one_line, toml_block};
 use crate::server::{Server, plural};
 use crate::tools::{Args, ToolResult};
 
@@ -33,14 +33,14 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
     for (section, depth) in project.structure.sections.iter().zip(project.structure.depths()) {
         if section.role.is_none() && section.is_file(levels) && !section.is_manuscript(levels)
             && !section.is_chapter(levels)
-            && let [scene_id] = section.scenes.as_slice()
+            && let [document_id] = section.scenes.as_slice()
         {
             let count = leaf_in_parent.entry(section.parent.clone()).or_default();
             *count += 1;
             if *count == 1 {
                 out.push('\n');
             }
-            scene_line(&mut out, project, &format!("{count}."), scene_id);
+            scene_line(&mut out, project, &format!("{count}."), document_id);
             continue;
         }
         if section.is_manuscript(levels) {
@@ -95,7 +95,7 @@ pub fn list_structure(server: &mut Server) -> ToolResult {
             scene_line(&mut out, project, &format!("{}.", n + 1), id);
         }
     }
-    let unplaced = project.unplaced_scenes();
+    let unplaced = project.unplaced_documents();
     if !unplaced.is_empty() {
         writeln!(out, "\n## Not placed in any {lowest}\n").ok();
         for id in unplaced {
@@ -114,17 +114,17 @@ fn list(names: &[String]) -> String {
 }
 
 fn scene_line(out: &mut String, project: &Project, bullet: &str, id: &Slug) {
-    let Some(scene) = project.scene(id) else {
+    let Some(document) = project.document(id) else {
         writeln!(out, "{bullet} `{id}`: its file is missing").ok();
         return;
     };
-    let meta = scene.meta();
+    let meta = document.meta();
     write!(
         out,
         "{bullet} `{id}`: {} ({}, {} words",
         meta.title,
         meta.status.label().to_lowercase(),
-        project.scene_word_count(id)
+        project.document_word_count(id)
     ).ok();
     if let Some(pov) = &meta.pov {
         write!(out, ", POV `{pov}`").ok();
@@ -132,7 +132,7 @@ fn scene_line(out: &mut String, project: &Project, bullet: &str, id: &Slug) {
     if let Some(location) = &meta.location {
         write!(out, ", location `{location}`").ok();
     }
-    let author = project.effective_author_for_scene(id, None);
+    let author = project.effective_author_for_document(id, None);
     if !author.is_empty() {
         write!(out, ", author {author}").ok();
     }
@@ -147,8 +147,8 @@ pub fn read_document(server: &mut Server, args: &Args) -> ToolResult {
     let id = args.required_slug("scene")?;
     let numbered = args.bool("numbered")?;
     let project = &server.project;
-    let scene = find_scene(project, &id)?;
-    let meta = scene.meta();
+    let document = find_document(project, &id)?;
+    let meta = document.meta();
     let mut out = format!("# Scene `{id}`: {}\n\n", meta.title);
 
     match project.chapter_place(&id) {
@@ -158,7 +158,7 @@ pub fn read_document(server: &mut Server, args: &Args) -> ToolResult {
                 out,
                 "Scene {} of {} in {} {}, {} (`{}`)",
                 place.scene,
-                project.structure.scenes_in(&section.id).count(),
+                project.structure.documents_in(&section.id).count(),
                 project.level_name(section).to_lowercase(),
                 place.number,
                 section.title,
@@ -173,7 +173,7 @@ pub fn read_document(server: &mut Server, args: &Args) -> ToolResult {
             write!(out, "Not placed in any {}", project.levels().chapter_level().lower()).ok();
         }
     }
-    write!(out, "; {} words", project.scene_word_count(&id)).ok();
+    write!(out, "; {} words", project.document_word_count(&id)).ok();
     let annotations = project.annotations(&id);
     let open = annotations
         .iter()
@@ -200,7 +200,7 @@ pub fn read_document(server: &mut Server, args: &Args) -> ToolResult {
             .collect();
         writeln!(out, "Mentions: {}.", names.join(", ")).ok();
     }
-    let anachronisms = project.scene_anachronisms(&id);
+    let anachronisms = project.document_anachronisms(&id);
     if !anachronisms.is_empty() {
         writeln!(out, "Timed name warnings:").ok();
         for a in &anachronisms {
@@ -208,7 +208,7 @@ pub fn read_document(server: &mut Server, args: &Args) -> ToolResult {
         }
     }
 
-    let effective_author = project.effective_author_for_scene(&id, None);
+    let effective_author = project.effective_author_for_document(&id, None);
     if !effective_author.is_empty()
         && meta.author.as_deref().map(str::trim).filter(|s| !s.is_empty()).is_none()
     {
@@ -216,7 +216,7 @@ pub fn read_document(server: &mut Server, args: &Args) -> ToolResult {
     }
 
     write!(out, "\n## Metadata\n\n{}\n", toml_block(meta)).ok();
-    let prose = scene.prose();
+    let prose = document.prose();
     if prose.trim().is_empty() {
         out.push_str("\n## Prose\n\n(empty)\n");
     } else if numbered {

@@ -30,7 +30,7 @@ impl CharOffsets {
     }
 }
 
-/// Harper tokens for the prose of a scene in Longhand's Markdown dialect
+/// Harper tokens for the document's prose in Longhand's Markdown dialect
 /// (see the module docs), with paragraph breaks between blocks.
 pub(super) fn tokenize(text: &str, source: &[char], offsets: &CharOffsets) -> Vec<Token> {
     let skips = dialect_syntax(text);

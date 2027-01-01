@@ -103,7 +103,7 @@ fn draft_marks_can_be_found_by_passage_after_reopening(cx: &mut TestAppContext) 
     assert_eq!(crate::picker::testing::rows(cx), ["“Mara”", "“Dockside”"]);
     cx.simulate_input("Dockside");
     run(cx, "enter");
-    ws.read_with(cx, |ws, cx| assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 15));
+    ws.read_with(cx, |ws, cx| assert_eq!(ws.document_editor().unwrap().read(cx).cursor(cx), 15));
     assert_eq!(text(&ws, cx), original);
 }
 
@@ -211,7 +211,7 @@ fn suggestions_apply_as_one_undo_step_and_block_changed_text(cx: &mut TestAppCon
 fn dont_link_here_unlinks_the_name_and_the_mention_after_saving(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     let mentions = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
-        workspace.read_with(cx, |ws, cx| ws.scene_info(&slug("untitled-scene"), cx).unwrap().mentions)
+        workspace.read_with(cx, |ws, cx| ws.document_info(&slug("untitled-scene"), cx).unwrap().mentions)
     };
     assert_eq!(mentions(&workspace, cx), vec![(slug("mara-voss"), 2)]);
     select(&workspace, 1..1, cx);
@@ -425,8 +425,8 @@ fn annotates_a_scene_directly_in_continuous_draft(cx: &mut TestAppContext) {
     // Add a second scene in the same chapter so Draft mounts two inline editors.
     let chapter = workspace.read_with(cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
     let second = workspace.update(cx, |ws, _| {
-        let id = ws.project.create_scene(&chapter, "Harbour").unwrap();
-        ws.project.save_scene_prose(&id, "The harbour lights blinked in the fog.").unwrap();
+        let id = ws.project.append_document(&chapter, "Harbour").unwrap();
+        ws.project.save_document_prose(&id, "The harbour lights blinked in the fog.").unwrap();
         id
     });
 

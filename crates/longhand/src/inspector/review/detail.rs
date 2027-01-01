@@ -1,7 +1,7 @@
 //! Compact previews and expanded actions. The toggle is a sibling of the
 //! detail, so clicks on decisions and passage controls never toggle the row.
 use super::super::{
-    AnnotationRequest, Colors, FindingAction, Inspector, InspectorEvent, annotations::kind_label, groups::Item,
+    AnnotationRequest, Colors, IssueAction, Inspector, InspectorEvent, annotations::kind_label, groups::Item,
 };
 use crate::story::issues_view::{self, outcome_label};
 use gpui_kit::component::{
@@ -33,7 +33,7 @@ impl Item {
         Some(ReviewTarget::Prose(location.range.clone()?))
     }
 
-    fn first_passage(&self) -> Option<&super::super::ScenePassageRow> {
+    fn first_passage(&self) -> Option<&super::super::DocumentPassageRow> {
         self.passages.iter().filter(|p| p.offset.is_some()).min_by_key(|p| p.offset)
     }
 
@@ -411,7 +411,7 @@ impl Inspector {
                             .when(open, |line| {
                                 line.child(Button::new("dismiss").small().outline().label("Dismiss…").on_click(
                                     cx.listener(move |_, _, _, cx| {
-                                        cx.emit(InspectorEvent::Finding(FindingAction::Dismiss(issue.clone())))
+                                        cx.emit(InspectorEvent::Issue(IssueAction::Dismiss(issue.clone())))
                                     }),
                                 ))
                             })
@@ -421,7 +421,7 @@ impl Inspector {
                                     .outline()
                                     .label("Delete issue…")
                                     .on_click(cx.listener(move |_, _, _, cx| {
-                                        cx.emit(InspectorEvent::Finding(FindingAction::Delete(delete.clone())))
+                                        cx.emit(InspectorEvent::Issue(IssueAction::Delete(delete.clone())))
                                     })),
                             );
                 }

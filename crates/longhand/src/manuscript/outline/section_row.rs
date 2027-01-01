@@ -1,4 +1,4 @@
-//! Drawing a container section row in the outline: disclosure chevron,
+//! Drawing a folder row in the outline: disclosure chevron,
 //! indentation, drill-down/read/add/delete actions, inline synopsis and word count.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};

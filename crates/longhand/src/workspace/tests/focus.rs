@@ -33,7 +33,7 @@ fn focus_mode_hides_the_panels_and_leaving_restores_them(cx: &mut TestAppContext
     assert_eq!(panels(&workspace, cx), (false, false, false));
     workspace.read_with(cx, |ws, cx| {
         assert!(ws.in_focus_mode());
-        assert!(ws.scene_editor().unwrap().read(cx).focus_mode());
+        assert!(ws.document_editor().unwrap().read(cx).focus_mode());
     });
     assert!(fullscreen(cx), "[focus] fullscreen is on by default");
     cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -52,7 +52,7 @@ fn focus_mode_hides_the_panels_and_leaving_restores_them(cx: &mut TestAppContext
     assert_eq!(panels(&workspace, cx), (true, true, true), "as before focus mode");
     workspace.read_with(cx, |ws, cx| {
         assert!(!ws.in_focus_mode());
-        assert!(!ws.scene_editor().unwrap().read(cx).focus_mode());
+        assert!(!ws.document_editor().unwrap().read(cx).focus_mode());
     });
     assert!(!fullscreen(cx));
 }

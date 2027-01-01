@@ -44,8 +44,8 @@ const ABOUT_THEMES: &str = "about-themes.md";
 
 /// Which section of the manual explains the focused panel, by key context.
 /// The first entry whose context is anywhere in the focused element's
-/// context stack wins, so a panel inside another comes before it (an entity
-/// sheet's prose is a `SceneEditor` inside `EntitySheet`).
+/// context stack wins. A Codex entry's ProseEditor has the `SceneEditor`
+/// key context, so match `EntitySheet` first to show help for the entry.
 pub const CONTEXT_HELP: &[(&str, &str)] = &[
     ("Picker", "keyboard.md#pickers"),
     ("Manual", "getting-started.md#getting-help"),

@@ -1,5 +1,5 @@
-//! The scene inspector's comparison of POV and reader knowledge, filtered to
-//! facts relevant to the open scene by default with compact scannable rows.
+//! The document inspector's comparison of POV and reader knowledge, filtered to
+//! facts relevant to the open document by default with compact scannable rows.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -10,11 +10,11 @@ use longhand_core::story::continuity::Answer;
 use longhand_core::story::records::KnowledgeState;
 
 use super::render::SectionOpts;
-use super::{Colors, Inspector, InspectorEvent, Link, SceneInfo, Section};
+use super::{Colors, Inspector, InspectorEvent, Link, DocumentInfo, Section};
 use crate::binder::BinderRef;
 
 #[derive(Default)]
-pub(crate) struct SceneContinuity {
+pub(crate) struct DocumentContinuity {
     pub summary: String,
     pub facts: Vec<FactRow>,
     pub anachronisms: Vec<AnachronismRow>,
@@ -34,7 +34,7 @@ pub(crate) struct FactRow {
     pub sources: Vec<Link>,
     pub tracked: bool,
     /// True when the fact changes here, conflicts, is stale, is tracked here,
-    /// or has an active knowledge state involving the scene's POV or mentions.
+    /// or has an active knowledge state involving the document's POV or mentions.
     pub relevant: bool,
 }
 
@@ -50,7 +50,7 @@ pub(crate) struct StateRow {
 const SHORT_LIST: usize = 5;
 
 impl Inspector {
-    pub(super) fn render_continuity(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_continuity(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let data = &info.continuity;
         let total_facts = data.facts.len();
         let relevant_facts = data.facts.iter().filter(|f| f.relevant).count();

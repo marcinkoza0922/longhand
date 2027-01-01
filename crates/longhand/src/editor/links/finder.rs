@@ -1,11 +1,11 @@
-//! Finding linked and ambiguous entity names in scene prose, behind a trait
+//! Issue linked and ambiguous entry names in document prose, behind a trait
 //! so editor tests can substitute a stand-in linker.
 
 use std::ops::Range;
 
 use longhand_core::mentions::{Ambiguous, AmbiguousMention, LinkOverride, Linker, Mention};
 
-/// Finds entity names in text: the [`Linker`], or a stand-in in tests.
+/// Finds entry names in text: the [`Linker`], or a stand-in in tests.
 pub(in crate::editor) trait Finder {
     fn find(&self, text: &str) -> Vec<Mention>;
     fn find_ambiguous(&self, text: &str) -> Vec<AmbiguousMention>;

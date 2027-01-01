@@ -51,8 +51,8 @@ fn office_round_trip(cx: &mut TestAppContext, preset: Preset) {
     assert_eq!(editor_text(&workspace, cx), split);
     keys(cx, "ctrl-s");
     let reopened = Project::open(&root).unwrap();
-    let scene = reopened.structure.scenes().next().unwrap();
-    assert_eq!(reopened.scene(scene).unwrap().prose(), split);
+    let scene = reopened.structure.documents().next().unwrap();
+    assert_eq!(reopened.document(scene).unwrap().prose(), split);
     let book = Book::from_project(&reopened, None, &BookOptions::default()).unwrap();
     let options = ManuscriptOptions::default();
     for doc in [
@@ -177,7 +177,7 @@ fn draft_keymap(cx: &mut TestAppContext, preset: Preset) {
     keys(cx, "ctrl-s");
     let project = Project::open(&root).unwrap();
     assert_eq!(project.manifest.format, longhand_core::manifest::REVIEW_FORMAT);
-    assert_eq!(project.scenes().next().unwrap().1.prose(), original);
+    assert_eq!(project.documents().next().unwrap().1.prose(), original);
 }
 
 #[gpui::test]
@@ -262,7 +262,7 @@ fn pending_font_mid_word_waits_until_typing(cx: &mut TestAppContext) {
     select(&workspace, 2..2, cx);
     let mut props = Properties::default();
     assert!(props.set("font", "Carlito"));
-    let editor = workspace.read_with(cx, |w, _| w.scene_editor().unwrap().clone());
+    let editor = workspace.read_with(cx, |w, _| w.document_editor().unwrap().clone());
     cx.update(|w, cx| {
         editor.update(cx, |e, cx| e.format_draft(&Change::Character(props.clone()), w, cx));
     });

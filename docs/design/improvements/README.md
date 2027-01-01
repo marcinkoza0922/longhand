@@ -1,5 +1,9 @@
 # Improvements
 
+## Maintaining the code
+
+- [Shared rules from the terminology cleanup](abstraction-candidates.md) covers binder normalization, document saves, highlight offsets and automatic suggestions.
+
 ## Workspace usability
 
 - [Workspace transitions](workspace-transitions.md) plans quiet movement for panels, binder folders, editor panes and inspector sections.

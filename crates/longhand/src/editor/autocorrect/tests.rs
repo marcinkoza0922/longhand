@@ -4,7 +4,7 @@
 
 use gpui::{Entity, EntityInputHandler as _, TestAppContext, VisualTestContext};
 
-use super::super::{SceneEditor, ProseKind};
+use super::super::{ProseEditor, ProseKind};
 use crate::config::{Config, EditorConfig, KeymapConfig, Preset};
 
 fn editor_with<'a>(
@@ -12,12 +12,12 @@ fn editor_with<'a>(
     config: Config,
     kind: ProseKind,
     text: &str,
-) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+) -> (Entity<ProseEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, kind, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new(text, kind, window, cx));
     let end = text.len();
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
@@ -32,15 +32,15 @@ fn standard() -> Config {
 }
 
 /// An editor in the Standard keymap with the cursor at the end of `text`.
-fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<ProseEditor>, &'a mut VisualTestContext) {
     editor_with(cx, standard(), ProseKind::PlainText, text)
 }
 
-fn text(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> String {
+fn text(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> String {
     editor.read_with(cx, |e, cx| e.text(cx))
 }
 
-fn cursor(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> usize {
+fn cursor(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> usize {
     editor.read_with(cx, |e, cx| e.cursor(cx))
 }
 

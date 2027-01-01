@@ -1,4 +1,4 @@
-//! Agent writes: entity and type upserts, proposals, annotations.
+//! Agent writes include entity and type upserts, record suggestions and annotations.
 
 use std::fs;
 

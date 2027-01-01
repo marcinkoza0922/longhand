@@ -1,4 +1,4 @@
-//! `search`: case-insensitive full text over scenes and entity sheets, with
+//! `search`: case-insensitive full text over documents and entity sheets, with
 //! a fuzzy fallback; or, with Find in Project's options, the app's exact
 //! search (`exact`). Projects are small (a novel), so it scans the text in
 //! memory on every call.
@@ -26,7 +26,7 @@ pub fn search(server: &mut Server, args: &Args) -> ToolResult {
     }
     let query = args.required_str("query")?;
     let scope = args.str("in")?.unwrap_or("all");
-    let (scenes, entities) = match scope {
+    let (documents, entities) = match scope {
         "all" => (true, true),
         "scenes" => (true, false),
         "entities" => (false, true),
@@ -37,7 +37,7 @@ pub fn search(server: &mut Server, args: &Args) -> ToolResult {
         return Err("`query` is empty".into());
     }
 
-    let units = units(&server.project, scenes, entities);
+    let units = units(&server.project, documents, entities);
     let folded: Vec<Folded> = units.iter().map(|u| fold(&u.text)).collect();
     let words = words_of(&needle);
     type Matcher<'a> = Box<dyn Fn(&Folded) -> Option<Range<usize>> + 'a>;
@@ -87,19 +87,19 @@ struct Unit {
     text: String,
 }
 
-/// Scenes in reading order (title, synopsis, paragraphs), then entities
+/// Documents in reading order (title, synopsis, paragraphs), then entities
 /// by type and name (name, aliases, fields, paragraphs).
-fn units(project: &Project, scenes: bool, entities: bool) -> Vec<Unit> {
+fn units(project: &Project, documents: bool, entities: bool) -> Vec<Unit> {
     let mut out = Vec::new();
-    if scenes {
+    if documents {
         for id in reading_order(project) {
-            let Some(scene) = project.scene(&id) else { continue };
-            let meta = scene.meta();
+            let Some(document) = project.document(&id) else { continue };
+            let meta = document.meta();
             out.push(Unit { place: format!("scene `{id}` title"), text: meta.title.clone() });
             if !meta.synopsis.trim().is_empty() {
                 out.push(Unit { place: format!("scene `{id}` synopsis"), text: meta.synopsis.clone() });
             }
-            let prose = scene.prose();
+            let prose = document.prose();
             for (n, range) in paragraphs(prose).into_iter().enumerate() {
                 let text = prose.get(range).unwrap_or_default().to_owned();
                 out.push(Unit { place: format!("scene `{id}` ¶{}", n + 1), text });

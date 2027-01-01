@@ -93,7 +93,7 @@ fn review_entry_and_field_without_changing_ownership(cx: &mut TestAppContext) {
     cx.simulate_click(button.center(), gpui::Modifiers::none());
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), before);
-    let records = Project::open(&root).unwrap().proposals().0;
+    let records = Project::open(&root).unwrap().open_record_suggestions().0;
     assert_eq!(records.len(), 1);
     assert!(records[0].proposed.contains("Mara Vale"));
 }

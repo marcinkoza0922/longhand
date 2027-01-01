@@ -38,13 +38,13 @@ fn materialize(
             parent = Some(folder);
         }
         let prose = vec!["word"; case.words].join(" ");
-        let scene = p
+        let document_id = p
             .new_document("Scene", parent.as_ref(), None, None, &prose, |_| {})
             .unwrap();
-        let section = p.structure.section_of(&scene).unwrap().id.clone();
+        let section = p.structure.section_of(&document_id).unwrap().id.clone();
         p.set_section_excluded(&section, case.excluded).unwrap();
         if !case.excluded && !case.ancestors.contains(&true) {
-            expected.push((scene, case.words));
+            expected.push((document_id, case.words));
         }
     }
     expected
@@ -116,7 +116,7 @@ proptest! {
         let mut p = Project::open(p.root()).unwrap();
         check(&p, None, &expected);
         let structure = p.structure.clone();
-        let files: Vec<_> = p.scenes().map(|(id, _)| p.scene_path(id))
+        let files: Vec<_> = p.documents().map(|(id, _)| p.document_path(id))
             .map(|path| (fs::read(&path).unwrap(), path)).collect();
         p.move_section(&moving, Some(&aside)).unwrap();
         let remaining: Vec<_> = expected.iter().skip(usize::from(!empty)).cloned().collect();

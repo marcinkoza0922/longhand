@@ -1,5 +1,5 @@
 //! Grouped lanes (Status, POV, Thread) and horizontal swimlane Columns mode
-//! for the corkboard: vertical columns per chapter or per group, with
+//! for the corkboard: vertical columns per folder or per group, with
 //! drag-and-drop across columns.
 
 use gpui_kit::component::scroll::ScrollableElement as _;
@@ -15,7 +15,7 @@ use crate::manuscript::cards::words;
 use crate::manuscript::model::Line;
 use crate::story::colors::thread_color;
 
-/// One logical group of scenes (used by both grouped rows and vertical columns).
+/// One logical group of documents (used by both grouped rows and vertical columns).
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Lane {
     pub(super) key: String,
@@ -30,7 +30,7 @@ pub(super) struct Lane {
 }
 
 impl Corkboard {
-    /// Build lanes for grouped mode (`Status`, `POV`, `Thread`) or chapter columns (`Structure`).
+    /// Build lanes for grouped mode (`Status`, `POV`, `Thread`) or folder columns (`Structure`).
     pub(super) fn build_lanes(&self, cx: &App) -> Vec<Lane> {
         let book = &self.manuscript;
         let editing = self.editing.as_ref().map(|edit| &edit.target);
@@ -43,7 +43,7 @@ impl Corkboard {
         let mut folders = Vec::new();
         for line in &lines {
             match line {
-                Line::Scene(ix) => matching.push(*ix),
+                Line::Document(ix) => matching.push(*ix),
                 Line::Section(ix) => folders.push(*ix),
                 Line::Gap(_) | Line::Unplaced(_) => {}
             }
@@ -187,7 +187,7 @@ impl Corkboard {
                     parents.insert(&folder.id, lanes.len());
                     (format!("sec-{}", folder.id), vec![ix], Vec::new())
                 }
-                Line::Scene(ix) => {
+                Line::Document(ix) => {
                     let Some(scene) = book.scenes.get(ix) else { continue };
                     if let Some(parent) = &scene.parent
                         && let Some(&index) = parents.get(parent)
@@ -211,7 +211,7 @@ impl Corkboard {
         lanes
     }
 
-    /// Render the corkboard as horizontal scrollable swimlane columns (Kanban or Chapter columns).
+    /// Render the corkboard as horizontal scrollable swimlane columns (grouped or structural).
     pub(super) fn render_columns_board(&self, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let lanes = self.build_lanes(cx);
         let (radius, primary, border, drop_target, bg, muted) = {

@@ -62,24 +62,25 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Live word counts: open scene or inline child editors' from their editors, the rest as saved.
+    /// Count live document text, including inline edits in a combined Draft.
+    /// Use saved counts for the remaining documents.
     pub(super) fn word_counts(&self, cx: &App) -> WordCounts {
         let mut live: HashMap<Slug, usize> = HashMap::new();
-        let mut open_scene_words = None;
+        let mut active_document_words = None;
         if let Some(open) = &self.pane.open {
             match &open.doc {
-                Doc::Scene(editor) => {
-                    if let Some(id) = open.scene_id() {
+                Doc::Document(editor) => {
+                    if let Some(id) = open.document_id() {
                         let words = editor.read(cx).words();
                         live.insert(id.clone(), words);
-                        open_scene_words = Some(words);
+                        active_document_words = Some(words);
                     }
                 }
                 Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(reading)) => {
                     let reading = reading.read(cx);
                     let counts = reading.live_words();
-                    if let Some(active) = reading.active_scene() {
-                        open_scene_words = counts.get(active).copied();
+                    if let Some(active) = reading.active_document() {
+                        active_document_words = counts.get(active).copied();
                     }
                     live.extend(counts);
                 }
@@ -102,20 +103,20 @@ impl Workspace {
                 | Doc::Import(_) => {}
             }
         }
-        self.shown_scene_words.set(open_scene_words);
-        let scene = |id: &Slug| live.get(id).copied().unwrap_or_else(|| self.project.scene_word_count(id));
+        self.shown_document_words.set(active_document_words);
+        let document_words = |id: &Slug| live.get(id).copied().unwrap_or_else(|| self.project.document_word_count(id));
         let sections = &self.project.structure.sections;
         let mut manuscript = 0;
         let mut totals = vec![0; sections.len()];
         let excluded = self.project.structure.excluded_mask();
         // Children precede parents in this walk. Keep the totals by section
-        // index so a redraw never needs a string key for every scene.
+        // index so a redraw never needs a string key for every document.
         for (ix, (section, parent)) in sections.iter().zip(self.project.structure.parents()).enumerate().rev() {
             if excluded.get(ix) == Some(&true) {
                 continue;
             }
             let sum = totals.get_mut(ix).expect("one total per section");
-            *sum += section.scenes.iter().map(scene).sum::<usize>();
+            *sum += section.scenes.iter().map(document_words).sum::<usize>();
             let total = *sum;
             match parent.and_then(|parent| totals.get_mut(parent)) {
                 Some(around) => *around += total,
@@ -128,17 +129,17 @@ impl Workspace {
             .map(|(s, &words)| (BinderRef::Section(s.id.clone()).id(), words))
             .chain([(crate::binder::MANUSCRIPT.id(), manuscript)])
             .collect();
-        let open_scene = self.open_scene_id().cloned().or_else(|| {
+        let active_document_id = self.open_document_id().cloned().or_else(|| {
             self.pane.open.as_ref().and_then(|o| match &o.doc {
                 Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(reading)) => {
-                    reading.read(cx).active_scene().cloned()
+                    reading.read(cx).active_document().cloned()
                 }
                 Doc::Manuscript(
                     crate::manuscript::ManuscriptDoc::Corkboard(_)
                     | crate::manuscript::ManuscriptDoc::Outline(_)
                     | crate::manuscript::ManuscriptDoc::Threads(_),
                 )
-                | Doc::Scene(_)
+                | Doc::Document(_)
                 | Doc::Entity(_)
                 | Doc::Note(_)
                 | Doc::Research(_)
@@ -165,15 +166,15 @@ impl Workspace {
         // docs/spec/progress.md#progress-002 — inline focus does not change the open folder.
         let shown = match self.pane.target() {
             Some(BinderRef::Section(id)) => section_words(id).unwrap_or_default(),
-            _ => open_scene_words.unwrap_or(manuscript),
+            _ => active_document_words.unwrap_or(manuscript),
         };
         WordCounts {
             shown,
             selection: self.prose_editor(cx).map_or(0, |editor| editor.read(cx).selection_words()),
-            scene: open_scene_words,
-            chapter: open_scene
+            scene: active_document_words,
+            chapter: active_document_id
                 .as_ref()
-                .and_then(|id| self.project.scene_parent(id))
+                .and_then(|id| self.project.document_parent(id))
                 .and_then(|c| {
                     let words = section_words(&c.id)?;
                     Some((self.project.level_name(c), words))
@@ -394,8 +395,8 @@ impl Workspace {
     fn render_word_counts(counts: &WordCounts, cx: &App) -> impl IntoElement + use<> {
         let hover = cx.theme().accent;
         let mut tip_parts = Vec::new();
-        if let Some(scene_words) = counts.scene {
-            tip_parts.push(format!("Scene: {} ({})", format_count(scene_words), format_reading_time(scene_words)));
+        if let Some(document_words) = counts.scene {
+            tip_parts.push(format!("Scene: {} ({})", format_count(document_words), format_reading_time(document_words)));
         }
         if let Some((level, words)) = &counts.chapter {
             tip_parts.push(format!("{level}: {}", format_count(*words)));
@@ -457,7 +458,7 @@ pub(super) struct WordCounts {
     pub(super) shown: usize,
     pub(super) selection: usize,
     pub(super) scene: Option<usize>,
-    /// What the open scene's section is called, and its words.
+    /// The active document's parent label and word count.
     pub(super) chapter: Option<(String, usize)>,
     pub(super) manuscript: usize,
     label: String,

@@ -90,7 +90,7 @@ impl ThreadGraph {
                     Some("Threads display".into()),
                     self.display_choices(),
                     |this, choice, _, cx| match choice {
-                        DisplayChoice::Detail(detail) => this.scene_detail(detail, cx),
+                        DisplayChoice::Detail(detail) => this.document_detail(detail, cx),
                         DisplayChoice::ByWords(words) => this.space_by_words(words, cx),
                         DisplayChoice::ToScale(scale) => this.set_to_scale(scale, cx),
                     },

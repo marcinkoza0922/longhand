@@ -1,4 +1,4 @@
-//! Searchable font combobox for the scene editor toolbar with grouped,
+//! Searchable font combobox for the prose editor toolbar with grouped,
 //! collapsible font families and live typeface sample previews.
 
 use std::cell::RefCell;
@@ -10,7 +10,7 @@ use gpui_kit::component::combobox::{Combobox, ComboboxEvent, ComboboxState};
 use gpui_kit::*;
 use longhand_core::draft::{Properties, edit::Change};
 
-use crate::editor::{SceneEditor, draft::Screen};
+use crate::editor::{ProseEditor, draft::Screen};
 use crate::font_picker::{FontDelegate, FontOptions, FontValue};
 
 /// State for the editor toolbar's font family combobox.
@@ -23,7 +23,7 @@ pub(crate) struct ToolbarFontPicker {
     _subscriptions: Vec<Subscription>,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn sync_font_picker(&mut self, current: &str, window: &mut Window, cx: &mut Context<Self>) {
         let recent = cx.try_global::<Screen>().map_or(&[][..], |s| s.fonts.as_slice());
         let active = (!current.is_empty() && current != "Mixed").then_some(current);

@@ -136,12 +136,12 @@ fn rules_change_the_result_and_import_is_one_commit(cx: &mut TestAppContext) {
     let chapters: Vec<_> = project.chapters().collect();
     let titles: Vec<_> = chapters.iter().map(|c| c.title.as_str()).collect();
     assert_eq!(titles, ["Chapter 1", "Chapter One: Arrival", "Chapter Two"]);
-    let first = project.structure.scenes_in(&chapters[1].id).next().unwrap().clone();
+    let first = project.structure.documents_in(&chapters[1].id).next().unwrap().clone();
     let scene = fs::read_to_string(root.join(format!("manuscript/scenes/{first}.html"))).unwrap();
     assert!(scene.contains("The ship came in") && scene.contains("Mara walked the quay"), "{scene}");
     workspace.read_with(cx, |ws, cx| {
         assert!(ws.import_view().is_none(), "the view closed");
-        assert_eq!(ws.open_scene_id(), Some(&first), "the first new scene is open");
+        assert_eq!(ws.open_document_id(), Some(&first), "the first new scene is open");
         let selected = ws.binder.read(cx).selected_item().map(|i| i.id.to_string());
         assert_eq!(selected, Some(format!("scene:{first}")), "and shown in the binder");
         assert_eq!(ws.project.chapters().count(), 3);
@@ -205,7 +205,7 @@ fn cancel_goes_back_and_writes_nothing(cx: &mut TestAppContext) {
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {
         assert!(ws.import_view().is_none() && ws.import.is_none());
-        assert_eq!(ws.open_scene_id().map(|s| s.as_str()), Some("untitled-scene"), "the scene open before");
+        assert_eq!(ws.open_document_id().map(|s| s.as_str()), Some("untitled-scene"), "the scene open before");
         assert_eq!(ws.project.chapters().count(), 1);
     });
     assert_eq!(fs::read_to_string(root.join("manuscript/structure.toml")).ok(), before);
@@ -250,11 +250,11 @@ fn round_trip(
     let source = Project::create(dir.path().join("source"), "Harbour").unwrap();
     let mut source = source;
     let chapter = source.chapters().next().unwrap().id.clone();
-    let scene = source.structure.scenes().next().unwrap().clone();
-    source.save_scene_prose(&scene, "The ship came in on the *evening* tide.").unwrap();
-    source.create_scene_with(&chapter, 1, "Second", "Mara walked the quay.", |_| {}).unwrap();
+    let scene = source.structure.documents().next().unwrap().clone();
+    source.save_document_prose(&scene, "The ship came in on the *evening* tide.").unwrap();
+    source.insert_document_with(&chapter, 1, "Second", "Mara walked the quay.", |_| {}).unwrap();
     let second = source.create_chapter("The Admiralty").unwrap();
-    source.create_scene_with(&second, 0, "Audience", "Hale kept her waiting.", |_| {}).unwrap();
+    source.insert_document_with(&second, 0, "Audience", "Hale kept her waiting.", |_| {}).unwrap();
     let book = Book::from_project(&source, None, &BookOptions::default()).unwrap();
     let bytes = write(&book, &ManuscriptOptions::default()).unwrap();
     let file = dir.path().join(format!("Harbour.{extension}"));

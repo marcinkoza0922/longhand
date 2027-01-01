@@ -1,4 +1,4 @@
-//! The scene form's Threads field: thread chips (opening or removing each),
+//! The document form's Threads field: thread chips (opening or removing each),
 //! "Add…" picker (creating a thread if needed), plus inherited and
 //! event-derived threads.
 
@@ -8,7 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, Subject, field_with_tooltip};
+use super::{Colors, Inspector, InspectorEvent, DocumentInfo, Subject, field_with_tooltip};
 use crate::binder::BinderRef;
 use crate::create::What;
 use crate::picker::{Picked, Picker, PickerItem};
@@ -19,24 +19,24 @@ impl Inspector {
     }
 
     fn add_thread(&mut self, id: Slug, cx: &mut Context<Self>) {
-        let Some(mut threads) = self.scene_meta().map(|m| m.threads.clone()) else { return };
+        let Some(mut threads) = self.document_meta().map(|m| m.threads.clone()) else { return };
         threads.push(id);
         self.set_threads(threads, cx);
     }
 
-    /// Ask for a thread to add to the scene: the threads it isn't in yet.
+    /// Ask for a thread to add to the document: the threads it isn't in yet.
     fn pick_thread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Subject::Scene(info) = &self.subject else { return };
+        let Subject::Document(info) = &self.subject else { return };
         let available: Vec<(Slug, String)> =
             info.threads.iter().filter(|(id, _)| !info.meta.threads.contains(id)).cloned().collect();
         let items = available.iter().map(|(id, title)| PickerItem::new(title.clone()).detail(id.to_string())).collect();
         self.ask_for_thread("Add the scene to a thread…", available, items, window, cx);
     }
 
-    /// Ask for a thread to add the scene to or take it out of, for the
+    /// Ask for a thread to add the document to or take it out of, for the
     /// outline, which has no list to take one off.
     pub(crate) fn pick_threads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Subject::Scene(info) = &self.subject else { return };
+        let Subject::Document(info) = &self.subject else { return };
         let detail = |id: &Slug| if info.meta.threads.contains(id) { "in it: take it out" } else { "add it" };
         let items = info.threads.iter().map(|(id, title)| PickerItem::new(title.clone()).detail(detail(id))).collect();
         self.ask_for_thread("The scene's threads…", info.threads.clone(), items, window, cx);
@@ -59,7 +59,7 @@ impl Inspector {
                 let asked = this.update(cx, |this, cx| match picked {
                     Picked::Item(ix) => {
                         let Some((id, _)) = available.get(ix).cloned() else { return };
-                        match this.scene_meta().map(|meta| meta.threads.clone()) {
+                        match this.document_meta().map(|meta| meta.threads.clone()) {
                             Some(mut threads) if threads.contains(&id) => {
                                 threads.retain(|thread| *thread != id);
                                 this.set_threads(threads, cx);
@@ -78,7 +78,7 @@ impl Inspector {
 
     /// The form's Threads field: a chip per thread (opens it, or removes
     /// it), "Add…", and the threads its events put it in.
-    pub(super) fn render_threads_field(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> Div {
+    pub(super) fn render_threads_field(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> Div {
         let name = |id: &Slug| info.threads.iter().find(|(t, _)| t == id).map(|(_, title)| title.clone());
         let chips = info.meta.threads.iter().enumerate().map(|(n, id)| {
             let (label, found) = match name(id) {
@@ -115,7 +115,7 @@ impl Inspector {
                             .icon(IconName::Close)
                             .tooltip("Remove from thread")
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                                let Some(mut threads) = this.scene_meta().map(|m| m.threads.clone()) else { return };
+                                let Some(mut threads) = this.document_meta().map(|m| m.threads.clone()) else { return };
                                 threads.retain(|t| t != &remove);
                                 this.set_threads(threads, cx);
                             })),

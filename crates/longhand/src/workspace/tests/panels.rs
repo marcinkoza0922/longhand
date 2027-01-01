@@ -107,7 +107,7 @@ fn the_keyboard_leaves_a_panel_that_is_hidden(cx: &mut TestAppContext) {
     for (focus, hide) in [("ctrl-1", "ctrl-alt-b"), ("ctrl-3", "ctrl-alt-i"), ("ctrl-4", "ctrl-alt-j")] {
         keys(cx, focus);
         keys(cx, hide);
-        let focused = cx.update(|window, cx| workspace.read(cx).scene_editor().unwrap().read(cx).is_focused(window, cx));
+        let focused = cx.update(|window, cx| workspace.read(cx).document_editor().unwrap().read(cx).is_focused(window, cx));
         assert!(focused, "{hide}");
     }
     assert_eq!(shown(&workspace, cx), (false, false, false));
@@ -308,19 +308,19 @@ fn the_desk_focuses_and_scrolls_the_sheet(cx: &mut TestAppContext) {
 
     keys(cx, "ctrl-1");
     let focused = |cx: &mut VisualTestContext| {
-        cx.update(|window, cx| workspace.read(cx).scene_editor().unwrap().read(cx).is_focused(window, cx))
+        cx.update(|window, cx| workspace.read(cx).document_editor().unwrap().read(cx).is_focused(window, cx))
     };
     assert!(!focused(cx));
     for side in ["desk-left", "desk-right"] {
         keys(cx, "ctrl-1");
         click(cx, side);
         assert!(focused(cx), "{side}");
-        let cursor = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).cursor(cx));
+        let cursor = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).cursor(cx));
         assert_eq!(cursor, 3, "{side}");
     }
 
     let scrolled = |cx: &mut VisualTestContext| {
-        workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).state().read(cx).scroll_y_f64())
+        workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).state().read(cx).scroll_y_f64())
     };
     let before = scrolled(cx);
     cx.simulate_event(gpui::ScrollEvent {
@@ -343,7 +343,7 @@ fn document_scroll_buttons_keep_the_selection_and_focus(cx: &mut TestAppContext)
     let before = editor_text(&workspace, cx);
     click(cx, "nav-bottom");
     workspace.update_in(cx, |ws, window, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
+        let editor = ws.document_editor().unwrap().read(cx);
         assert_eq!(editor.selection(cx), 2..5);
         assert!(editor.is_focused(window, cx));
         let screen = editor.screen(cx);
@@ -352,10 +352,10 @@ fn document_scroll_buttons_keep_the_selection_and_focus(cx: &mut TestAppContext)
     assert_eq!(editor_text(&workspace, cx), before);
     click(cx, "nav-top");
     click(cx, "nav-down");
-    let y = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx));
+    let y = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).scroll_y(cx));
     assert!(y < -100.);
     click(cx, "nav-up");
-    assert_eq!(workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx)), 0.);
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).scroll_y(cx)), 0.);
 }
 
 #[gpui::test]
@@ -370,7 +370,7 @@ fn typewriter_paging_stays_at_the_last_line_until_typing(cx: &mut TestAppContext
     cx.run_until_parked();
     draw(cx);
     let bottom = workspace.read_with(cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
+        let editor = ws.document_editor().unwrap().read(cx);
         assert_eq!(editor.selection(cx), 2..5);
         editor.screen(cx)
     });
@@ -379,7 +379,7 @@ fn typewriter_paging_stays_at_the_last_line_until_typing(cx: &mut TestAppContext
     cx.run_until_parked();
     draw(cx);
     workspace.read_with(cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
+        let editor = ws.document_editor().unwrap().read(cx);
         assert!(editor.text(cx).starts_with("A Xe."));
         assert_eq!(editor.screen(cx).top, 0.);
     });
@@ -411,8 +411,8 @@ fn compact_navigation_opens_the_same_actions_in_a_split(cx: &mut TestAppContext)
     cx.simulate_resize(gpui::size(px(1240.), px(780.)));
     workspace.update_in(cx, |ws, window, cx| {
         let chapter = ws.project.structure.sections[0].id.clone();
-        let second = ws.project.create_scene(&chapter, "Second").unwrap();
-        ws.open_to_side(crate::binder::BinderRef::Scene(second), window, cx);
+        let second = ws.project.append_document(&chapter, "Second").unwrap();
+        ws.open_to_side(crate::binder::BinderRef::Document(second), window, cx);
     });
     draw(cx);
     assert!(is_drawn(cx, "document-navigation"));

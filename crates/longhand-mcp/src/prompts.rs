@@ -48,13 +48,13 @@ pub fn get(project: &Project, params: &Value) -> Result<Value, RpcError> {
         Some(Value::String(text)) => Ok(text.trim()),
         Some(other) => Err(RpcError::invalid_params(format!("`{key}` must be a string, not {other}"))),
     };
-    let scenes = scope(project, argument("scope")?).map_err(RpcError::invalid_params)?;
+    let documents = scope(project, argument("scope")?).map_err(RpcError::invalid_params)?;
     let kinds = kinds(argument("kinds")?).map_err(RpcError::invalid_params)?;
     Ok(json!({
         "description": FIND_PROBLEMS_ABOUT,
         "messages": [{
             "role": "user",
-            "content": { "type": "text", "text": find_problems(project, scenes.as_deref(), &kinds) },
+            "content": { "type": "text", "text": find_problems(project, documents.as_deref(), &kinds) },
         }],
     }))
 }
@@ -64,7 +64,7 @@ fn words(text: &str) -> impl Iterator<Item = &str> {
     text.split([',', ' ', '\n', '\t']).filter(|w| !w.is_empty())
 }
 
-/// The scenes to read, in reading order; `None` for the whole novel.
+/// Documents in reading order, or `None` for the whole novel.
 fn scope(project: &Project, text: &str) -> Result<Option<Vec<Slug>>, String> {
     if text.is_empty() || text.eq_ignore_ascii_case("all") {
         return Ok(None);
@@ -80,24 +80,24 @@ fn scope(project: &Project, text: &str) -> Result<Option<Vec<Slug>>, String> {
             None => (None, raw),
         };
         let id = Slug::new(id_text).map_err(|e| format!("invalid id `{id_text}`: {e}"))?;
-        let is_scene = explicit != Some("section") && project.scene(&id).is_some();
+        let is_document = explicit != Some("section") && project.document(&id).is_some();
         let is_section = explicit != Some("scene")
             && project
                 .structure
                 .section(&id)
                 .is_some_and(|s| !s.is_file(project.levels()));
-        if explicit.is_none() && is_scene && is_section {
+        if explicit.is_none() && is_document && is_section {
             return Err(format!("`{id}` matches both a scene and a section; use `scene:{id}` or `section:{id}`"));
         }
-        if is_scene {
+        if is_document {
             selected.insert(id);
         } else if is_section {
-            selected.extend(project.structure.scenes_in(&id).cloned());
+            selected.extend(project.structure.documents_in(&id).cloned());
         } else {
             return Err(format!("no scene or section `{id}`"));
         }
     }
-    let mut ordered: Vec<Slug> = project.structure.scenes().filter(|id| selected.contains(*id)).cloned().collect();
+    let mut ordered: Vec<Slug> = project.structure.documents().filter(|id| selected.contains(*id)).cloned().collect();
     for id in selected {
         if !ordered.contains(&id) {
             ordered.push(id);
@@ -113,14 +113,14 @@ fn kinds(text: &str) -> Result<Vec<IssueKind>, String> {
     words(text).map(kind_arg).collect()
 }
 
-fn find_problems(project: &Project, scenes: Option<&[Slug]>, kinds: &[IssueKind]) -> String {
+fn find_problems(project: &Project, documents: Option<&[Slug]>, kinds: &[IssueKind]) -> String {
     let title = project.title();
-    let reading = match scenes {
+    let reading = match documents {
         None => "Read every scene in reading order (`list_structure` gives it, then `read_document` each with \
                  `numbered`)."
             .to_owned(),
-        Some(scenes) => {
-            let ids: Vec<String> = scenes.iter().map(|id| format!("`{id}`")).collect();
+        Some(documents) => {
+            let ids: Vec<String> = documents.iter().map(|id| format!("`{id}`")).collect();
             format!(
                 "Look for problems in these scenes, in this order: {}. `read_document` each with `numbered`; read \
                  others where you need them to judge one, and quote from them too if they are involved.",

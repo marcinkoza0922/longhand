@@ -27,7 +27,7 @@ fn scene() -> Slug {
 }
 
 fn save(root: &Path, prose: &str) {
-    Project::open(root).unwrap().save_scene_prose(&scene(), prose).unwrap();
+    Project::open(root).unwrap().save_document_prose(&scene(), prose).unwrap();
 }
 
 fn commit(root: &Path, message: &str) -> String {
@@ -44,8 +44,8 @@ fn copies() -> Copies {
     let bare = dir.path().join("origin.git");
     let mut p = Project::create(&here, "Harbour").unwrap();
     let chapter = p.structure.sections.first().unwrap().id.clone();
-    p.create_scene(&chapter, "Two").unwrap();
-    p.create_scene(&chapter, "Three").unwrap();
+    p.append_document(&chapter, "Two").unwrap();
+    p.append_document(&chapter, "Three").unwrap();
     save(&here, ORIGINAL);
     fs::write(here.join("research/map"), [0, 1]).unwrap();
     fs::write(here.join(NOTES), "{\"id\":\"a\",\"kind\":\"comment\",\"body\":\"old\"}\n").unwrap();
@@ -71,7 +71,7 @@ impl Copies {
     }
 
     fn prose(&self) -> String {
-        Project::open(&self.here).unwrap().scene(&scene()).unwrap().prose().to_owned()
+        Project::open(&self.here).unwrap().document(&scene()).unwrap().prose().to_owned()
     }
 
     fn clean(&self) {
@@ -123,7 +123,7 @@ fn cancel_then_fast_forward_and_recover_the_previous_draft() {
     assert!(available);
     assert_eq!(draft.commit, old);
     let recovered = snapshot::open_copy(&c.here, &draft, &c.here.with_file_name("copy")).unwrap();
-    assert_eq!(recovered.scene(&scene()).unwrap().prose(), ORIGINAL);
+    assert_eq!(recovered.document(&scene()).unwrap().prose(), ORIGINAL);
     assert_eq!(c.check().update(), Update::Current);
 }
 
@@ -198,7 +198,7 @@ fn conflicting_edits_require_choices_and_keep_uncontested_changes() {
             ),
         )
         .unwrap();
-        Project::open(dir).unwrap().step_scene(&Slug::new("two").unwrap(), up).unwrap();
+        Project::open(dir).unwrap().step_document(&Slug::new("two").unwrap(), up).unwrap();
     }
     c.send();
     let mut preview = c.check();
@@ -259,7 +259,7 @@ fn merge_keeps_independent_entry_comments_and_issue_replies() {
     c.send();
     c.check().prepare().unwrap().apply(&mut c.work).unwrap();
     let reopened = Project::open(&c.here).unwrap();
-    assert_eq!(reopened.finding(&issue).unwrap().finding().replies.len(), 2);
+    assert_eq!(reopened.issue(&issue).unwrap().issue().replies.len(), 2);
     assert_eq!(reopened.entry_annotations(&id).unwrap().iter().count(), 2);
 }
 
@@ -270,11 +270,11 @@ fn merge_checks_incoming_review_records() {
     }
     let mut c = copies();
     let mut project = Project::open(&c.there).unwrap();
-    let id = project.create_finding(crate::issue::IssueKind::Continuity, "Check the tide", "agent:Jo",
+    let id = project.create_issue(crate::issue::IssueKind::Continuity, "Check the tide", "agent:Jo",
         &[(scene(), 0..7, String::new())], Vec::new()).unwrap();
     c.send();
     c.check().prepare().unwrap().apply(&mut c.work).unwrap();
-    assert!(Project::open(&c.here).unwrap().finding(&id).is_some());
+    assert!(Project::open(&c.here).unwrap().issue(&id).is_some());
     fs::create_dir_all(c.there.join("suggestions")).unwrap();
     fs::write(c.there.join("suggestions/broken.toml"), "id = 'broken'").unwrap();
     c.send();
@@ -423,7 +423,7 @@ fn adding_scenes_in_the_same_gap_requires_an_order_and_keeps_both() {
     for (root, name) in [(&c.here, "Moon"), (&c.there, "Sun")] {
         let mut project = Project::open(root).unwrap();
         let chapter = project.structure.sections.first().unwrap().id.clone();
-        project.create_scene_at(&chapter, 1, name).unwrap();
+        project.insert_document_at(&chapter, 1, name).unwrap();
     }
     c.send();
     let mut review = c.check();
@@ -432,9 +432,9 @@ fn adding_scenes_in_the_same_gap_requires_an_order_and_keeps_both() {
     review.choose(0, Side::Incoming);
     review.prepare().unwrap().apply(&mut c.work).unwrap();
     let p = Project::open(&c.here).unwrap();
-    let ids = p.structure.scenes().map(Slug::as_str).collect::<Vec<_>>();
+    let ids = p.structure.documents().map(Slug::as_str).collect::<Vec<_>>();
     assert_eq!(ids, ["untitled-scene", "sun", "moon", "two", "three"]);
-    assert!(p.unplaced_scenes().is_empty());
+    assert!(p.unplaced_documents().is_empty());
 }
 
 #[test]
@@ -449,9 +449,9 @@ fn combining_a_deletion_with_a_new_reference_fails_before_live_writes() {
     remote::push(&c.here).unwrap();
     let mut work = Vcs::open_or_init(&c.there).unwrap();
     check(&c.there).unwrap().prepare().unwrap().apply(&mut work).unwrap();
-    let mut meta = project.scene(&scene()).unwrap().meta().clone();
+    let mut meta = project.document(&scene()).unwrap().meta().clone();
     meta.pov = Some(mara.clone());
-    project.set_scene_meta(meta).unwrap();
+    project.set_document_meta(meta).unwrap();
     Project::open(&c.there).unwrap().delete_entity(&mara).unwrap();
     c.send();
     let review = c.check();

@@ -1,5 +1,5 @@
-//! Keep each chapter and scene in its own coordinate system. Neither a
-//! chapter missing from the return nor a moved scene shifts a later match.
+//! Keep offsets local to each chapter and source document. A missing
+//! chapter or a moved document must leave later matches in place.
 
 use std::collections::BTreeMap;
 
@@ -16,8 +16,8 @@ pub(super) struct Sent<'a> {
     pub confirm: bool,
 }
 
-/// When a scene was split, a verbatim match in another scene in the same
-/// book is a candidate only. Do not fuzzy-match across scene boundaries.
+/// After a split, a verbatim match in another document in the same book
+/// needs confirmation. Do not fuzzy-match across document boundaries.
 pub(super) fn passages<'a>(
     record: &'a Record,
     scenes: &'a BTreeMap<Slug, Scene>,

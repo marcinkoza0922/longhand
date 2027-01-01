@@ -1,5 +1,5 @@
-//! Structure presets and optional special leaf sections offered when creating
-//! a new project.
+//! Starting folders and documents for a new project, including optional
+//! front and back matter.
 
 use super::{Level, Levels};
 use crate::Slug;
@@ -15,9 +15,8 @@ pub enum ProjectPreset {
     ShortStory,
 }
 
-/// Optional front- and back-matter leaf levels that can be included alongside
-/// any [`ProjectPreset`]. Each is a standalone leaf text-file level whose
-/// heading prints in the manuscript (`in_book = true`).
+/// Optional opening and closing documents for any [`ProjectPreset`].
+/// Each becomes a document with the corresponding collation hint.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SpecialLeaf {
     Dedication,
@@ -30,7 +29,7 @@ pub enum SpecialLeaf {
 }
 
 impl SpecialLeaf {
-    /// Front-matter leaf nodes in canonical book order (before the main body).
+    /// Front matter in reading order.
     pub const FRONT: [Self; 4] = [
         Self::Dedication,
         Self::Foreword,
@@ -38,14 +37,14 @@ impl SpecialLeaf {
         Self::Introduction,
     ];
 
-    /// Back-matter leaf nodes in canonical book order (after the main body).
+    /// Back matter in reading order.
     pub const BACK: [Self; 3] = [
         Self::Afterword,
         Self::Acknowledgments,
         Self::Appendix,
     ];
 
-    /// Every special leaf node in canonical reading order.
+    /// All optional documents in reading order.
     pub const ALL: [Self; 7] = [
         Self::Dedication,
         Self::Foreword,
@@ -124,6 +123,8 @@ impl ProjectPreset {
         }
     }
 
+    /// The equivalent legacy level schema. New presets seed binder items
+    /// directly (docs/spec/project.md#project-003).
     pub fn levels(self) -> Levels {
         match self {
             Self::ActChapter => Levels::from_chain_scene(&["Act", "Chapter", "Scene"], None),

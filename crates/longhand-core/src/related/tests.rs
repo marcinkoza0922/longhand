@@ -6,7 +6,7 @@ use std::fs;
 fn project() -> (tempfile::TempDir, Project, Slug, ItemPath) {
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path().join("Novel"), "Test").unwrap();
-    let scene = p.scenes().next().unwrap().0.clone();
+    let scene = p.documents().next().unwrap().0.clone();
     let page = p.create_note(None, "Ford", None).unwrap();
     (dir, p, scene, ItemPath::from_note(&page).unwrap())
 }
@@ -14,10 +14,10 @@ fn project() -> (tempfile::TempDir, Project, Slug, ItemPath) {
 fn related_items_survive_split_merge_id_changes_and_archive() {
     let (dir, mut p, scene, path) = project();
     assert!(!p.root().join(FILE).exists());
-    p.save_scene_prose(&scene, "One.\n\nTwo.").unwrap();
+    p.save_document_prose(&scene, "One.\n\nTwo.").unwrap();
     assert!(p.relate(Kind::Scene, scene.clone(), &path, None).unwrap());
     assert!(!p.relate(Kind::Scene, scene.clone(), &path, None).unwrap());
-    let second = p.split_scene(&scene, 6, "Second").unwrap();
+    let second = p.split_document(&scene, 6, "Second").unwrap();
     assert_eq!(Relations::read(p.root()).unwrap().rows()[0].owner, scene);
     p.relate(Kind::Scene, second.clone(), &path, None).unwrap();
     let other = p.create_research_page(None, "Chart", None).unwrap();
@@ -28,9 +28,9 @@ fn related_items_survive_split_merge_id_changes_and_archive() {
         None,
     )
     .unwrap();
-    p.merge_scenes(&scene, &second, false).unwrap();
+    p.merge_documents(&scene, &second, false).unwrap();
     let new = Slug::new("crossing").unwrap();
-    p.change_scene_id(&scene, &new).unwrap();
+    p.change_document_id(&scene, &new).unwrap();
     let data = Relations::read(p.root()).unwrap();
     assert_eq!(data.rows().len(), 2);
     assert!(data.rows().iter().all(|r| r.owner == new));
@@ -116,7 +116,7 @@ fn stale_choices_do_not_upgrade_or_assign_ids() {
         p.relate(Kind::Scene, scene.clone(), &path, Some(Uuid::new_v4()))
             .is_err()
     );
-    fs::remove_file(p.scene_path(&scene)).unwrap();
+    fs::remove_file(p.document_path(&scene)).unwrap();
     assert!(p.relate(Kind::Scene, scene, &path, None).is_err());
     assert_eq!(p.manifest.format, format);
     assert!(Index::read(p.root()).unwrap().find(&path).is_none());

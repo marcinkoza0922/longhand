@@ -1,10 +1,10 @@
-//! What the Manuscript document's views show, worked out from the project
-//! without GPUI: the sections and scenes in reading order, breadcrumbs for
-//! navigating up/down levels, and what each card or outline row shows.
+//! The planning views' shared model of the project, independent of GPUI.
+//! It supplies folders and documents in binder order, scope breadcrumbs
+//! and the contents of each card or Outline row.
 
 use std::collections::{BTreeMap, HashMap};
 
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 use longhand_core::story::{Calendars, Span};
 use longhand_core::structure::CollationHint;
 use longhand_core::{Project, Slug};
@@ -14,12 +14,12 @@ mod signals;
 mod tree;
 pub use filtering::{Filters, Gap, HintFilter, Planning};
 use signals::Reader;
-pub use signals::SceneSignals;
+pub use signals::DocumentSignals;
 
-/// Scene metadata typed but not written yet, by scene.
-pub type Pending = BTreeMap<Slug, SceneMeta>;
+/// Pending document metadata by prose ID.
+pub type Pending = BTreeMap<Slug, DocumentMeta>;
 
-/// A thread a scene belongs to, itself or through an event shown in it.
+/// A thread assigned directly, inherited from a folder or linked via a depicted event.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThreadMark {
     pub id: Slug,
@@ -30,7 +30,7 @@ pub struct ThreadMark {
     pub index: usize,
 }
 
-/// When a scene happens, as the views say it.
+/// When a document happens, as the views say it.
 #[derive(Debug, Clone, PartialEq)]
 pub enum When {
     Undated,
@@ -59,10 +59,11 @@ pub struct Crumb {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct SceneRow {
-    pub meta: SceneMeta,
+pub struct DocumentRow {
+    pub meta: DocumentMeta,
     pub hint: Option<CollationHint>,
-    /// Binder identity, distinct from the scene and its display section.
+    /// Section ID of this placement. The prose ID lives in `meta.id` and
+    /// survives unplacement (docs/spec/project.md#project-008).
     pub document: Option<Slug>,
     pub parent: Option<Slug>,
     pub excluded: bool,
@@ -71,13 +72,14 @@ pub struct SceneRow {
     /// Short plain-text excerpt of the opening prose, for cards without a synopsis.
     pub opening: String,
     pub words: usize,
-    /// 1-based position within its enclosing section (or among unplaced scenes).
+    /// One-based position within its folder, at the root or among unplaced documents.
     pub index_in_section: usize,
-    /// The enclosing container section it is in; its own item for a root document, none if unplaced.
+    /// Display group. A top-level document uses its own item in place of a
+    /// parent folder. An unplaced document has no group.
     pub section: Option<Slug>,
     /// Depth relative to the current scope (0 = direct child of scope).
     pub depth: usize,
-    /// That section's title, or "Unplaced".
+    /// Title of the display group, or "Unplaced".
     pub chapter: String,
     pub pov: Option<String>,
     /// Stable palette slot for the POV character across the board.
@@ -88,10 +90,10 @@ pub struct SceneRow {
     pub author: String,
     pub when: When,
     pub threads: Vec<ThreadMark>,
-    pub signals: SceneSignals,
+    pub signals: DocumentSignals,
 }
 
-impl SceneRow {
+impl DocumentRow {
     pub fn id(&self) -> &Slug {
         &self.meta.id
     }
@@ -104,8 +106,7 @@ impl SceneRow {
     }
 }
 
-/// A container section (Act, Part, Chapter, Book…) shown as a first-class row
-/// or card in Outline and Corkboard.
+/// A folder shown as an Outline row or Corkboard card, whatever its hint.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SectionRow {
     pub hint: Option<CollationHint>,
@@ -120,13 +121,13 @@ pub struct SectionRow {
     pub draft_words: usize,
     /// Depth relative to the current scope (0 = direct child of scope).
     pub depth: usize,
-    /// How many direct scenes it holds (via leaf child sections or legacy direct list).
+    /// Direct documents, including the legacy list on the folder itself.
     pub scenes: usize,
-    /// Total direct children (child container sections + direct scenes).
+    /// Direct folders and documents together.
     pub child_count: usize,
-    /// Human summary of direct children, e.g. "3 chapters", "2 scenes", "Empty".
+    /// Summary of direct children, e.g. "3 folders, 2 documents" or "Empty".
     pub child_summary: String,
-    /// Threads tagged directly on this section (inherited by child scenes).
+    /// Threads assigned to this folder and inherited by documents below it.
     pub threads: Vec<ThreadMark>,
 }
 
@@ -146,10 +147,10 @@ pub enum Line {
     Unplaced(Heading),
     Gap(Gap),
     /// An index in [`Manuscript::scenes`].
-    Scene(usize),
+    Document(usize),
 }
 
-/// The manuscript (or one container section of it) in reading order.
+/// The manuscript root or a folder in binder order.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Manuscript {
     /// Reading order and word offsets for links across scope boundaries.
@@ -161,7 +162,7 @@ pub struct Manuscript {
     /// Direct binder children in mixed order, before the unplaced divider.
     pub contents: Vec<Line>,
     pub sections: Vec<SectionRow>,
-    pub scenes: Vec<SceneRow>,
+    pub scenes: Vec<DocumentRow>,
     /// The novel's calendars, to read a date as it's typed.
     pub calendars: Calendars,
     pub planning: Planning,
@@ -169,8 +170,8 @@ pub struct Manuscript {
     pub pov_choices: Vec<(Slug, String)>,
     /// All threads in the project, for inline pickers, context menus & grouping.
     pub all_threads: Vec<ThreadMark>,
-    /// All sections in the project that can hold scenes, for "Move to…" menus.
-    pub chapter_targets: Vec<(Slug, String)>,
+    /// All folders in the project, for the move menus.
+    pub destination_folders: Vec<(Slug, String)>,
 }
 
 impl Manuscript {
@@ -195,25 +196,25 @@ impl Manuscript {
         }
         let pov_choices = signals::pov_choices(project);
         let all_threads = signals::all_threads(project);
-        let chapter_targets = signals::chapter_targets(project);
+        let destination_folders = signals::destination_folders(project);
         let mut this = Self {
             scope_id: section.cloned(),
             breadcrumbs,
             calendars: project.calendars().clone(),
             pov_choices: pov_choices.clone(),
             all_threads,
-            chapter_targets,
+            destination_folders,
             ..Self::default()
         };
         let mut end = 0;
-        for (ix, id) in structure.scenes().enumerate() {
+        for (ix, id) in structure.documents().enumerate() {
             let start = end;
-            end += project.scene_word_count(id);
+            end += project.document_word_count(id);
             this.word_positions.insert(id.clone(), (ix, start, end));
         }
         let mut numbers = HashMap::new();
         let reader = Reader::new(project, pending, &pov_choices);
-        let mut section_scene_counts: HashMap<Option<Slug>, usize> = HashMap::new();
+        let mut document_counts: HashMap<Option<Slug>, usize> = HashMap::new();
         let parents = structure.parents();
         let n_secs = structure.sections.len();
         let mut depths: Vec<usize> = Vec::with_capacity(parents.len());
@@ -238,7 +239,7 @@ impl Manuscript {
         let excluded = structure.excluded_mask();
         let mut draft_words = vec![0usize; n_secs];
         for (ix, (sec, &parent)) in structure.sections.iter().zip(&parents).enumerate().rev() {
-            let own: usize = sec.scenes.iter().map(|id| project.scene_word_count(id)).sum();
+            let own: usize = sec.scenes.iter().map(|id| project.document_word_count(id)).sum();
             if !excluded.get(ix).copied().unwrap_or_default()
                 && let Some(slot) = draft_words.get_mut(ix)
             {
@@ -258,7 +259,7 @@ impl Manuscript {
             structure.sections.iter().zip(depths.iter().copied()).enumerate().skip(range.start).take(range.len())
         {
             let is_excluded = excluded.get(abs_ix).copied().unwrap_or_default();
-            let placed = |mut row: SceneRow| {
+            let placed = |mut row: DocumentRow| {
                 row.hint = sec.hint;
                 row.document = Some(sec.id.clone());
                 row.parent = parents.get(abs_ix).copied().flatten()
@@ -266,13 +267,13 @@ impl Manuscript {
                 row.excluded = is_excluded;
                 row
             };
-            // The scoped container itself is the header/breadcrumb, not a row inside itself.
+            // The current folder already appears in the header and breadcrumbs.
             if section == Some(&sec.id) {
                 let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
                 for id in &sec.scenes {
-                    let count = section_scene_counts.entry(Some(sec.id.clone())).or_default();
+                    let count = document_counts.entry(Some(sec.id.clone())).or_default();
                     *count += 1;
-                    this.push_scene(reader.scene(id, Some(sec), sec_threads, 0, *count).map(placed));
+                    this.push_document(reader.document(id, Some(sec), sec_threads, 0, *count).map(placed));
                 }
                 continue;
             }
@@ -282,27 +283,27 @@ impl Manuscript {
                 let parent = parent_ix.and_then(|p| structure.sections.get(p));
                 let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
                 for id in &sec.scenes {
-                    let count = section_scene_counts.entry(parent.map(|p| p.id.clone())).or_default();
+                    let count = document_counts.entry(parent.map(|p| p.id.clone())).or_default();
                     *count += 1;
-                    this.push_scene(reader.scene(id, parent.or(Some(sec)), sec_threads, rel_depth, *count).map(placed));
+                    this.push_document(reader.document(id, parent.or(Some(sec)), sec_threads, rel_depth, *count).map(placed));
                 }
                 continue;
             }
             let direct = children_of.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
-            let direct_containers = direct
+            let direct_folders = direct
                 .iter()
                 .filter_map(|ix| structure.sections.get(*ix))
                 .filter(|s| !s.is_file(levels))
                 .count();
-            let direct_scenes = direct
+            let direct_documents = direct
                 .iter()
                 .filter_map(|ix| structure.sections.get(*ix))
                 .filter(|s| s.is_file(levels))
                 .map(|s| s.scenes.len())
                 .sum::<usize>()
                 + sec.scenes.len();
-            let child_count = direct_containers + direct_scenes;
-            let child_summary = signals::summarize_children(direct_containers, direct_scenes);
+            let child_count = direct_folders + direct_documents;
+            let child_summary = signals::summarize_children(direct_folders, direct_documents);
             let sec_ix = this.sections.len();
             let number = numbers.entry(&sec.level).or_insert(0);
             *number += 1;
@@ -318,7 +319,7 @@ impl Manuscript {
                 excluded: is_excluded,
                 draft_words: draft_words.get(abs_ix).copied().unwrap_or_default(),
                 depth: rel_depth,
-                scenes: direct_scenes,
+                scenes: direct_documents,
                 child_count,
                 child_summary,
                 threads: reader.thread_marks(&sec.threads),
@@ -326,21 +327,21 @@ impl Manuscript {
             this.lines.push(Line::Section(sec_ix));
             let sec_threads = section_threads.get(abs_ix).map(Vec::as_slice).unwrap_or_default();
             for id in &sec.scenes {
-                let count = section_scene_counts.entry(Some(sec.id.clone())).or_default();
+                let count = document_counts.entry(Some(sec.id.clone())).or_default();
                 *count += 1;
-                this.push_scene(reader.scene(id, Some(sec), sec_threads, rel_depth + 1, *count).map(placed));
+                this.push_document(reader.document(id, Some(sec), sec_threads, rel_depth + 1, *count).map(placed));
             }
         }
         if section.is_none() {
-            let unplaced = project.unplaced_scenes();
+            let unplaced = project.unplaced_documents();
             if !unplaced.is_empty() {
                 this.lines.push(Line::Unplaced(Heading {
                     title: "Unplaced".to_owned(),
-                    words: unplaced.iter().map(|id| project.scene_word_count(id)).sum(),
+                    words: unplaced.iter().map(|id| project.document_word_count(id)).sum(),
                     scenes: unplaced.len(),
                 }));
                 for (ix, id) in unplaced.iter().enumerate() {
-                    this.push_scene(reader.scene(id, None, &[], 0, ix + 1));
+                    this.push_document(reader.document(id, None, &[], 0, ix + 1));
                 }
             }
         }
@@ -350,14 +351,14 @@ impl Manuscript {
         this
     }
 
-    fn push_scene(&mut self, scene: Option<SceneRow>) {
+    fn push_document(&mut self, scene: Option<DocumentRow>) {
         if let Some(scene) = scene {
-            self.lines.push(Line::Scene(self.scenes.len()));
+            self.lines.push(Line::Document(self.scenes.len()));
             self.scenes.push(scene);
         }
     }
 
-    pub fn scene(&self, id: &Slug) -> Option<&SceneRow> {
+    pub fn document(&self, id: &Slug) -> Option<&DocumentRow> {
         self.scenes.iter().find(|scene| scene.id() == id)
     }
 
@@ -382,7 +383,7 @@ impl Manuscript {
     /// collapsed sections when revealing a newly created item).
     pub fn ancestors_of(&self, item: &super::ItemRef) -> Vec<Slug> {
         let mut parent = match item {
-            super::ItemRef::Scene(id) => self.scene(id).and_then(|s| s.parent.clone()),
+            super::ItemRef::Document(id) => self.document(id).and_then(|s| s.parent.clone()),
             super::ItemRef::Section(id) => self.section(id).and_then(|s| s.parent.clone()),
         };
         let mut out = Vec::new();

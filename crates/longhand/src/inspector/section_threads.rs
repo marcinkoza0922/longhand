@@ -1,6 +1,5 @@
-//! Section-level thread tagging in the inspector: editable thread chips on
-//! container sections (Parts, Chapters, Acts, etc.) plus inherited threads from
-//! ancestor sections.
+//! Thread chips for a folder. The writer can change direct assignments
+//! here and see threads inherited from enclosing folders.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{IconName, Sizable as _, h_flex, v_flex};
@@ -24,16 +23,16 @@ pub struct SectionInfo {
     pub author: Option<String>,
     /// Inherited author from ancestor folders, manuscript byline, or project author.
     pub inherited_author: String,
-    /// Threads tagged directly on this section.
+    /// Threads assigned directly to this folder.
     pub threads: Vec<Slug>,
-    /// Threads inherited from ancestor sections.
+    /// Threads inherited from enclosing folders.
     pub inherited_threads: Vec<Slug>,
     /// Every thread in the project, `(id, title)`, for the picker.
     pub all_threads: Vec<(Slug, String)>,
 }
 
 impl Inspector {
-    fn set_section_threads(&mut self, section: Slug, threads: Vec<Slug>, cx: &mut Context<Self>) {
+    fn set_folder_threads(&mut self, section: Slug, threads: Vec<Slug>, cx: &mut Context<Self>) {
         if let Subject::Section(info) = &mut self.subject
             && info.id == section
         {
@@ -43,17 +42,17 @@ impl Inspector {
         cx.emit(InspectorEvent::SectionThreadsChanged { section, threads });
     }
 
-    fn add_section_thread(&mut self, id: Slug, cx: &mut Context<Self>) {
+    fn add_folder_thread(&mut self, id: Slug, cx: &mut Context<Self>) {
         let Subject::Section(info) = &self.subject else { return };
         let section = info.id.clone();
         let mut threads = info.threads.clone();
         if !threads.contains(&id) {
             threads.push(id);
-            self.set_section_threads(section, threads, cx);
+            self.set_folder_threads(section, threads, cx);
         }
     }
 
-    fn pick_section_thread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn pick_folder_thread(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Subject::Section(info) = &self.subject else { return };
         let available: Vec<(Slug, String)> =
             info.all_threads.iter().filter(|(id, _)| !info.threads.contains(id)).cloned().collect();
@@ -67,10 +66,10 @@ impl Inspector {
                 this.update(cx, |this, cx| match picked {
                     Picked::Item(ix) => {
                         if let Some((id, _)) = available.get(ix).cloned() {
-                            this.add_section_thread(id, cx);
+                            this.add_folder_thread(id, cx);
                         }
                     }
-                    Picked::New(title) => this.create(What::Thread, title, Self::add_section_thread, cx),
+                    Picked::New(title) => this.create(What::Thread, title, Self::add_folder_thread, cx),
                 })
                 .ok(); // gone with its window
             },
@@ -79,8 +78,8 @@ impl Inspector {
         );
     }
 
-    /// Editable thread tags on a container section (Act, Part, Chapter, etc.).
-    pub(super) fn render_section_threads_field(
+    /// Editable thread tags on a folder.
+    pub(super) fn render_folder_threads_field(
         &mut self,
         info: &SectionInfo,
         c: Colors,
@@ -121,7 +120,7 @@ impl Inspector {
                             let Subject::Section(info) = &this.subject else { return };
                             let mut threads = info.threads.clone();
                             threads.retain(|t| t != &remove);
-                            this.set_section_threads(sec.clone(), threads, cx);
+                            this.set_folder_threads(sec.clone(), threads, cx);
                         })),
                 )
         });
@@ -132,7 +131,7 @@ impl Inspector {
             .icon(IconName::Plus)
             .label("Add…")
             .tooltip("Tag this section (and its scenes) with a thread")
-            .on_click(cx.listener(|this, _, window, cx| this.pick_section_thread(window, cx)));
+            .on_click(cx.listener(|this, _, window, cx| this.pick_folder_thread(window, cx)));
         let inherited: Vec<String> =
             info.inherited_threads.iter().map(|id| name(id).unwrap_or_else(|| id.to_string())).collect();
         let control = v_flex().gap_0p5().child(h_flex().flex_wrap().gap_1().children(chips).child(add)).when(

@@ -333,8 +333,8 @@ fn continuous_draft_shows_full_formatting_toolbar_and_applies_formatting(cx: &mu
     cx.run_until_parked();
     let chapter = workspace.read_with(cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
     let second = workspace.update(cx, |ws, _| {
-        let id = ws.project.create_scene(&chapter, "Harbour").unwrap();
-        ws.project.save_scene_prose(&id, "Dear Mara").unwrap();
+        let id = ws.project.append_document(&chapter, "Harbour").unwrap();
+        ws.project.save_document_prose(&id, "Dear Mara").unwrap();
         id
     });
     assert_eq!(second.as_str(), "harbour");
@@ -432,7 +432,7 @@ fn editorial_buttons_use_the_selection_or_insert_at_the_caret(cx: &mut TestAppCo
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "Dear Mara Voss");
     workspace.read_with(cx, |ws, cx| {
-        let marks = ws.scene_editor().unwrap().read(cx).annotations();
+        let marks = ws.document_editor().unwrap().read(cx).annotations();
         for (kind, range) in [(Kind::Comment, 5..9), (Kind::Todo, 0..4), (Kind::Provisional, 9..14)] {
             assert!(marks.iter().any(|(a, r)| a.kind == kind && r == Some(&range)), "{kind:?}");
         }
@@ -459,7 +459,7 @@ fn compact_menus_apply_to_selected_text(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        let marks = ws.scene_editor().unwrap().read(cx).annotations();
+        let marks = ws.document_editor().unwrap().read(cx).annotations();
         assert!(marks.iter().any(|(a, r)| a.kind == Kind::Todo && r == Some(&(5..9))));
     });
     select(&workspace, 5..9, cx);

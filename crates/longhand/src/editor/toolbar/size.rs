@@ -1,4 +1,4 @@
-//! Editable font size input with preset dropdown for the scene editor toolbar.
+//! Editable font size input with preset dropdown for the prose editor toolbar.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -8,7 +8,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::*;
 use longhand_core::draft::{Properties, edit::Change};
 
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 
 /// Total width of the font size input + dropdown caret so values up to
 /// 4 digits plus a decimal point (e.g. `12.75`, `100.5`, `144`) fit without clipping.
@@ -22,7 +22,7 @@ pub(crate) struct ToolbarFontSize {
     _subscriptions: Vec<Subscription>,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn sync_size_input(&mut self, current: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(picker) = &mut self.size_input {
             if picker.state.read(cx).focus_handle(cx).is_focused(window) {
@@ -103,7 +103,7 @@ impl SceneEditor {
     pub(super) fn render_size_input(
         &self,
         focus: FocusHandle,
-        menu_builder: impl Fn(PopupMenu, &Entity<SceneEditor>, &App) -> PopupMenu + 'static,
+        menu_builder: impl Fn(PopupMenu, &Entity<ProseEditor>, &App) -> PopupMenu + 'static,
         cx: &Context<Self>,
     ) -> AnyElement {
         let Some(picker) = self.size_input.as_ref() else { return div().into_any_element() };

@@ -21,10 +21,10 @@ fn slug(s: &str) -> Slug {
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let scene = slug("untitled-scene");
-    project.save_scene_prose(&scene, "The tide was out. She left.").unwrap();
+    project.save_document_prose(&scene, "The tide was out. She left.").unwrap();
     for (summary, range) in [("The tide", 0..16), ("She leaves", 18..26)] {
         let passages = [(scene.clone(), range, String::new())];
-        project.create_finding(IssueKind::Other, summary, "human", &passages, vec![]).unwrap();
+        project.create_issue(IssueKind::Other, summary, "human", &passages, vec![]).unwrap();
     }
     project.root().to_path_buf()
 }
@@ -97,19 +97,19 @@ fn views_are_kept_while_another_document_is_shown(cx: &mut TestAppContext) {
     run(cx, "ctrl-alt-v f");
     run(cx, "down");
     let second = selected(&workspace, cx);
-    assert_eq!(second, Some(BinderRef::Finding(slug("she-leaves"))));
+    assert_eq!(second, Some(BinderRef::Issue(slug("she-leaves"))));
     run(cx, "ctrl-alt-v p");
-    workspace.update_in(cx, |ws, window, cx| ws.open_scene(slug("untitled-scene"), true, window, cx));
+    workspace.update_in(cx, |ws, window, cx| ws.open_document(slug("untitled-scene"), true, window, cx));
     // Something new meanwhile.
     workspace.update(cx, |ws, cx| {
         let passages = [(slug("untitled-scene"), 4..8, String::new())];
-        ws.project.create_finding(IssueKind::Other, "New one", "human", &passages, vec![]).unwrap();
+        ws.project.create_issue(IssueKind::Other, "New one", "human", &passages, vec![]).unwrap();
         ws.story_changed(cx);
     });
     run(cx, "ctrl-alt-v f");
     assert_eq!(selected(&workspace, cx), second, "the selection is where it was");
     run(cx, "up");
-    assert_eq!(selected(&workspace, cx), Some(BinderRef::Finding(slug("new-one"))), "and the list is up to date");
+    assert_eq!(selected(&workspace, cx), Some(BinderRef::Issue(slug("new-one"))), "and the list is up to date");
 }
 
 #[gpui::test]

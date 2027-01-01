@@ -77,8 +77,8 @@ mod tests {
         project.refresh();
         assert_eq!(project.manifest.format, SINGLE_FORMAT);
         assert_eq!(fs::read(&manifest).unwrap(), before);
-        let scene = project.structure.scenes().next().unwrap().clone();
-        project.save_scene_prose(&scene, "Tide").unwrap();
+        let scene = project.structure.documents().next().unwrap().clone();
+        project.save_document_prose(&scene, "Tide").unwrap();
         let mut notes = project.annotations(&scene);
         let mut suggestion = Annotation::new(Kind::Suggestion, "agent:Jo");
         suggestion.replacement = Some("Sea".into());

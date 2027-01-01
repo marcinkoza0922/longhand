@@ -127,7 +127,7 @@ impl ThreadGraph {
     fn pacing_text(&self, id: &Slug) -> String {
         let Some(report) = self.model.pacing.get(id) else { return String::new() };
         let book = &self.model.book;
-        let name = |ix| book.scenes.get(ix).map_or("", |s: &crate::manuscript::model::SceneRow| s.label.as_str());
+        let name = |ix| book.scenes.get(ix).map_or("", |s: &crate::manuscript::model::DocumentRow| s.label.as_str());
         let Some(last) = report.last else {
             return if report.count == 0 {
                 "No appearances in this manuscript scope."

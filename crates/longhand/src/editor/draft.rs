@@ -1,10 +1,10 @@
-//! Scene-only formatting commands, typography and personal display choices.
+//! Document-only formatting commands, typography and personal display choices.
 
 mod screen;
 mod typography;
 pub use screen::Screen;
 
-use super::{SceneEditor, ProseKind, prose_font, prose_size};
+use super::{ProseEditor, ProseKind, prose_font, prose_size};
 use gpui_base::input::{LineHeight, ParagraphLayout, RichRun};
 use gpui_kit::component::input::{InputContent, TextDecoration};
 use gpui_kit::*;
@@ -55,10 +55,10 @@ impl StyleEdit {
         edit
     }
 }
-impl EventEmitter<StyleEdit> for SceneEditor {}
+impl EventEmitter<StyleEdit> for ProseEditor {}
 
 pub struct Request(pub &'static str);
-impl EventEmitter<Request> for SceneEditor {}
+impl EventEmitter<Request> for ProseEditor {}
 
 pub fn face(p: &Properties, cx: &App) -> (SharedString, bool) {
     let Some(font) = p.get("font") else { return (prose_font(cx), false) };
@@ -110,7 +110,7 @@ pub(super) struct PendingStyle {
     apply: Option<(std::ops::Range<usize>, Properties)>,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub fn record_style_edit(&mut self, edit: StyleEdit, cx: &mut Context<Self>) {
         let step = self.state.update(cx, |state, _| state.push_undo_marker());
         self.style_history.insert(step, edit);
@@ -378,7 +378,7 @@ impl Current {
     }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(crate) fn first_colors(&self, cx: &App) -> (Option<longhand_theme::Color>, Option<longhand_theme::Color>) {
         let samples = self.samples(cx);
         let color = |key| crate::theme::document::resolve(samples.first()?.effective.get(key)?, key == "highlight", cx);

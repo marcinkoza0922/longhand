@@ -1,5 +1,5 @@
-//! Dragging the binder's rows: scenes and sections to another place in the
-//! manuscript, entries to another group of their type, notes and folders to
+//! Dragging binder rows moves documents and folders within the manuscript,
+//! entries to another Codex type, and notes and folders to
 //! another folder. `landing` (in [`super::landing`]) says where a row would
 //! go; here is the rest: what shows meanwhile, folded rows that open under
 //! the pointer, the list that scrolls near its edges, Escape.

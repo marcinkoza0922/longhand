@@ -75,17 +75,17 @@ fn timed_marriage_resolves_across_story_time_links_and_flags_anachronisms() {
 
     // Create three scenes: before, on, and after the wedding.
     let ch1 = project.create_chapter("One").unwrap();
-    let s_before = project.create_scene(&ch1, "Before").unwrap();
-    let s_after = project.create_scene(&ch1, "After").unwrap();
-    let mut m_before = project.scene(&s_before).unwrap().meta().clone();
+    let s_before = project.append_document(&ch1, "Before").unwrap();
+    let s_after = project.append_document(&ch1, "After").unwrap();
+    let mut m_before = project.document(&s_before).unwrap().meta().clone();
     m_before.time = Some(TimeSpec { at: Some(DateText("1182-03-01".into())), ..Default::default() });
-    project.set_scene_meta(m_before).unwrap();
-    project.save_scene_prose(&s_before, "Mara Voss met Mara Kader at the pier.").unwrap();
+    project.set_document_meta(m_before).unwrap();
+    project.save_document_prose(&s_before, "Mara Voss met Mara Kader at the pier.").unwrap();
 
-    let mut m_after = project.scene(&s_after).unwrap().meta().clone();
+    let mut m_after = project.document(&s_after).unwrap().meta().clone();
     m_after.time = Some(TimeSpec { at: Some(DateText("1182-09-01".into())), ..Default::default() });
-    project.set_scene_meta(m_after).unwrap();
-    project.save_scene_prose(&s_after, "Mara Kader saw Mara Voss in the mirror, and Mara smiled.").unwrap();
+    project.set_document_meta(m_after).unwrap();
+    project.save_document_prose(&s_after, "Mara Kader saw Mara Voss in the mirror, and Mara smiled.").unwrap();
 
     // Add marriage change on last_name from event: the-wedding, plus a temporary role override.
     meta.set_field("role", Some(json!("ally")));
@@ -131,12 +131,12 @@ fn timed_marriage_resolves_across_story_time_links_and_flags_anachronisms() {
     assert_eq!(mid.display_name, "Mara Kader");
 
     // Anachronisms: "Mara Kader" flagged before the wedding; "Mara Voss" flagged after (but "Mara" is OK).
-    let anach_before = project.scene_anachronisms(&s_before);
+    let anach_before = project.document_anachronisms(&s_before);
     assert_eq!(anach_before.len(), 1, "{anach_before:?}");
     assert_eq!(anach_before[0].matched, "Mara Kader");
     assert_eq!(anach_before[0].expected_name, "Mara Voss");
 
-    let anach_after = project.scene_anachronisms(&s_after);
+    let anach_after = project.document_anachronisms(&s_after);
     assert_eq!(anach_after.len(), 1, "{anach_after:?}");
     assert_eq!(anach_after[0].matched, "Mara Voss");
     assert_eq!(anach_after[0].expected_name, "Mara Kader");
@@ -160,15 +160,15 @@ fn timed_changes_work_on_non_character_entries_and_typed_notes_and_retarget_ids(
     let city = project.create_entity(&slug("location"), "St. Petersburg").unwrap();
 
     let ch1 = project.create_chapter("Act 1").unwrap();
-    let s1 = project.create_scene(&ch1, "Opening").unwrap();
-    let s2 = project.create_scene(&ch1, "Handoff").unwrap();
+    let s1 = project.append_document(&ch1, "Opening").unwrap();
+    let s2 = project.append_document(&ch1, "Handoff").unwrap();
 
     // Undated scenes fall back to reading order!
     let mut key_meta = project.entity(&key).unwrap().meta().clone();
     key_meta.set_field("owner", Some(json!(mara.as_str())));
     key_meta.changes = vec![FieldChange {
         field: "owner".into(),
-        from: ChangeAnchor::scene(s2.clone()),
+        from: ChangeAnchor::document(s2.clone()),
         until: None,
         value: json!(tobin.as_str()),
         note: "Given to Tobin".into(),
@@ -202,8 +202,8 @@ fn timed_changes_work_on_non_character_entries_and_typed_notes_and_retarget_ids(
 
     // Retargeting scene s2's ID updates the `from: { scene }` anchor!
     let s2_new = slug("the-handoff");
-    project.change_scene_id(&s2, &s2_new).unwrap();
-    assert_eq!(project.entity(&key).unwrap().meta().changes[0].from, ChangeAnchor::scene(s2_new.clone()));
+    project.change_document_id(&s2, &s2_new).unwrap();
+    assert_eq!(project.entity(&key).unwrap().meta().changes[0].from, ChangeAnchor::document(s2_new.clone()));
 
     // Moving entity to Notes and back preserves timed `changes`!
     let note_path: NotePath = project.entity_to_note(&key, None).unwrap();

@@ -8,9 +8,9 @@ use std::ops::Range;
 use gpui_kit::component::input::InputContent;
 use gpui_kit::*;
 
-use super::SceneEditor;
+use super::ProseEditor;
 
-impl SceneEditor {
+impl ProseEditor {
     /// Select `range` (bytes of the Markdown) and scroll to it. Doesn't move
     /// the keyboard.
     pub fn select_range(&mut self, range: Range<usize>, window: &mut Window, cx: &mut Context<Self>) {

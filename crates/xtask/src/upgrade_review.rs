@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use longhand_core::annotation::{Kind, SceneAnnotations};
+use longhand_core::annotation::{Kind, DocumentAnnotations};
 use longhand_core::export::archive::{self, ArchiveOptions};
 use longhand_core::issue::Issue;
 use longhand_core::manifest::{self, MANIFEST_FILE, Manifest};
@@ -177,10 +177,10 @@ fn read_suggestion(path: &Path) -> Result<RecordSuggestion> {
     Ok(suggestion)
 }
 
-fn check_annotations(root: &Path) -> Result<BTreeMap<Slug, SceneAnnotations>> {
+fn check_annotations(root: &Path) -> Result<BTreeMap<Slug, DocumentAnnotations>> {
     let mut all = BTreeMap::new();
     for path in files(&root.join("annotations"), "jsonl")? {
-        let (notes, bad) = SceneAnnotations::parse(&fs::read_to_string(&path)?);
+        let (notes, bad) = DocumentAnnotations::parse(&fs::read_to_string(&path)?);
         if let Some(line) = bad.first() {
             return Err(format!("{}:{}: {}", path.display(), line.line, line.message).into());
         }
@@ -201,19 +201,19 @@ fn validate(
     project: &Project,
     issues: &BTreeMap<Slug, Issue>,
     suggestions: &BTreeMap<String, RecordSuggestion>,
-    annotations: &BTreeMap<Slug, SceneAnnotations>,
+    annotations: &BTreeMap<Slug, DocumentAnnotations>,
 ) -> Result<()> {
-    let (pending, problems) = project.proposals();
+    let (pending, problems) = project.open_record_suggestions();
     if let Some(problem) = project.problems.first().or_else(|| problems.first()) {
         return Err(format!("{}: {}", problem.path.display(), problem.message).into());
     }
-    if project.manifest.format != manifest::REVIEW_FORMAT || project.findings().len() != issues.len()
+    if project.manifest.format != manifest::REVIEW_FORMAT || project.issues().len() != issues.len()
         || pending.len() != suggestions.len()
     {
         return Err("Review record counts changed".into());
     }
     for (id, issue) in issues {
-        if !project.is_finding_as_filed(issue) {
+        if !project.is_issue_as_filed(issue) {
             return Err(format!("Issue {id} changed").into());
         }
     }

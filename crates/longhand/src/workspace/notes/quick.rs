@@ -22,8 +22,8 @@ pub(in crate::workspace) struct Draft {
 impl Workspace {
     pub(in crate::workspace) fn note_heading(&self, cx: &App) -> String {
         let day = stats::local_date(self.writing.clock.now(cx), &self.writing.tz);
-        match self.open_scene_id() {
-            Some(id) => format!("{day} — {}", self.scene_title(id)),
+        match self.open_document_id() {
+            Some(id) => format!("{day} — {}", self.document_title(id)),
             None => day.to_string(),
         }
     }

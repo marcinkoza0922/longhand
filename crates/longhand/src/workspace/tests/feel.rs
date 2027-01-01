@@ -83,7 +83,7 @@ fn title_and_prose_navigate_with_up_and_down_arrows(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("home up");
     draw(cx);
     let in_prose = cx.update(|window, cx| {
-        workspace.read(cx).scene_editor().unwrap().read(cx).text_focused(window, cx)
+        workspace.read(cx).document_editor().unwrap().read(cx).text_focused(window, cx)
     });
     assert!(!in_prose, "Up from first row should leave prose for the title");
 
@@ -91,7 +91,7 @@ fn title_and_prose_navigate_with_up_and_down_arrows(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down");
     draw(cx);
     cx.update(|window, cx| {
-        let editor = workspace.read(cx).scene_editor().unwrap().read(cx);
+        let editor = workspace.read(cx).document_editor().unwrap().read(cx);
         assert!(editor.text_focused(window, cx), "Down from title should focus prose");
         assert_eq!(editor.cursor(cx), 0);
     });
@@ -104,26 +104,26 @@ fn arrival_highlight_flashes_on_jump_and_clears_after_delay_or_edit(cx: &mut Tes
     cx.run_until_parked();
 
     workspace.update_in(cx, |ws, window, cx| {
-        ws.scene_editor().unwrap().update(cx, |e, cx| e.select_range(16..22, window, cx));
+        ws.document_editor().unwrap().update(cx, |e, cx| e.select_range(16..22, window, cx));
     });
     cx.run_until_parked();
-    let active = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).has_arrival_highlight());
+    let active = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).has_arrival_highlight());
     assert!(active, "select_range should flash arrival highlight");
 
     cx.executor().advance_clock(ARRIVAL_DURATION + Duration::from_millis(50));
     cx.run_until_parked();
-    let active = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).has_arrival_highlight());
+    let active = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).has_arrival_highlight());
     assert!(!active, "arrival highlight should clear after duration");
 
     // Editing immediately clears an active arrival highlight.
     workspace.update_in(cx, |ws, window, cx| {
-        ws.scene_editor().unwrap().update(cx, |e, cx| e.select_range(0..5, window, cx));
+        ws.document_editor().unwrap().update(cx, |e, cx| e.select_range(0..5, window, cx));
     });
     cx.run_until_parked();
-    assert!(workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).has_arrival_highlight()));
+    assert!(workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).has_arrival_highlight()));
     cx.simulate_input("X");
     cx.run_until_parked();
-    assert!(!workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).has_arrival_highlight()));
+    assert!(!workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).has_arrival_highlight()));
 }
 
 #[gpui::test]
@@ -133,25 +133,25 @@ fn smooth_scroll_glides_to_target_and_cancels_on_wheel(cx: &mut TestAppContext) 
     let long = (1..=45).map(|n| format!("Paragraph {n} of the scene.")).collect::<Vec<_>>().join("\n\n");
     cx.update(|_, cx| cx.global_mut::<Config>().editor.typewriter = true);
     workspace.update_in(cx, |ws, window, cx| {
-        let editor = ws.scene_editor().unwrap().clone();
+        let editor = ws.document_editor().unwrap().clone();
         editor.update(cx, |e, cx| {
             e.state().update(cx, |s, cx| s.set_value(long.clone(), window, cx));
             e.set_smooth_scroll(Some(Duration::from_millis(120)), cx);
         });
     });
     draw(cx);
-    assert_eq!(workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx)), 0.);
+    assert_eq!(workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).scroll_y(cx)), 0.);
 
     // Jump to end: mid-flight it should be partway, then finish at the target.
     cx.simulate_keystrokes("ctrl-end");
     cx.executor().advance_clock(Duration::from_millis(32));
     draw(cx);
-    let mid = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx));
+    let mid = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).scroll_y(cx));
     assert!(mid < 0., "smooth scroll should have started moving: {mid}");
 
     cx.executor().advance_clock(Duration::from_millis(120));
     draw(cx);
-    let end = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx));
+    let end = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).scroll_y(cx));
     assert!(end < mid, "smooth scroll should progress to final target: {end} vs {mid}");
 
     // Manual wheel cancels a new smooth scroll immediately.
@@ -159,7 +159,7 @@ fn smooth_scroll_glides_to_target_and_cancels_on_wheel(cx: &mut TestAppContext) 
     cx.executor().advance_clock(Duration::from_millis(20));
     draw(cx);
     let pos = workspace.read_with(cx, |ws, cx| {
-        ws.scene_editor().unwrap().read(cx).state().read(cx).prepaint_caret_geometry().unwrap().input_bounds().center()
+        ws.document_editor().unwrap().read(cx).state().read(cx).prepaint_caret_geometry().unwrap().input_bounds().center()
     });
     cx.simulate_event(ScrollEvent {
         position: pos,
@@ -167,10 +167,10 @@ fn smooth_scroll_glides_to_target_and_cancels_on_wheel(cx: &mut TestAppContext) 
         ..Default::default()
     });
     draw(cx);
-    let after_wheel = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx));
+    let after_wheel = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).scroll_y(cx));
     cx.executor().advance_clock(Duration::from_millis(200));
     draw(cx);
-    let settled = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx));
+    let settled = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).scroll_y(cx));
     assert!((settled - after_wheel).abs() < 1., "wheel should cancel smooth scroll: {settled} vs {after_wheel}");
 }
 
@@ -179,34 +179,34 @@ fn next_and_previous_scene_step_in_manuscript_order(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let first = project.structure.scenes().next().unwrap().clone();
-    let chapter = project.scene_parent(&first).unwrap().id.clone();
-    let second = project.create_scene(&chapter, "Second").unwrap();
-    let third = project.create_scene(&chapter, "Third").unwrap();
+    let first = project.structure.documents().next().unwrap().clone();
+    let chapter = project.document_parent(&first).unwrap().id.clone();
+    let second = project.append_document(&chapter, "Second").unwrap();
+    let third = project.append_document(&chapter, "Third").unwrap();
     let root = project.root().to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
 
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id(), Some(&first)));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id(), Some(&first)));
 
     cx.dispatch_action(NextScene);
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id(), Some(&second)));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id(), Some(&second)));
 
     cx.dispatch_action(NextScene);
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id(), Some(&third)));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id(), Some(&third)));
 
     // Past the last scene stays put and reports an auto-clearing info message.
     cx.dispatch_action(NextScene);
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {
-        assert_eq!(ws.open_scene_id(), Some(&third));
+        assert_eq!(ws.open_document_id(), Some(&third));
         assert!(ws.info.is_some());
     });
 
     cx.dispatch_action(PreviousScene);
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id(), Some(&second)));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id(), Some(&second)));
 }
 
 #[gpui::test]
@@ -214,9 +214,9 @@ fn scroll_position_persists_in_ui_state_across_reopen(cx: &mut TestAppContext) {
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let scene_id = project.structure.scenes().next().unwrap().clone();
+    let scene_id = project.structure.documents().next().unwrap().clone();
     let long = (1..=45).map(|n| format!("Paragraph {n} of the scene.")).collect::<Vec<_>>().join("\n\n");
-    project.save_scene_prose(&scene_id, &long).unwrap();
+    project.save_document_prose(&scene_id, &long).unwrap();
     let root = project.root().to_path_buf();
     let state_path = dir.path().join("ui.toml");
 
@@ -225,7 +225,7 @@ fn scroll_position_persists_in_ui_state_across_reopen(cx: &mut TestAppContext) {
         cx.simulate_resize(size(px(1100.), px(600.)));
         draw(cx);
         workspace.update(cx, |ws, cx| {
-            ws.scene_editor().unwrap().update(cx, |e, cx| e.set_scroll_y(-240., cx));
+            ws.document_editor().unwrap().update(cx, |e, cx| e.set_scroll_y(-240., cx));
         });
         draw(cx);
         workspace.update(cx, |ws, cx| ws.persist_ui_state(cx));
@@ -234,7 +234,7 @@ fn scroll_position_persists_in_ui_state_across_reopen(cx: &mut TestAppContext) {
     let (workspace, cx) = open(cx, &root, UiStateStore::at(state_path));
     cx.simulate_resize(size(px(1100.), px(600.)));
     draw(cx);
-    let restored = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).scroll_y(cx));
+    let restored = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).scroll_y(cx));
     assert!((restored - (-240.)).abs() < 2., "scroll offset should be restored: {restored}");
 }
 
@@ -271,8 +271,8 @@ fn ctrl_click_on_codex_link_opens_entity_directly(cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let mara_id = project.create_entity(&Slug::new("character").unwrap(), "Mara").unwrap();
-    let scene_id = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&scene_id, "Mara watched the harbour.").unwrap();
+    let scene_id = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&scene_id, "Mara watched the harbour.").unwrap();
     let root = project.root().to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     cx.simulate_resize(size(px(1100.), px(600.)));
@@ -280,7 +280,7 @@ fn ctrl_click_on_codex_link_opens_entity_directly(cx: &mut TestAppContext) {
     draw(cx);
 
     let pos = workspace.read_with(cx, |ws, cx| {
-        ws.scene_editor().unwrap().read(cx).state().read(cx).range_to_bounds(&(0..4)).unwrap().center()
+        ws.document_editor().unwrap().read(cx).state().read(cx).range_to_bounds(&(0..4)).unwrap().center()
     });
     let ctrl = Modifiers::control();
     cx.simulate_mouse_down(pos, MouseButton::Left, ctrl);
@@ -297,16 +297,16 @@ fn binder_ctrl_click_opens_to_side_and_shows_secondary_indicator(cx: &mut TestAp
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let first = project.structure.scenes().next().unwrap().clone();
-    let chapter = project.scene_parent(&first).unwrap().id.clone();
-    let second = project.create_scene(&chapter, "Second").unwrap();
+    let first = project.structure.documents().next().unwrap().clone();
+    let chapter = project.document_parent(&first).unwrap().id.clone();
+    let second = project.append_document(&chapter, "Second").unwrap();
     let root = project.root().to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     cx.simulate_resize(size(px(1300.), px(700.)));
     draw(cx);
 
     // Ctrl+click the second scene in the binder to open it in the other pane.
-    let second_ref = BinderRef::Scene(second.clone());
+    let second_ref = BinderRef::Document(second.clone());
     let selector: &'static str = Box::leak(format!("binder-{}", second_ref.id()).into_boxed_str());
     let bounds = cx.debug_bounds(selector).expect("second scene row in binder");
     let ctrl = Modifiers::control();
@@ -364,7 +364,7 @@ fn focus_mode_shows_word_count_whisper_and_fades_while_typing(cx: &mut TestAppCo
     cx.executor().advance_clock(Duration::from_secs(2));
     draw(cx);
     assert!(cx.debug_bounds("focus-word-count").is_some());
-    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.open.as_ref().map(|o| &o.doc), Some(Doc::Scene(_)))));
+    workspace.read_with(cx, |ws, _| assert!(matches!(ws.pane.open.as_ref().map(|o| &o.doc), Some(Doc::Document(_)))));
 }
 
 #[gpui::test]
@@ -372,12 +372,12 @@ fn reading_view_double_click_highlights_before_typewriter_scroll(cx: &mut TestAp
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let first = project.structure.scenes().next().unwrap().clone();
-    let chapter = project.scene_parent(&first).unwrap().id.clone();
-    let second = project.create_scene(&chapter, "Second").unwrap();
+    let first = project.structure.documents().next().unwrap().clone();
+    let chapter = project.document_parent(&first).unwrap().id.clone();
+    let second = project.append_document(&chapter, "Second").unwrap();
     let body = (1..=3).map(|n| format!("Paragraph {n} of the first scene.")).collect::<Vec<_>>().join("\n\n");
-    project.save_scene_prose(&first, &body).unwrap();
-    project.save_scene_prose(&second, "Lantern glowed across the harbour.\n\nAnother line below.").unwrap();
+    project.save_document_prose(&first, &body).unwrap();
+    project.save_document_prose(&second, "Lantern glowed across the harbour.\n\nAnother line below.").unwrap();
     let root = project.root().to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     cx.update(|window, _| window.activate_window());
@@ -451,25 +451,25 @@ fn document_buttons_open_the_heading_and_follow_the_latest_visit(cx: &mut TestAp
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    let second = project.create_scene(&chapter, "Second").unwrap();
-    let third = project.create_scene(&chapter, "Third").unwrap();
+    let second = project.append_document(&chapter, "Second").unwrap();
+    let third = project.append_document(&chapter, "Third").unwrap();
     let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
     cx.simulate_resize(size(px(1300.), px(820.)));
     draw(cx);
     click("nav-previous", cx);
-    assert_ne!(workspace.read_with(cx, |ws, _| ws.open_scene_id().cloned()), Some(second.clone()));
+    assert_ne!(workspace.read_with(cx, |ws, _| ws.open_document_id().cloned()), Some(second.clone()));
     click("nav-next", cx);
     draw(cx);
     workspace.read_with(cx, |ws, cx| {
-        assert_eq!(ws.open_scene_id(), Some(&second));
-        assert_eq!(ws.scene_editor().unwrap().read(cx).scroll_y(cx), 0.);
+        assert_eq!(ws.open_document_id(), Some(&second));
+        assert_eq!(ws.document_editor().unwrap().read(cx).scroll_y(cx), 0.);
     });
     click("nav-next", cx);
     click("nav-previous", cx);
     draw(cx);
-    assert_eq!(workspace.read_with(cx, |ws, _| ws.open_scene_id().cloned()), Some(second));
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.open_document_id().cloned()), Some(second));
     click("nav-next", cx);
-    assert_eq!(workspace.read_with(cx, |ws, _| ws.open_scene_id().cloned()), Some(third));
+    assert_eq!(workspace.read_with(cx, |ws, _| ws.open_document_id().cloned()), Some(third));
 }
 
 #[gpui::test]
@@ -478,8 +478,8 @@ fn continuous_draft_navigation_stays_on_the_combined_page(cx: &mut TestAppContex
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    let second = project.create_scene(&chapter, "Second").unwrap();
-    project.save_scene_prose(&second, &"A line.\n\n".repeat(80)).unwrap();
+    let second = project.append_document(&chapter, "Second").unwrap();
+    project.save_document_prose(&second, &"A line.\n\n".repeat(80)).unwrap();
     let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
     cx.simulate_resize(size(px(1300.), px(820.)));
     cx.dispatch_action(crate::workspace::OpenReading);
@@ -489,6 +489,6 @@ fn continuous_draft_navigation_stays_on_the_combined_page(cx: &mut TestAppContex
         let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = ws.manuscript() else {
             panic!("expected Draft");
         };
-        assert_eq!(view.read(cx).top_scene(), Some(&second));
+        assert_eq!(view.read(cx).top_document(), Some(&second));
     });
 }

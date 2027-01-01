@@ -73,26 +73,26 @@ fn sample(out: &Path, format: Sample) -> Result<PathBuf> {
     let mut project = Project::create(dir.join("project"), "Harbour")?;
     let first_chapter = project.chapters().next().ok_or("a new project has a chapter")?;
     let first = first_chapter.id.clone();
-    let untitled = project.structure.scenes().next().ok_or("a new project has a scene")?.clone();
+    let untitled = project.structure.documents().next().ok_or("a new project has a scene")?.clone();
     let mut n = 0;
-    for (ix, (title, scenes)) in CHAPTERS.iter().enumerate() {
+    for (ix, (title, document_titles)) in CHAPTERS.iter().enumerate() {
         let chapter = if ix == 0 {
             project.rename_section(&first, title)?;
             first.clone()
         } else {
             project.create_chapter(title)?
         };
-        for (at, scene) in scenes.iter().enumerate() {
+        for (at, document_title) in document_titles.iter().enumerate() {
             let paragraphs: Vec<String> = (0..4 + (n % 3))
                 .map(|p| (0..3).map(|s| sentence(n + p * 3 + s)).collect::<Vec<_>>().join(" "))
                 .collect();
             let prose = paragraphs.join("\n\n");
             if n == 0 {
-                // The new project's own first scene.
-                project.rename_scene(&untitled, scene)?;
-                project.save_scene_prose(&untitled, &prose)?;
+                // Reuse the new project's first document.
+                project.rename_document(&untitled, document_title)?;
+                project.save_document_prose(&untitled, &prose)?;
             } else {
-                project.create_scene_with(&chapter, at, scene, &prose, |_| {})?;
+                project.insert_document_with(&chapter, at, document_title, &prose, |_| {})?;
             }
             n += 1;
         }

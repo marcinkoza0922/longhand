@@ -1,14 +1,14 @@
 //! What a search covers: the documents of a [`Scope`], in its order, each
 //! with the pieces of text the writer wrote ([`Field`]s).
 //!
-//! - **Manuscript**: scenes in reading order (unplaced ones last), their
-//!   Markdown body only (no frontmatter).
+//! - **Manuscript** searches prose in binder order, including excluded
+//!   documents, then unplaced documents in ID order.
 //! - **Codex**: entity sheets by type and name (name, aliases, the
 //!   type's text and list fields, prose), then events, facts and threads
 //!   by title (titles, summaries, a fact's statement and its changes'
 //!   beliefs and notes).
 //! - **Everything**: both, then notes.
-//! - **Planning fields**: the labels and displayed answers on sections and scenes.
+//! - **Planning fields** searches labels and displayed values on folders and documents.
 
 use serde::{Deserialize, Serialize};
 
@@ -20,7 +20,7 @@ use crate::{Project, Slug};
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Scope {
-    /// Scenes, in reading order.
+    /// Manuscript prose in binder order, with unplaced documents last.
     #[default]
     Manuscript,
     /// Entity sheets and story records.
@@ -83,7 +83,9 @@ impl SearchIn {
 /// A document a search can find text in.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DocRef {
+    /// The document's prose file ID.
     Scene(Slug),
+    /// The section ID in the manuscript structure.
     Section(Slug),
     Entity(Slug),
     Event(Slug),
@@ -98,7 +100,7 @@ pub enum DocRef {
 /// A piece of a document's text.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Field {
-    /// The Markdown body: a scene's, a sheet's, a note's.
+    /// The prose of a manuscript document, entry or note.
     Prose,
     /// An entity's name.
     Name,
@@ -151,7 +153,7 @@ fn humanize(key: &str) -> String {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Doc {
     pub target: DocRef,
-    /// The scene's or record's title, the entity's name, the note's path.
+    /// The document or record title, entry name or note path.
     pub title: String,
     /// What results are grouped under: the chapter, the entity type, …
     pub group: String,
@@ -160,7 +162,7 @@ pub struct Doc {
 }
 
 impl Doc {
-    pub fn scene(id: Slug, title: impl Into<String>, group: impl Into<String>, prose: impl Into<String>) -> Self {
+    pub fn document(id: Slug, title: impl Into<String>, group: impl Into<String>, prose: impl Into<String>) -> Self {
         Self {
             target: DocRef::Scene(id),
             title: title.into(),
@@ -244,7 +246,7 @@ pub struct Corpus {
 
 impl Corpus {
     /// The project's documents in the selected multi-select areas, as last loaded or saved.
-    /// Includes file and folder names (scenes, sections, notes, note folders) and Codex items,
+    /// Includes manuscript and note file and folder names and Codex items,
     /// exempting hardcoded Codex categories.
     pub fn build_in(project: &Project, areas: SearchIn) -> Self {
         let mut docs = Vec::new();
@@ -316,14 +318,14 @@ impl Corpus {
 }
 
 fn manuscript_with_titles(project: &Project, docs: &mut Vec<Doc>) {
-    let scene_doc = |id: &Slug, group: &str| {
-        let scene = project.scene(id)?;
-        let title = scene.meta().title.clone();
+    let document = |id: &Slug, group: &str| {
+        let file = project.document(id)?;
+        let title = file.meta().title.clone();
         Some(Doc {
             target: DocRef::Scene(id.clone()),
             title: title.clone(),
             group: group.to_owned(),
-            fields: vec![(Field::Title, title), (Field::Prose, scene.prose().to_owned())],
+            fields: vec![(Field::Title, title), (Field::Prose, file.prose().to_owned())],
         })
     };
     let places = project.chapter_places();
@@ -338,25 +340,25 @@ fn manuscript_with_titles(project: &Project, docs: &mut Vec<Doc>) {
         }
         docs.extend(section.scenes.iter().filter_map(|id| {
             let group = places.get(id).map_or(section.title.as_str(), |c| c.section.title.as_str());
-            scene_doc(id, group)
+            document(id, group)
         }));
     }
-    let mut unplaced: Vec<&Slug> = project.unplaced_scenes();
+    let mut unplaced: Vec<&Slug> = project.unplaced_documents();
     unplaced.sort();
-    docs.extend(unplaced.into_iter().filter_map(|id| scene_doc(id, "Unplaced scenes")));
+    docs.extend(unplaced.into_iter().filter_map(|id| document(id, "Unplaced scenes")));
 }
 
 fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
-    let scene_doc = |id: &Slug, group: &str| {
-        let scene = project.scene(id)?;
-        let title = scene.meta().title.clone();
+    let document = |id: &Slug, group: &str| {
+        let file = project.document(id)?;
+        let title = file.meta().title.clone();
         Some(if planning {
             let mut fields = Vec::new();
-            if let Some(loc) = &scene.meta().location {
+            if let Some(loc) = &file.meta().location {
                 let name = project.entity(loc).map_or_else(|| loc.to_string(), |e| e.meta().name.clone());
                 fields.push((Field::Value("location".into()), format!("Location — {name}")));
             }
-            let author = project.effective_author_for_scene(id, None);
+            let author = project.effective_author_for_document(id, None);
             if !author.is_empty() {
                 fields.push((Field::Value("author".into()), format!("Author — {author}")));
             }
@@ -365,7 +367,7 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
                 fields,
             }
         } else {
-            Doc::scene(id.clone(), title, group, scene.prose())
+            Doc::document(id.clone(), title, group, file.prose())
         })
     };
     let places = project.chapter_places();
@@ -384,12 +386,12 @@ fn manuscript(project: &Project, docs: &mut Vec<Doc>, planning: bool) {
         }
         docs.extend(section.scenes.iter().filter_map(|id| {
             let group = places.get(id).map_or(section.title.as_str(), |c| c.section.title.as_str());
-            scene_doc(id, group)
+            document(id, group)
         }));
     }
-    let mut unplaced: Vec<&Slug> = project.unplaced_scenes();
+    let mut unplaced: Vec<&Slug> = project.unplaced_documents();
     unplaced.sort();
-    docs.extend(unplaced.into_iter().filter_map(|id| scene_doc(id, "Unplaced scenes")));
+    docs.extend(unplaced.into_iter().filter_map(|id| document(id, "Unplaced scenes")));
 }
 
 fn codex(project: &Project, docs: &mut Vec<Doc>) {

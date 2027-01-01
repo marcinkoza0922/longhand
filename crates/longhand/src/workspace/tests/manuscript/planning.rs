@@ -2,7 +2,7 @@
 
 use gpui::{Modifiers, MouseButton, TestAppContext, point, px};
 use longhand_core::Project;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 use longhand_core::story::{Event, Thread};
 
 use super::{BinderRef, ManuscriptView, Novel, UiStateStore, init, open, scene, slug, start};
@@ -25,13 +25,13 @@ fn novel(cx: &mut TestAppContext) -> Novel<'_> {
         smuggling.events = vec![event];
         project.save_record(smuggling).unwrap();
         for id in ["untitled-scene", "storm"] {
-            let mut meta = project.scene(&slug(id)).unwrap().meta().clone();
+            let mut meta = project.document(&slug(id)).unwrap().meta().clone();
             meta.pov = Some(pov.clone());
             if id == "storm" {
                 meta.threads = vec![thread.clone()];
-                meta.status = SceneStatus::Revised;
+                meta.status = DocumentStatus::Revised;
             }
-            project.set_scene_meta(meta).unwrap();
+            project.set_document_meta(meta).unwrap();
         }
         ws.story_changed(cx);
     });
@@ -175,11 +175,11 @@ fn the_selection_stays_in_sight_in_a_long_book(cx: &mut TestAppContext) {
     book.workspace.update(book.cx, |ws, cx| {
         let chapter = ws.project.chapters().nth(1).unwrap().id.clone();
         for i in 4..=120 {
-            let id = ws.project.create_scene(&chapter, &format!("Scene {i}")).unwrap();
+            let id = ws.project.append_document(&chapter, &format!("Scene {i}")).unwrap();
             if i % 20 == 0 {
-                let mut meta = ws.project.scene(&id).unwrap().meta().clone();
-                meta.status = SceneStatus::Revised;
-                ws.project.set_scene_meta(meta).unwrap();
+                let mut meta = ws.project.document(&id).unwrap().meta().clone();
+                meta.status = DocumentStatus::Revised;
+                ws.project.set_document_meta(meta).unwrap();
             }
         }
         ws.structure_changed(cx);
@@ -230,7 +230,7 @@ fn the_legend_toggles_a_thread_in_both_panes_and_new_reveals_its_card(cx: &mut T
 fn a_gap_is_not_a_drop_target(cx: &mut TestAppContext) {
     let mut book = novel(cx);
     book.workspace.update(book.cx, |ws, cx| {
-        ws.project.place_scene(&slug("storm"), Some((&slug("chapter-1"), 2))).unwrap();
+        ws.project.place_document(&slug("storm"), Some((&slug("chapter-1"), 2))).unwrap();
         ws.structure_changed(cx);
     });
     book.cx.run_until_parked();
@@ -258,16 +258,16 @@ fn dragging_uses_the_real_position_among_hidden_scenes(cx: &mut TestAppContext) 
     let mut book = novel(cx);
     book.workspace.update(book.cx, |ws, cx| {
         let chapter = ws.project.structure.sections[0].id.clone();
-        let mut meta = ws.project.scene(&slug("untitled-scene")).unwrap().meta().clone();
+        let mut meta = ws.project.document(&slug("untitled-scene")).unwrap().meta().clone();
         meta.pov = None;
-        ws.project.set_scene_meta(meta).unwrap();
-        let mut meta = ws.project.scene(&slug("harbour")).unwrap().meta().clone();
+        ws.project.set_document_meta(meta).unwrap();
+        let mut meta = ws.project.document(&slug("harbour")).unwrap().meta().clone();
         meta.pov = Some(slug("mara"));
-        ws.project.set_scene_meta(meta).unwrap();
-        let last = ws.project.create_scene(&chapter, "Last").unwrap();
-        let mut meta = ws.project.scene(&last).unwrap().meta().clone();
+        ws.project.set_document_meta(meta).unwrap();
+        let last = ws.project.append_document(&chapter, "Last").unwrap();
+        let mut meta = ws.project.document(&last).unwrap().meta().clone();
         meta.pov = Some(slug("mara"));
-        ws.project.set_scene_meta(meta).unwrap();
+        ws.project.set_document_meta(meta).unwrap();
         ws.structure_changed(cx);
     });
     book.keys("ctrl-alt-v c");
@@ -338,9 +338,9 @@ fn hint_filters_match_items_and_keep_only_context_in_outline(cx: &mut TestAppCon
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let mut project = crate::manuscript::model::tests::mixed_tree(&dir.path().join("novel"));
-    let mut meta = project.scene(&slug("q")).unwrap().meta().clone();
+    let mut meta = project.document(&slug("q")).unwrap().meta().clone();
     meta.pov = Some(project.create_entity(&slug("character"), "Mara").unwrap());
-    project.set_scene_meta(meta).unwrap();
+    project.set_document_meta(meta).unwrap();
     let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
     let mut book = Novel { _dir: dir, workspace, cx };
     book.keys("ctrl-alt-v o home down z");

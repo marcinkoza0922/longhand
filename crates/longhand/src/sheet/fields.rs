@@ -194,7 +194,7 @@ pub fn other_fields(meta: &EntityMeta, ty: Option<&EntityType>) -> Vec<(String, 
     other_fields_excluding(meta, ty, &[])
 }
 
-/// Like [`other_fields`], also skipping keys in `hidden_keys` (hidden built-in
+/// Like `other_fields`, also skipping keys in `hidden_keys` (hidden built-in
 /// or inherited fields whose stored values must stay hidden).
 pub fn other_fields_excluding(
     meta: &EntityMeta,

@@ -1,13 +1,13 @@
-//! Writer-defined folders and documents. A role change only edits the order
-//! file, leaving the prose, links, annotations and stable IDs in place.
+//! Binder folders and documents. Placement and collation hints live in
+//! the structure so a move preserves each prose file and its links.
 
 #[cfg(test)]
 mod tests;
 mod settings;
 pub use settings::ItemSettings;
 
-use super::no_scene;
-use crate::scene::SceneMeta;
+use super::no_document;
+use crate::scene::DocumentMeta;
 use crate::structure::{CollationHint, SectionRole, Structure, moves::no_section};
 use crate::{Error, Project, Result, Slug};
 
@@ -40,7 +40,9 @@ impl Project {
         specials: &[crate::levels::SpecialLeaf],
     ) -> Result<()> {
         use crate::levels::{ProjectPreset, SpecialLeaf};
-        let manuscript = if matches!(preset, ProjectPreset::Series | ProjectPreset::Anthology) {
+        // A Book hint groups the opening and closing documents with the
+        // body. The manuscript remains implicit (docs/spec/project.md#project-017).
+        let book_folder = if matches!(preset, ProjectPreset::Series | ProjectPreset::Anthology) {
             let title = self.title().to_owned();
             Some(self.new_folder(&title, None, None, Some(CollationHint::Book))?)
         } else {
@@ -49,12 +51,12 @@ impl Project {
         let matter = |project: &mut Self, choices: &[SpecialLeaf]| -> Result<()> {
             for special in choices.iter().filter(|s| specials.contains(s)) {
                 let hint = CollationHint::from_slug(special.key());
-                project.new_document(special.name(), manuscript.as_ref(), None, hint, "", |_| {})?;
+                project.new_document(special.name(), book_folder.as_ref(), None, hint, "", |_| {})?;
             }
             Ok(())
         };
         matter(self, &SpecialLeaf::FRONT)?;
-        let mut parent = manuscript.clone();
+        let mut parent = book_folder.clone();
         if preset == ProjectPreset::BookActChapter {
             parent = Some(self.new_folder("Book 1", parent.as_ref(), None, Some(CollationHint::Book))?);
         }
@@ -79,47 +81,47 @@ impl Project {
         matter(self, &SpecialLeaf::BACK)
     }
 
-    /// Move a scene one step in reading order (see [`Structure::step_scene`]).
-    pub fn step_scene(&mut self, id: &Slug, up: bool) -> Result<bool> {
-        if !self.scenes.contains_key(id) && self.structure.position(id).is_none() {
-            return Err(no_scene(id));
+    /// Move a document one step in binder order (see [`Structure::step_document`]).
+    pub fn step_document(&mut self, id: &Slug, up: bool) -> Result<bool> {
+        if !self.documents.contains_key(id) && self.structure.position(id).is_none() {
+            return Err(no_document(id));
         }
-        let moved = self.structure.step_scene(id, up, &self.manifest.manuscript.levels);
+        let moved = self.structure.step_document(id, up, &self.manifest.manuscript.levels);
         if moved {
             self.save_structure()?;
         }
         Ok(moved)
     }
 
-    /// Place a scene at `index` in `chapter`, or take it out of the
-    /// manuscript (keeping its file) with `None`.
-    pub fn place_scene(&mut self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<()> {
-        let structure = self.plan_scene_placement(id, target)?;
+    /// Place a document at a folder's child index. Passing `None` removes
+    /// its placement and keeps the prose file.
+    pub fn place_document(&mut self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<()> {
+        let structure = self.plan_document_placement(id, target)?;
         self.set_structure(structure)
     }
 
     /// Preview a placement using the same checks and indices as a move.
-    pub fn plan_scene_placement(&self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<Structure> {
+    pub fn plan_document_placement(&self, id: &Slug, target: Option<(&Slug, usize)>) -> Result<Structure> {
         let mut structure = self.structure.clone();
         match target {
             None => {
-                self.scenes.get(id).ok_or_else(|| no_scene(id))?;
+                self.documents.get(id).ok_or_else(|| no_document(id))?;
                 structure.unplace_with_levels(id, self.levels());
             }
-            Some((chapter, index)) => {
-                let target_leaf = self.placement_level(chapter)?;
-                self.place_one_scene(&mut structure, id, chapter, index, target_leaf.as_ref())?;
+            Some((folder, index)) => {
+                let target_leaf = self.placement_level(folder)?;
+                self.place_one_document(&mut structure, id, folder, index, target_leaf.as_ref())?;
             }
         }
         Ok(structure)
     }
 
-    /// Preview placing several scenes together in `chapter`, starting at `at`.
-    pub fn plan_scenes_placement(&self, ids: &[Slug], chapter: &Slug, at: usize) -> Result<Structure> {
-        let target_leaf = self.placement_level(chapter)?;
+    /// Preview placing several documents together in `folder`, starting at `at`.
+    pub fn plan_documents_placement(&self, ids: &[Slug], folder: &Slug, at: usize) -> Result<Structure> {
+        let target_leaf = self.placement_level(folder)?;
         let mut structure = self.structure.clone();
         for (offset, id) in ids.iter().enumerate() {
-            self.place_one_scene(&mut structure, id, chapter, at + offset, target_leaf.as_ref())?;
+            self.place_one_document(&mut structure, id, folder, at + offset, target_leaf.as_ref())?;
         }
         Ok(structure)
     }
@@ -133,42 +135,42 @@ impl Project {
                 target.title
             )));
         }
-        Ok(self.scene_holder(parent)?.1)
+        Ok(self.document_destination(parent)?.1)
     }
 
-    fn place_one_scene(
+    fn place_one_document(
         &self,
         structure: &mut Structure,
-        id: &Slug,
-        chapter: &Slug,
+        document_id: &Slug,
+        folder: &Slug,
         index: usize,
         target_leaf: Option<&Slug>,
     ) -> Result<()> {
-        let scene = self.scenes.get(id).ok_or_else(|| no_scene(id))?;
+        let document = self.documents.get(document_id).ok_or_else(|| no_document(document_id))?;
         let levels = self.levels();
-        let existing_leaf = structure
-            .section_of(id)
+        let existing_section = structure
+            .section_of(document_id)
             .filter(|s| s.is_file(levels) && s.scenes.len() == 1)
             .map(|s| s.id.clone());
-        match (target_leaf, existing_leaf) {
-            (Some(_), Some(sec_id)) => {
-                if !structure.can_move_into(&sec_id, Some(chapter), levels) {
+        match (target_leaf, existing_section) {
+            (Some(_), Some(section_id)) => {
+                if !structure.can_move_into(&section_id, Some(folder), levels) {
                     return Err(Error::Invalid("Choose a folder outside this item.".into()));
                 }
-                structure.move_leaf_section(&sec_id, Some(chapter), index, None)?;
+                structure.move_section_to_index(&section_id, Some(folder), index, None)?;
             }
             (Some(leaf_level), None) => {
-                structure.unplace_with_levels(id, levels);
+                structure.unplace_with_levels(document_id, levels);
                 if leaf_level.as_str() == "document" || structure.has_format_11() {
-                    structure.insert_plain_document(&scene.meta().title, Some(chapter), Some(index), None, id.clone());
+                    structure.insert_plain_document(&document.meta().title, Some(folder), Some(index), None, document_id.clone());
                 } else {
-                    structure.insert_leaf_section(leaf_level, &scene.meta().title, Some(chapter), Some(index), id.clone());
+                    structure.insert_leaf_section(leaf_level, &document.meta().title, Some(folder), Some(index), document_id.clone());
                 }
             }
             (None, _) => {
-                structure.unplace_with_levels(id, levels);
-                if let Some(sec) = structure.section_mut(chapter) {
-                    sec.scenes.insert(index.min(sec.scenes.len()), id.clone());
+                structure.unplace_with_levels(document_id, levels);
+                if let Some(section) = structure.section_mut(folder) {
+                    section.scenes.insert(index.min(section.scenes.len()), document_id.clone());
                 }
             }
         }
@@ -210,7 +212,7 @@ impl Project {
         self.apply_move(&self.structure.clone(), next)
     }
 
-    /// Create a plain binder folder with an optional non-enforcing collation hint.
+    /// Create a folder with an optional collation hint and return its section ID.
     pub fn new_folder(
         &mut self,
         title: &str,
@@ -225,13 +227,14 @@ impl Project {
         let mut next = self.structure.clone();
         let id = next.append_plain_folder(title.trim(), parent, hint);
         if let Some(index) = index {
-            next.move_leaf_section(&id, parent, index, None)?;
+            next.move_section_to_index(&id, parent, index, None)?;
         }
         self.apply_move(&self.structure.clone(), next)?;
         Ok(id)
     }
 
-    /// Create a plain binder document with an optional non-enforcing collation hint.
+    /// Create a document with an optional collation hint and return its file ID.
+    /// Use [`Structure::section_of`] to find the corresponding binder item.
     pub fn new_document(
         &mut self,
         title: &str,
@@ -239,14 +242,14 @@ impl Project {
         index: Option<usize>,
         hint: Option<CollationHint>,
         prose: &str,
-        fill: impl FnOnce(&mut SceneMeta),
+        fill: impl FnOnce(&mut DocumentMeta),
     ) -> Result<Slug> {
         self.structure.check_folder_parent(parent, self.levels())?;
         if self.read_structure_on_disk()? != self.structure {
             return Err(Error::ChangedOnDisk(self.root.join(crate::structure::STRUCTURE_FILE)));
         }
         let pov = parent.and_then(|p| self.initial_pov(p, None));
-        let id = self.create_unplaced_scene(title, prose, |meta| {
+        let id = self.create_unplaced_document(title, prose, |meta| {
             meta.pov = pov;
             fill(meta);
         })?;
@@ -272,7 +275,7 @@ impl Project {
         self.apply_move(&self.structure.clone(), next)
     }
 
-    /// Append a folder to a specific parent. An empty folder has no scene.
+    /// Append a folder with an explicit role, including a new manuscript.
     pub fn create_folder(&mut self, role: SectionRole, title: &str, parent: Option<&Slug>) -> Result<Slug> {
         self.create_folder_at(role, title, parent, None)
     }
@@ -291,13 +294,14 @@ impl Project {
         let mut next = self.structure.clone();
         let id = next.append_folder(role, title.trim(), parent);
         if let Some(index) = index {
-            next.move_leaf_section(&id, parent, index, None)?;
+            next.move_section_to_index(&id, parent, index, None)?;
         }
         self.apply_move(&self.structure.clone(), next)?;
         Ok(id)
     }
 
-    /// Create the chapter and its first scene together, preserving template defaults.
+    /// Create a chapter folder and its first document with the template
+    /// defaults. Return the document's file ID.
     pub fn start_chapter(
         &mut self,
         title: &str,
@@ -328,19 +332,19 @@ impl Project {
         let chapter = next.section_mut(&id).expect("just appended");
         chapter.template = choice;
         if let Some(at) = index {
-            next.move_leaf_section(&id, parent, at, None)?;
+            next.move_section_to_index(&id, parent, at, None)?;
         }
         let name = crate::scene::UNTITLED;
-        let scene = self.create_unplaced_scene(name, "", |m| {
+        let document_id = self.create_unplaced_document(name, "", |m| {
             m.template = first;
             m.pov = pov;
         })?;
-        next.insert_plain_document(name, Some(&id), None, None, scene.clone());
+        next.insert_plain_document(name, Some(&id), None, None, document_id.clone());
         self.apply_move(&self.structure.clone(), next)?;
-        Ok(scene)
+        Ok(document_id)
     }
 
-    /// Insert a document, returning its scene ID. A missing index means
+    /// Insert a document with a legacy role and return its file ID. A missing index means
     /// append to the folder. Check the destination before creating any file.
     pub fn create_document(
         &mut self,
@@ -349,14 +353,14 @@ impl Project {
         parent: Option<&Slug>,
         index: Option<usize>,
         prose: &str,
-        fill: impl FnOnce(&mut SceneMeta),
+        fill: impl FnOnce(&mut DocumentMeta),
     ) -> Result<Slug> {
         self.structure.check_parent(parent, role, self.levels())?;
         if self.read_structure_on_disk()? != self.structure {
             return Err(Error::ChangedOnDisk(self.root.join(crate::structure::STRUCTURE_FILE)));
         }
         let pov = parent.and_then(|p| self.initial_pov(p, None));
-        let id = self.create_unplaced_scene(title, prose, |meta| {
+        let id = self.create_unplaced_document(title, prose, |meta| {
             meta.pov = pov;
             fill(meta);
         })?;
@@ -366,28 +370,29 @@ impl Project {
         Ok(id)
     }
 
-    /// Convert a single document into a folder keeping its ID, hint and
-    /// exclusion state, placing its original prose as the first child document.
-    pub fn make_folder(&mut self, scene: &Slug) -> Result<Slug> {
-        self.group_documents(scene, None)
+    /// Convert a document to a folder. The folder keeps the section ID,
+    /// hint and exclusion flag. Its first child keeps the original document ID
+    /// and prose file (docs/spec/project.md#project-011).
+    pub fn make_folder(&mut self, document: &Slug) -> Result<Slug> {
+        self.group_documents(document, None)
     }
 
     /// Convert and place the second document in a single structure write.
-    pub fn group_documents(&mut self, scene: &Slug, other: Option<&Slug>) -> Result<Slug> {
+    pub fn group_documents(&mut self, document: &Slug, other: Option<&Slug>) -> Result<Slug> {
         let levels = self.levels();
         let mut next = self.structure.clone();
-        let item = self.structure.section_of(scene);
+        let item = self.structure.section_of(document);
         if let Some(other) = other && !item.is_some_and(|item| item.is_file(levels) && item.scenes.len() == 1) {
-            let title = &self.scene(scene).ok_or_else(|| no_scene(scene))?.meta().title;
+            let title = &self.document(document).ok_or_else(|| no_document(document))?.meta().title;
             let parent = item.map(|section| &section.id);
             let id = next.append_plain_folder(title, parent, None);
-            for (index, doc) in [scene, other].into_iter().enumerate() {
-                self.place_one_scene(&mut next, doc, &id, index, Some(&Slug::new("document").expect("valid slug")))?;
+            for (index, doc) in [document, other].into_iter().enumerate() {
+                self.place_one_document(&mut next, doc, &id, index, Some(&Slug::new("document").expect("valid slug")))?;
             }
             self.apply_move(&self.structure.clone(), next)?;
             return Ok(id);
         }
-        let item = item.ok_or_else(|| no_scene(scene))?;
+        let item = item.ok_or_else(|| no_document(document))?;
         if !item.is_file(levels) || item.scenes.len() != 1 {
             return Err(Error::Invalid("Choose a single document.".into()));
         }
@@ -397,10 +402,10 @@ impl Project {
         folder.role = None;
         folder.hint = hint;
         folder.level = Slug::new("folder").expect("valid slug");
-        next.insert_plain_document(&item.title, Some(&item.id), None, None, scene.clone());
+        next.insert_plain_document(&item.title, Some(&item.id), None, None, document.clone());
         let id = item.id.clone();
         if let Some(other) = other {
-            self.place_one_scene(&mut next, other, &id, 1, Some(&Slug::new("document").expect("valid slug")))?;
+            self.place_one_document(&mut next, other, &id, 1, Some(&Slug::new("document").expect("valid slug")))?;
         }
         self.apply_move(&self.structure.clone(), next)?;
         Ok(id)
@@ -414,9 +419,9 @@ impl Structure {
         title: &str,
         parent: Option<&Slug>,
         index: Option<usize>,
-        scene: Slug,
+        document: Slug,
     ) {
-        let section = self.insert_leaf_section(&role.field_id(true), title, parent, index, scene);
+        let section = self.insert_leaf_section(&role.field_id(true), title, parent, index, document);
         self.section_mut(&section).expect("just inserted").role = Some(role);
     }
 
@@ -426,10 +431,10 @@ impl Structure {
         parent: Option<&Slug>,
         index: Option<usize>,
         hint: Option<CollationHint>,
-        scene: Slug,
+        document: Slug,
     ) {
         let level = Slug::new("document").expect("valid slug");
-        let section = self.insert_leaf_section(&level, title, parent, index, scene);
+        let section = self.insert_leaf_section(&level, title, parent, index, document);
         self.section_mut(&section).expect("just inserted").hint = hint;
     }
 }

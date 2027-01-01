@@ -9,8 +9,8 @@ fn slug(s: &str) -> Slug {
 }
 
 /// A set with one annotation of `kind` per range of `prose`, ids `a0`, `a1`…
-fn placed(prose: &str, ranges: &[Range<usize>]) -> SceneAnnotations {
-    let mut set = SceneAnnotations::default();
+fn placed(prose: &str, ranges: &[Range<usize>]) -> DocumentAnnotations {
+    let mut set = DocumentAnnotations::default();
     for range in ranges {
         set.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(range.clone()), prose);
     }
@@ -18,7 +18,7 @@ fn placed(prose: &str, ranges: &[Range<usize>]) -> SceneAnnotations {
 }
 
 /// The ranges of every annotation, in order.
-fn ranges(set: &SceneAnnotations) -> Vec<Option<Range<usize>>> {
+fn ranges(set: &DocumentAnnotations) -> Vec<Option<Range<usize>>> {
     set.iter().map(|(_, r)| r.cloned()).collect()
 }
 
@@ -63,7 +63,7 @@ fn round_trip_keeps_unknown_keys_kinds_and_bad_lines_in_place() {
         r#"{"kind":"comment"}"#,
         "\n",
     );
-    let (mut set, bad) = SceneAnnotations::parse(file);
+    let (mut set, bad) = DocumentAnnotations::parse(file);
     assert_eq!(bad.iter().map(|b| b.line).collect::<Vec<_>>(), vec![2, 6]);
     assert!(bad[1].message.contains("id"), "{}", bad[1].message);
     set.attach(prose);
@@ -93,7 +93,7 @@ fn round_trip_keeps_unknown_keys_kinds_and_bad_lines_in_place() {
     assert_eq!((a3["status"].as_str(), a3.get("anchor")), (Some("resolved"), None));
 
     // Reading the output again gives the same set, and the same output.
-    let (mut again, bad) = SceneAnnotations::parse(&out);
+    let (mut again, bad) = DocumentAnnotations::parse(&out);
     assert_eq!(bad.len(), 2);
     again.attach(prose);
     assert_eq!(again.to_jsonl(prose), out);
@@ -117,7 +117,7 @@ fn a_reply_cycle_has_no_range_instead_of_overflowing() {
         r#"{"id":"a6","kind":"comment","reply_to":"a4","body":"Middle."}"#,
         "\n",
     );
-    let (mut set, bad) = SceneAnnotations::parse(file);
+    let (mut set, bad) = DocumentAnnotations::parse(file);
     assert!(bad.is_empty(), "{bad:?}");
     set.attach(prose);
     assert_eq!(set.range("a1"), None);
@@ -129,7 +129,7 @@ fn a_reply_cycle_has_no_range_instead_of_overflowing() {
 #[test]
 fn orphans_keep_their_old_anchor() {
     let file = r#"{"id":"a1","kind":"comment","anchor":{"quote":"harbourmaster","prefix":"the ","suffix":" waved","hint":7},"body":"Cut?"}"#;
-    let (mut set, _) = SceneAnnotations::parse(file);
+    let (mut set, _) = DocumentAnnotations::parse(file);
     let prose = "Nobody waved from the quay.";
     set.attach(prose);
     assert_eq!(set.orphans().map(|a| a.id.as_str()).collect::<Vec<_>>(), vec!["a1"]);
@@ -147,7 +147,7 @@ fn orphans_keep_their_old_anchor() {
 #[test]
 fn new_annotations_are_appended_and_removing_keeps_bad_lines() {
     let prose = "One two three.";
-    let (mut set, _) = SceneAnnotations::parse("oops\n{\"id\":\"a1\",\"kind\":\"comment\",\"body\":\"x\"}\n");
+    let (mut set, _) = DocumentAnnotations::parse("oops\n{\"id\":\"a1\",\"kind\":\"comment\",\"body\":\"x\"}\n");
     let id = set.add(Annotation::new(Kind::NoLink, AUTHOR_HUMAN), Some(4..7), prose);
     assert_eq!(id.len(), 6);
     assert!(id.chars().all(|c| c.is_ascii_hexdigit()));
@@ -161,7 +161,7 @@ fn new_annotations_are_appended_and_removing_keeps_bad_lines() {
     set.remove(&id);
     assert!(!set.is_empty(), "the bad line is still there");
     assert_eq!(set.to_jsonl(prose), "oops\n");
-    assert_eq!(SceneAnnotations::default().to_jsonl(prose), "");
+    assert_eq!(DocumentAnnotations::default().to_jsonl(prose), "");
 }
 
 #[test]
@@ -261,7 +261,7 @@ fn edits_then_save_then_attach_agree() {
     assert_eq!(quotes, vec!["eveninging tide", "nobody", "boat"]);
 
     // What's written is found again where it was.
-    let (mut reread, bad) = SceneAnnotations::parse(&set.to_jsonl(&prose));
+    let (mut reread, bad) = DocumentAnnotations::parse(&set.to_jsonl(&prose));
     assert!(bad.is_empty());
     reread.attach(&prose);
     assert_eq!(ranges(&reread), ranges(&set));
@@ -271,7 +271,7 @@ fn edits_then_save_then_attach_agree() {
 fn attach_after_an_outside_edit() {
     let before = "Mara Voss came in on the tide. Nobody was waiting. Mara sat down.";
     let mut set = placed(before, &[0..9, 31..49, 51..55]);
-    let (mut reread, _) = SceneAnnotations::parse(&set.to_jsonl(before));
+    let (mut reread, _) = DocumentAnnotations::parse(&set.to_jsonl(before));
     let after = "Later, Mara Voss came in on the tide. Nobody is waiting. Tobin sat down.";
     reread.attach(after);
     let quotes: Vec<_> = reread.iter().map(|(_, r)| r.map(|r| &after[r.clone()])).collect();
@@ -286,7 +286,7 @@ fn attach_after_an_outside_edit() {
 #[test]
 fn link_overrides_are_placed_links_and_no_links_sorted() {
     let prose = "Mara met the captain and Voss.";
-    let mut set = SceneAnnotations::default();
+    let mut set = DocumentAnnotations::default();
     let mut link = Annotation::new(Kind::Link, AUTHOR_HUMAN);
     link.target = Some(slug("reyes"));
     set.add(link, Some(9..20), prose);
@@ -310,7 +310,7 @@ fn link_overrides_are_placed_links_and_no_links_sorted() {
 #[test]
 fn suggestions_apply_only_if_unchanged() {
     let prose = "Its a fine day.";
-    let mut set = SceneAnnotations::default();
+    let mut set = DocumentAnnotations::default();
     let mut s = Annotation::new(Kind::Suggestion, AUTHOR_HARPER);
     s.replacement = Some("It's".into());
     let id = set.add(s, Some(0..3), prose);
@@ -346,7 +346,7 @@ fn now_is_rfc3339_utc() {
     assert!(now.as_str() > "2026-01-01");
 }
 
-/// A deterministic scene of `words` words, for the big tests.
+/// A deterministic document of `words` words, for the big tests.
 pub(crate) fn sample_prose(words: usize, seed: u64) -> String {
     const WORDS: &[&str] = &[
         "the", "tide", "Mara", "harbour", "gull", "rope", "and", "of", "waited", "said", "dock", "lantern", "a",
@@ -366,7 +366,7 @@ pub(crate) fn sample_prose(words: usize, seed: u64) -> String {
 #[test]
 fn big_scene_attaches_after_shifts_and_small_edits() {
     let prose = sample_prose(8_000, 7);
-    // 300 annotations of 2 to 9 words each, spread over the scene.
+    // 300 annotations of 2 to 9 words each, spread over the document.
     let word_starts: Vec<usize> =
         prose.char_indices().filter(|&(i, c)| c != ' ' && (i == 0 || prose[..i].ends_with(' '))).map(|(i, _)| i).collect();
     let mut wanted = Vec::new();
@@ -380,7 +380,7 @@ fn big_scene_attaches_after_shifts_and_small_edits() {
 
     // Shift everything: a paragraph added at the top.
     let shifted = format!("A new opening paragraph.\n\n{prose}");
-    let (mut reread, _) = SceneAnnotations::parse(&file);
+    let (mut reread, _) = DocumentAnnotations::parse(&file);
     reread.attach(&shifted);
     for ((_, got), want) in reread.iter().zip(&wanted) {
         assert_eq!(got.cloned(), Some(want.start + 26..want.end + 26));
@@ -393,7 +393,7 @@ fn big_scene_attaches_after_shifts_and_small_edits() {
         let len = edited[at..].chars().next().unwrap().len_utf8();
         edited.replace_range(at..at + len, "#");
     }
-    let (mut reread, _) = SceneAnnotations::parse(&file);
+    let (mut reread, _) = DocumentAnnotations::parse(&file);
     reread.attach(&edited);
     let mut shrink = 0;
     for ((_, got), want) in reread.iter().zip(&wanted) {
@@ -413,7 +413,7 @@ fn ignore_one_occurrence_through_edits_and_reopen() {
         range: 7..10, rule: "Spell".into(), kind: DiagnosticKind::Spelling,
         message: String::new(), fixes: vec![],
     };
-    let mut set = SceneAnnotations::default();
+    let mut set = DocumentAnnotations::default();
     let slot = TextSlot::Notes;
     assert!(set.ignore(&slot, text, &issue, "bad"));
     assert!(!set.ignore(&slot, text, &issue, "bad"));
@@ -422,7 +422,7 @@ fn ignore_one_occurrence_through_edits_and_reopen() {
     assert!(set.ignore(&slot, text, &issue, "bad"));
     assert_eq!(set.iter().count(), 0);
     assert_eq!(set.orphans().count(), 0);
-    let mut reopened = SceneAnnotations::parse(&set.to_jsonl(text)).0;
+    let mut reopened = DocumentAnnotations::parse(&set.to_jsonl(text)).0;
     reopened.attach(text);
     assert_eq!(reopened.ignored().len(), 2);
     reopened.apply_edit(0..0, 2);
@@ -451,9 +451,9 @@ fn repeated_paragraphs_require_context_after_external_edits() {
         range: start..start+3, rule: "Spell".into(), kind: DiagnosticKind::Spelling,
         message: String::new(), fixes: vec![],
     };
-    let mut set = SceneAnnotations::default();
+    let mut set = DocumentAnnotations::default();
     assert!(set.ignore(&TextSlot::Notes, &text, &issue, "bad"));
-    let mut reopened = SceneAnnotations::parse(&set.to_jsonl(&text)).0;
+    let mut reopened = DocumentAnnotations::parse(&set.to_jsonl(&text)).0;
     reopened.attach(&text);
     assert_eq!(reopened.ignored().first().unwrap().range(), issue.range);
     reopened.attach(&paragraph.repeat(2));

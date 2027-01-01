@@ -35,7 +35,7 @@ pub(super) fn date_cell(entry: &Entry, c: Colors) -> AnyElement {
 /// Kind, title, whether it's told out of sequence (if `shift`), and
 /// what's wrong with it.
 pub(super) fn title_cell(entry: &Entry, shift: bool, c: Colors) -> Div {
-    let icon = if entry.is_scene() { IconName::FileText } else { IconName::Calendar };
+    let icon = if entry.is_document() { IconName::FileText } else { IconName::Calendar };
     h_flex()
         .min_w_0()
         .gap_1p5()
@@ -46,7 +46,7 @@ pub(super) fn title_cell(entry: &Entry, shift: bool, c: Colors) -> Div {
                 .min_w_0()
                 .truncate()
                 .text_sm()
-                .when(entry.is_scene(), |this| this.font_medium())
+                .when(entry.is_document(), |this| this.font_medium())
                 .child(entry.title.clone()),
         )
         .when(shift, |this| this.child(shift_badge(entry, c)))
@@ -84,7 +84,7 @@ pub(super) fn title_cell(entry: &Entry, shift: bool, c: Colors) -> Div {
 /// A scene's chapter and number (the chapter's title on hover).
 pub(super) fn place_cell(entry: &Entry, c: Colors) -> Stateful<Div> {
     let cell = div().id("place").flex_none().text_xs().text_color(c.muted).truncate();
-    match (&entry.place, entry.is_scene()) {
+    match (&entry.place, entry.is_document()) {
         (Some(place), _) => {
             let full = format!("{} {} ({}), scene {}", place.level, place.chapter, place.chapter_title, place.scene);
             cell.child(place.short()).tooltip(move |window, cx| Tooltip::new(full.clone()).build(window, cx))

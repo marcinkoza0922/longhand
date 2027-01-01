@@ -1,6 +1,6 @@
 //! Documents the writer went away from, kept as they left them
 //! (`docs/design/editor/README.md#going-back-to-a-document`): going back to a
-//! scene, an entity sheet or a note finds its undo history, selection and
+//! document, an entity sheet or a note finds its undo history, selection and
 //! scroll. The views of Story and the Manuscript are kept by `views`.
 //!
 //! A document is saved before another replaces it, so a kept editor holds
@@ -20,7 +20,7 @@ use longhand_core::story::{Event, Fact, Thread};
 use super::doc::NoteDoc;
 use super::{Doc, OpenDoc, Workspace};
 use crate::binder::BinderRef;
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 use crate::story::AnyRecord;
 
 /// How many editors are kept; the ones left longest ago go first.
@@ -189,7 +189,7 @@ impl Workspace {
     pub(super) fn restore_cursor(
         &self,
         item: &BinderRef,
-        editor: &Entity<SceneEditor>,
+        editor: &Entity<ProseEditor>,
         window: &mut Window,
         cx: &mut App,
     ) {
@@ -200,7 +200,7 @@ impl Workspace {
     }
 
     /// Restore a saved vertical scroll offset, if any.
-    pub(super) fn restore_scroll(&self, item: &BinderRef, editor: &Entity<SceneEditor>, cx: &mut App) {
+    pub(super) fn restore_scroll(&self, item: &BinderRef, editor: &Entity<ProseEditor>, cx: &mut App) {
         if let Some(y) = self.kept.scroll(item) {
             editor.update(cx, |editor, cx| editor.set_scroll_y(y, cx));
         }
@@ -247,7 +247,7 @@ impl Workspace {
     pub(super) fn refresh_open_doc(&mut self, cx: &mut Context<Self>) {
         let Some(open) = &self.pane.open else { return };
         match &open.doc {
-            Doc::Scene(editor) => self.refresh_scene_editor(&open.target, editor, cx),
+            Doc::Document(editor) => self.refresh_document_editor(&open.target, editor, cx),
             Doc::Entity(sheet) => {
                 let links = self.links(Some(sheet.read(cx).id().clone()));
                 let provenance = self.project.entity(sheet.read(cx).id()).map(|e| e.meta().provenance);
@@ -289,23 +289,23 @@ impl Workspace {
             body.update(cx, |body, cx| body.set_checker(checker, cx));
         }
         self.push_sheet_staleness(cx);
-        self.sync_findings(cx);
+        self.sync_issues(cx);
     }
 
     /// Links, and annotations, as the project has them now.
-    fn refresh_scene_editor(&self, item: &BinderRef, editor: &Entity<SceneEditor>, cx: &mut Context<Self>) {
-        let links = if let BinderRef::Scene(id) = item {
-            self.links_for_scene(id)
+    fn refresh_document_editor(&self, item: &BinderRef, editor: &Entity<ProseEditor>, cx: &mut Context<Self>) {
+        let links = if let BinderRef::Document(id) = item {
+            self.links_for_document(id)
         } else {
             self.links(None)
         };
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         editor.update(cx, |editor, cx| {
-            if let BinderRef::Scene(id) = item { editor.set_checker(self.scene_checker(id), cx); }
+            if let BinderRef::Document(id) = item { editor.set_checker(self.scene_checker(id), cx); }
             editor.share_palette(self.palette.clone(), cx);
             editor.set_styles(&styles, cx);
             editor.set_links(Some(links), cx);
-            if let BinderRef::Scene(id) = item
+            if let BinderRef::Document(id) = item
                 && !self.project.annotations_match(id, editor.annotations())
             {
                 let annotations = self.project.saved_annotations(id);
@@ -322,8 +322,8 @@ impl Workspace {
     /// the type its form is made from. Views and pages have none of their own.
     pub(super) fn is_current(&self, open: &OpenDoc, cx: &App) -> bool {
         match (&open.target, &open.doc) {
-            (BinderRef::Scene(id), Doc::Scene(editor)) => {
-                self.project.scene(id).is_some_and(|scene| scene.prose() == editor.read(cx).text_str())
+            (BinderRef::Document(id), Doc::Document(editor)) => {
+                self.project.document(id).is_some_and(|scene| scene.prose() == editor.read(cx).text_str())
             }
             (BinderRef::Entity(id), Doc::Entity(sheet)) => {
                 let Some(entity) = self.project.entity(id) else { return false };

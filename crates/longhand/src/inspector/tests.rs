@@ -7,12 +7,12 @@ use gpui::{Entity, KeyDownEvent, KeyUpEvent, Keystroke, Modifiers, TestAppContex
 use gpui_kit::component::Root;
 use gpui_kit::{AppContext as _, Focusable as _};
 use longhand_core::Slug;
-use longhand_core::scene::{SceneMeta, SceneStatus};
+use longhand_core::scene::{DocumentMeta, DocumentStatus};
 
 // Not `use super::*`: that would import GPUI's `test` attribute through
 // `gpui_kit::*`, and `#[gpui::test]` expands to a plain `#[test]`.
 use super::{
-    EntityInfo, Inspector, InspectorEvent, InspectorTab, SceneInfo, Subject, TimeShown, parse_goal, thousands,
+    EntityInfo, Inspector, InspectorEvent, InspectorTab, DocumentInfo, Subject, TimeShown, parse_goal, thousands,
 };
 use crate::codex::{Cards, EntityCard};
 use crate::binder::BinderRef;
@@ -47,12 +47,12 @@ fn cards() -> Cards {
     Cards::new(cards, [(slug("character"), "Character".into())].into_iter().collect())
 }
 
-fn scene(id: &str, title: &str) -> SceneInfo {
-    let mut meta = SceneMeta::new(slug(id), title);
+fn scene(id: &str, title: &str) -> DocumentInfo {
+    let mut meta = DocumentMeta::new(slug(id), title);
     meta.pov = Some(slug("mara-voss"));
     meta.threads = vec![slug("the-inheritance")];
     meta.extra.insert("mood".into(), serde_json::json!("grim"));
-    SceneInfo {
+    DocumentInfo {
         meta,
         item: None,
         mentions: vec![(slug("mara-voss"), 3), (slug("brass-key"), 1)],
@@ -111,13 +111,13 @@ fn focus_inspector(inspector: &Entity<Inspector>, cx: &mut VisualTestContext) {
 }
 
 /// The metadata of the last change event.
-fn last_meta(events: &Events) -> SceneMeta {
+fn last_meta(events: &Events) -> DocumentMeta {
     events
         .borrow()
         .iter()
         .rev()
         .find_map(|e| match e {
-            InspectorEvent::SceneMetaChanged(meta) => Some(meta.clone()),
+            InspectorEvent::DocumentMetaChanged(meta) => Some(meta.clone()),
             _ => None,
         })
         .expect("no SceneMetaChanged event")
@@ -163,7 +163,7 @@ fn click(cx: &mut VisualTestContext, selector: &'static str) {
 
 #[gpui::test]
 fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
-    let (inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    let (inspector, cx, events) = setup(cx, Subject::Document(scene("dockside", "Dockside")));
     assert!(events.borrow().is_empty(), "showing a scene changes nothing");
     assert_eq!(texts(&inspector, cx).0, "Dockside");
 
@@ -177,7 +177,7 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
     assert_eq!(meta.pov, Some(slug("mara-voss")));
     assert_eq!(meta.threads, vec![slug("the-inheritance")]);
 
-    // Clearing the title restores the unnamed scene.
+    // Clearing the title restores the unnamed document.
     cx.simulate_keystrokes("ctrl-a backspace");
     assert_eq!(last_meta(&events).title, "Untitled scene");
     cx.simulate_input("Dusk");
@@ -198,7 +198,7 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
     press(cx, "enter");
     cx.simulate_keystrokes("down enter");
     let meta = last_meta(&events);
-    assert_eq!(meta.status, SceneStatus::Revised);
+    assert_eq!(meta.status, DocumentStatus::Revised);
     assert_eq!(meta.title, "Dusk", "earlier edits are kept");
     assert_eq!(meta.extra["mood"], serde_json::json!("grim"));
 
@@ -209,7 +209,7 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
     cx.simulate_input("Mara arrives.");
     let meta = last_meta(&events);
     assert_eq!(meta.synopsis, "Mara arrives.");
-    assert_eq!(meta.status, SceneStatus::Revised);
+    assert_eq!(meta.status, DocumentStatus::Revised);
 
     // Tab leaves the synopsis rather than typing a tab.
     cx.simulate_keystrokes("tab");
@@ -222,7 +222,7 @@ fn editing_fields_emits_the_whole_meta(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn same_scene_keeps_what_the_writer_is_typing(cx: &mut TestAppContext) {
-    let (inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    let (inspector, cx, events) = setup(cx, Subject::Document(scene("dockside", "Dockside")));
     focus_inspector(&inspector, cx);
     cx.simulate_keystrokes("ctrl-a");
     cx.simulate_input("Harbour");
@@ -233,31 +233,31 @@ fn same_scene_keeps_what_the_writer_is_typing(cx: &mut TestAppContext) {
     // synopsis changed elsewhere and isn't being edited.
     let mut stale = scene("dockside", "Dockside");
     stale.meta.synopsis = "Changed elsewhere.".into();
-    show(&inspector, Subject::Scene(stale), cx);
+    show(&inspector, Subject::Document(stale), cx);
     let (title, synopsis) = texts(&inspector, cx);
     assert_eq!(title, "Harbour", "the focused field keeps its text");
     assert_eq!(synopsis, "Changed elsewhere.");
     assert_eq!(events.borrow().len(), count, "set_subject never reports a change");
 
-    // Another scene replaces everything, even the focused field.
+    // Another document replaces everything, even the focused field.
     let mut other = scene("night-market", "Night market");
-    other.meta.status = SceneStatus::Idea;
-    show(&inspector, Subject::Scene(other), cx);
+    other.meta.status = DocumentStatus::Idea;
+    show(&inspector, Subject::Document(other), cx);
     let (title, synopsis) = texts(&inspector, cx);
     assert_eq!((title.as_str(), synopsis.as_str()), ("Night market", ""));
-    inspector.read_with(cx, |i, cx| assert_eq!(i.status.read(cx).selected_value(), Some(&SceneStatus::Idea)));
+    inspector.read_with(cx, |i, cx| assert_eq!(i.status.read(cx).selected_value(), Some(&DocumentStatus::Idea)));
     assert_eq!(events.borrow().len(), count);
 
-    // Typing now edits the new scene.
+    // Typing now edits the new document.
     cx.simulate_input("!");
     let meta = last_meta(&events);
     assert_eq!(meta.id, slug("night-market"));
-    assert_eq!(meta.status, SceneStatus::Idea);
+    assert_eq!(meta.status, DocumentStatus::Idea);
 }
 
 #[gpui::test]
 fn mention_rows_open_entities(cx: &mut TestAppContext) {
-    let (_inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    let (_inspector, cx, events) = setup(cx, Subject::Document(scene("dockside", "Dockside")));
     click(cx, "inspector-tab-story");
 
     click(cx, "mention-mara-voss");
@@ -295,7 +295,7 @@ fn entity_rows_are_reachable_from_the_keyboard(cx: &mut TestAppContext) {
     press(cx, "tab");
     press(cx, "tab");
     press(cx, "enter");
-    assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Scene(slug("night-market"))));
+    assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Document(slug("night-market"))));
 
     click(cx, "reference-0");
     assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Entity(slug("brass-key"))));
@@ -310,7 +310,7 @@ fn entity_rows_are_reachable_from_the_keyboard(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn pov_control_opens_a_dropdown_menu_and_supports_search_clear_and_escape(cx: &mut TestAppContext) {
-    let (inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    let (inspector, cx, events) = setup(cx, Subject::Document(scene("dockside", "Dockside")));
 
     // Clicking the POV control opens an anchored dropdown menu, not a modal picker.
     click(cx, "scene-pov");

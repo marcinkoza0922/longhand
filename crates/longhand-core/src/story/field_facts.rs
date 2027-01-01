@@ -1,4 +1,4 @@
-//! Field-backed facts: linking a [`Fact`] to a canonical Codex field value (or
+//! Field-backed facts link a [`super::Fact`] to a canonical Codex field value (or
 //! time-spanned change) so any canonical Codex attribute can be tracked in the
 //! knowledge base without duplicating data.
 

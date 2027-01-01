@@ -8,7 +8,7 @@
 //! - **Home and End** go to the start and end of the paragraph (the logical
 //!   line), in one press, as the textarea did. The code editor's go to the
 //!   start and end of the wrapped row first.
-//! - **Enter** starts a paragraph in formatted scenes. Shift+Enter
+//! - **Enter** starts a paragraph in formatted documents. Shift+Enter
 //!   inserts a line break. The code editor's copies the
 //!   line's leading whitespace onto the new line.
 //! - **Tab, Shift+Tab, Ctrl+] and Ctrl+[** do nothing. The code editor's
@@ -25,7 +25,7 @@
 
 use gpui_kit::*;
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 actions!(
     prose,
@@ -60,13 +60,13 @@ fn line_end(text: &str, at: usize) -> usize {
     text.get(at..).unwrap_or_default().find('\n').map_or(text.len(), |i| at + i)
 }
 
-impl SceneEditor {
-    pub(super) fn formatted_scene(&self) -> bool {
+impl ProseEditor {
+    pub(super) fn has_title_field(&self) -> bool {
         self.title.is_some()
     }
 
     pub(super) fn sync_prose_edits(&self, cx: &mut Context<Self>) {
-        let enabled = self.formatted_scene();
+        let enabled = self.has_title_field();
         self.state.update(cx, |state, _| {
             if !enabled {
                 state.set_interactive_edit(None);
@@ -145,7 +145,7 @@ impl SceneEditor {
             return;
         }
         if self.move_cell(false, cx) { return; }
-        let text = if self.formatted_scene() { formatted } else { "\n" };
+        let text = if self.has_title_field() { formatted } else { "\n" };
         self.state.update(cx, |state, cx| state.replace_text_in_range(None, text, window, cx));
     }
 

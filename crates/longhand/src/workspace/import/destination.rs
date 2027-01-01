@@ -84,7 +84,7 @@ impl Workspace {
         let item = BinderRef::of_row(row)?;
         let section = match item {
             BinderRef::Section(id) => tree.section(&id)?,
-            BinderRef::Scene(id) => tree.section_of(&id)?,
+            BinderRef::Document(id) => tree.section_of(&id)?,
             binder::MANUSCRIPT | BinderRef::Manuscript(_) => return Some(Destination::Manuscript(Position::default())),
             BinderRef::NoteFolder(path) => return Some(Destination::Files(path.to_project())),
             BinderRef::ResearchFolder(path) => return Some(Destination::Files(path)),
@@ -102,7 +102,7 @@ impl Workspace {
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History

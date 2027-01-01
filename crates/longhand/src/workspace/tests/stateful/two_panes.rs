@@ -19,7 +19,7 @@ fn check(
         for pane in ws.panes() {
             assert!(pane.pending_save.is_none());
             match pane.open.as_ref().map(|open| &open.doc) {
-                Some(Doc::Scene(editor)) => {
+                Some(Doc::Document(editor)) => {
                     scenes += 1;
                     assert_eq!(editor.read(cx).text(cx), "Mine.");
                     assert!(matches!(pane.save_state, SaveState::Conflict));

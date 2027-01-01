@@ -1,11 +1,13 @@
-//! The sections that order the scenes (chapters, and the parts they are in,
-//! or whatever levels the novel has): adding, renaming, moving and deleting
-//! them, their word counts, and changing the levels themselves.
+//! Binder order, chapter positions and word counts. Section edits affect
+//! placement. A document rename also updates the title in its prose file.
+
+use std::collections::BTreeMap;
 
 use super::{MANIFEST_FILE, Problem, check_file_unchanged, write_toml};
 use crate::fields::FieldKind;
 use crate::levels::Levels;
 use crate::manifest::DRAFT_FORMAT;
+use crate::scene::DocumentFile;
 use crate::structure::moves::no_section;
 use crate::structure::schema::{LevelChange, Reshaped};
 use crate::structure::{STRUCTURE_FILE, Section, Structure};
@@ -16,18 +18,34 @@ mod levels;
 mod outlining;
 use levels::with_levels;
 
-/// A scene's place among the novel's chapters.
+/// Only a legacy conversion (docs/spec/project.md#project-012) refreshes
+/// titles from prose files. It covers existing documents as well as new ones.
+pub(super) fn normalize_structure(structure: &mut Structure, levels: &Levels, documents: &BTreeMap<Slug, DocumentFile>) {
+    if !structure.normalize_legacy(levels) {
+        return;
+    }
+    for section in &mut structure.sections {
+        if let [document_id] = section.scenes.as_slice()
+            && section.is_file(levels)
+            && let Some(document) = documents.get(document_id)
+        {
+            section.title.clone_from(&document.meta().title);
+        }
+    }
+}
+
+/// A document's position within a manuscript chapter.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ChapterPlace<'a> {
     pub section: &'a Section,
     /// The section's number from 1 within the containing manuscript.
     pub number: usize,
-    /// The scene's number in it, from 1.
+    /// One-based position of the prose file in the chapter.
     pub scene: usize,
 }
 
 impl Project {
-    /// The levels above the scene, from the top down.
+    /// Legacy level definitions, including leaf levels.
     pub fn levels(&self) -> &Levels {
         &self.manifest.manuscript.levels
     }
@@ -63,7 +81,7 @@ impl Project {
                     }
                     Some(_) => {
                         return self.chapters().find_map(|section| {
-                            let at = self.structure.scenes_in(&section.id).position(|s| s == scene)?;
+                            let at = self.structure.documents_in(&section.id).position(|s| s == scene)?;
                             Some(ChapterPlace { section, number: self.chapter_number(section), scene: at + 1 })
                         });
                     }
@@ -93,9 +111,9 @@ impl Project {
         None
     }
 
-    /// Map every placed scene to its [`ChapterPlace`] in a single pass.
+    /// Map document IDs to [`ChapterPlace`] for documents within chapters.
     pub fn chapter_places(&self) -> std::collections::HashMap<&Slug, ChapterPlace<'_>> {
-        let mut out = std::collections::HashMap::with_capacity(self.scenes.len());
+        let mut out = std::collections::HashMap::with_capacity(self.documents.len());
         let mut number = 0;
         for section in &self.structure.sections {
             if section.is_manuscript(self.levels()) {
@@ -105,7 +123,7 @@ impl Project {
                 continue;
             }
             number += 1;
-            for (at, scene) in self.structure.scenes_in(&section.id).enumerate() {
+            for (at, scene) in self.structure.documents_in(&section.id).enumerate() {
                 out.entry(scene).or_insert(ChapterPlace { section, number, scene: at + 1 });
             }
         }
@@ -128,7 +146,7 @@ impl Project {
 
     /// Active draft words in the section and its descendants.
     pub fn section_word_count(&self, id: &Slug) -> usize {
-        self.structure.included_scenes_in(id).map(|s| self.scene_word_count(s)).sum()
+        self.structure.included_documents_in(id).map(|s| self.document_word_count(s)).sum()
     }
 
     /// Add a section of the primary chapter level at the end of the
@@ -148,9 +166,9 @@ impl Project {
         if self.levels().is_leaf(level) {
             let parent = structure.section(&id).and_then(|s| s.parent.clone());
             let pov = parent.as_ref().and_then(|p| self.initial_pov(p, None));
-            let scene_id = self.create_unplaced_scene(title, "", |meta| meta.pov = pov)?;
+            let document_id = self.create_unplaced_document(title, "", |meta| meta.pov = pov)?;
             if let Some(section) = structure.section_mut(&id) {
-                section.scenes.push(scene_id);
+                section.scenes.push(document_id);
             }
         }
         self.set_structure(structure)?;
@@ -183,15 +201,16 @@ impl Project {
                 .flatten()
         };
         self.set_structure(structure)?;
-        if let Some(scene_id) = leaf_scene
-            && self.scene(&scene_id).is_some_and(|s| s.meta().title != title)
+        if let Some(document_id) = leaf_scene
+            && self.document(&document_id).is_some_and(|s| s.meta().title != title)
         {
-            self.rename_scene(&scene_id, title)?;
+            self.rename_document(&document_id, title)?;
         }
         Ok(())
     }
 
-    /// Change a section's id, here and in the sections that are in it.
+    /// Change the section ID and retarget its references, leaving any
+    /// document ID unchanged (docs/spec/project.md#project-008).
     pub fn change_section_id(&mut self, id: &Slug, new_id: &Slug) -> Result<()> {
         if id == new_id {
             return Ok(());
@@ -246,8 +265,8 @@ impl Project {
         self.set_structure(structure)
     }
 
-    /// Delete a section. What is in it stays, and the scenes it held itself
-    /// become unplaced ([`Structure::delete_section`]); returns them.
+    /// Delete a section, promote its children and return the IDs of the
+    /// newly unplaced files ([`Structure::delete_section`]).
     pub fn delete_section(&mut self, id: &Slug) -> Result<Vec<Slug>> {
         let mut structure = self.structure.clone();
         let scenes = structure.delete_section(id, self.levels())?;
@@ -268,16 +287,7 @@ impl Project {
     pub(super) fn read_structure_on_disk(&self) -> Result<Structure> {
         let path = self.root.join(STRUCTURE_FILE);
         let mut disk = super::read_toml::<Structure>(&path)?;
-        if disk.normalize_legacy(self.levels()) {
-            for section in &mut disk.sections {
-                if section.is_file(self.levels())
-                    && let [scene_id] = section.scenes.as_slice()
-                    && let Some(scene) = self.scenes.get(scene_id)
-                {
-                    section.title = scene.meta().title.clone();
-                }
-            }
-        }
+        normalize_structure(&mut disk, self.levels(), &self.documents);
         Ok(disk)
     }
 
@@ -324,15 +334,15 @@ impl Project {
         Ok(())
     }
 
-    /// What `structure.toml` has that the levels don't allow.
+    /// Report tree errors against the structure file.
     pub(super) fn structure_problems(&self) -> Vec<Problem> {
         let path = self.root.join(STRUCTURE_FILE);
         let mistakes = self.structure.mistakes(self.levels()).into_iter();
         mistakes.map(|m| Problem { path: path.clone(), message: m.message }).collect()
     }
 
-    /// Put `manifest` in place of the one in memory. Other levels make other
-    /// mistakes in `structure.toml`.
+    /// Recheck tree integrity when replacing the manifest. Legacy level
+    /// definitions can change which items count as documents.
     pub(super) fn replace_manifest(&mut self, manifest: super::Manifest) {
         let before = self.structure_problems();
         self.manifest = manifest;
@@ -427,7 +437,7 @@ impl Project {
         // sections their levels.
         self.write_structure_and_manifest(&planned.structure, &text, &edited)?;
         for meta in scene_meta_updates {
-            self.set_scene_meta(meta)?;
+            self.set_document_meta(meta)?;
         }
         for (type_id, next) in codex_changes {
             self.save_entity_type(&type_id, next)?;

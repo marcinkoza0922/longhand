@@ -16,14 +16,14 @@ fn the_title_edits_metadata_and_enter_goes_to_the_prose(cx: &mut TestAppContext)
     draw(cx);
     let title = cx.debug_bounds("scene-title").expect("a title on an empty scene");
     let first =
-        ws.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).state().read(cx).range_to_bounds(&(0..0)).unwrap());
+        ws.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).state().read(cx).range_to_bounds(&(0..0)).unwrap());
     assert!(title.bottom() < first.top() && title.size.width > px(100.), "{title:?} {first:?}");
     cx.simulate_click(title.center(), Modifiers::none());
     cx.simulate_input("The harbour");
     draw(cx);
     assert_eq!(editor_text(&ws, cx), "");
     ws.read_with(cx, |ws, cx| {
-        assert_eq!(ws.inspector.read(cx).scene_meta().unwrap().title, "The harbour");
+        assert_eq!(ws.inspector.read(cx).document_meta().unwrap().title, "The harbour");
     });
     cx.simulate_keystrokes("enter");
     cx.simulate_input("A gull called.");
@@ -32,7 +32,7 @@ fn the_title_edits_metadata_and_enter_goes_to_the_prose(cx: &mut TestAppContext)
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     draw(cx);
     let saved = longhand_core::Project::open(root).unwrap();
-    let scene = saved.scene(&longhand_core::Slug::new("untitled-scene").unwrap()).unwrap();
+    let scene = saved.document(&longhand_core::Slug::new("untitled-scene").unwrap()).unwrap();
     assert_eq!(scene.meta().title, "The harbour");
     assert_eq!(scene.prose(), "A gull called.");
 }
@@ -44,10 +44,10 @@ fn the_heading_moves_with_the_first_line_and_focus_mode_takes_it_away(cx: &mut T
     cx.simulate_keystrokes("ctrl-v");
     assert_eq!(editor_text(&ws, cx), "A paragraph.\n\n".repeat(80));
     ws.update_in(cx, |ws, window, cx| {
-        ws.scene_editor().unwrap().update(cx, |editor, cx| editor.set_cursor(0, window, cx));
+        ws.document_editor().unwrap().update(cx, |editor, cx| editor.set_cursor(0, window, cx));
     });
     draw(cx);
-    let state = ws.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).state().clone());
+    let state = ws.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).state().clone());
     state.update(cx, |state, cx| state.set_scroll_y_f64(0., cx));
     draw(cx);
     let top = cx.debug_bounds("scene-title").unwrap().top();
@@ -107,10 +107,10 @@ fn unnamed_scenes_follow_their_openings_without_renaming_files(cx: &mut TestAppC
 
     let saved = longhand_core::Project::open(root).unwrap();
     assert_eq!(saved.manuscript_word_count(), 7);
-    let last = saved.structure.scenes().last().unwrap();
+    let last = saved.structure.documents().last().unwrap();
     assert_eq!(last.as_str(), "untitled-scene-3");
-    assert_eq!(saved.scene(last).unwrap().meta().title, "Untitled scene");
-    assert_eq!(saved.scene(last).unwrap().prose(), "Rain fell.");
+    assert_eq!(saved.document(last).unwrap().meta().title, "Untitled scene");
+    assert_eq!(saved.document(last).unwrap().prose(), "Rain fell.");
     let hits = crate::binder::items(&saved, "rain", &Default::default(), false);
     assert_eq!(hits[0].children[0].children[0].label.as_ref(), "Rain fell.");
     cx.simulate_keystrokes("ctrl-p");

@@ -1,4 +1,4 @@
-//! Revision decisions and changes between saves. Reviews and findings
+//! Revision decisions and changes between saves. Reviews and issues
 //! count once in their current state, on the day of that decision.
 //! A session still belongs to its starting day, even across midnight.
 
@@ -31,15 +31,15 @@ pub enum ReviewState {
 }
 
 #[derive(Debug, Clone)]
-pub struct SceneRow {
+pub struct DocumentRow {
     pub scene: Slug,
     pub state: ReviewState,
     pub date: Option<Date>,
 }
 
 impl Project {
-    pub fn review_state(&self, scene: &Slug, prose: &str) -> ReviewState {
-        match self.scene_review(scene) {
+    pub fn review_state(&self, document_id: &Slug, prose: &str) -> ReviewState {
+        match self.document_review(document_id) {
             None => ReviewState::Pending,
             Some((_, hash)) if hash == prose_hash(prose) => ReviewState::Reviewed,
             Some(_) => ReviewState::Changed,
@@ -47,8 +47,8 @@ impl Project {
     }
 }
 
-/// A missing split cannot be inferred from the net. In particular, adding
-/// and later cutting the same number leaves no entry in the old scene map.
+/// The net alone cannot recover additions and removals. Adding and then
+/// cutting the same number of words leaves no entry in the old `scenes` map.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Words {
     pub added: Option<u64>,
@@ -85,23 +85,24 @@ pub struct Day {
 pub struct Report {
     pub total: Counts,
     pub days: BTreeMap<Date, Day>,
-    pub scenes: Vec<SceneRow>,
+    pub scenes: Vec<DocumentRow>,
 }
 
 /// A book uses current membership, just like the word goal in the status
-/// bar. Project includes unplaced scenes.
+/// bar. Whole project includes unplaced documents.
 pub struct Scope<'a> {
     project: &'a Project,
-    /// Distinguish scenes outside the book from old IDs we can no longer place.
+    /// A known document outside this book contributes zero. An unknown
+    /// ID makes the book's breakdown unavailable (docs/spec/progress.md#progress-018).
     book: Option<HashMap<&'a str, bool>>,
 }
 
 impl<'a> Scope<'a> {
     pub fn new(project: &'a Project, book: Option<&Slug>) -> Self {
         let book = book.map(|id| {
-            let mut membership: HashMap<_, _> = project.scenes().map(|(s, _)| (s.as_str(), false)).collect();
-            for scene in project.structure.scenes_in(id) {
-                membership.insert(scene.as_str(), true);
+            let mut membership: HashMap<_, _> = project.documents().map(|(id, _)| (id.as_str(), false)).collect();
+            for document_id in project.structure.documents_in(id) {
+                membership.insert(document_id.as_str(), true);
             }
             membership
         });
@@ -109,17 +110,17 @@ impl<'a> Scope<'a> {
     }
 
     fn includes(&self, id: &str) -> bool {
-        self.book.as_ref().is_none_or(|scenes| scenes.get(id) == Some(&true))
+        self.book.as_ref().is_none_or(|membership| membership.get(id) == Some(&true))
     }
 
     fn decisions(&self, mut count: impl FnMut(Option<Timestamp>, Decision)) {
-        for (scene, _) in self.project.scenes() {
-            if self.includes(scene.as_str()) && let Some((at, _)) = self.project.scene_review(scene) {
+        for (id, _) in self.project.documents() {
+            if self.includes(id.as_str()) && let Some((at, _)) = self.project.document_review(id) {
                 count(Some(at), Decision::Reviewed);
             }
         }
-        for (_, placed) in self.project.placed_findings() {
-            let issue = placed.finding();
+        for (_, placed) in self.project.placed_issues() {
+            let issue = placed.issue();
             if self.book.is_some() && !issue.passages.iter().any(|p| self.includes(p.scene.as_str())) {
                 continue;
             }
@@ -132,7 +133,7 @@ impl<'a> Scope<'a> {
         }
     }
 
-    /// The status bar needs no session history, scene text or disk reads.
+    /// The status bar needs no session history, prose or disk reads.
     pub fn on_day(&self, date: Date, tz: &TimeZone) -> Counts {
         let mut counts = Counts::default();
         self.decisions(|at, decision| {
@@ -143,21 +144,21 @@ impl<'a> Scope<'a> {
         counts
     }
 
-    pub fn scenes(&self, tz: &TimeZone) -> Vec<SceneRow> {
+    pub fn documents(&self, tz: &TimeZone) -> Vec<DocumentRow> {
         let project = self.project;
-        project.structure.scenes().chain(project.unplaced_scenes())
+        project.structure.documents().chain(project.unplaced_documents())
             .filter(|id| self.includes(id.as_str()))
             .filter_map(|id| {
-                let scene = project.scene(id)?;
-                let review = project.scene_review(id);
-                let state = project.review_state(id, scene.prose());
-                Some(SceneRow { scene: id.clone(), state, date: review.map(|(at, _)| local_date(at, tz)) })
+                let document = project.document(id)?;
+                let review = project.document_review(id);
+                let state = project.review_state(id, document.prose());
+                Some(DocumentRow { scene: id.clone(), state, date: review.map(|(at, _)| local_date(at, tz)) })
             })
             .collect()
     }
 
     pub fn report(&self, sessions: &[Session], tz: &TimeZone) -> Report {
-        let mut report = Report { scenes: self.scenes(tz), ..Report::default() };
+        let mut report = Report { scenes: self.documents(tz), ..Report::default() };
         self.decisions(|at, decision| {
             decision.add_to(&mut report.total);
             if let Some(at) = at {
@@ -177,7 +178,7 @@ impl<'a> Scope<'a> {
         }
         let mut all = Words::default();
         let mut selected = Words::default();
-        let unknown = |scene: &str| self.book.as_ref().is_some_and(|book| !book.contains_key(scene));
+        let unknown = |id: &str| self.book.as_ref().is_some_and(|book| !book.contains_key(id));
         for change in &session.changes {
             let words = Words::known(change.added, change.removed);
             all.include(words);
@@ -191,7 +192,7 @@ impl<'a> Scope<'a> {
         if all == Words::known(session.added, session.removed) {
             return selected;
         }
-        // Old lines may have no per-scene data at all.
+        // Older sessions may have only the net per document, or just project totals.
         let accounted = session.scenes.values().try_fold(0i64, |n, v| n.checked_add(*v));
         let net = if !session.scenes.is_empty() && accounted == Some(session.net())
             && !session.scenes.keys().any(|id| unknown(id))

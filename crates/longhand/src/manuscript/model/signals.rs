@@ -1,80 +1,81 @@
-//! Lightweight per-scene planning signals (open findings, comments/suggestions,
+//! Lightweight per-document planning signals (open issues, comments, suggestions,
 //! stale records), opening prose excerpts, and project-wide POV/thread lists
 //! used by the corkboard's cards, badges, inline editors and context menus.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use longhand_core::annotation::Kind as AnnotationKind;
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 use longhand_core::story::time::TimeRef;
 use longhand_core::story::timeline::Timeline;
 use longhand_core::story::{Event, Span, Thread};
 use longhand_core::{Project, Slug};
 
-use super::{Pending, SceneRow, ThreadMark, When};
+use super::{Pending, DocumentRow, ThreadMark, When};
 
-/// Counts of open review/editorial items attached to a scene.
+/// Feedback and stale record counts for one document.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct SceneSignals {
-    /// Open findings that anchor a passage in this scene.
+pub struct DocumentSignals {
+    /// Open issues with at least one passage in this document.
     pub findings: usize,
-    /// Open comments or suggestions in this scene.
+    /// Open comments or suggestions in this document.
     pub notes: usize,
-    /// Stale story/Codex records whose source prose includes this scene.
+    /// Stale story or Codex records based on this document.
     pub stale: usize,
 }
 
-impl SceneSignals {
+impl DocumentSignals {
     pub fn any(self) -> bool {
         self.findings > 0 || self.notes > 0 || self.stale > 0
     }
 }
 
-/// Precomputed per-scene signal counts for one [`Project`] snapshot.
+/// Precomputed counts by document for one [`Project`] snapshot.
 pub(super) struct SignalIndex {
-    findings: HashMap<Slug, usize>,
+    issues: HashMap<Slug, usize>,
     stale: HashMap<Slug, usize>,
 }
 
 impl SignalIndex {
     pub(super) fn new(project: &Project) -> Self {
-        let mut findings: HashMap<Slug, usize> = HashMap::new();
-        for placed in project.findings_by_id() {
-            if !placed.finding().status.is_open() {
+        let mut issues: HashMap<Slug, usize> = HashMap::new();
+        for placed in project.issues_by_id() {
+            if !placed.issue().status.is_open() {
                 continue;
             }
-            let scenes: BTreeSet<&Slug> = placed.passages().map(|(p, _)| &p.scene).collect();
-            for scene in scenes {
-                *findings.entry(scene.clone()).or_default() += 1;
+            // Several passages in one document still describe one issue.
+            let documents: BTreeSet<&Slug> = placed.passages().map(|(p, _)| &p.scene).collect();
+            for document in documents {
+                *issues.entry(document.clone()).or_default() += 1;
             }
         }
         let mut stale: HashMap<Slug, usize> = HashMap::new();
         for record in project.stale_records() {
-            let scenes: BTreeSet<&Slug> = record.scenes.iter().map(|(s, _)| s).collect();
-            for scene in scenes {
-                *stale.entry(scene.clone()).or_default() += 1;
+            let documents: BTreeSet<&Slug> = record.scenes.iter().map(|(s, _)| s).collect();
+            for document in documents {
+                *stale.entry(document.clone()).or_default() += 1;
             }
         }
-        Self { findings, stale }
+        Self { issues, stale }
     }
 
-    pub(super) fn for_scene(&self, project: &Project, scene: &Slug) -> SceneSignals {
+    pub(super) fn for_document(&self, project: &Project, document: &Slug) -> DocumentSignals {
         let notes = project
-            .saved_annotations(scene)
+            .saved_annotations(document)
             .iter()
             .filter(|(ann, _)| {
                 ann.status.is_open() && matches!(ann.kind, AnnotationKind::Comment | AnnotationKind::Suggestion)
             })
             .count();
-        SceneSignals {
-            findings: self.findings.get(scene).copied().unwrap_or(0),
+        DocumentSignals {
+            findings: self.issues.get(document).copied().unwrap_or(0),
             notes,
-            stale: self.stale.get(scene).copied().unwrap_or(0),
+            stale: self.stale.get(document).copied().unwrap_or(0),
         }
     }
 }
 
-/// A short plain-text excerpt of a scene's opening prose, shown on cards when
+/// A short excerpt of a document's opening prose, shown on cards when
 /// the synopsis is blank and opening-prose fallback is enabled.
 pub(super) fn opening_excerpt(prose: &str) -> String {
     let prose = prose.trim_start();
@@ -104,8 +105,8 @@ pub(super) fn pov_choices(project: &Project) -> Vec<(Slug, String)> {
     if longhand_core::scene::should_include_narrator(map.iter().map(|(id, name)| (id.as_str(), name.as_str()))) {
         map.insert(longhand_core::scene::narrator_slug(), longhand_core::scene::NARRATOR_NAME.to_owned());
     }
-    for scene in project.structure.scenes() {
-        if let Some(pov) = project.scene(scene).and_then(|s| s.meta().pov.as_ref()) {
+    for scene in project.structure.documents() {
+        if let Some(pov) = project.document(scene).and_then(|s| s.meta().pov.as_ref()) {
             let name = project.entity(pov).map_or_else(
                 || {
                     if pov.as_str() == longhand_core::scene::NARRATOR_ID {
@@ -139,9 +140,8 @@ pub(super) fn all_threads(project: &Project) -> Vec<ThreadMark> {
         .collect()
 }
 
-/// Every section in the whole project that can directly hold scenes, in
-/// manuscript order, for "Move to chapter" menus.
-pub(super) fn chapter_targets(project: &Project) -> Vec<(Slug, String)> {
+/// "Move to chapter" lists every folder in binder order, regardless of hint.
+pub(super) fn destination_folders(project: &Project) -> Vec<(Slug, String)> {
     let levels = project.levels();
     project
         .structure
@@ -165,12 +165,12 @@ pub(super) fn summarize_children(folders: usize, documents: usize) -> String {
         .join(", ")
 }
 
-/// What is looked up for every scene, worked out once.
+/// Shared lookups for all document rows.
 pub(super) struct Reader<'a> {
     project: &'a Project,
     pending: &'a Pending,
     timeline: Timeline,
-    /// The events shown in each scene.
+    /// The events depicted in each document.
     shown: HashMap<&'a Slug, Vec<&'a Event>>,
     signals: SignalIndex,
     pov_order: HashMap<Slug, usize>,
@@ -195,15 +195,15 @@ impl<'a> Reader<'a> {
         }
     }
 
-    pub(super) fn scene(
+    pub(super) fn document(
         &self,
         id: &Slug,
         section: Option<&longhand_core::structure::Section>,
         section_threads: &[Slug],
         depth: usize,
         index_in_section: usize,
-    ) -> Option<SceneRow> {
-        let scene = self.project.scene(id)?;
+    ) -> Option<DocumentRow> {
+        let scene = self.project.document(id)?;
         let saved = scene.meta();
         let meta = self.pending.get(id).unwrap_or(saved).clone();
         let events = self.shown.get(id).map(Vec::as_slice).unwrap_or_default();
@@ -224,15 +224,15 @@ impl<'a> Reader<'a> {
             .location
             .as_ref()
             .map(|id| self.project.entity(id).map_or_else(|| id.to_string(), |e| e.meta().name.clone()));
-        let author = self.project.effective_author_for_scene(id, Some(&meta));
-        Some(SceneRow {
+        let author = self.project.effective_author_for_document(id, Some(&meta));
+        Some(DocumentRow {
             hint: None,
             document: None,
             parent: None,
             excluded: false,
             label: crate::scene_title::display(&meta.title, scene.prose()),
             opening: opening_excerpt(scene.prose()),
-            words: self.project.scene_word_count(id),
+            words: self.project.document_word_count(id),
             index_in_section,
             section: section.map(|s| s.id.clone()),
             depth,
@@ -243,12 +243,12 @@ impl<'a> Reader<'a> {
             author,
             when: self.when(&meta, saved, events),
             threads: self.threads(&meta, section_threads, events),
-            signals: self.signals.for_scene(self.project, id),
+            signals: self.signals.for_document(self.project, id),
             meta,
         })
     }
 
-    fn when(&self, meta: &SceneMeta, saved: &SceneMeta, events: &[&Event]) -> When {
+    fn when(&self, meta: &DocumentMeta, saved: &DocumentMeta, events: &[&Event]) -> When {
         let shown = |span: &Span| self.project.calendars().format(span, None);
         let Some(spec) = &meta.time else {
             let spans = events.iter().filter_map(|event| self.timeline.span(&TimeRef::Event(event.id.clone())));
@@ -271,7 +271,7 @@ impl<'a> Reader<'a> {
     }
 
     /// Its own threads, those inherited from enclosing sections, and those its events put it in.
-    fn threads(&self, meta: &SceneMeta, section_threads: &[Slug], events: &[&Event]) -> Vec<ThreadMark> {
+    fn threads(&self, meta: &DocumentMeta, section_threads: &[Slug], events: &[&Event]) -> Vec<ThreadMark> {
         let mut ids: Vec<Slug> = Vec::new();
         for id in meta.threads.iter().chain(section_threads).chain(events.iter().flat_map(|event| self.project.event_threads(event))) {
             if !ids.contains(id) {

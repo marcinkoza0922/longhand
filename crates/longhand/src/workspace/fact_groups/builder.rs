@@ -379,7 +379,7 @@ impl FactBuilderView {
         let scene_choices: Vec<Choice> = project
             .reading_order()
             .into_iter()
-            .filter_map(|id| project.scene(&id).map(|s| Choice::new(s.meta().title.clone(), Some(id.to_string()))))
+            .filter_map(|id| project.document(&id).map(|s| Choice::new(s.meta().title.clone(), Some(id.to_string()))))
             .collect();
         let default_scene = init_scene.or_else(|| scene_choices.first().and_then(|c| c.value.clone()));
         let scene = choice_state(scene_choices, default_scene, window, cx);

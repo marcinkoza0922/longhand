@@ -1,6 +1,6 @@
 //! Proofreading sidecars for plain and templated notes.
 use super::*;
-use crate::annotation::SceneAnnotations;
+use crate::annotation::DocumentAnnotations;
 use crate::fsutil::{read_optional, write_checked};
 
 impl Project {
@@ -8,10 +8,10 @@ impl Project {
         format!("annotations/{}.jsonl", path.to_project())
     }
 
-    pub fn note_decisions(&self, path: &NotePath) -> Result<SceneAnnotations> {
-        let mut notes = SceneAnnotations::default();
+    pub fn note_decisions(&self, path: &NotePath) -> Result<DocumentAnnotations> {
+        let mut notes = DocumentAnnotations::default();
         if let Some(raw) = read_optional(self.root(), &Self::note_decision_path(path))? {
-            let (mut set, errors) = SceneAnnotations::parse(&raw);
+            let (mut set, errors) = DocumentAnnotations::parse(&raw);
             if !errors.is_empty() || set.iter().next().is_some() {
                 return Err(Error::Invalid(
                     "Invalid note proofreading decisions.".into(),
@@ -32,7 +32,7 @@ impl Project {
         Ok(notes)
     }
 
-    pub fn save_note_decisions(&self, path: &NotePath, notes: &SceneAnnotations) -> Result<()> {
+    pub fn save_note_decisions(&self, path: &NotePath, notes: &DocumentAnnotations) -> Result<()> {
         self.check_note_on_disk(path)?;
         let relative = Self::note_decision_path(path);
         let file = self.root().join(&relative);
@@ -43,7 +43,7 @@ impl Project {
             return Ok(());
         }
         if let Some(raw) = &before
-            && !SceneAnnotations::parse(raw).1.is_empty()
+            && !DocumentAnnotations::parse(raw).1.is_empty()
         {
             return Err(Error::ChangedOnDisk(file));
         }

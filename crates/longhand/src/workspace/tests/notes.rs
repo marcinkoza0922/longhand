@@ -254,7 +254,7 @@ fn opening_a_note_never_changes_it(cx: &mut TestAppContext) {
         assert_eq!(open_id(&workspace, cx), format!("note:{file}"));
         workspace.update(cx, |ws, cx| ws.save_now(cx));
     }
-    open_item(&workspace, BinderRef::Scene(slug("untitled-scene")), cx);
+    open_item(&workspace, BinderRef::Document(slug("untitled-scene")), cx);
     for (file, text) in files {
         assert_eq!(read(&root, &format!("notes/{file}")), text, "{file}");
     }
@@ -275,7 +275,7 @@ fn plain_text_keeps_literal_markers_and_names_are_linked(cx: &mut TestAppContext
     cx.simulate_keystrokes("ctrl-home f12");
     cx.run_until_parked();
     assert_eq!(open_id(&workspace, cx), "entity:mara");
-    workspace.read_with(cx, |ws, _| assert!(ws.project.mentions().scenes_mentioning(&slug("mara")).is_empty()));
+    workspace.read_with(cx, |ws, _| assert!(ws.project.mentions().documents_mentioning(&slug("mara")).is_empty()));
     open_item(&workspace, note("a.txt"), cx);
     assert_eq!(tokens(cx), 0);
     assert_eq!(read(&root, "notes/b.md"), "Mara *waits*.");
@@ -454,9 +454,9 @@ fn to_the_codex_and_back(cx: &mut TestAppContext) {
         assert_eq!((tobin.prose(), tobin.meta().provenance), ("A boatman. Old.", Provenance::Human));
         assert_eq!(tobin.meta().aliases, ["the ferryman"]);
         let scene = slug("untitled-scene");
-        let mut meta = ws.project.scene(&scene).unwrap().meta().clone();
+        let mut meta = ws.project.document(&scene).unwrap().meta().clone();
         meta.pov = Some(slug("tobin"));
-        ws.project.set_scene_meta(meta).unwrap();
+        ws.project.set_document_meta(meta).unwrap();
         ws.structure_changed(cx);
     });
 

@@ -116,7 +116,7 @@ pub fn source_prose(root: &Path, scene: &crate::Slug, hash: &str) -> Result<Opti
         if let Some(id) = blob.filter(|id| blobs.insert(*id)) {
             let blob = repo.find_blob(id).map_err(vcs)?;
             if let Ok(text) = std::str::from_utf8(&blob.data)
-                && let Some((_, prose)) = crate::scene::SceneFile::parts(text)
+                && let Some((_, prose)) = crate::scene::DocumentFile::parts(text)
                 && crate::story::stale::prose_hash(&prose) == hash
             {
                 found = Some(prose);

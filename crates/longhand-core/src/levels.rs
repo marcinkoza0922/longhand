@@ -1,7 +1,7 @@
-//! The project's structural levels above the scene, the writer's own schema
-//! (`[[manuscript.level]]` in `longhand.toml`): a branching tree of levels
-//! (`Part › Chapter` by default) where any leaf level can hold scenes and any
-//! branch can designate a Manuscript level (`docs/design/sections/manuscript-levels.md`).
+//! Legacy `[[manuscript.level]]` definitions in `longhand.toml` default to
+//! `Part › Chapter › Scene`. Leaf levels hold prose, and a Manuscript
+//! role marks a separate work. Ordinary folders and documents can nest
+//! independently of these levels (`docs/design/sections/manuscript-levels.md`).
 
 use std::collections::HashSet;
 
@@ -9,9 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result, Slug};
 
-/// More levels inside a single manuscript would leave headings inside text
-/// files no room under the divisions'. Up to four container levels plus the
-/// leaf text level fit cleanly.
+/// Reserve heading depth for the prose below four legacy folder levels
+/// and a document level. This limit applies only to the level schema.
 pub const MAX_LEVELS: usize = 5;
 
 mod presets;
@@ -91,8 +90,7 @@ pub fn plural(name: &str) -> String {
     if ["s", "x", "z", "ch", "sh"].iter().any(|end| name.ends_with(end)) { format!("{name}es") } else { format!("{name}s") }
 }
 
-/// The schema of structural levels as a forest of trees. Any leaf level can
-/// hold scenes.
+/// Legacy levels form a forest of trees. Any leaf level can hold prose.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<Level>", into = "Vec<Level>")]
 pub struct Levels(Vec<Level>);

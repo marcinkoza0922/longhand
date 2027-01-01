@@ -1,7 +1,7 @@
-//! The reading page (`docs/design/ui/views/manuscript.md#reading`): a
-//! chapter, a part or the whole manuscript, one scene after another as in
-//! the editor, each under a quiet heading. The workspace supplies the editor
-//! when the writer edits one scene in context.
+//! Combined Draft (`docs/design/ui/views/manuscript.md#reading`) shows a
+//! folder or the manuscript root as one page. The workspace supplies one
+//! editor per document so edits, undo and saves stay with each file
+//! (docs/spec/editor.md#edit-002).
 
 pub mod blocks;
 mod draft;
@@ -16,7 +16,7 @@ use longhand_core::{Project, Slug};
 
 use self::blocks::Block;
 use super::{MoveDown, MoveFirst, MoveLast, MovePageDown, MovePageUp, MoveUp, NextScene, OpenSelected, PreviousScene};
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 use crate::story::StoryEvent;
 
 pub const CONTEXT: &str = "ReadingPage";
@@ -26,27 +26,27 @@ const LINE: f32 = 56.;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Row {
-    /// A part's or a chapter's title, so many sections in.
+    /// A heading from the manuscript structure, with its nesting depth.
     Section { title: SharedString, depth: usize, style: Option<longhand_core::draft::Properties> },
-    /// A scene's title.
-    Scene { scene: usize, marker: Option<SharedString> },
-    /// A paragraph of a scene (used when not mounted as an inline editor).
-    Text { scene: usize, block: usize },
-    /// A live inline `SceneEditor` for editing the child directly on the page.
-    Editor { scene: usize },
+    /// A document's title.
+    DocumentTitle { document: usize, marker: Option<SharedString> },
+    /// A paragraph of a document (used when not mounted as an inline editor).
+    Text { document: usize, block: usize },
+    /// A live inline `ProseEditor` for editing the child directly on the page.
+    Editor { document: usize },
 }
 
 impl Row {
-    /// The scene it is part of, as an index.
-    fn scene(&self) -> Option<usize> {
+    /// The document it is part of, as an index.
+    fn document(&self) -> Option<usize> {
         match self {
             Self::Section { .. } => None,
-            Self::Scene { scene, .. } | Self::Text { scene, .. } | Self::Editor { scene } => Some(*scene),
+            Self::DocumentTitle { document, .. } | Self::Text { document, .. } | Self::Editor { document } => Some(*document),
         }
     }
 }
 
-struct Scene {
+struct DraftDocument {
     book: Option<Slug>,
     id: Slug,
     title: SharedString,
@@ -59,7 +59,7 @@ struct Scene {
     marker: Option<SharedString>,
     /// Optional section heading rows that immediately precede this child.
     headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
-    editor: Option<Entity<SceneEditor>>,
+    editor: Option<Entity<ProseEditor>>,
     dirty: bool,
     _subs: Vec<Subscription>,
 }
@@ -67,10 +67,10 @@ struct Scene {
 pub struct ReadingView {
     focus: FocusHandle,
     highlighter: Entity<bool>,
-    /// The section read; the whole manuscript if none.
+    /// The current folder, or the manuscript root if absent.
     section: Option<Slug>,
-    scenes: Vec<Scene>,
-    /// Heading rows that precede no scene (e.g. an empty parent section).
+    documents: Vec<DraftDocument>,
+    /// Heading rows with no document after them, as in an empty folder.
     trailing_headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
     /// Direct child offered in the header or empty view.
     new_child: Option<(Slug, String)>,
@@ -96,7 +96,7 @@ impl ReadingView {
             highlighter: Self::new_highlighter(cx),
             focus: cx.focus_handle(),
             section,
-            scenes: Vec::new(),
+            documents: Vec::new(),
             trailing_headings: Vec::new(),
             new_child: None,
             selection: None,
@@ -124,8 +124,8 @@ impl ReadingView {
     pub fn set_focus_mode(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.focus_mode != on {
             self.focus_mode = on;
-            for scene in &self.scenes {
-                if let Some(editor) = &scene.editor {
+            for document in &self.documents {
+                if let Some(editor) = &document.editor {
                     editor.update(cx, |ed, cx| ed.set_focus_mode(on, cx));
                 }
             }
@@ -133,41 +133,41 @@ impl ReadingView {
         }
     }
 
-    /// The section it reads has this id now.
+    /// Update the current folder's ID.
     pub fn set_section(&mut self, section: Slug) {
         self.section = Some(section);
     }
 
-    /// The scene at the top of the page, or the currently active inline editor.
-    pub fn top_scene(&self) -> Option<&Slug> {
-        if let Some(active) = self.active_scene()
-            && self.scenes.iter().any(|s| &s.id == active)
+    /// Prefer the active editor to the document at the top of the page.
+    pub fn top_document(&self) -> Option<&Slug> {
+        if let Some(active) = self.active_document()
+            && self.documents.iter().any(|s| &s.id == active)
         {
             return Some(active);
         }
         let top = self.list.logical_scroll_top().item_ix;
-        let ix = self.rows.iter().skip(top).find_map(Row::scene)?;
-        self.scenes.get(ix).map(|scene| &scene.id)
+        let ix = self.rows.iter().skip(top).find_map(Row::document)?;
+        self.documents.get(ix).map(|document| &document.id)
     }
 
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top();
         // A refresh must not unmount the last copy of unsaved prose (docs/spec/persistence.md#save-019).
-        if self.scenes.iter().any(|s| s.dirty && project.scene(&s.id).is_none()) {
+        if self.documents.iter().any(|s| s.dirty && project.document(&s.id).is_none()) {
             return;
         }
         let was = self.rows.get(top.item_ix).cloned();
-        let scene = was.as_ref().and_then(Row::scene).and_then(|ix| self.scenes.get(ix)).map(|scene| scene.id.clone());
+        let document = was.as_ref().and_then(Row::document).and_then(|ix| self.documents.get(ix)).map(|document| document.id.clone());
         let before = std::mem::take(&mut self.rows);
         self.load(project);
         // The same paragraph or editor at the top, if it is still there.
         if before != self.rows {
-            let now = scene.and_then(|id| self.scenes.iter().position(|scene| scene.id == id));
+            let now = document.and_then(|id| self.documents.iter().position(|document| document.id == id));
             let row = match (was, now) {
-                (Some(Row::Editor { .. }), Some(scene)) => self.row_of_editor(scene),
-                (Some(Row::Text { block, .. }), Some(scene)) => self.row_of(scene, Some(block)),
-                (Some(Row::Scene { .. }), Some(scene)) => self.row_of(scene, None),
-                (Some(Row::Section { .. } | Row::Text { .. } | Row::Scene { .. } | Row::Editor { .. }) | None, _) => None,
+                (Some(Row::Editor { .. }), Some(document)) => self.row_of_editor(document),
+                (Some(Row::Text { block, .. }), Some(document)) => self.row_of(document, Some(block)),
+                (Some(Row::DocumentTitle { .. }), Some(document)) => self.row_of(document, None),
+                (Some(Row::Section { .. } | Row::Text { .. } | Row::DocumentTitle { .. } | Row::Editor { .. }) | None, _) => None,
             };
             let item_ix = row.unwrap_or_else(|| top.item_ix.min(self.rows.len().saturating_sub(1)));
             self.list.reset(self.rows.len());
@@ -178,22 +178,22 @@ impl ReadingView {
         cx.notify();
     }
 
-    /// The row of a scene's paragraph, editor, or title.
-    fn row_of(&self, scene: usize, block: Option<usize>) -> Option<usize> {
-        let title = self.rows.iter().position(|row| matches!(row, Row::Scene { scene: ix, .. } if *ix == scene));
-        let editor = self.row_of_editor(scene);
-        let wanted = block.map(|block| Row::Text { scene, block });
+    /// The row of a document's paragraph, editor, or title.
+    fn row_of(&self, document: usize, block: Option<usize>) -> Option<usize> {
+        let title = self.rows.iter().position(|row| matches!(row, Row::DocumentTitle { document: ix, .. } if *ix == document));
+        let editor = self.row_of_editor(document);
+        let wanted = block.map(|block| Row::Text { document, block });
         wanted.and_then(|wanted| self.rows.iter().position(|row| *row == wanted)).or(title).or(editor)
     }
 
-    /// Scroll to a scene, unless some of it is on the page.
-    pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
-        let Some(ix) = self.scenes.iter().position(|s| s.id == *scene) else { return };
+    /// Scroll to a document, unless some of it is on the page.
+    pub fn reveal(&mut self, document: &Slug, cx: &mut Context<Self>) {
+        let Some(ix) = self.documents.iter().position(|s| s.id == *document) else { return };
         let page = self.list.viewport_bounds();
         let seen = |row: usize| self.list.bounds_for_item(row).is_some_and(|b| b.intersects(&page));
-        let on_page = self.rows.iter().enumerate().any(|(row, r)| r.scene() == Some(ix) && seen(row));
+        let on_page = self.rows.iter().enumerate().any(|(row, r)| r.document() == Some(ix) && seen(row));
         if let Some(row) = self.row_of(ix, None).filter(|_| !on_page) {
-            // With the titles of the chapter and the part it opens.
+            // Include the headings immediately before the document.
             let above = self.rows.iter().take(row).rev().take_while(|r| matches!(r, Row::Section { .. })).count();
             self.scroll_to_row(row - above, cx);
         }
@@ -205,11 +205,11 @@ impl ReadingView {
     }
 
     /// Keep the page still if the edited paragraph is already visible.
-    /// A long edit or a jump to the adjoining scene may have left it behind.
+    /// A long edit or a jump to the adjoining document may have left it behind.
     pub fn continue_at(&mut self, id: &Slug, cursor: usize, cx: &mut Context<Self>) {
-        let Some(ix) = self.scenes.iter().position(|s| s.id == *id) else { return };
-        let Some(scene) = self.scenes.get(ix) else { return };
-        let block = scene.blocks.partition_point(|block| block.start <= cursor).checked_sub(1);
+        let Some(ix) = self.documents.iter().position(|s| s.id == *id) else { return };
+        let Some(document) = self.documents.get(ix) else { return };
+        let block = document.blocks.partition_point(|block| block.start <= cursor).checked_sub(1);
         let Some(row) = self.row_of(ix, block) else { return };
         let page = self.list.viewport_bounds();
         if !self.list.bounds_for_item(row).is_some_and(|b| b.intersects(&page)) {
@@ -218,12 +218,12 @@ impl ReadingView {
     }
 
     fn load(&mut self, project: &Project) {
-        let mut kept: BTreeMap<Slug, Scene> = self.scenes.drain(..).map(|scene| (scene.id.clone(), scene)).collect();
+        let mut kept: BTreeMap<Slug, DraftDocument> = self.documents.drain(..).map(|document| (document.id.clone(), document)).collect();
         let styles = longhand_core::draft::effective_styles(&project.manifest.styles);
         if self.styles != styles {
             self.styles = styles;
-            for scene in kept.values_mut() {
-                scene.blocks = Rc::new(blocks::formatted(&scene.prose, &self.styles));
+            for document in kept.values_mut() {
+                document.blocks = Rc::new(blocks::formatted(&document.prose, &self.styles));
             }
         }
         let structure = &project.structure;
@@ -236,7 +236,7 @@ impl ReadingView {
             structure.sections.iter().zip(structure.depths()).skip(range.start).take(range.len()).collect();
         let outermost = read.first().map_or(0, |(_, depth)| *depth);
         // A folder outside all manuscripts is a place to start another
-        // work. A loose scene there would be excluded from every export.
+        // work. A loose document there would be excluded from every export.
         use longhand_core::structure::SectionRole;
         let outer = project.parent_role(self.section.as_ref());
         let child = if outer == SectionRole::Plain {
@@ -272,8 +272,8 @@ impl ReadingView {
             if heading {
                 written = false;
                 let first = structure
-                    .scenes_in(&section.id)
-                    .find(|id| project.scene(id).is_some_and(|s| !s.prose().trim().is_empty()));
+                    .documents_in(&section.id)
+                    .find(|id| project.document(id).is_some_and(|s| !s.prose().trim().is_empty()));
                 let opening = chapter.then(|| project.chapter_opening(section, first, true)).flatten();
                 let title = opening.as_ref().map_or(&section.title, |o| &o.text);
                 let style = opening.as_ref().and_then(|o| o.style()).cloned();
@@ -286,32 +286,32 @@ impl ReadingView {
             let book = project.manuscript_of(&chapter_sec.id).map(|s| &s.id);
             let template = project.chapter_template(chapter_sec);
             for id in &section.scenes {
-                let Some(scene) = project.scene(id) else { continue };
+                let Some(document) = project.document(id) else { continue };
                 let old = kept.remove(id);
                 let (prose, words, blocks, editor, dirty, subs) = match old {
                     Some(old) if old.dirty => (old.prose, old.words, old.blocks, old.editor, true, old._subs),
-                    Some(old) if old.prose == scene.prose() => {
-                        let w = if old.editor.is_some() { old.words } else { project.scene_word_count(id) };
+                    Some(old) if old.prose == document.prose() => {
+                        let w = if old.editor.is_some() { old.words } else { project.document_word_count(id) };
                         (old.prose, w, old.blocks, old.editor, false, old._subs)
                     }
                     // A cached Draft can miss a replacement made elsewhere.
-                    // Rebuild the clean editor from the revised scene on return
+                    // Rebuild the clean editor from the revised document on return
                     // (docs/spec/editor.md#edit-005). Keep dirty editors above.
                     Some(_) | None => {
-                        let blocks = Rc::new(blocks::formatted(scene.prose(), &self.styles));
-                        (scene.prose().to_owned(), project.scene_word_count(id), blocks, None, false, Vec::new())
+                        let blocks = Rc::new(blocks::formatted(document.prose(), &self.styles));
+                        (document.prose().to_owned(), project.document_word_count(id), blocks, None, false, Vec::new())
                     }
                 };
                 let marker = (written && !blocks.is_empty() && !leaf_prints_heading).then(|| {
                     project
-                        .scene_marker(template, book, scene.meta())
+                        .scene_marker(template, book, document.meta())
                         .unwrap_or_else(|| project.project_marker())
                         .to_owned()
                         .into()
                 });
                 written |= !blocks.is_empty();
-                let title = scene.meta().title.clone().into();
-                self.scenes.push(Scene {
+                let title = document.meta().title.clone().into();
+                self.documents.push(DraftDocument {
                     book: book.cloned(),
                     id: id.clone(),
                     title,
@@ -337,18 +337,18 @@ impl ReadingView {
     pub(super) fn rebuild_rows(&mut self) {
         self.rows.clear();
         self.starts.clear();
-        for (ix, scene) in self.scenes.iter().enumerate() {
-            for (title, depth, style) in &scene.headings {
+        for (ix, document) in self.documents.iter().enumerate() {
+            for (title, depth, style) in &document.headings {
                 self.rows.push(Row::Section { title: title.clone(), depth: *depth, style: style.clone() });
             }
             self.starts.push((self.rows.len(), ix));
-            if scene.show_title {
-                self.rows.push(Row::Scene { scene: ix, marker: scene.marker.clone() });
+            if document.show_title {
+                self.rows.push(Row::DocumentTitle { document: ix, marker: document.marker.clone() });
             }
-            if scene.editor.is_some() {
-                self.rows.push(Row::Editor { scene: ix });
+            if document.editor.is_some() {
+                self.rows.push(Row::Editor { document: ix });
             } else {
-                self.rows.extend((0..scene.blocks.len()).map(|block| Row::Text { scene: ix, block }));
+                self.rows.extend((0..document.blocks.len()).map(|block| Row::Text { document: ix, block }));
             }
         }
         for (title, depth, style) in &self.trailing_headings {
@@ -368,23 +368,24 @@ impl ReadingView {
         (self.list.viewport_bounds().size.height.as_f32() * 0.9).max(LINE)
     }
 
-    /// Find scene starts in the combined view, including untitled scenes.
-    fn scene_starts(&self) -> impl DoubleEndedIterator<Item = (usize, usize)> + '_ {
+    /// Find document starts in the combined view, including untitled documents.
+    fn document_starts(&self) -> impl DoubleEndedIterator<Item = (usize, usize)> + '_ {
         self.rows.iter().enumerate().filter_map(|(row, item)| match item {
-            Row::Scene { scene, .. } => Some((row, *scene)),
-            Row::Editor { scene } | Row::Text { scene, block: 0 }
-                if self.scenes.get(*scene).is_some_and(|s| !s.show_title) => Some((row, *scene)),
+            Row::DocumentTitle { document, .. } => Some((row, *document)),
+            Row::Editor { document } | Row::Text { document, block: 0 }
+                if self.documents.get(*document).is_some_and(|s| !s.show_title) => Some((row, *document)),
             Row::Section { .. } | Row::Text { .. } | Row::Editor { .. } => None,
         })
     }
 
-    /// Resolve adjacent scene starts from the visible scene, within its book.
-    fn scene_neighbours(&self, id: &Slug) -> (Option<usize>, Option<usize>) {
-        let Some(current) = self.scenes.iter().find(|s| &s.id == id) else { return (None, None) };
+    /// Stay in the same book even when Draft spans several manuscripts
+    /// (docs/spec/editor.md#edit-003).
+    fn document_neighbours(&self, id: &Slug) -> (Option<usize>, Option<usize>) {
+        let Some(current) = self.documents.iter().find(|s| &s.id == id) else { return (None, None) };
         let mut previous = None;
-        let mut starts = self.scene_starts().filter(|(_, ix)| self.scenes.get(*ix).is_some_and(|s| s.book == current.book));
+        let mut starts = self.document_starts().filter(|(_, ix)| self.documents.get(*ix).is_some_and(|s| s.book == current.book));
         while let Some((row, ix)) = starts.next() {
-            if self.scenes.get(ix).is_some_and(|s| &s.id == id) {
+            if self.documents.get(ix).is_some_and(|s| &s.id == id) {
                 return (previous, starts.next().map(|(row, _)| row));
             }
             previous = Some(row);
@@ -392,19 +393,19 @@ impl ReadingView {
         (None, None)
     }
 
-    /// Move to the next scene or back to the current or previous scene start.
-    fn step_scene(&mut self, forward: bool, cx: &mut Context<Self>) {
+    /// Move to the next document or back to the current or previous document start.
+    fn step_document(&mut self, forward: bool, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top();
-        let current = self.scene_starts().rfind(|(row, _)| *row <= top.item_ix);
-        let at = if let Some((row, ix)) = current && let Some(scene) = self.scenes.get(ix) {
+        let current = self.document_starts().rfind(|(row, _)| *row <= top.item_ix);
+        let at = if let Some((row, ix)) = current && let Some(document) = self.documents.get(ix) {
             if !forward && (row < top.item_ix || top.offset_in_item > px(0.)) {
                 Some(row)
             } else {
-                let (before, after) = self.scene_neighbours(&scene.id);
+                let (before, after) = self.document_neighbours(&document.id);
                 if forward { after } else { before }
             }
         } else if forward {
-            self.scene_starts().next().map(|(row, _)| row)
+            self.document_starts().next().map(|(row, _)| row)
         } else {
             Some(0)
         };
@@ -413,28 +414,28 @@ impl ReadingView {
         }
     }
 
-    /// Open a scene at a place in it.
-    fn open(&self, scene: usize, at: usize, cx: &mut Context<Self>) {
-        if let Some(scene) = self.scenes.get(scene) {
-            cx.emit(StoryEvent::OpenScene { scene: scene.id.clone(), at });
+    /// Open a document at a place in it.
+    fn open(&self, document: usize, at: usize, cx: &mut Context<Self>) {
+        if let Some(document) = self.documents.get(document) {
+            cx.emit(StoryEvent::OpenDocument { scene: document.id.clone(), at });
         }
     }
 
-    /// Open the scene at the top of the page, at the paragraph there.
+    /// Open the document at the top of the page, at the paragraph there.
     fn open_top(&self, cx: &mut Context<Self>) {
         use longhand_core::num::LossyFrom as _;
         let top = self.list.logical_scroll_top();
-        let Some(row) = self.rows.iter().skip(top.item_ix).find(|row| row.scene().is_some()) else { return };
+        let Some(row) = self.rows.iter().skip(top.item_ix).find(|row| row.document().is_some()) else { return };
         match row {
-            Row::Text { scene, block } => {
-                let blocks = self.scenes.get(*scene).map(|scene| scene.blocks.clone());
+            Row::Text { document, block } => {
+                let blocks = self.documents.get(*document).map(|document| document.blocks.clone());
                 let at = blocks.and_then(|blocks| blocks.get(*block).map(|block| block.source(0)));
-                self.open(*scene, at.unwrap_or(0), cx);
+                self.open(*document, at.unwrap_or(0), cx);
             }
-            Row::Editor { scene } => {
-                let at = self.scenes.get(*scene).map_or(0, |s| {
+            Row::Editor { document } => {
+                let at = self.documents.get(*document).map_or(0, |s| {
                     if let Some(editor) = &s.editor
-                        && self.active_scene() == Some(&s.id)
+                        && self.active_document() == Some(&s.id)
                     {
                         return editor.read(cx).cursor(cx);
                     }
@@ -449,9 +450,9 @@ impl ReadingView {
                         0
                     }
                 });
-                self.open(*scene, at, cx);
+                self.open(*document, at, cx);
             }
-            Row::Scene { scene, .. } => self.open(*scene, 0, cx),
+            Row::DocumentTitle { document, .. } => self.open(*document, 0, cx),
             Row::Section { .. } => {}
         }
     }
@@ -466,8 +467,8 @@ impl ReadingView {
                 this.list.scroll_to_end();
                 cx.notify();
             }))
-            .on_action(cx.listener(|this, _: &NextScene, _, cx| this.step_scene(true, cx)))
-            .on_action(cx.listener(|this, _: &PreviousScene, _, cx| this.step_scene(false, cx)))
+            .on_action(cx.listener(|this, _: &NextScene, _, cx| this.step_document(true, cx)))
+            .on_action(cx.listener(|this, _: &PreviousScene, _, cx| this.step_document(false, cx)))
             .on_action(cx.listener(|this, _: &OpenSelected, _, cx| this.open_top(cx)))
     }
 }

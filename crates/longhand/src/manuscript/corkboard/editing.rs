@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::scene::{SceneMeta, SceneStatus};
+use longhand_core::scene::{DocumentMeta, DocumentStatus};
 
 use super::Corkboard;
 use crate::manuscript::{FIELD_CONTEXT, ItemRef, edited};
@@ -19,7 +19,7 @@ pub(super) enum EditField {
     Synopsis(Entity<TextareaState>),
 }
 
-/// Active inline edit on a scene or section card/heading.
+/// Active inline edit on a document or folder card/heading.
 pub(super) struct Editing {
     pub(super) target: ItemRef,
     pub(super) field: EditField,
@@ -41,7 +41,7 @@ impl Editing {
             return None;
         };
         let selector = match &self.target {
-            ItemRef::Scene(id) => format!("card-edit-title-{id}"),
+            ItemRef::Document(id) => format!("card-edit-title-{id}"),
             ItemRef::Section(id) => format!("card-edit-section-title-{id}"),
         };
         Some(
@@ -94,15 +94,15 @@ impl Editing {
 }
 
 impl Corkboard {
-    /// Edit the selected card or section's title inline.
+    /// Edit the selected card or folder's title inline.
     pub fn edit_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.finish(cx);
         let (target, current) = match &self.selected {
-            Some(ItemRef::Scene(id)) => {
-                let Some(scene) = self.manuscript.scene(id) else {
+            Some(ItemRef::Document(id)) => {
+                let Some(scene) = self.manuscript.document(id) else {
                     return;
                 };
-                (ItemRef::Scene(id.clone()), crate::scene_title::field_text(&scene.meta.title).to_owned())
+                (ItemRef::Document(id.clone()), crate::scene_title::field_text(&scene.meta.title).to_owned())
             }
             Some(ItemRef::Section(id)) => {
                 let Some(sec) = self.manuscript.section(id) else {
@@ -129,15 +129,15 @@ impl Corkboard {
         cx.notify();
     }
 
-    /// Edit the selected card's (scene or section) synopsis in place.
+    /// Edit the selected card's (document or folder) synopsis in place.
     pub fn edit_synopsis(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.finish(cx);
         let (target, synopsis) = match &self.selected {
-            Some(ItemRef::Scene(id)) => {
-                let Some(scene) = self.manuscript.scene(id) else {
+            Some(ItemRef::Document(id)) => {
+                let Some(scene) = self.manuscript.document(id) else {
                     return;
                 };
-                (ItemRef::Scene(id.clone()), scene.meta.synopsis.clone())
+                (ItemRef::Document(id.clone()), scene.meta.synopsis.clone())
             }
             Some(ItemRef::Section(id)) => {
                 let Some(sec) = self.manuscript.section(id) else {
@@ -172,7 +172,7 @@ impl Corkboard {
         };
         let typed = input.read(cx).value().trim().to_owned();
         match editing.target {
-            ItemRef::Scene(id) => {
+            ItemRef::Document(id) => {
                 let stored = crate::scene_title::stored(&typed).to_owned();
                 if let Some(scene) = self.manuscript.scenes.iter_mut().find(|s| s.id() == &id)
                     && let Some(event) = edited(&scene.meta, |meta| meta.title.clone_from(&stored))
@@ -219,7 +219,7 @@ impl Corkboard {
         };
         let synopsis = input.read(cx).value().trim().to_owned();
         match &editing.target {
-            ItemRef::Scene(id) => {
+            ItemRef::Document(id) => {
                 let Some(scene) = self.manuscript.scenes.iter_mut().find(|scene| scene.id() == id) else {
                     return;
                 };
@@ -241,22 +241,22 @@ impl Corkboard {
         }
     }
 
-    /// Which scenes an inline chip / context-menu / batch edit should affect:
-    /// all multi-selected scenes if `anchor` is in the multi-selection, else just `anchor`.
+    /// Which documents an inline chip / context-menu / batch edit should affect:
+    /// all multi-selected documents if `anchor` is in the multi-selection, else just `anchor`.
     pub(super) fn target_scenes(&self, anchor: &Slug) -> Vec<Slug> {
-        if self.selected_scenes.len() > 1 && self.selected_scenes.contains(anchor) {
+        if self.selected_documents.len() > 1 && self.selected_documents.contains(anchor) {
             self.manuscript
                 .scenes
                 .iter()
                 .map(|s| s.id().clone())
-                .filter(|id| self.selected_scenes.contains(id))
+                .filter(|id| self.selected_documents.contains(id))
                 .collect()
         } else {
             vec![anchor.clone()]
         }
     }
 
-    pub(super) fn apply_status(&mut self, scenes: &[Slug], status: SceneStatus, cx: &mut Context<Self>) {
+    pub(super) fn apply_status(&mut self, scenes: &[Slug], status: DocumentStatus, cx: &mut Context<Self>) {
         self.apply_meta_batch(scenes, |meta| meta.status = status, cx);
     }
 
@@ -265,7 +265,7 @@ impl Corkboard {
     }
 
     pub(super) fn toggle_thread(&mut self, scenes: &[Slug], thread: &Slug, cx: &mut Context<Self>) {
-        let all_have = scenes.iter().all(|id| self.manuscript.scene(id).is_some_and(|s| s.meta.threads.contains(thread)));
+        let all_have = scenes.iter().all(|id| self.manuscript.document(id).is_some_and(|s| s.meta.threads.contains(thread)));
         self.apply_meta_batch(
             scenes,
             |meta| {
@@ -282,7 +282,7 @@ impl Corkboard {
     fn apply_meta_batch(
         &mut self,
         scenes: &[Slug],
-        mut edit: impl FnMut(&mut SceneMeta),
+        mut edit: impl FnMut(&mut DocumentMeta),
         cx: &mut Context<Self>,
     ) {
         let mut updates = Vec::new();
@@ -301,10 +301,10 @@ impl Corkboard {
             0 => {}
             1 => {
                 if let Some(meta) = updates.pop() {
-                    cx.emit(StoryEvent::SceneMeta(Box::new(meta)));
+                    cx.emit(StoryEvent::DocumentMeta(Box::new(meta)));
                 }
             }
-            _ => cx.emit(StoryEvent::BatchSceneMeta(updates)),
+            _ => cx.emit(StoryEvent::BatchDocumentMeta(updates)),
         }
         cx.notify();
     }

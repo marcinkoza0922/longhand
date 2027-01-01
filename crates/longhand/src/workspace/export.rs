@@ -114,7 +114,7 @@ impl Workspace {
     }
 
     /// What the Export dialog starts from: the writer's config, the
-    /// project's `[export]`, the choices remembered, and every scene.
+    /// project's `[export]`, the choices remembered, and every document.
     fn export_dialog_init(
         &self,
         collation: Option<longhand_core::collation::CollationOverrides>,

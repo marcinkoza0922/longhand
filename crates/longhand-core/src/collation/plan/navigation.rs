@@ -10,7 +10,7 @@ use super::CollationPlan;
 // Explicit visibility wins over both binder hints and temporary joins.
 pub(super) fn resolve_breaks(project: &crate::Project, chapters: &mut [super::CollatedChapter]) {
     for scene in chapters.iter_mut().flat_map(|chapter| &mut chapter.scenes) {
-        if project.scene(&scene.id).is_some_and(|file| file.meta().visible_break) {
+        if project.document(&scene.id).is_some_and(|file| file.meta().visible_break) {
             scene.continue_prev = false;
         }
     }

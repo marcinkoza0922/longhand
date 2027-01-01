@@ -1,17 +1,17 @@
 //! Annotations: comments, suggestions, link overrides and writing aids,
-//! stored outside the scene in `annotations/<scene>.jsonl`
+//! stored outside the document in `annotations/<scene>.jsonl`
 //! (`docs/design/file-formats/annotations.md`).
 //!
-//! Each line of the file is one [`Annotation`]. In memory a scene's
-//! annotations are a [`SceneAnnotations`]: the records plus where each one
-//! is in the prose right now (its *range*), or `None` for an orphan.
+//! Each line of the file is one [`Annotation`]. In memory,
+//! [`DocumentAnnotations`] keeps the records and each annotation's current
+//! range in the prose, or `None` for an orphan.
 //!
-//! - [`SceneAnnotations::attach`] places every annotation in prose read from
+//! - [`DocumentAnnotations::attach`] places every annotation in prose read from
 //!   disk: the quote at the hint, else the best occurrence of the quote by
 //!   prefix and suffix, else a fuzzy match; otherwise it is orphaned.
-//! - [`SceneAnnotations::apply_edit`] moves ranges exactly when the prose
+//! - [`DocumentAnnotations::apply_edit`] moves ranges exactly when the prose
 //!   is edited in the app.
-//! - [`SceneAnnotations::to_jsonl`] rewrites each anchor (quote, prefix,
+//! - [`DocumentAnnotations::to_jsonl`] rewrites each anchor (quote, prefix,
 //!   suffix, hint) from the current prose before writing.
 //!
 //! Lines that don't parse are kept verbatim and written back unchanged, so a
@@ -59,9 +59,9 @@ enum Line {
     Raw(String),
 }
 
-/// A scene's annotations and where each is in its prose.
+/// A document's annotations and where each is in its prose.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct SceneAnnotations {
+pub struct DocumentAnnotations {
     ignored: Vec<Ignored>,
     items: Vec<Annotation>,
     /// Index-aligned with `items`: the range in the prose, `None` for an
@@ -91,7 +91,7 @@ pub enum ApplyError {
     Changed { now: String },
 }
 
-impl SceneAnnotations {
+impl DocumentAnnotations {
     /// Parse a JSONL file. Ranges are unset until [`Self::attach`].
     pub fn parse(jsonl: &str) -> (Self, Vec<BadLine>) {
         let mut this = Self::default();
@@ -441,7 +441,7 @@ impl SceneAnnotations {
 
 /// Where `r` is after `edit` (bytes before the edit) was replaced by
 /// `new_len` bytes; `None` if the edit removed it (see
-/// [`SceneAnnotations::apply_edit`]).
+/// [`DocumentAnnotations::apply_edit`]).
 pub(crate) fn edited(r: Range<usize>, edit: &Range<usize>, new_len: usize) -> Option<Range<usize>> {
     // Where a position at or after the edit's end moves to.
     let shift = |at: usize| at - edit.len() + new_len;

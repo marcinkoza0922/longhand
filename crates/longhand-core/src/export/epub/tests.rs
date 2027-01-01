@@ -10,7 +10,7 @@ use super::*;
 use crate::Slug;
 use crate::export::EpubOptions;
 use crate::manuscript::{Block, Book, Chapter, Inline, Note, Scene};
-use crate::scene::SceneStatus;
+use crate::scene::DocumentStatus;
 
 mod package;
 mod pages;
@@ -30,7 +30,7 @@ fn para(content: Vec<Inline>) -> Block {
 }
 
 fn scene(id: &str, blocks: Vec<Block>) -> Scene {
-    Scene { marker: None, id: Slug::new(id).unwrap(), title: format!("Scene {id}"), status: SceneStatus::Draft, blocks, words: 10 }
+    Scene { marker: None, id: Slug::new(id).unwrap(), title: format!("Scene {id}"), status: DocumentStatus::Draft, blocks, words: 10 }
 }
 
 /// A book using every block and inline kind, with markup-like text

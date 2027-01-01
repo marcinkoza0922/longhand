@@ -1,4 +1,4 @@
-//! The scene form's Time field: typed as text or chosen in a panel
+//! The document form's Time field: typed as text or chosen in a panel
 //! (`crate::date_panel`), with the date it resolves to under it.
 
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -7,14 +7,14 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::story::TimeSpec;
 
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, Subject, TimeShown, field_with_tooltip};
+use super::{Colors, Inspector, InspectorEvent, DocumentInfo, Subject, TimeShown, field_with_tooltip};
 use crate::date_panel;
 use crate::story::time_text;
 
 impl Inspector {
-    /// Put the scene's time in its field, unless the writer is typing one
+    /// Put the document's time in its field, unless the writer is typing one
     /// that means the same (or, with `keep_focused`, typing at all).
-    pub(super) fn load_time(&mut self, info: &SceneInfo, reset: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn load_time(&mut self, info: &DocumentInfo, reset: bool, window: &mut Window, cx: &mut Context<Self>) {
         let input = self.time.read(cx);
         let (focused, text) = (input.focus_handle(cx).is_focused(window), input.value());
         let same = parse_time(&text, info).is_ok_and(|spec| same_time(spec.as_ref(), info.meta.time.as_ref()));
@@ -23,7 +23,7 @@ impl Inspector {
                 .meta
                 .time
                 .as_ref()
-                .map(|time| time_text::format(time, |id| is_scene(id, info)))
+                .map(|time| time_text::format(time, |id| is_document(id, info)))
                 .unwrap_or_default();
             self.time.update(cx, |input, cx| input.set_value(text, window, cx));
             self.time_error = None;
@@ -40,7 +40,7 @@ impl Inspector {
         if matches!(event, InputEvent::Focus) {
             return;
         }
-        let Subject::Scene(info) = &self.subject else { return };
+        let Subject::Document(info) = &self.subject else { return };
         let text = self.time.read(cx).value();
         self.draft = None;
         match parse_time(&text, info) {
@@ -69,25 +69,25 @@ impl Inspector {
     }
 
     pub(super) fn reset_time(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Subject::Scene(info) = &self.subject else { return };
+        let Subject::Document(info) = &self.subject else { return };
         let value = info.meta.time.as_ref()
-            .map(|t| time_text::format(t, |id| is_scene(id, info)))
+            .map(|t| time_text::format(t, |id| is_document(id, info)))
             .unwrap_or_default();
         self.time.update(cx, |input, cx| input.set_value(value, window, cx));
         self.time_error = None;
     }
 
-    /// Put a time in the scene's field, as if it was typed there.
+    /// Put a time in the document's field, as if it was typed there.
     pub fn set_time(&mut self, time: &TimeSpec, window: &mut Window, cx: &mut Context<Self>) {
-        let Subject::Scene(info) = &self.subject else { return };
-        let text = time_text::format(time, |id| is_scene(id, info));
+        let Subject::Document(info) = &self.subject else { return };
+        let text = time_text::format(time, |id| is_document(id, info));
         self.time.update(cx, |input, cx| input.replace_all(text, window, cx));
         self.on_time_event(&self.time.clone(), &InputEvent::Blur, window, cx);
     }
 
     /// The form's Time field: the text, and under it the resolved date or
     /// what's wrong.
-    pub(super) fn render_time_field(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> Div {
+    pub(super) fn render_time_field(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> Div {
         let note = self.time_error.clone().map(|e| (e, c.danger));
         let (shown, tip) = match (&self.time_error, &info.time) {
             (Some(_), _) => (None, None),
@@ -134,15 +134,15 @@ impl Inspector {
 }
 
 /// The time typed in the field: `None` when empty.
-fn parse_time(text: &str, info: &SceneInfo) -> Result<Option<TimeSpec>, String> {
+fn parse_time(text: &str, info: &DocumentInfo) -> Result<Option<TimeSpec>, String> {
     if text.trim().is_empty() {
         return Ok(None);
     }
-    time_text::parse(text, &info.calendars, |id| is_scene(id, info)).map(Some)
+    time_text::parse(text, &info.calendars, |id| is_document(id, info)).map(Some)
 }
 
 /// Whether a bare id in a relative time is a scene: a scene has it.
-fn is_scene(id: &str, info: &SceneInfo) -> bool {
+fn is_document(id: &str, info: &DocumentInfo) -> bool {
     Slug::new(id).is_ok_and(|id| info.scenes.contains(&id))
 }
 

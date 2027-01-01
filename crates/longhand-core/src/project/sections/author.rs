@@ -1,6 +1,6 @@
-//! Built-in `author` inheritance and overrides for sections and scenes.
+//! Author overrides on binder items and prose files.
 
-use crate::scene::SceneMeta;
+use crate::scene::DocumentMeta;
 use crate::{Error, Project, Result, Slug};
 
 impl Project {
@@ -31,12 +31,12 @@ impl Project {
         self.inherited_author_for_section(section_id)
     }
 
-    /// Author inherited by scene `scene_id`: its enclosing folder's effective
-    /// author (or document wrapper's author then its ancestors), then
-    /// manuscript `byline`, then `[export] byline`, then project `author`.
-    pub fn inherited_author_for_scene(&self, scene_id: &Slug) -> String {
-        if let Some(sec) = self.structure.section_of(scene_id) {
-            if sec.scenes.len() == 1 && sec.scenes.first() == Some(scene_id) && sec.is_file(self.levels()) {
+    /// A document with no author in its file inherits from its own
+    /// section, then ancestor folders, then the manuscript, export and
+    /// project defaults (docs/spec/project.md#project-019).
+    pub fn inherited_author_for_document(&self, document_id: &Slug) -> String {
+        if let Some(sec) = self.structure.section_of(document_id) {
+            if sec.scenes.len() == 1 && sec.scenes.first() == Some(document_id) && sec.is_file(self.levels()) {
                 if let Some(author) = sec.author.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
                     return author.to_owned();
                 }
@@ -47,14 +47,14 @@ impl Project {
         self.default_author_for_book(None)
     }
 
-    /// Effective author for scene `scene_id`: `pending` (or saved) `author` if
-    /// non-empty, else [`Self::inherited_author_for_scene`].
-    pub fn effective_author_for_scene(&self, scene_id: &Slug, pending: Option<&SceneMeta>) -> String {
-        let meta = pending.or_else(|| self.scene(scene_id).map(crate::scene::SceneFile::meta));
+    /// Effective author for document `document_id`: `pending` (or saved) `author` if
+    /// non-empty, else [`Self::inherited_author_for_document`].
+    pub fn effective_author_for_document(&self, document_id: &Slug, pending: Option<&DocumentMeta>) -> String {
+        let meta = pending.or_else(|| self.document(document_id).map(crate::scene::DocumentFile::meta));
         if let Some(author) = meta.and_then(|m| m.author.as_deref()).map(str::trim).filter(|s| !s.is_empty()) {
             return author.to_owned();
         }
-        self.inherited_author_for_scene(scene_id)
+        self.inherited_author_for_document(document_id)
     }
 
     fn default_author_for_book(&self, manuscript: Option<&Slug>) -> String {

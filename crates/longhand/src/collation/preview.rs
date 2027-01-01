@@ -60,7 +60,7 @@ impl CollateDialog {
             };
             let chapter_words: usize = ws.as_ref().map_or(0, |ws| {
                 let project = ws.read(cx).project();
-                chapter.scenes.iter().map(|s| project.scene_word_count(&s.id)).sum()
+                chapter.scenes.iter().map(|s| project.document_word_count(&s.id)).sum()
             });
             rows.push(
                 h_flex()
@@ -81,7 +81,7 @@ impl CollateDialog {
             for (ix, scene) in chapter.scenes.iter().enumerate() {
                 let title = ws
                     .as_ref()
-                    .and_then(|ws| ws.read(cx).project().scene(&scene.id).map(|s| s.meta().title.clone()))
+                    .and_then(|ws| ws.read(cx).project().document(&scene.id).map(|s| s.meta().title.clone()))
                     .unwrap_or_else(|| scene.id.to_string());
                 let join = if scene.continue_prev {
                     "continues seamlessly"

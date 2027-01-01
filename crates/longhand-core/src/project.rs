@@ -5,12 +5,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use crate::annotation::{ANNOTATIONS_DIR, SceneAnnotations};
+use crate::annotation::{ANNOTATIONS_DIR, DocumentAnnotations};
 use crate::entity::{self, EntityFile, EntityMeta, EntityType};
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::mentions::{Linker, MentionIndex};
 use crate::manifest::{MANIFEST_FILE, Manifest};
-use crate::scene::{SCENES_DIR, SceneFile};
+use crate::scene::{SCENES_DIR, DocumentFile};
 use crate::structure::{STRUCTURE_FILE, Structure};
 use crate::vcs::Vcs;
 use crate::{Error, Result, Slug};
@@ -36,7 +36,7 @@ const SCAFFOLD_DIRS: &[&str] = &[
 /// Something wrong with a file that didn't stop the project from opening.
 ///
 /// A broken file is skipped and reported, never rewritten, so a typo in one
-/// scene's metadata can't cost the writer anything.
+/// document's metadata can't cost the writer anything.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub path: PathBuf,
@@ -48,19 +48,19 @@ pub struct Project {
     root: PathBuf,
     pub manifest: Manifest,
     pub structure: Structure,
-    scenes: BTreeMap<Slug, SceneFile>,
+    documents: BTreeMap<Slug, DocumentFile>,
     entity_types: Vec<(Slug, EntityType)>,
-    /// Entities by id. Ids are unique across all types.
+    /// Codex entries by ID. IDs are unique across all types.
     entities: BTreeMap<Slug, EntityFile>,
-    /// Word counts of all scenes, as last loaded or saved.
+    /// Saved word counts by document ID, including excluded and unplaced files.
     words: BTreeMap<Slug, usize>,
-    /// Finds entity names; rebuilt whenever names, aliases or ids change.
+    /// Finds Codex names. Rebuilt whenever names, aliases or IDs change.
     linker: Linker,
-    /// Mentions in the prose of every scene, as last loaded or saved.
+    /// Mentions in every document, as last loaded or saved.
     mentions: MentionIndex,
-    /// Every scene's annotations, attached to its prose as last loaded or
-    /// saved. A scene without any has no entry.
-    annotations: BTreeMap<Slug, SceneAnnotations>,
+    /// Every document's annotations, attached to its prose as last loaded or
+    /// saved. A document without any has no entry.
+    annotations: BTreeMap<Slug, DocumentAnnotations>,
     /// Each annotations file as last read or written, to tell whether it
     /// changed on disk since.
     annotation_files: BTreeMap<Slug, String>,
@@ -72,16 +72,16 @@ pub struct Project {
     story: StoryStore,
     /// Units, coordinate frames, travel modes, and pairwise routes.
     world: WorldStore,
-    findings: findings::FindingStore,
-    reviews: BTreeMap<Slug, reviews::SceneReviews>,
+    issues: findings::IssueStore,
+    reviews: BTreeMap<Slug, reviews::DocumentReviews>,
     notes: notes::NoteStore,
     pub(crate) research: BTreeMap<String, crate::research::Entry>,
 }
 
 impl Project {
     /// Create a new project in `dir`, which must not exist or must be empty.
-    /// The project starts with the default levels (`Part › Chapter › Scene`)
-    /// and one chapter containing one empty scene.
+    /// The default levels (`Part › Chapter › Scene`) give the project one
+    /// chapter folder containing one empty document.
     pub fn create(dir: impl AsRef<Path>, title: impl Into<String>) -> Result<Self> {
         Self::create_with_levels(dir, title, crate::levels::Levels::default())
     }
@@ -99,10 +99,9 @@ impl Project {
         Self::create_with_levels_and_specials(dir, title, levels, None, &[], None)
     }
 
-    /// Create a new project in `dir` from a [`crate::levels::ProjectPreset`]
-    /// and optional front/back-matter [`crate::levels::SpecialLeaf`] nodes.
-    /// Front-matter leaf files are placed before the starter chapter, and
-    /// back-matter leaf files after it.
+    /// Create a project from a [`crate::levels::ProjectPreset`]. Place the
+    /// chosen [`crate::levels::SpecialLeaf`] documents before or after the
+    /// starter document in reading order.
     pub fn create_with_preset(
         dir: impl AsRef<Path>,
         title: impl Into<String>,
@@ -112,8 +111,8 @@ impl Project {
         Self::create_with_levels_and_specials(dir, title, crate::levels::Levels::default(), Some(preset), specials, None)
     }
 
-    /// Create a project with a chosen structure preset, optional special leaf
-    /// sections, and an explicit list of initial Codex entity types.
+    /// Create a project with a preset, optional opening and closing
+    /// documents, and an explicit list of initial Codex types.
     pub fn create_with_setup(
         dir: impl AsRef<Path>,
         title: impl Into<String>,
@@ -185,7 +184,7 @@ impl Project {
             } else {
                 None
             };
-            let parent_chapter = if !leaf.in_book
+            let parent_section = if !leaf.in_book
                 && let Some(parent_id) = leaf.parent.clone()
                 && !project.levels().is_manuscript(&parent_id)
                 && let Some(parent_level) = project.levels().get(&parent_id).cloned()
@@ -194,7 +193,7 @@ impl Project {
             } else {
                 ms_id.clone()
             };
-            if let Some(parent) = parent_chapter {
+            if let Some(parent) = parent_section {
                 if !leaf.in_book {
                     project.create_leaf_item(&leaf.id, crate::scene::UNTITLED, Some(&parent), None, "", |_| {})?;
                 } else {
@@ -263,7 +262,7 @@ impl Project {
             root,
             manifest,
             structure,
-            scenes: BTreeMap::new(),
+            documents: BTreeMap::new(),
             entity_types: Vec::new(),
             entities: BTreeMap::new(),
             words: BTreeMap::new(),
@@ -276,34 +275,25 @@ impl Project {
             disk: Default::default(),
             story: Default::default(),
             world: Default::default(),
-            findings: Default::default(),
+            issues: Default::default(),
             reviews: Default::default(),
             notes: Default::default(),
             research: Default::default(),
         };
-        project.load_scenes_and_codex(&mut problems);
-        if project.structure.normalize_legacy(&project.manifest.manuscript.levels) {
-            for section in &mut project.structure.sections {
-                if section.is_file(&project.manifest.manuscript.levels)
-                    && let [scene_id] = section.scenes.as_slice()
-                    && let Some(scene) = project.scenes.get(scene_id)
-                {
-                    section.title = scene.meta().title.clone();
-                }
-            }
-        }
+        project.load_documents_and_codex(&mut problems);
+        sections::normalize_structure(&mut project.structure, &project.manifest.manuscript.levels, &project.documents);
         project.load_annotations(&mut problems);
         project.load_entry_feedback(&mut problems);
         project.load_story(&mut problems);
         project.load_world(&mut problems);
-        project.load_findings(&mut problems);
+        project.load_issues(&mut problems);
         project.load_reviews(&mut problems);
         project.load_notes(&mut problems);
         project.refresh_research();
-        for scene in project.structure.scenes() {
-            if !project.scenes.contains_key(scene) {
+        for scene in project.structure.documents() {
+            if !project.documents.contains_key(scene) {
                 problems.push(Problem {
-                    path: project.scene_path(scene),
+                    path: project.document_path(scene),
                     message: format!("structure.toml lists scene {scene}, but its file is missing or unreadable"),
                 });
             }
@@ -398,7 +388,7 @@ fn files_with_extension(dir: &Path, ext: &str, problems: &mut Vec<Problem>) -> V
     out
 }
 
-fn no_scene(id: &Slug) -> Error {
+fn no_document(id: &Slug) -> Error {
     Error::Invalid(format!("no scene {id}"))
 }
 

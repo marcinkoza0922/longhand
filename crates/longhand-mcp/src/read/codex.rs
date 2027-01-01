@@ -8,7 +8,7 @@ use longhand_core::record_suggestion::{RecordSuggestion, Target};
 use longhand_core::story::RecordRef;
 
 use super::{
-    article, find_entity, find_scene, one_line, provenance_key, provenance_rule, reading_order, relative, toml_block,
+    article, find_entity, find_document, one_line, provenance_key, provenance_rule, reading_order, relative, toml_block,
     truncate, type_ids,
 };
 use crate::server::{Server, plural};
@@ -117,19 +117,19 @@ pub fn read_entry(server: &mut Server, args: &Args) -> ToolResult {
             stale_text(&stale.scenes)
         ).ok();
     }
-    let proposals: Vec<RecordSuggestion> = project
-        .proposals()
+    let suggestions: Vec<RecordSuggestion> = project
+        .open_record_suggestions()
         .0
         .into_iter()
         .filter(|p| p.target == Target::Entity(id.clone()))
         .collect();
-    for p in &proposals {
+    for p in &suggestions {
         writeln!(out, "Open suggestion `record:{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
     }
-    let scenes = project.mentions().scenes_mentioning(&id);
-    if !scenes.is_empty() {
-        let count: usize = scenes.iter().map(|(_, n)| n).sum();
-        let n = scenes.len();
+    let documents = project.mentions().documents_mentioning(&id);
+    if !documents.is_empty() {
+        let count: usize = documents.iter().map(|(_, n)| n).sum();
+        let n = documents.len();
         writeln!(out, "Mentioned {count} time{} in {n} scene{} (list_mentions).", plural(count), plural(n)).ok();
     }
 
@@ -321,7 +321,7 @@ pub fn list_mentions(server: &mut Server, args: &Args) -> ToolResult {
     let project = &server.project;
     match (args.slug("scene")?, args.slug("entity")?) {
         (Some(scene), None) => {
-            let file = find_scene(project, &scene)?;
+            let file = find_document(project, &scene)?;
             let found = project.mentions().entities_in(&scene);
             if found.is_empty() {
                 return Ok(format!(
@@ -340,7 +340,7 @@ pub fn list_mentions(server: &mut Server, args: &Args) -> ToolResult {
         }
         (None, Some(entity)) => {
             let file = find_entity(project, &entity)?;
-            let counts = project.mentions().scenes_mentioning(&entity);
+            let counts = project.mentions().documents_mentioning(&entity);
             let name = &file.meta().name;
             if counts.is_empty() {
                 return Ok(format!(
@@ -351,7 +351,7 @@ pub fn list_mentions(server: &mut Server, args: &Args) -> ToolResult {
             let mut out = format!("# Scenes mentioning {name} (`{entity}`), in reading order\n\n");
             for scene in reading_order(project) {
                 let Some((_, n)) = counts.iter().find(|(s, _)| s == &scene) else { continue };
-                let title = project.scene(&scene).map_or("?", |s| s.meta().title.as_str());
+                let title = project.document(&scene).map_or("?", |s| s.meta().title.as_str());
                 let chapter = project.chapter_place(&scene).map(|p| p.section).map_or_else(
                     || format!("no {}", project.levels().chapter_level().lower()),
                     |section| format!("{} `{}`", project.level_name(section).to_lowercase(), section.id),
@@ -374,7 +374,7 @@ pub(crate) fn story_point_arg(project: &longhand_core::Project, args: &Args) -> 
         return Err("pass at most one of `at_scene`, `at_event`, or `at_date`".into());
     }
     if let Some(scene) = scene {
-        find_scene(project, &scene)?;
+        find_document(project, &scene)?;
         return Ok(Some(StoryPoint::Scene(scene)));
     }
     if let Some(event) = event {
@@ -393,7 +393,7 @@ pub(crate) fn story_point_arg(project: &longhand_core::Project, args: &Args) -> 
 fn describe_point(project: &longhand_core::Project, point: &StoryPoint) -> String {
     match point {
         StoryPoint::Scene(id) => project
-            .scene(id)
+            .document(id)
             .map_or_else(|| format!("scene `{id}`"), |s| format!("scene `{id}` ({})", s.meta().title)),
         StoryPoint::Event(id) => project
             .record::<longhand_core::story::Event>(id)

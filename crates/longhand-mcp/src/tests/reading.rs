@@ -1,5 +1,5 @@
 //! The read tools: the overview, the manuscript, the Codex, search,
-//! mentions, annotations and proposals.
+//! mentions, annotations and suggestions.
 
 use std::fs;
 
@@ -38,18 +38,18 @@ fn folder_synopsis_and_built_in_authors_appear_in_structure() {
     let mut project = Project::open(&h.root).unwrap();
     project.set_section_author(&slug("chapter-1"), Some("Chapter Author".into())).unwrap();
     project.set_section_synopsis(&slug("chapter-1"), "Mara arrives.\nNobody meets her.").unwrap();
-    let mut meta = project.scene(&slug("dockside")).unwrap().meta().clone();
+    let mut meta = project.document(&slug("dockside")).unwrap().meta().clone();
     meta.author = Some("Scene Author".into());
-    project.set_scene_meta(meta).unwrap();
+    project.set_document_meta(meta).unwrap();
     h.server.project = Project::open(&h.root).unwrap();
     let structure = h.ok("list_structure", json!({}));
     assert!(structure.contains("author = Chapter Author"), "{structure}");
     assert!(structure.contains("Synopsis: Mara arrives. Nobody meets her."), "{structure}");
     assert!(structure.contains("author Scene Author"), "{structure}");
-    // Clearing scene author inherits the chapter author in read_document.
-    let mut meta = project.scene(&slug("dockside")).unwrap().meta().clone();
+    // Clearing the document's author makes read_document inherit the chapter author.
+    let mut meta = project.document(&slug("dockside")).unwrap().meta().clone();
     meta.author = None;
-    project.set_scene_meta(meta).unwrap();
+    project.set_document_meta(meta).unwrap();
     h.server.project = Project::open(&h.root).unwrap();
     let scene = h.ok("read_document", json!({ "scene": "dockside" }));
     assert!(scene.contains("Effective author: Chapter Author (inherited)."), "{scene}");
@@ -217,14 +217,14 @@ fn subtypes_are_read_and_written() {
     assert!(types.contains("parent = \"vehicle-ship\"") && types.contains("hidden_fields = [\"hull\"]"), "{types}");
     let rig = json!({ "id": "vehicle-ship-navy", "fields": [{ "key": "rig", "kind": "text" }] });
     h.ok("upsert_type", rig);
-    let proposals = h.server.project.proposals().0;
-    let navy_prop = proposals.iter().find(|p| p.path == "codex/types/vehicle-ship-navy.toml").unwrap();
+    let suggestions = h.server.project.open_record_suggestions().0;
+    let navy_suggestion = suggestions.iter().find(|p| p.path == "codex/types/vehicle-ship-navy.toml").unwrap();
     assert!(
-        navy_prop.proposed.contains("parent = \"vehicle-ship\"")
-            && navy_prop.proposed.contains("hidden_fields = [\"hull\"]")
-            && navy_prop.proposed.contains("rig"),
+        navy_suggestion.proposed.contains("parent = \"vehicle-ship\"")
+            && navy_suggestion.proposed.contains("hidden_fields = [\"hull\"]")
+            && navy_suggestion.proposed.contains("rig"),
         "{}",
-        navy_prop.proposed
+        navy_suggestion.proposed
     );
 }
 

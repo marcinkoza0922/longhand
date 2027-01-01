@@ -1,5 +1,5 @@
-//! Drawing the reading page: the sheet, the titles and the paragraphs, in
-//! the font and at the width of the editor's text.
+//! Drawing the combined Draft page. Titles and paragraphs share the
+//! editor's text width and font.
 
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Sizable as _, button::Button};
@@ -43,17 +43,17 @@ impl ReadingView {
                     label.text_size(size).font_semibold().pt_8().pb_4().text_center().child(title).into_any_element()
                 }
             }
-            Some(Row::Scene { scene, marker }) => v_flex()
+            Some(Row::DocumentTitle { document, marker }) => v_flex()
                 .children(marker.map(|mark| div().py_4().text_center().child(mark)))
-                .child(self.render_scene_title(scene, cx)).into_any_element(),
-            Some(Row::Text { scene, block }) => {
-                let blocks = self.scenes.get(scene).map(|scene| scene.blocks.clone());
+                .child(self.render_document_title(document, cx)).into_any_element(),
+            Some(Row::Text { document, block }) => {
+                let blocks = self.documents.get(document).map(|document| document.blocks.clone());
                 match blocks.as_ref().and_then(|blocks| blocks.get(block)) {
-                    Some(text) => self.render_text(ix, scene, text, cx),
+                    Some(text) => self.render_text(ix, document, text, cx),
                     None => div().into_any_element(),
                 }
             }
-            Some(Row::Editor { scene }) => match self.scenes.get(scene) {
+            Some(Row::Editor { document }) => match self.documents.get(document) {
                 Some(entry) => {
                     let id = entry.id.clone();
                     match &entry.editor {
@@ -82,11 +82,11 @@ impl ReadingView {
         div().w_full().flex().justify_center().child(col).into_any_element()
     }
 
-    /// A scene's title, small and quiet: it isn't in the book.
-    fn render_scene_title(&self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
+    /// A quiet working title, separate from the book's headings.
+    fn render_document_title(&self, ix: usize, cx: &mut Context<Self>) -> AnyElement {
         let theme = crate::theme::document::theme(cx);
-        let Some(scene) = self.scenes.get(ix) else { return div().into_any_element() };
-        let id = scene.id.clone();
+        let Some(document) = self.documents.get(ix) else { return div().into_any_element() };
+        let id = document.id.clone();
         div()
             .pb_3()
             .flex()
@@ -101,7 +101,7 @@ impl ReadingView {
                     .cursor_pointer()
                     .hover(|s| s.underline())
                     .tooltip(crate::keys::tip("Click to edit here; double-click to open on its own"))
-                    .child(scene.title.clone())
+                    .child(document.title.clone())
                     .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                         if event.click_count() >= 2 {
                             this.open(ix, 0, cx);
@@ -113,7 +113,7 @@ impl ReadingView {
             .into_any_element()
     }
 
-    fn render_text(&self, row: usize, scene: usize, block: &Block, cx: &mut Context<Self>) -> AnyElement {
+    fn render_text(&self, row: usize, document: usize, block: &Block, cx: &mut Context<Self>) -> AnyElement {
         let theme = crate::theme::document::theme(cx);
         let (size, line_height) = prose_size(cx);
         let gap = if block.tight { px(0.) } else { size * line_height * paragraph_spacing(cx) };
@@ -122,7 +122,7 @@ impl ReadingView {
             return ornament.py(size * line_height).into_any_element();
         }
         if !block.draft.is_empty() {
-            return self.render_draft(row, scene, block, gap, cx);
+            return self.render_draft(row, document, block, gap, cx);
         }
         let text = block.styled(cx);
         let layout = text.layout().clone();
@@ -144,9 +144,9 @@ impl ReadingView {
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 let at = layout.index_for_position(event.position()).unwrap_or_else(|nearest| nearest);
                 if event.click_count() >= 2 {
-                    this.open(scene, shown.source(at), cx);
+                    this.open(document, shown.source(at), cx);
                 } else {
-                    this.edit_inline(scene, shown.source(at), window, cx);
+                    this.edit_inline(document, shown.source(at), window, cx);
                 }
             }))
             .into_any_element()
@@ -206,7 +206,7 @@ impl Render for ReadingView {
             self.column = column;
             self.list.remeasure();
         }
-        let (empty, muted) = (self.scenes.is_empty(), crate::theme::document::theme(cx).muted_foreground);
+        let (empty, muted) = (self.documents.is_empty(), crate::theme::document::theme(cx).muted_foreground);
         let page = div()
             .id("reading")
             .debug_selector(|| "reading".into())

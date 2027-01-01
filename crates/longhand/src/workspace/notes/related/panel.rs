@@ -13,9 +13,9 @@ impl Workspace {
     ) -> Vec<crate::inspector::related::Material> {
         use crate::inspector::{Subject, related::Material};
         let target = match subject {
-            Subject::Scene(info) => BinderRef::Scene(info.meta.id.clone()),
+            Subject::Document(info) => BinderRef::Document(info.meta.id.clone()),
             Subject::Entity(info) => BinderRef::Entity(info.id.clone()),
-            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => return Vec::new(),
+            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Issue(_) => return Vec::new(),
         };
         self.rows_for(&target).map(|row| Material {
             relation: row.relation.clone(),

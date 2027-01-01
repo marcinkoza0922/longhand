@@ -61,8 +61,8 @@ pub fn get_threads(server: &mut Server, args: &Args) -> ToolResult {
             write!(out, "{}. {}", n + 1, story.event_line(event_id)).ok();
             if let Some(event) = project.record::<Event>(event_id) {
                 if !event.depicted_in.is_empty() {
-                    let scenes: Vec<String> = event.depicted_in.iter().map(|s| format!("`{s}`")).collect();
-                    write!(out, "; in scene{} {}", plural(scenes.len()), scenes.join(", ")).ok();
+                    let documents: Vec<String> = event.depicted_in.iter().map(|s| format!("`{s}`")).collect();
+                    write!(out, "; in scene{} {}", plural(documents.len()), documents.join(", ")).ok();
                 }
                 if !event.leads_to.is_empty() {
                     let next: Vec<String> = event.leads_to.iter().map(|s| format!("`{s}`")).collect();
@@ -76,7 +76,7 @@ pub fn get_threads(server: &mut Server, args: &Args) -> ToolResult {
         let own: Vec<String> = reading_order(project)
             .into_iter()
             .filter(|s| !depicting.contains(&s))
-            .filter(|s| project.scene(s).is_some_and(|scene| scene.meta().threads.contains(id)))
+            .filter(|s| project.document(s).is_some_and(|document| document.meta().threads.contains(id)))
             .map(|s| format!("`{s}`"))
             .collect();
         if !own.is_empty() {

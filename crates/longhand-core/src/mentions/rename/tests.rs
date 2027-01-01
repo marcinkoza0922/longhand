@@ -47,7 +47,7 @@ fn only_linked_spellings_and_explicitly_chosen_aliases_change() {
     names_for(&mut p, &other, "Mara White", &["Mara", "Calder", "Cal"]);
     let scene = slug("untitled-scene");
     let text = "Mara Calder’s, Mara White's. Mara, Calder and Cal. The pilot left.\n\nCal saw the captain. Mara Calder! Mara Calder?";
-    p.save_scene_prose(&scene, text).unwrap();
+    p.save_document_prose(&scene, text).unwrap();
     let mut notes = p.annotations(&scene);
     for (needle, target) in [
         ("Cal saw", Some(id.clone())),
@@ -83,7 +83,7 @@ fn only_linked_spellings_and_explicitly_chosen_aliases_change() {
         p.replace_text(&DocRef::Scene(id), &edits).unwrap();
     }
     let p = Project::open(dir.path()).unwrap();
-    let saved = p.scene(&scene).unwrap().prose();
+    let saved = p.document(&scene).unwrap().prose();
     assert_eq!(
         saved,
         "Marina Kader’s, Mara White's. Mara, Calder and Cal. The sailor left.\n\nKai saw the captain. Mara Calder! Mara Calder?"
@@ -102,7 +102,7 @@ fn first_name_only_edit_updates_only_first_name_in_full_and_standalone_mentions(
     let mut p = Project::create(dir.path(), "Novel").unwrap();
     let id = p.create_entity(&slug("character"), "Michael Reinford").unwrap();
     let scene = slug("untitled-scene");
-    p.save_scene_prose(&scene, "Michael Reinford laughed. Michael waved. Reinford left.").unwrap();
+    p.save_document_prose(&scene, "Michael Reinford laughed. Michael waved. Reinford left.").unwrap();
 
     let before = snapshot(&p, &id);
     let mut meta = p.entity(&id).unwrap().meta().clone();
@@ -122,7 +122,7 @@ fn first_name_only_edit_updates_only_first_name_in_full_and_standalone_mentions(
     for (sid, edits) in review.plan(&p, &choices).unwrap() {
         p.replace_text(&DocRef::Scene(sid), &edits).unwrap();
     }
-    assert_eq!(p.scene(&scene).unwrap().prose(), "David Reinford laughed. David waved. Reinford left.");
+    assert_eq!(p.document(&scene).unwrap().prose(), "David Reinford laughed. David waved. Reinford left.");
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn manual_field_link_updates_birthdate_preserving_yearless_style() {
 
     let scene = slug("untitled-scene");
     let text = "His birthday was April 10, not April 10, 1990.";
-    p.save_scene_prose(&scene, text).unwrap();
+    p.save_document_prose(&scene, text).unwrap();
     let mut notes = p.annotations(&scene);
     let first = text.find("April 10").unwrap();
     let mut link1 = Annotation::new(Kind::Link, AUTHOR_HUMAN);
@@ -163,7 +163,7 @@ fn manual_field_link_updates_birthdate_preserving_yearless_style() {
     for (sid, edits) in review.plan(&p, &choices).unwrap() {
         p.replace_text(&DocRef::Scene(sid), &edits).unwrap();
     }
-    assert_eq!(p.scene(&scene).unwrap().prose(), "His birthday was June 3, not June 3, 1990.");
+    assert_eq!(p.document(&scene).unwrap().prose(), "His birthday was June 3, not June 3, 1990.");
     // Both field links stay anchored on the updated dates.
     let overrides = p.annotations(&scene).link_overrides();
     assert_eq!(overrides.len(), 2);
@@ -176,16 +176,16 @@ fn formatting_book_order_and_unplaced_scenes() {
     let mut p = Project::create(dir.path(), "Novel").unwrap();
     let id = p.create_entity(&slug("character"), "Mara Calder").unwrap();
     let first = slug("untitled-scene");
-    p.save_scene_prose(&first, "*Mara Calder*’s.").unwrap();
+    p.save_document_prose(&first, "*Mara Calder*’s.").unwrap();
     let chapter = p.structure.sections[0].id.clone();
-    let loose = p.create_scene(&chapter, "Loose").unwrap();
-    p.save_scene_prose(&loose, "Mara Calder").unwrap();
-    p.place_scene(&loose, None).unwrap();
+    let loose = p.append_document(&chapter, "Loose").unwrap();
+    p.save_document_prose(&loose, "Mara Calder").unwrap();
+    p.place_document(&loose, None).unwrap();
     p.convert_to_series("Harbour").unwrap();
     let book = p.create_section(&slug("manuscript"), "Open Water", Some(&slug("harbour"))).unwrap();
     let next = p.create_chapter("Departure").unwrap();
-    let sequel = p.create_scene(&next, "Sea").unwrap();
-    p.save_scene_prose(
+    let sequel = p.append_document(&next, "Sea").unwrap();
+    p.save_document_prose(
         &sequel,
         "**[Mara Calder]{.run color=#aa1133}**. Mara [Calder]{.run italic=yes}! [Mara]{.run bold=yes} Calder.",
     )
@@ -202,12 +202,12 @@ fn formatting_book_order_and_unplaced_scenes() {
         p.replace_text(&DocRef::Scene(id), &edits).unwrap();
     }
     let p = Project::open(dir.path()).unwrap();
-    assert_eq!(p.scene(&first).unwrap().prose(), "*Marina Kader*’s.");
+    assert_eq!(p.document(&first).unwrap().prose(), "*Marina Kader*’s.");
     assert_eq!(
-        p.scene(&sequel).unwrap().prose(),
+        p.document(&sequel).unwrap().prose(),
         "**[Marina Kader]{.run color=#aa1133}**. Marina [Kader]{.run italic=yes}! [Marina]{.run bold=yes} Kader."
     );
-    assert_eq!(p.scene(&loose).unwrap().prose(), "Mara Calder");
+    assert_eq!(p.document(&loose).unwrap().prose(), "Mara Calder");
 }
 
 #[test]
@@ -217,10 +217,10 @@ fn validate_entry_scene_and_overrides_even_before_the_watcher_runs() {
     let id = p.create_entity(&slug("character"), "Mara Calder").unwrap();
     let scene = slug("untitled-scene");
     let text = "Mara Calder left.";
-    p.save_scene_prose(&scene, text).unwrap();
+    p.save_document_prose(&scene, text).unwrap();
     let review = rename(&mut p, &id);
     let selected = BTreeMap::from([(0, "Marina Kader".into())]);
-    for path in [p.entity_path(&id).unwrap(), p.scene_path(&scene)] {
+    for path in [p.entity_path(&id).unwrap(), p.document_path(&scene)] {
         let bytes = fs::read(&path).unwrap();
         fs::write(&path, "Changed").unwrap();
         assert!(review.plan(&p, &selected).is_err());
@@ -234,9 +234,9 @@ fn validate_entry_scene_and_overrides_even_before_the_watcher_runs() {
     notes.add(Annotation::new(Kind::NoLink, AUTHOR_HUMAN), Some(0..11), text);
     outside.set_annotations(&scene, notes).unwrap();
     assert!(review.plan(&p, &selected).is_err());
-    p.reload_scene(&scene).unwrap();
+    p.reload_document(&scene).unwrap();
     assert!(review.plan(&p, &selected).is_err());
-    assert_eq!(p.scene(&scene).unwrap().prose(), text);
+    assert_eq!(p.document(&scene).unwrap().prose(), text);
 }
 
 #[test]
@@ -245,7 +245,7 @@ fn a_new_competing_entry_cannot_steal_or_free_a_match_during_autosave() {
     let mut p = Project::create(dir.path(), "Novel").unwrap();
     let id = p.create_entity(&slug("character"), "Mara Calder").unwrap();
     let scene = slug("untitled-scene");
-    p.save_scene_prose(&scene, "Mara Calder left.").unwrap();
+    p.save_document_prose(&scene, "Mara Calder left.").unwrap();
     let before = snapshot(&p, &id);
     names_for(&mut p, &id, "Mara K", &[]);
     let other = p.create_entity(&slug("character"), "Mara Calder").unwrap();
@@ -265,7 +265,7 @@ fn last_name_edit_leaves_first_name_alone() {
     let mut p = Project::create(dir.path(), "Novel").unwrap();
     let id = p.create_entity(&slug("character"), "Michael Reinford").unwrap();
     let scene = slug("untitled-scene");
-    p.save_scene_prose(&scene, "Michael Reinford and Reinford talked to Michael.").unwrap();
+    p.save_document_prose(&scene, "Michael Reinford and Reinford talked to Michael.").unwrap();
 
     let before = snapshot(&p, &id);
     let mut meta = p.entity(&id).unwrap().meta().clone();
@@ -284,5 +284,5 @@ fn last_name_edit_leaves_first_name_alone() {
     for (sid, edits) in review.plan(&p, &choices).unwrap() {
         p.replace_text(&DocRef::Scene(sid), &edits).unwrap();
     }
-    assert_eq!(p.scene(&scene).unwrap().prose(), "Michael Vance and Vance talked to Michael.");
+    assert_eq!(p.document(&scene).unwrap().prose(), "Michael Vance and Vance talked to Michael.");
 }

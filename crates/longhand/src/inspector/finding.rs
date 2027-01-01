@@ -1,7 +1,6 @@
-//! A finding in the inspector (`docs/design/ui/views/findings.md#issues`):
-//! what is wrong, who found it, what the writer decided, its passages and
-//! records, and the actions; and, for an open scene, the findings with a
-//! passage in it, where a passage that lost its text is placed again.
+//! Issue details and actions in the inspector (`docs/design/ui/views/findings.md#issues`).
+//! Show the problem, reporter, decision, passages and linked records.
+//! In a document, the writer can place a lost passage at the selection.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -13,12 +12,12 @@ use longhand_core::issue::{IssueKind, IssueStatus};
 use super::render::section_stack;
 use super::story::Link;
 use super::{Colors, Inspector, InspectorEvent, Section};
-use crate::story::colors::{finding_color, finding_icon};
+use crate::story::colors::{issue_color, issue_icon};
 use crate::workspace::{DeleteFinding, DismissFinding, ReopenFinding, ResolveFinding};
 
-/// A finding, for the inspector.
+/// An issue, for the inspector.
 #[derive(Debug, Clone, PartialEq)]
-pub struct FindingInfo {
+pub struct IssueInfo {
     pub id: Slug,
     pub kind: IssueKind,
     pub summary: String,
@@ -34,13 +33,13 @@ pub struct FindingInfo {
     pub records: Vec<Link>,
 }
 
-/// One of a finding's passages.
+/// One of an issue's passages.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PassageRow {
     pub scene: String,
     pub quote: String,
     pub note: String,
-    /// Its text differs from what it was when the finding was made.
+    /// Its text differs from what it was when the issue was made.
     pub changed: bool,
     pub place: PassagePlace,
 }
@@ -48,39 +47,39 @@ pub struct PassageRow {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PassagePlace {
     Placed,
-    /// Its text is gone from its scene.
+    /// Its text is gone from its document.
     Orphaned,
-    /// Its scene is gone.
+    /// Its document is gone.
     NoScene,
 }
 
-/// A finding's passage, for the scene that is open.
+/// An issue's passage, for the document that is open.
 #[derive(Debug, Clone, PartialEq)]
-pub struct ScenePassageRow {
+pub struct DocumentPassageRow {
     pub finding: Slug,
-    /// Its place among the finding's passages.
+    /// Its place among the issue's passages.
     pub passage: usize,
     pub offset: Option<usize>,
     pub row: PassageRow,
 }
 
-/// What the writer asked for about a finding.
+/// What the writer asked for about an issue.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FindingAction {
+pub enum IssueAction {
     Dismiss(Slug),
     Resolve(Slug),
     Reopen(Slug),
     Delete(Slug),
-    /// Go to a passage, by its place among the finding's.
+    /// Go to a passage by its index within the issue.
     OpenPassage(Slug, usize),
-    /// Put a passage at the selection in the open scene.
+    /// Put a passage at the selection in the open document.
     Place(Slug, usize),
 }
 
 impl Inspector {
-    pub(super) fn render_finding(&mut self, info: &FindingInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_issue(&mut self, info: &IssueInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let open = info.status.is_open();
-        let color = if open { finding_color(cx) } else { c.muted };
+        let color = if open { issue_color(cx) } else { c.muted };
         let header = v_flex()
             .px_1()
             .gap_1()
@@ -89,7 +88,7 @@ impl Inspector {
                     .gap_1p5()
                     .text_sm()
                     .font_semibold()
-                    .child(Icon::new(finding_icon(info.kind)).small().text_color(color))
+                    .child(Icon::new(issue_icon(info.kind)).small().text_color(color))
                     .child(info.kind.label()),
             )
             .child(div().text_base().child(info.summary.clone()))
@@ -107,7 +106,7 @@ impl Inspector {
                     .child(div().debug_selector(|| "finding-status".into()).child(info.status.label())),
             )
             .children(info.reason.clone().map(|reason| div().text_color(c.muted).child(format!("“{reason}”"))));
-        let actions = self.render_finding_actions(info, cx);
+        let actions = self.render_issue_actions(info, cx);
         let count = info.passages.len().to_string();
         let passages = self.section(Section::Passages, Some(count), c, cx, |this, cx| {
             let rows: Vec<_> = (info.passages.iter().enumerate())
@@ -136,15 +135,15 @@ impl Inspector {
         section_stack(sections, c)
     }
 
-    fn render_finding_actions(&self, info: &FindingInfo, cx: &mut Context<Self>) -> Div {
-        let button = |id: &'static str, label: &'static str, tip: &'static str, key: &dyn Action, action: FindingAction| {
+    fn render_issue_actions(&self, info: &IssueInfo, cx: &mut Context<Self>) -> Div {
+        let button = |id: &'static str, label: &'static str, tip: &'static str, key: &dyn Action, action: IssueAction| {
             div().debug_selector(move || id.into()).child(
                 Button::new(id)
                     .small()
                     .outline()
                     .label(label)
                     .tooltip(crate::keys::tooltip(tip, key, cx))
-                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(InspectorEvent::Finding(action.clone())))),
+                    .on_click(cx.listener(move |_, _, _, cx| cx.emit(InspectorEvent::Issue(action.clone())))),
             )
         };
         let id = || info.id.clone();
@@ -158,26 +157,26 @@ impl Inspector {
                 .label("Delete…")
                 .tooltip(crate::keys::tooltip("Delete the issue", &DeleteFinding, cx))
                 .on_click(cx.listener(move |_, _, _, cx| {
-                    cx.emit(InspectorEvent::Finding(FindingAction::Delete(delete_id.clone())))
+                    cx.emit(InspectorEvent::Issue(IssueAction::Delete(delete_id.clone())))
                 })),
         );
         let row = h_flex().w_full().px_1().gap_1().flex_wrap();
         let row = if info.status.is_open() {
-            row.child(button("finding-do-resolve", "Resolve", "The problem is fixed", &ResolveFinding, FindingAction::Resolve(id())))
+            row.child(button("finding-do-resolve", "Resolve", "The problem is fixed", &ResolveFinding, IssueAction::Resolve(id())))
                 .child(button(
                     "finding-do-dismiss",
                     "Dismiss…",
                     "It isn't a problem; agents won't raise it again",
                     &DismissFinding,
-                    FindingAction::Dismiss(id()),
+                    IssueAction::Dismiss(id()),
                 ))
         } else {
-            row.child(button("finding-do-reopen", "Reopen", "It is a problem after all", &ReopenFinding, FindingAction::Reopen(id())))
+            row.child(button("finding-do-reopen", "Reopen", "It is a problem after all", &ReopenFinding, IssueAction::Reopen(id())))
         };
         row.child(delete_btn)
     }
 
-    /// A passage: click, Enter or Space goes to it. In a scene's own list
+    /// A passage: click, Enter or Space goes to it. In a document's own list
     /// one without a place has a button
     /// that places it.
     pub(super) fn passage_row(
@@ -209,7 +208,7 @@ impl Inspector {
                     .label("Place at selection")
                     .tooltip("Attach the passage to the text selected in the editor")
                     .on_click(cx.listener(move |_, _, _, cx| {
-                        cx.emit(InspectorEvent::Finding(FindingAction::Place(id.clone(), ix)));
+                        cx.emit(InspectorEvent::Issue(IssueAction::Place(id.clone(), ix)));
                     })),
             )
         });
@@ -230,7 +229,7 @@ impl Inspector {
             .when(!row.note.is_empty(), |this| this.child(div().text_xs().text_color(c.muted).child(row.note.clone())))
             .children(state.map(|state| h_flex().gap_1().text_xs().text_color(c.warning).child("●").child(state)))
             .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
-                cx.emit(InspectorEvent::Finding(FindingAction::OpenPassage(open.0.clone(), open.1)));
+                cx.emit(InspectorEvent::Issue(IssueAction::OpenPassage(open.0.clone(), open.1)));
             }));
         v_flex().gap_0p5().child(body).children(place).into_any_element()
     }

@@ -15,24 +15,24 @@ use crate::picker::{self, Picker, PickerItem};
 const MAX_RECENT: usize = 30;
 
 impl Workspace {
-    pub(super) fn on_pick_scene(&mut self, _: &picker::Scenes, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn on_pick_document(&mut self, _: &picker::Scenes, window: &mut Window, cx: &mut Context<Self>) {
         let (targets, items) = self.manuscript_destinations().into_iter().unzip();
         self.open_go_to("Go to manuscript item…", targets, items, window, cx);
     }
 
-    /// Every scene with its enclosing section, in reading order, then the unplaced.
-    pub(super) fn scene_items(&self) -> (Vec<Slug>, Vec<PickerItem>) {
+    /// Documents in reading order with their parent titles, then unplaced documents.
+    pub(super) fn document_items(&self) -> (Vec<Slug>, Vec<PickerItem>) {
         let structure = &self.project.structure;
         let placed = structure.sections.iter().flat_map(|c| {
             c.scenes.iter().map(move |s| {
-                let parent = self.project.scene_parent(s).map(|p| p.title.as_str());
+                let parent = self.project.document_parent(s).map(|p| p.title.as_str());
                 (s, parent)
             })
         });
-        let unplaced = self.project.unplaced_scenes().into_iter().map(|s| (s, None));
+        let unplaced = self.project.unplaced_documents().into_iter().map(|s| (s, None));
         (placed.chain(unplaced))
-            .map(|(id, chapter)| {
-                let item = PickerItem::new(self.scene_label(id)).detail(chapter.unwrap_or("Unplaced").to_owned());
+            .map(|(id, parent_title)| {
+                let item = PickerItem::new(self.document_label(id)).detail(parent_title.unwrap_or("Unplaced").to_owned());
                 (id.clone(), item)
             })
             .unzip()
@@ -53,15 +53,15 @@ impl Workspace {
                 entries.push((BinderRef::Section(section.id.clone()), item));
             }
             for id in &section.scenes {
-                let detail = match self.project.scene_parent(id) {
+                let detail = match self.project.document_parent(id) {
                     Some(parent) => format!("Document in {}", parent.title),
                     None => "Document".to_owned(),
                 };
-                entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_label(id)).detail(detail)));
+                entries.push((BinderRef::Document(id.clone()), PickerItem::new(self.document_label(id)).detail(detail)));
             }
         }
-        for id in self.project.unplaced_scenes() {
-            entries.push((BinderRef::Scene(id.clone()), PickerItem::new(self.scene_label(id)).detail("Unplaced document")));
+        for id in self.project.unplaced_documents() {
+            entries.push((BinderRef::Document(id.clone()), PickerItem::new(self.document_label(id)).detail("Unplaced document")));
         }
         entries
     }
@@ -94,9 +94,9 @@ impl Workspace {
     }
 
     pub(super) fn on_last_document(&mut self, _: &picker::LastDocument, window: &mut Window, cx: &mut Context<Self>) {
-        let last = self.project.structure.scenes().last().cloned();
+        let last = self.project.structure.documents().last().cloned();
         if let Some(id) = last {
-            self.go_to(BinderRef::Scene(id), false, window, cx);
+            self.go_to(BinderRef::Document(id), false, window, cx);
         } else {
             self.report("There are no documents in manuscript order.".into(), cx);
         }
@@ -161,14 +161,14 @@ impl Workspace {
         let (targets, items) = self
             .recent_items
             .iter()
-            // The open scene isn't a place to go back to; skipping it puts
+            // The open document isn't a place to go back to. Skipping it puts
             // the previous item first, so the picker toggles between two.
             .filter(|id| Some(id.as_str()) != open.as_deref())
             .filter_map(|id| BinderRef::parse(id))
             .filter_map(|target| {
                 let item = match &target {
-                    BinderRef::Scene(id) => {
-                        PickerItem::new(crate::scene_title::label(self.project.scene(id)?)).detail("Document")
+                    BinderRef::Document(id) => {
+                        PickerItem::new(crate::scene_title::label(self.project.document(id)?)).detail("Document")
                     }
                     BinderRef::Section(id) => {
                         let section = self.project.structure.section(id)?;
@@ -189,7 +189,7 @@ impl Workspace {
                     BinderRef::Research(path) if self.exists(&target) => PickerItem::new(path.clone()).detail("Research"),
                     BinderRef::Note(path) if self.exists(&target) => note_item(path),
                     BinderRef::Group(_)
-                    | BinderRef::Finding(_)
+                    | BinderRef::Issue(_)
                     | BinderRef::Calendar(_)
                     | BinderRef::Event(_)
                     | BinderRef::Fact(_)
@@ -209,7 +209,7 @@ impl Workspace {
         self.open_go_to("Go to recent…", targets, items, window, cx);
     }
 
-    /// The open scene's comments and suggestions, open ones first, in text
+    /// The open document's comments and suggestions, open ones first, in text
     /// order. Enter shows one in the editor.
     pub(super) fn on_pick_annotation(&mut self, _: &picker::Annotations, window: &mut Window, cx: &mut Context<Self>) {
         self.pick_passage(false, window, cx);
@@ -320,7 +320,7 @@ impl Workspace {
     /// navigation excerpt must never end up in one of those.
     pub(super) fn title_of(&self, item: &BinderRef) -> Option<String> {
         match item {
-            BinderRef::Scene(id) => self.project.scene(id).map(|s| s.meta().title.clone()),
+            BinderRef::Document(id) => self.project.document(id).map(|s| s.meta().title.clone()),
             BinderRef::Section(id) => self.project.structure.section(id).map(|c| c.title.clone()),
             BinderRef::Entity(id) => self.project.entity(id).map(|e| e.meta().name.clone()),
             BinderRef::EntityType(id) => self.project.entity_type(id).map(|t| format!("{} (type)", t.name)),
@@ -331,7 +331,7 @@ impl Workspace {
             BinderRef::Event(id) => self.project.record::<Event>(id).map(|r| r.title.clone()),
             BinderRef::Fact(id) => self.project.record::<Fact>(id).map(|r| r.statement.clone()),
             BinderRef::Thread(id) => self.project.record::<Thread>(id).map(|r| r.title.clone()),
-            BinderRef::Finding(id) => self.project.finding(id).map(|f| f.finding().summary.clone()),
+            BinderRef::Issue(id) => self.project.issue(id).map(|f| f.issue().summary.clone()),
             BinderRef::Manual => Some("Manual".to_owned()),
             BinderRef::Settings => Some("Settings".to_owned()),
             BinderRef::History => Some("History".to_owned()),
@@ -342,13 +342,13 @@ impl Workspace {
         }
     }
 
-    pub(super) fn scene_label(&self, id: &Slug) -> String {
-        self.project.scene(id).map(crate::scene_title::label).unwrap_or_else(|| id.to_string())
+    pub(super) fn document_label(&self, id: &Slug) -> String {
+        self.project.document(id).map(crate::scene_title::label).unwrap_or_else(|| id.to_string())
     }
 
     /// The stored title for notes, history and deriving a title on split.
-    pub(super) fn scene_title(&self, id: &Slug) -> String {
-        self.project.scene(id).map(|s| s.meta().title.clone()).unwrap_or_else(|| id.to_string())
+    pub(super) fn document_title(&self, id: &Slug) -> String {
+        self.project.document(id).map(|s| s.meta().title.clone()).unwrap_or_else(|| id.to_string())
     }
 
     pub(super) fn remember_command(&mut self, name: &str, cx: &mut Context<Self>) {

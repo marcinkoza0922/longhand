@@ -5,10 +5,10 @@ use gpui_kit::*;
 use longhand_core::format::Edit;
 use longhand_core::motion::{self, Object};
 
-use super::super::SceneEditor;
+use super::super::ProseEditor;
 use super::{Flavor, Mode, before, char_len_not_newline, flavor, line_end, line_start, prev_char};
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn on_normal_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let _ = window;
         let (anchor, head) = self.selection_ends(cx);

@@ -26,10 +26,10 @@ impl Workspace {
         if before == after {
             return Ok(());
         }
-        let item = before.document.clone().map_or_else(|| BinderRef::Section(before.id.clone()), BinderRef::Scene);
+        let item = before.document.clone().map_or_else(|| BinderRef::Section(before.id.clone()), BinderRef::Document);
         let renamed = before.title != after.title;
         if renamed && let Some(id) = &before.document {
-            // Flush pending metadata before capturing the scene file for undo.
+            // Flush pending metadata before capturing the document file for undo.
             if (self.is_open(&item) || self.pane.pending_meta.contains_key(id)) && !self.save_to_leave(cx) {
                 return Err("Resolve the unsaved edits and try again.".into());
             }
@@ -56,7 +56,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let before = match self.target(cx) {
-            Some(BinderRef::Scene(id)) => self.project.document_settings(&id),
+            Some(BinderRef::Document(id)) => self.project.document_settings(&id),
             Some(BinderRef::Section(id)) => self.project.item_settings(&id),
             _ => None,
         };

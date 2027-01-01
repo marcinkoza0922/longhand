@@ -13,7 +13,7 @@ use crate::story::toolbar::{ChipColors, Controls, chip, header, new_button};
 impl TimelineView {
     pub(super) fn render_toolbar(&self, c: Colors, _window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let entries = &self.data.entries;
-        let events = entries.iter().filter(|e| !e.is_scene()).count();
+        let events = entries.iter().filter(|e| !e.is_document()).count();
         let scenes = entries.len() - events;
         let undated = entries.iter().filter(|e| e.span.is_none() && e.unresolved.is_none()).count();
         let unresolved = entries.iter().filter(|e| e.unresolved.is_some()).count();

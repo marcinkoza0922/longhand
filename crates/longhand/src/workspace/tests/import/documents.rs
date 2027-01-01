@@ -44,7 +44,7 @@ fn dropping_on_a_document_inserts_siblings_in_one_commit(cx: &mut TestAppContext
     cx.run_until_parked();
     let project = Project::open(&root).unwrap();
     assert_eq!(
-        project.structure.scenes().map(|s| s.as_str()).collect::<Vec<_>>(),
+        project.structure.documents().map(|s| s.as_str()).collect::<Vec<_>>(),
         ["untitled-scene", "interview", "transcript"]
     );
     assert_eq!(commit_count(&root), before + 1);
@@ -106,10 +106,10 @@ fn gap_import_requires_removing_a_damaged_file_and_preserves_the_preview_order(c
     cx.simulate_keystrokes("ctrl-enter");
     cx.run_until_parked();
     let project = Project::open(&root).unwrap();
-    let ids = project.structure.scenes().collect::<Vec<_>>();
+    let ids = project.structure.documents().collect::<Vec<_>>();
     assert_eq!(ids.len(), 3);
-    assert_eq!(project.scene(ids[0]).unwrap().prose().trim(), "Second.");
-    assert_eq!(project.scene(ids[1]).unwrap().prose().trim(), "First.");
+    assert_eq!(project.document(ids[0]).unwrap().prose().trim(), "Second.");
+    assert_eq!(project.document(ids[1]).unwrap().prose().trim(), "First.");
     assert_eq!(ids[2].as_str(), "untitled-scene");
 }
 
@@ -253,12 +253,12 @@ fn a_removed_destination_requires_a_new_position_and_confirmation(cx: &mut TestA
     assert!(crate::picker::testing::rows(cx).contains(&"Manuscript".into()));
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    assert_eq!(Project::open(&root).unwrap().structure.scenes().count(), 1);
+    assert_eq!(Project::open(&root).unwrap().structure.documents().count(), 1);
     assert_eq!(preview.read_with(cx, |v, _| v.destination.clone()).as_deref(), Some("Manuscript"));
     cx.simulate_keystrokes("ctrl-enter");
     cx.run_until_parked();
     let project = Project::open(&root).unwrap();
-    let added = project.structure.scenes().last().unwrap();
+    let added = project.structure.documents().last().unwrap();
     assert_eq!(added.as_str(), "return-voyage");
     assert!(project.structure.section_of(added).unwrap().parent.is_none());
     assert_eq!(fs::read_to_string(path).unwrap(), DRAFT);
@@ -290,8 +290,8 @@ fn converting_without_attachment_leaves_only_the_page(cx: &mut TestAppContext) {
 fn every_reader_uses_the_chosen_position_and_can_be_cancelled(cx: &mut TestAppContext) {
     let (dir, root, ws, cx) = setup_with_root(cx);
     let mut source = Project::create(dir.path().join("source"), "Harbour").unwrap();
-    let scene = source.structure.scenes().next().unwrap().clone();
-    source.save_scene_prose(&scene, "The ship came home.").unwrap();
+    let scene = source.structure.documents().next().unwrap().clone();
+    source.save_document_prose(&scene, "The ship came home.").unwrap();
     let book = Book::from_project(&source, None, &BookOptions::default()).unwrap();
     let options = ManuscriptOptions::default();
     let word = dir.path().join("Word.docx");

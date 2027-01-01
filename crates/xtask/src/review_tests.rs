@@ -10,28 +10,28 @@ use longhand_core::vcs::history::head_id;
 
 fn fixture(root: &Path) {
     let mut project = sample::create(root).unwrap();
-    let scene = Slug::new("untitled-scene").unwrap();
-    let path = project.annotations_path(&scene);
+    let document = Slug::new("untitled-scene").unwrap();
+    let path = project.annotations_path(&document);
     let insertion = r#"{"id":"reader","kind":"suggestion","author":"reader:Jo","anchor":{"quote":"","hint":0},"replacement":"Once ","returned":{"submission":"6f0c8a52-6f0b-4c56-9b1c-0d9d1a3f7a11","item":"one","file_blake3":"abc","anchor":{"quote":"","hint":0}}}"#;
     fs::write(&path, format!("{}{insertion}\n", fs::read_to_string(&path).unwrap())).unwrap();
-    project.set_finding_status(&Slug::new("the-red-ink").unwrap(), IssueStatus::Dismissed, Some("Intentional")).unwrap();
-    project.set_finding_status(&Slug::new("maras-bag").unwrap(), IssueStatus::Resolved, None).unwrap();
+    project.set_issue_status(&Slug::new("the-red-ink").unwrap(), IssueStatus::Dismissed, Some("Intentional")).unwrap();
+    project.set_issue_status(&Slug::new("maras-bag").unwrap(), IssueStatus::Resolved, None).unwrap();
     let manifest = root.join("longhand.toml");
     let text = fs::read_to_string(&manifest).unwrap();
     fs::write(manifest, format!("{text}\n[custom]\nkeep = true # keep this\n")).unwrap();
 }
 
 fn check(project: &Project) {
-    let scene = Slug::new("untitled-scene").unwrap();
-    let notes = project.annotations(&scene);
+    let document = Slug::new("untitled-scene").unwrap();
+    let notes = project.annotations(&document);
     assert_eq!(notes.get("reader").unwrap().replacement.as_deref(), Some("Once "));
     assert_eq!(notes.get("s2c9e1").unwrap().author, "agent:claude");
     assert!(!notes.get("d6a090").unwrap().status.is_open());
-    let issue = project.finding(&Slug::new("whose-letter-it-is").unwrap()).unwrap().finding();
+    let issue = project.issue(&Slug::new("whose-letter-it-is").unwrap()).unwrap().issue();
     assert_eq!(issue.records, ["event:mara-reads-the-letter", "entity:mara-voss"]);
     assert_eq!(issue.passages.len(), 2);
-    assert_eq!(project.proposals().0.len(), 2);
-    let dismissed = project.finding(&Slug::new("the-red-ink").unwrap()).unwrap().finding();
+    assert_eq!(project.open_record_suggestions().0.len(), 2);
+    let dismissed = project.issue(&Slug::new("the-red-ink").unwrap()).unwrap().issue();
     assert_eq!(dismissed.reason.as_deref(), Some("Intentional"));
     assert!(dismissed.passages[0].dismissed_as.is_some());
 }
@@ -91,7 +91,7 @@ fn upgrade_keeps_sources_history_and_feedback() {
         let project = Project::open(&dest).unwrap();
         check(&project);
         assert_eq!(project.manifest.format, REVIEW_FORMAT);
-        let issue = project.finding(&Slug::new("whose-letter-it-is").unwrap()).unwrap().finding();
+        let issue = project.issue(&Slug::new("whose-letter-it-is").unwrap()).unwrap().issue();
         assert_eq!(issue.passages.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["loc-1", "loc-2"]);
     }
     assert!(upgrade(&source, &dest).is_err());

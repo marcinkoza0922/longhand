@@ -6,7 +6,7 @@
 use gpui_kit::*;
 
 use super::diagnostics::word_at;
-use super::{SceneEditor, SceneEditorEvent};
+use super::{ProseEditor, ProseEditorEvent};
 use crate::create::{Create, What};
 use crate::picker::{Picked, Picker, PickerItem};
 use crate::workspace::NewEntity;
@@ -37,7 +37,7 @@ fn name_in(text: &str) -> Option<String> {
     (one_line && name.chars().any(char::is_alphabetic) && name.chars().count() <= LONGEST).then_some(name)
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// The name that could go in the Codex: the selection's, or the word's
     /// under the cursor. `None` where that is a link, or a name an entry
     /// has already.
@@ -59,7 +59,7 @@ impl SceneEditor {
 
     fn on_add_to_codex(&mut self, _: &AddToCodex, _: &mut Window, cx: &mut Context<Self>) {
         if let Some(name) = self.name_for_codex(cx) {
-            cx.emit(SceneEditorEvent::Create(Create::new(What::Entry(None), name, |_, _, _| {})));
+            cx.emit(ProseEditorEvent::Create(Create::new(What::Entry(None), name, |_, _, _| {})));
         }
     }
 
@@ -86,12 +86,12 @@ impl SceneEditor {
                 let asked = this.update(cx, |_, cx| match picked {
                     Picked::Item(ix) => {
                         let Some(id) = ids.get(ix).cloned() else { return };
-                        cx.emit(SceneEditorEvent::AddAlias(id, alias));
+                        cx.emit(ProseEditorEvent::AddAlias(id, alias));
                     }
                     Picked::New(name) => {
                         let this = cx.entity().downgrade();
-                        cx.emit(SceneEditorEvent::Create(Create::new(What::Entry(None), name, move |id, _, cx| {
-                            let added = SceneEditorEvent::AddAlias(id, alias.clone());
+                        cx.emit(ProseEditorEvent::Create(Create::new(What::Entry(None), name, move |id, _, cx| {
+                            let added = ProseEditorEvent::AddAlias(id, alias.clone());
                             this.update(cx, |_, cx| cx.emit(added)).ok(); // closed since
                         })));
                     }

@@ -44,7 +44,7 @@ impl Workspace {
         let mut change = self.capture_change(item, "Changed settings for", false)?;
         let order = change.rewriting.as_mut().expect("item settings always change the structure");
         let root = self.project.root();
-        if renamed && matches!(item, BinderRef::Scene(_)) {
+        if renamed && matches!(item, BinderRef::Document(_)) {
             order.include(Edit::rewriting(root, self.file_of(item)?)?);
         }
         if upgrade && self.project.manifest.format >= longhand_core::manifest::COLLATION_FORMAT {
@@ -54,7 +54,7 @@ impl Workspace {
     }
 
     pub(super) fn record_visible_break(&mut self, id: &longhand_core::Slug, cx: &mut Context<Self>) {
-        let item = BinderRef::Scene(id.clone());
+        let item = BinderRef::Document(id.clone());
         let title = self.title_of(&item).unwrap_or_else(|| id.to_string());
         self.push_change(Change {
             item,
@@ -64,10 +64,10 @@ impl Workspace {
     }
 
     pub(super) fn toggle_visible_break(&mut self, id: &longhand_core::Slug) -> CoreResult<()> {
-        let scene = self.project.scene(id).ok_or_else(|| Error::Invalid("Scene unavailable.".into()))?;
+        let scene = self.project.document(id).ok_or_else(|| Error::Invalid("Scene unavailable.".into()))?;
         let mut meta = scene.meta().clone();
         meta.visible_break = !meta.visible_break;
-        self.project.set_scene_meta(meta)
+        self.project.set_document_meta(meta)
     }
 
     fn file_of(&self, item: &BinderRef) -> CoreResult<String> {
@@ -94,9 +94,9 @@ impl Workspace {
         let message = format!("{verb} “{name}”").into();
         let mut rewriting = None;
         let mut removed = None;
-        if matches!(item, BinderRef::Section(_) | BinderRef::Scene(_)) {
+        if matches!(item, BinderRef::Section(_) | BinderRef::Document(_)) {
             let mut order = Edit::rewriting(root, STRUCTURE_FILE.to_owned())?;
-            let section = if let BinderRef::Scene(id) = item {
+            let section = if let BinderRef::Document(id) = item {
                 self.project.structure.section_of(id).filter(|s| s.is_file(self.project.levels())).map(|s| &s.id)
             } else if let BinderRef::Section(id) = item {
                 Some(id)
@@ -122,7 +122,7 @@ impl Workspace {
                 self.project.files_at_note(path)?
             } else {
                 let mut paths = vec![self.file_of(item)?];
-                if let BinderRef::Scene(id) = item {
+                if let BinderRef::Document(id) = item {
                     let annotations = self.project.annotations_path(id);
                     if annotations.exists() || annotations.is_symlink() {
                         paths.push(
@@ -151,7 +151,7 @@ impl Workspace {
     }
 
     pub(super) fn before_move(&mut self, item: &BinderRef, cx: &mut Context<Self>) -> Option<Pending> {
-        if !matches!(item, BinderRef::Scene(_) | BinderRef::Section(_) | BinderRef::Entity(_)) {
+        if !matches!(item, BinderRef::Document(_) | BinderRef::Section(_) | BinderRef::Entity(_)) {
             return None;
         }
         self.capture_change(item, "Moved", false).map_err(|e| self.report_error(e, cx)).ok()
@@ -274,13 +274,13 @@ impl Workspace {
         }
         self.refresh_from_disk(window, cx);
         let mut selection = change.item;
-        if let BinderRef::Scene(scene) = &selection
-            && self.manuscript().is_some_and(|doc| doc.has_scenes())
+        if let BinderRef::Document(scene) = &selection
+            && self.manuscript().is_some_and(|doc| doc.is_corkboard_or_outline())
         {
-            self.reveal_created_scene(scene, cx);
+            self.reveal_created_document(scene, cx);
             self.pane.story_selection = self.view_selection(cx);
-            // After stepping up, the restored scene can be represented by its
-            // folder. Selecting the hidden scene would open prose and steal focus.
+            // After stepping up, the restored document can be represented by its
+            // folder. Selecting the hidden document would open prose and steal focus.
             if matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Corkboard(_)))
                 && let Some(visible) = &self.pane.story_selection
             {

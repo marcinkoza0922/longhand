@@ -1,5 +1,4 @@
-//! Renaming, moving and deleting manuscript items in the binder.
-//! New ones, renaming, moving and deleting.
+//! Create, rename, move and delete manuscript items in the binder.
 
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -9,15 +8,15 @@ use crate::binder::BinderRef;
 use crate::picker::{Picker, PickerItem};
 
 impl Workspace {
-    /// Duplicate a scene (prose and metadata) right after it in its section.
-    pub(super) fn duplicate_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
+    /// Copy a document's prose and metadata immediately after the original.
+    pub(super) fn duplicate_document(&mut self, document_id: &Slug, cx: &mut Context<Self>) {
         self.save_now(cx);
-        let Some(orig) = self.project.scene(scene) else { return };
+        let Some(orig) = self.project.document(document_id) else { return };
         let orig_meta = orig.meta().clone();
         let prose = orig.prose().to_owned();
         let structure = &self.project.structure;
         let levels = self.project.levels();
-        let Some(sec) = structure.section_of(scene) else { return };
+        let Some(sec) = structure.section_of(document_id) else { return };
         let (parent, at) = if sec.is_file(levels) {
             let parent = sec.parent.clone();
             let children = structure.direct_children(parent.as_ref());
@@ -27,7 +26,7 @@ impl Workspace {
                 .map_or(children.len(), |p| p + 1);
             (parent, pos)
         } else {
-            let pos = sec.scenes.iter().position(|id| id == scene).map_or(sec.scenes.len(), |p| p + 1);
+            let pos = sec.scenes.iter().position(|id| id == document_id).map_or(sec.scenes.len(), |p| p + 1);
             (Some(sec.id.clone()), pos)
         };
         let copy_title = if orig_meta.title == longhand_core::scene::UNTITLED {
@@ -49,11 +48,11 @@ impl Workspace {
                 {
                     self.report_error(error, cx);
                 }
-                if let Err(e) = self.project.set_scene_meta(meta) {
+                if let Err(e) = self.project.set_document_meta(meta) {
                     self.report_error(e, cx);
                 }
                 self.structure_changed(cx);
-                self.reveal_created_scene(&new_id, cx);
+                self.reveal_created_document(&new_id, cx);
                 self.schedule_commit(cx);
             }
             Err(e) => self.report_error(e, cx),
@@ -62,7 +61,7 @@ impl Workspace {
     /// The section the selection is in, or is.
     pub(super) fn target_section(&self, cx: &App) -> Option<Slug> {
         let target = self.target(cx)?;
-        if let BinderRef::Scene(id) = &target {
+        if let BinderRef::Document(id) = &target {
             return self.project.structure.section_of(id).map(|s| s.id.clone());
         }
         if let BinderRef::Section(id) = target { Some(id) } else { None }
@@ -70,7 +69,7 @@ impl Workspace {
 
     pub(super) fn reveal_new_folder(&mut self, id: Slug, parent: Option<&Slug>, window: &mut Window, cx: &mut Context<Self>) {
         let item = BinderRef::Section(id.clone());
-        if let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()).cloned() {
+        if let Some(doc) = self.manuscript().filter(|doc| doc.is_corkboard_or_outline()).cloned() {
             let scope = match self.pane.target() {
                 Some(BinderRef::Section(id)) => Some(id),
                 _ => None,
@@ -84,24 +83,24 @@ impl Workspace {
         self.select_in_binder(&item, cx);
     }
 
-    pub(super) fn created_scene(&mut self, result: longhand_core::Result<Slug>, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn created_document(&mut self, result: longhand_core::Result<Slug>, window: &mut Window, cx: &mut Context<Self>) {
         match result {
-            Ok(scene) => {
+            Ok(document_id) => {
                 self.structure_changed(cx);
-                if let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes())
-                    && !doc.shows(&scene, cx)
+                if let Some(doc) = self.manuscript().filter(|doc| doc.is_corkboard_or_outline())
+                    && !doc.shows(&document_id, cx)
                 {
-                    self.show_in_folder(&crate::manuscript::ItemRef::Scene(scene.clone()), window, cx);
+                    self.show_in_folder(&crate::manuscript::ItemRef::Document(document_id.clone()), window, cx);
                 }
-                if !self.show_new_scene(&scene, window, cx) {
-                    self.open_scene(scene, true, window, cx);
+                if !self.show_new_document(&document_id, window, cx) {
+                    self.open_document(document_id, true, window, cx);
                 }
             }
             Err(e) => self.report_error(e, cx),
         }
     }
 
-    /// What the section's level is called, inside a sentence: "chapter".
+    /// Lowercase item label for use inside a sentence.
     fn level_word(&self, id: &Slug) -> String {
         self.project.structure.section(id).map_or_else(String::new, |s| self.project.level_name(s).to_lowercase())
     }
@@ -203,7 +202,7 @@ impl Workspace {
     pub(super) fn on_move_to(&mut self, _: &MoveTo, window: &mut Window, cx: &mut Context<Self>) {
         let structure = &self.project.structure;
         let (title, places, current) = match self.target(cx) {
-            Some(BinderRef::Scene(id)) => {
+            Some(BinderRef::Document(id)) => {
                 let levels = self.project.levels();
                 let leaf_sec = structure.section_of(&id).filter(|s| s.is_file(levels));
                 let places = match leaf_sec {
@@ -215,8 +214,8 @@ impl Workspace {
                         .map(|s| Some(s.id.clone()))
                         .collect(),
                 };
-                let current = leaf_sec.map(|s| s.parent.clone()).or_else(|| self.project.scene_parent(&id).map(|s| Some(s.id.clone())));
-                (self.scene_title(&id), places, current)
+                let current = leaf_sec.map(|s| s.parent.clone()).or_else(|| self.project.document_parent(&id).map(|s| Some(s.id.clone())));
+                (self.document_title(&id), places, current)
             }
             Some(BinderRef::Section(id)) => {
                 let Some(section) = structure.section(&id) else { return };
@@ -255,7 +254,7 @@ impl Workspace {
         );
     }
 
-    /// Move a scene or a section to the end of section `into`.
+    /// Move a document or folder to the end of the destination folder or root.
     pub(super) fn move_into(
         &mut self,
         moving: &BinderRef,
@@ -264,15 +263,15 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let proposed = match (moving, into) {
-            (BinderRef::Scene(scene), Some(into)) => {
+            (BinderRef::Document(document_id), Some(into)) => {
                 let end = self.project.structure.direct_children(Some(into)).len();
-                self.project.plan_scene_placement(scene, Some((into, end)))
+                self.project.plan_document_placement(document_id, Some((into, end)))
             }
-            (BinderRef::Scene(scene), None) => {
+            (BinderRef::Document(document_id), None) => {
                 let Some(sec_id) = self
                     .project
                     .structure
-                    .section_of(scene)
+                    .section_of(document_id)
                     .filter(|s| s.is_file(self.project.levels()))
                     .map(|s| s.id.clone())
                 else {

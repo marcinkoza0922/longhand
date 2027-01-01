@@ -10,13 +10,13 @@ use longhand_core::markdown::{self, ConcealKind};
 use longhand_core::num::LossyFrom;
 use longhand_core::text::word_count;
 
-use super::{SceneEditor, SceneEditorEvent, ProseKind, spacing};
+use super::{ProseEditor, ProseEditorEvent, ProseKind, spacing};
 use super::style::{
     TOKEN_BLOCK_IMAGE, TOKEN_BREAK, TOKEN_FOOTNOTE, TOKEN_INLINE_IMAGE, TOKEN_MARKER, TOKEN_QUOTE,
     paragraph_spacing, style_for,
 };
 
-impl SceneEditor {
+impl ProseEditor {
     /// Exact edits, before the `Change` they belong to: move whatever is
     /// anchored to the text. `self.text` is still the text before them.
     ///
@@ -77,7 +77,7 @@ impl SceneEditor {
             links.refresh(&self.text, &overrides);
         }
         self.sync_annotation_marks(cx);
-        self.sync_finding_marks(cx);
+        self.sync_issue_marks(cx);
         self.hide_card(cx);
         self.restyle(cx);
         self.update_selection(cx);
@@ -87,7 +87,7 @@ impl SceneEditor {
         if read_state {
             self.diagnostics_text_changed(cx);
         }
-        cx.emit(SceneEditorEvent::Changed);
+        cx.emit(ProseEditorEvent::Changed);
     }
 
     /// Called whenever the state notifies: cursor moves, selection, focus.
@@ -102,7 +102,7 @@ impl SceneEditor {
             self.typewriter_selection_changed(cx);
             // Inline editors rely on the parent viewport to follow even an empty caret.
             if self.inline || self.selection_words != prev_words || self.selection.is_empty() != prev_empty {
-                cx.emit(SceneEditorEvent::SelectionChanged);
+                cx.emit(ProseEditorEvent::SelectionChanged);
             }
         }
         if self.inline && (self.inline_height(cx) - self.inline_height).abs() > 0.5 {
@@ -161,7 +161,7 @@ impl SceneEditor {
             decorations.extend(links.decorations(theme));
         }
         decorations.extend(self.annotations.decorations(theme, self.visibility));
-        decorations.extend(self.finding_decorations(cx));
+        decorations.extend(self.issue_decorations(cx));
         if self.show_diagnostics() {
             decorations.extend(self.diagnostics.decorations(theme));
         }

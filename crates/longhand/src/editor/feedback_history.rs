@@ -6,7 +6,7 @@ use gpui_base::input::InputHistoryEvent;
 use gpui_kit::{App, Context};
 use longhand_core::annotation::Ignored;
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 mod passages;
 
@@ -18,7 +18,7 @@ pub(super) struct FeedbackHistory {
     retired: HashMap<u64, Vec<Ignored>>,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Several text changes can share a step. Capture the original positions once.
     pub(super) fn begin_feedback_edits(&mut self, replay: bool, cx: &App) {
         if replay {
@@ -79,7 +79,7 @@ impl SceneEditor {
                 &self.text,
             )
         {
-            self.sync_finding_marks(cx);
+            self.sync_issue_marks(cx);
             self.annotations_changed(cx);
         }
         if let Some(retired) = self.feedback_history.retired.get(&event.step) {

@@ -2,15 +2,21 @@
 //! outside the app) and the UI state.
 
 use gpui_kit::*;
-use longhand_core::Error;
+use longhand_core::{Error, Slug};
 use longhand_core::story::{Event, Fact, Thread};
 
 use super::{AUTOSAVE_DELAY, Doc, Save, SaveState, Workspace, manual, settings};
 use crate::binder::{BinderRef, StoryView};
+use crate::editor::ProseEditor;
 use crate::ui_state::UiState;
 use crate::zoom::Zoom;
 
 pub(super) mod recovery;
+
+enum ProseWrite {
+    Checked,
+    Overwrite,
+}
 
 impl Workspace {
     pub(super) fn on_save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
@@ -100,48 +106,19 @@ impl Workspace {
         }
         let Some(open) = &self.pane.open else { return };
         let result = match &open.doc {
-            Doc::Scene(editor) => {
-                let id = open.scene_id().expect("a scene").clone();
+            Doc::Document(editor) => {
+                let id = open.document_id().expect("a scene").clone();
                 if matches!(self.pane.save_state, SaveState::Saved)
                     && self.pane.pending_meta.is_empty()
-                    && self.project.scene(&id).is_some_and(|s| s.prose() == editor.read(cx).text_str())
+                    && self.project.document(&id).is_some_and(|s| s.prose() == editor.read(cx).text_str())
                     && self.project.annotations_match(&id, editor.read(cx).annotations())
                 {
                     return;
                 }
-                let text = editor.read(cx).text_str().to_owned();
-                let words_before = self.project.scene_word_count(&id);
-                let label = self.project.scene(&id).map(crate::scene_title::label);
-                // The annotations' ranges refer to the editor's text, so they
-                // are written after the prose.
-                let annotations = editor.read(cx).annotations().clone();
-                let result = self
-                    .project
-                    .save_scene_prose(&id, &text)
-                    .and_then(|()| self.project.set_annotations(&id, annotations.clone()))
-                    .and_then(|()| self.project.save_passages(&id, editor.read(cx).finding_passages()));
-                if result.is_ok() {
-                    let words_after = self.project.scene_word_count(&id);
-                    // The running session counts the words (`writing`).
-                    self.inspector_dirty = true;
-                    // Someone else's annotations merged in on the way to disk.
-                    let saved = self.project.annotations(&id);
-                    if saved.to_jsonl(&text) != annotations.to_jsonl(&text) {
-                        editor.update(cx, |editor, cx| editor.merge_annotations(&annotations, &saved, &text, cx));
-                        self.review_changed(cx);
-                    }
-                    self.count_session_words(id.as_str(), words_before, words_after, cx);
-                    self.review_dirty = true;
-                    // The prose changed: records derived from it may be stale now.
-                    self.update_stale(cx);
-                    self.sync_findings(cx);
-                    // A change to the opening words can rename an unnamed
-                    // scene in the tree, including under an active filter.
-                    if self.project.scene(&id).map(crate::scene_title::label) != label {
-                        self.refresh_binder(cx);
-                    }
-                }
-                result.map_err(SaveError::from)
+                let editor = editor.clone();
+                self.save_checked_editor(&id, &editor, cx)
+                    .map(|binder_dirty| self.refresh_after_prose_save(binder_dirty, cx))
+                    .map_err(SaveError::from)
             }
             Doc::Entity(sheet) => {
                 let sheet = sheet.read(cx);
@@ -208,6 +185,67 @@ impl Workspace {
         self.finish_entry_save(cx);
     }
 
+    /// Annotations and issue passages refer to offsets in the saved prose.
+    /// Keep mine can overwrite only the prose (docs/spec/persistence.md#save-004).
+    fn write_document_editor(
+        &mut self,
+        id: &Slug,
+        editor: &Entity<ProseEditor>,
+        prose: ProseWrite,
+        cx: &mut Context<Self>,
+    ) -> longhand_core::Result<()> {
+        let current = editor.read(cx);
+        let text = current.text_str();
+        match prose {
+            ProseWrite::Checked => self.project.save_document_prose(id, text)?,
+            ProseWrite::Overwrite => self.project.overwrite_document_prose(id, text)?,
+        }
+        let annotations = current.annotations();
+        self.project.set_annotations(id, annotations.clone())?;
+        let result = self.project.save_passages(id, current.issue_passages());
+
+        // The annotation file already includes any concurrent edits. Apply
+        // them even if the issue write failed, or retry would erase them
+        // (docs/spec/persistence.md#save-015). Reanchoring alone can change
+        // the in-memory records without changing their serialized form.
+        let saved = self.project.saved_annotations(id);
+        if saved != annotations && saved.to_jsonl(text) != annotations.to_jsonl(text) {
+            let base = annotations.clone();
+            let text = self.project.document(id).expect("just saved this document").prose();
+            editor.update(cx, |editor, cx| editor.merge_annotations(&base, saved, text, cx));
+            self.review_changed(cx);
+        }
+        result
+    }
+
+    /// Count words for each successful save. A change to the opening words
+    /// can also rename an unnamed document in the binder, even under a filter.
+    pub(super) fn save_checked_editor(
+        &mut self,
+        id: &Slug,
+        editor: &Entity<ProseEditor>,
+        cx: &mut Context<Self>,
+    ) -> longhand_core::Result<bool> {
+        let words_before = self.project.document_word_count(id);
+        let label = self.project.document(id).map(crate::scene_title::label);
+        self.write_document_editor(id, editor, ProseWrite::Checked, cx)?;
+        let words_after = self.project.document_word_count(id);
+        self.count_session_words(id.as_str(), words_before, words_after, cx);
+        Ok(self.project.document(id).map(crate::scene_title::label) != label)
+    }
+
+    /// Refresh once after the document or all dirty Draft children succeeded.
+    pub(super) fn refresh_after_prose_save(&mut self, binder_dirty: bool, cx: &mut Context<Self>) {
+        self.inspector_dirty = true;
+        self.review_dirty = true;
+        // The prose changed: records derived from it may be stale now.
+        self.update_stale(cx);
+        self.sync_issues(cx);
+        if binder_dirty {
+            self.refresh_binder(cx);
+        }
+    }
+
     fn finish_entry_save(&mut self, cx: &mut Context<Self>) {
         if self.pane.is_saved()
             && let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|o| &o.doc)
@@ -251,7 +289,7 @@ impl Workspace {
         let Some(open) = &self.pane.open else { return };
         let target = open.target.clone();
         let result = match &target {
-            BinderRef::Scene(id) => self.project.reload_scene(id),
+            BinderRef::Document(id) => self.project.reload_document(id),
             BinderRef::Entity(id) => self.project.reload_entity(id),
             BinderRef::Event(id) => self.project.reload_record::<Event>(id),
             BinderRef::Fact(id) => self.project.reload_record::<Fact>(id),
@@ -262,7 +300,7 @@ impl Workspace {
             | BinderRef::EntityType(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Calendar(_)
             | BinderRef::Manual
             | BinderRef::Settings
@@ -270,7 +308,7 @@ impl Workspace {
             | BinderRef::Import
             | BinderRef::Research(_) | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => Ok(()),
         };
-        if let Err(e) = result.and_then(|()| self.reload_inspected_scenes()) {
+        if let Err(e) = result.and_then(|()| self.reload_inspected_documents()) {
             self.pane.save_state = SaveState::Failed(e.to_string().into());
             return cx.notify();
         }
@@ -283,12 +321,12 @@ impl Workspace {
         }
     }
 
-    /// Read again the scenes with unsaved edits made in the inspector from
-    /// a story view, where the scene itself isn't open.
-    fn reload_inspected_scenes(&mut self) -> longhand_core::Result<()> {
-        let open = self.open_scene_id().cloned();
+    /// A Story view can hold pending metadata for documents whose prose
+    /// isn't open. Reload those files separately from the open document.
+    fn reload_inspected_documents(&mut self) -> longhand_core::Result<()> {
+        let open = self.open_document_id().cloned();
         for id in self.pane.pending_meta.keys().filter(|id| open.as_ref() != Some(*id)) {
-            self.project.reload_scene(id)?;
+            self.project.reload_document(id)?;
         }
         Ok(())
     }
@@ -303,7 +341,7 @@ impl Workspace {
             None => self.keep_document(cx),
         };
         // So that the inspector's edits are written over what's there now.
-        let result = result.and_then(|()| self.reload_inspected_scenes());
+        let result = result.and_then(|()| self.reload_inspected_documents());
         self.pane.save_state = match result {
             Ok(()) => SaveState::Saved,
             Err(e) => SaveState::Failed(e.to_string().into()),
@@ -316,18 +354,14 @@ impl Workspace {
         cx.notify();
     }
 
-    /// "Keep mine" for a scene, an entity sheet, a note or a type.
+    /// Apply Keep mine to a manuscript document, Codex entry or note.
     fn keep_document(&mut self, cx: &mut Context<Self>) -> longhand_core::Result<()> {
         let Some(open) = &self.pane.open else { return Ok(()) };
         match &open.doc {
-            Doc::Scene(editor) => {
-                let id = open.scene_id().expect("a scene").clone();
-                let text = editor.read(cx).text_str().to_owned();
-                let annotations = editor.read(cx).annotations().clone();
-                self.project
-                    .overwrite_scene_prose(&id, &text)
-                    .and_then(|()| self.project.set_annotations(&id, annotations))
-                    .and_then(|()| self.project.save_passages(&id, editor.read(cx).finding_passages()))?;
+            Doc::Document(editor) => {
+                let id = open.document_id().expect("a scene").clone();
+                let editor = editor.clone();
+                self.write_document_editor(&id, &editor, ProseWrite::Overwrite, cx)?;
                 self.refresh_binder(cx);
                 Ok(())
             }
@@ -369,7 +403,7 @@ impl Workspace {
         let cursor = self.prose_editor(cx).map_or(0, |editor| editor.read(cx).cursor(cx));
         let (binder, inspector, show_bottom_panel) = self.chosen_panels();
         let mut state = UiState {
-            scene: self.open_scene_id().map(|id| id.to_string()),
+            scene: self.open_document_id().map(|id| id.to_string()),
             item,
             cursor,
             cursors: self.kept_cursors(cx),
@@ -423,7 +457,7 @@ impl Workspace {
                 Doc::Issues(v) => (StoryView::Issues.key(), v.read(cx).view_state()),
                 Doc::Manuscript(doc) => (doc.view().key(), doc.view_state(cx)),
                 Doc::Manual(v) => (manual::VIEW_KEY, manual::view_state(&v.read(cx).location())),
-                Doc::Scene(_)
+                Doc::Document(_)
                 | Doc::Entity(_)
                 | Doc::Note(_)
                 | Doc::Record(_)

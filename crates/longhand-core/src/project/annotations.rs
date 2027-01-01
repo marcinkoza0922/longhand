@@ -1,20 +1,20 @@
-//! Each scene's annotations (`annotations/<scene>.jsonl`): loading them,
+//! Each document's annotations (`annotations/<scene>.jsonl`): loading them,
 //! attaching them to the prose, and saving them, merging changes made on
 //! disk by someone else.
 
 use std::fs;
 use std::path::PathBuf;
 
-use super::{Problem, check_file_unchanged, files_with_extension, no_scene, read_if_exists, remove_file_if_exists};
-use crate::annotation::{ANNOTATIONS_DIR, SceneAnnotations};
+use super::{Problem, check_file_unchanged, files_with_extension, no_document, read_if_exists, remove_file_if_exists};
+use crate::annotation::{ANNOTATIONS_DIR, DocumentAnnotations};
 use crate::fsutil::write_checked;
 use crate::{Project, Result, Slug};
 
 impl Project {
-    /// A preview must not recreate a missing scene or overwrite unseen
+    /// A preview must not recreate a missing document or overwrite unseen
     /// annotation changes (including another import of the same return).
     pub fn check_review_target(&self, id: &Slug) -> Result<()> {
-        let scene = self.scene_path(id);
+        let scene = self.document_path(id);
         if !scene.is_file() {
             return Err(crate::Error::ChangedOnDisk(scene));
         }
@@ -32,31 +32,31 @@ impl Project {
         self.root.join(ANNOTATIONS_DIR).join(format!("{scene}.jsonl"))
     }
 
-    /// A scene's annotations, attached to its prose as last loaded or saved.
-    pub fn annotations(&self, scene: &Slug) -> SceneAnnotations {
+    /// A document's annotations, attached to its prose as last loaded or saved.
+    pub fn annotations(&self, scene: &Slug) -> DocumentAnnotations {
         self.saved_annotations(scene).clone()
     }
 
     /// Borrow the saved annotations for display without copying the anchors and bodies.
-    pub fn saved_annotations(&self, scene: &Slug) -> &SceneAnnotations {
-        static EMPTY: std::sync::LazyLock<SceneAnnotations> = std::sync::LazyLock::new(SceneAnnotations::default);
+    pub fn saved_annotations(&self, scene: &Slug) -> &DocumentAnnotations {
+        static EMPTY: std::sync::LazyLock<DocumentAnnotations> = std::sync::LazyLock::new(DocumentAnnotations::default);
         self.annotations.get(scene).unwrap_or(&EMPTY)
     }
 
-    /// Whether `other` equals the scene's annotations as last loaded or saved,
+    /// Whether `other` equals the document's annotations as last loaded or saved,
     /// without cloning.
-    pub fn annotations_match(&self, scene: &Slug, other: &SceneAnnotations) -> bool {
+    pub fn annotations_match(&self, scene: &Slug, other: &DocumentAnnotations) -> bool {
         self.saved_annotations(scene) == other
     }
 
-    /// Replace a scene's annotations and write them. Their ranges must
-    /// refer to the scene's prose as last saved (save the prose first). The
+    /// Replace a document's annotations and write them. Their ranges must
+    /// refer to the document's prose as last saved (save the prose first). The
     /// file is written only if its content changes; the anchors are
     /// rewritten from the prose, in memory too.
     ///
     /// If someone else changed the file since Longhand last read or wrote
     /// it (an agent, through the MCP server), their version is merged in
-    /// first ([`SceneAnnotations::merge`]: base is what was last read), so
+    /// first ([`DocumentAnnotations::merge`]: base is what was last read), so
     /// nothing they wrote is lost; [`Self::annotations`] then returns the
     /// merged set, which callers holding their own copy (the editor) should
     /// take in. When the merge adds nothing of ours to their file, it is
@@ -64,11 +64,11 @@ impl Project {
     ///
     /// An empty set removes the file. A file that can't be read as text is
     /// never overwritten: that fails instead.
-    pub fn set_annotations(&mut self, scene: &Slug, mut annotations: SceneAnnotations) -> Result<()> {
+    pub fn set_annotations(&mut self, scene: &Slug, mut annotations: DocumentAnnotations) -> Result<()> {
         if annotations.iter().any(|(a, _)| a.expected.is_some() || a.issue.is_some() || a.decided_at.is_some()) {
             self.ensure_review_format()?;
         }
-        let prose = self.scenes.get(scene).ok_or_else(|| no_scene(scene))?.prose();
+        let prose = self.documents.get(scene).ok_or_else(|| no_document(scene))?.prose();
         annotations.check_ignored(&crate::review::TextSlot::Notes, prose);
         let path = self.annotations_path(scene);
         let on_disk = crate::fsutil::read_optional(self.root(), &format!("annotations/{scene}.jsonl"))?;
@@ -79,11 +79,11 @@ impl Project {
         }
         if let Some(disk) = on_disk.as_deref().filter(|disk| *disk != last_read) {
             let attached = |text: &str| {
-                let mut set = SceneAnnotations::parse(text).0;
+                let mut set = DocumentAnnotations::parse(text).0;
                 set.attach(prose);
                 set
             };
-            if !SceneAnnotations::parse(disk).1.is_empty() {
+            if !DocumentAnnotations::parse(disk).1.is_empty() {
                 return Err(crate::Error::ChangedOnDisk(path));
             }
             let theirs = attached(disk);
@@ -120,12 +120,12 @@ impl Project {
             self.annotations.insert(scene.clone(), annotations);
             self.annotation_files.insert(scene.clone(), text);
         }
-        self.update_scene_mentions(scene);
+        self.update_document_mentions(scene);
         Ok(())
     }
 
-    /// Fail if a scene's annotations file no longer holds what Longhand
-    /// last read or wrote. Absent annotation files are normal for untouched scenes.
+    /// Fail if a document's annotations file no longer holds what Longhand
+    /// last read or wrote. Absent annotation files are normal for untouched documents.
     pub(super) fn check_annotations_unchanged_on_disk(&self, scene: &Slug) -> Result<()> {
         let expected = self.annotation_files.get(scene).map_or("", String::as_str);
         let path = self.annotations_path(scene);
@@ -135,12 +135,12 @@ impl Project {
         check_file_unchanged(&path, expected)
     }
 
-    /// Load every scene's annotations file and attach it to the prose. A
-    /// file for a scene that doesn't exist is reported, and left alone.
+    /// Load every document's annotations file and attach it to the prose. A
+    /// file for a document that doesn't exist is reported, and left alone.
     pub(super) fn load_annotations(&mut self, problems: &mut Vec<Problem>) {
-        let loaded = super::map_batch(self.scenes.keys().cloned().collect(), |id| {
+        let loaded = super::map_batch(self.documents.keys().cloned().collect(), |id| {
             let mut issues = Vec::new();
-            let file = self.read_scene_annotations(&id, &mut issues);
+            let file = self.read_document_annotations(&id, &mut issues);
             (id, file, issues)
         });
         for (id, file, issues) in loaded {
@@ -151,8 +151,8 @@ impl Project {
             }
         }
         for (id, path) in files_with_extension(&self.root.join(ANNOTATIONS_DIR), "jsonl", problems) {
-            if !self.scenes.contains_key(&id) {
-                if let Some((annotations, text)) = self.read_scene_annotations(&id, problems) {
+            if !self.documents.contains_key(&id) {
+                if let Some((annotations, text)) = self.read_document_annotations(&id, problems) {
                     self.annotations.insert(id.clone(), annotations);
                     self.annotation_files.insert(id.clone(), text);
                 }
@@ -164,20 +164,20 @@ impl Project {
         }
     }
 
-    /// Read one scene's annotations file (if any) and attach it to the
-    /// scene's prose in memory, replacing what was loaded before. Lines
+    /// Read one document's annotations file (if any) and attach it to the
+    /// document's prose in memory, replacing what was loaded before. Lines
     /// that don't parse are reported, and kept.
-    pub(super) fn load_scene_annotations(&mut self, id: &Slug, problems: &mut Vec<Problem>) {
+    pub(super) fn load_document_annotations(&mut self, id: &Slug, problems: &mut Vec<Problem>) {
         self.annotations.remove(id);
         self.annotation_files.remove(id);
-        if let Some((annotations, text)) = self.read_scene_annotations(id, problems) {
+        if let Some((annotations, text)) = self.read_document_annotations(id, problems) {
             self.annotations.insert(id.clone(), annotations);
             self.annotation_files.insert(id.clone(), text);
         }
     }
 
-    fn read_scene_annotations(&self, id: &Slug, problems: &mut Vec<Problem>) -> Option<(SceneAnnotations, String)> {
-        let scene = self.scenes.get(id);
+    fn read_document_annotations(&self, id: &Slug, problems: &mut Vec<Problem>) -> Option<(DocumentAnnotations, String)> {
+        let scene = self.documents.get(id);
         let path = self.annotations_path(id);
         let text = match fs::read_to_string(&path) {
             Ok(text) => text,
@@ -187,7 +187,7 @@ impl Project {
                 return None;
             }
         };
-        let (mut annotations, bad) = SceneAnnotations::parse(&text);
+        let (mut annotations, bad) = DocumentAnnotations::parse(&text);
         for b in bad {
             problems.push(Problem { path: path.clone(), message: format!("line {}: {}", b.line, b.message) });
         }

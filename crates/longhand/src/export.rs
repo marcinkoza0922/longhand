@@ -11,7 +11,7 @@ use longhand_core::export::{Format, ManuscriptOptions};
 use longhand_core::export::archive as project_archive;
 use longhand_core::levels::Level;
 use longhand_core::manuscript::Book;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 mod archive;
 pub(crate) mod cover;
@@ -122,7 +122,7 @@ pub struct Request {
     pub snapshot: Option<String>,
     pub format: Format,
     /// The lowest status exported; `None` exports every scene.
-    pub min_status: Option<SceneStatus>,
+    pub min_status: Option<DocumentStatus>,
     /// For DOCX, ODT and a manuscript PDF.
     pub manuscript: ManuscriptOptions,
     pub pdf_layout: PdfLayout,
@@ -190,7 +190,7 @@ pub struct Summary {
 impl Summary {
     /// What `Book::from_project` would hold with `min_status`, from a book
     /// of every scene: a chapter with no scene left is dropped.
-    pub fn of(book: &Book, min_status: Option<SceneStatus>) -> Self {
+    pub fn of(book: &Book, min_status: Option<DocumentStatus>) -> Self {
         let mut summary = Self::default();
         for chapter in &book.chapters {
             let kept = chapter.scenes.iter().filter(|s| min_status.is_none_or(|min| s.status >= min));

@@ -195,7 +195,7 @@ impl Workspace {
     pub(crate) fn import_view(&self) -> Option<Entity<ImportView>> {
         match &self.pane.open.as_ref()?.doc {
             Doc::Import(view) => Some(view.clone()),
-            Doc::Scene(_)
+            Doc::Document(_)
             | Doc::Entity(_)
             | Doc::Note(_)
             | Doc::Timeline(_)
@@ -223,7 +223,7 @@ impl Workspace {
     }
 
     /// Write the preview at the confirmed position, commit it as one
-    /// commit, and open the first new scene.
+    /// commit, and open the first new document.
     fn import_from_view(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (Some(view), Some(session)) = (self.import_view(), self.import.as_ref()) else {
             return;
@@ -261,9 +261,9 @@ impl Workspace {
         let plan = view.read(cx).plan().clone();
         // The writer's own changes first, so the import is a commit of its own.
         self.commit_blocking(None, cx);
-        let before: HashSet<Slug> = self.project.structure.scenes().cloned().collect();
+        let before: HashSet<Slug> = self.project.structure.documents().cloned().collect();
         let result = import::apply_at(&mut self.project, &plan, &name, parent.as_ref(), index);
-        let first_scene = self.project.structure.scenes().find(|id| !before.contains(id)).cloned();
+        let first_scene = self.project.structure.documents().find(|id| !before.contains(id)).cloned();
         self.import = None;
         self.close_open(cx);
         self.structure_changed(cx);
@@ -271,14 +271,14 @@ impl Workspace {
             Ok(summary) => {
                 self.commit_blocking(Some(summary.message.clone()), cx);
                 if let Some(id) = first_scene {
-                    self.open_scene(id, true, window, cx);
+                    self.open_document(id, true, window, cx);
                 }
                 self.report_info(summary.message.into(), None, cx);
             }
             Err(e) => {
                 // What was written before the error stays, in the binder.
                 if let Some(id) = first_scene {
-                    self.open_scene(id, true, window, cx);
+                    self.open_document(id, true, window, cx);
                 }
                 self.report(format!("Couldn't import {name}: {e}").into(), cx);
             }

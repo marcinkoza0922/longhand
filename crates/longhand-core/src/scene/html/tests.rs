@@ -3,9 +3,9 @@
 use super::*;
 use crate::Slug;
 
-fn read(text: &str) -> SceneFile {
-    SceneFile::parse(Path::new("a.html"), text, || {
-        SceneMeta::new(Slug::new("a").unwrap(), "Fallback")
+fn read(text: &str) -> DocumentFile {
+    DocumentFile::parse(Path::new("a.html"), text, || {
+        DocumentMeta::new(Slug::new("a").unwrap(), "Fallback")
     })
     .unwrap()
 }
@@ -40,7 +40,7 @@ fn round_trip_preserves_characters_and_styles() {
         "::: spread {placement=break}\n![West coast](media/west.png){fit=cover}\n\n![East coast](media/east.png){fit=cover}\n:::",
         "::: spread {placement=break}\n![The Eastern Reach](media/east-map.png){fit=cover}\n\n::: right\n### Gazetteer\n\nPort Calder sits at the mouth of the Tarn.\n:::\n:::",
     ] {
-        let doc = SceneFile::new(SceneMeta::new(Slug::new("a").unwrap(), "A < B & C"), prose).unwrap();
+        let doc = DocumentFile::new(DocumentMeta::new(Slug::new("a").unwrap(), "A < B & C"), prose).unwrap();
         let text = doc.to_text();
         assert!(!text.contains("<script>"));
         let again = read(&text);
@@ -98,7 +98,7 @@ fn unknown_or_broken_markup_is_reported() {
         "<body><figure class=\"figure\" data-bad=\"1\"><img src=\"media/a.png\"/></figure></body>",
         "<body><figure class=\"spread\" data-kind=\"paired\"><div data-side=\"verso\"><img src=\"media/a.png\"/></div></figure></body>",
     ] {
-        assert!(SceneFile::parse(Path::new("a.html"), text, || unreachable!()).is_err());
+        assert!(DocumentFile::parse(Path::new("a.html"), text, || unreachable!()).is_err());
     }
 }
 
@@ -112,7 +112,7 @@ fn cells_survive_html_and_reading_in_row_order() {
         for (r, value) in cells.into_iter().zip(["First", "Two & three", "*four*", "Five"]).rev() {
             text.replace_range(r, value);
         }
-        let scene = SceneFile::new(SceneMeta::new(Slug::new("a").unwrap(), "A"), text.clone()).unwrap();
+        let scene = DocumentFile::new(DocumentMeta::new(Slug::new("a").unwrap(), "A"), text.clone()).unwrap();
         let html = scene.to_text();
         assert!(html.contains(tag), "{html}");
         assert_eq!(read(&html).prose(), text);
@@ -141,14 +141,14 @@ fn static_subset_rejects_active_or_ambiguous_content() {
         "<body><div class='grid columns-2'><div class='cell'>A</div></div></body>",
         "<body><table><tbody><tr><td>A</td></tr><tr><td>B</td><td>C</td></tr></tbody></table></body>",
     ] {
-        assert!(SceneFile::parse(Path::new("a.html"), text, || unreachable!()).is_err(), "{text}");
+        assert!(DocumentFile::parse(Path::new("a.html"), text, || unreachable!()).is_err(), "{text}");
     }
 }
 
 #[test]
 fn explicit_css_overrides_and_quoted_paragraphs_round_trip() {
     let prose = "[]{.para above=2 align=justify below=3 first=-4 left=8 line=1.5 right=7 style=block-quote}> [Mára]{.run bold=no caps=yes color=palette-0 font=Source+Serif+4 highlight=auto italic=no size=12 strike=no underline=yes}\\\nsecond line";
-    let scene = SceneFile::new(SceneMeta::new(Slug::new("a").unwrap(), "A"), prose).unwrap();
+    let scene = DocumentFile::new(DocumentMeta::new(Slug::new("a").unwrap(), "A"), prose).unwrap();
     let html = scene.to_text();
     assert!(html.starts_with("<!DOCTYPE html>"));
     assert!(html.contains(r#"<head data-longhand-version="1">"#));
@@ -161,10 +161,10 @@ fn explicit_css_overrides_and_quoted_paragraphs_round_trip() {
 #[test]
 fn browser_image_urls_preserve_file_names_and_stay_in_media() {
     let prose = "![Pier](media/100% #1 café.png)";
-    let scene = SceneFile::new(SceneMeta::new(Slug::new("a").unwrap(), "A"), prose).unwrap();
+    let scene = DocumentFile::new(DocumentMeta::new(Slug::new("a").unwrap(), "A"), prose).unwrap();
     let html = scene.to_text();
     assert!(html.contains("../../media/100%25%20%231%20caf%C3%A9.png"));
     assert_eq!(read(&html).prose(), prose);
     let bad = html.replace("100%25%20%231%20caf%C3%A9.png", "%2e%2e/x.png");
-    assert!(SceneFile::parse(Path::new("a.html"), &bad, || unreachable!()).is_err());
+    assert!(DocumentFile::parse(Path::new("a.html"), &bad, || unreachable!()).is_err());
 }

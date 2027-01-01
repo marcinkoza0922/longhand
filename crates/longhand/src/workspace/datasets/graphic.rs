@@ -75,9 +75,9 @@ impl Browser {
         w.close_dialog(cx);
         self.workspace
             .update(cx, |ws, cx| {
-                if ws.project.scene(&id).is_some() {
+                if ws.project.document(&id).is_some() {
                     ws.leave_place(cx);
-                    ws.open_item(BinderRef::Scene(id), true, w, cx);
+                    ws.open_item(BinderRef::Document(id), true, w, cx);
                     ws.remember_browser(browser);
                 }
             })

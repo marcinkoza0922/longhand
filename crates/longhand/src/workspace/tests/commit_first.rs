@@ -81,7 +81,7 @@ fn nothing_is_deleted_if_the_commit_before_fails(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     type Delete = fn(&mut Workspace, &mut gpui::Window, &mut gpui::Context<Workspace>);
     let deletes: [(&str, Delete); 5] = [
-        (SCENE, |ws, _, cx| ws.delete_scene(&slug("untitled-scene"), cx)),
+        (SCENE, |ws, _, cx| ws.delete_document(&slug("untitled-scene"), cx)),
         (TOBIN, |ws, window, cx| ws.delete_entity(slug("tobin"), window, cx)),
         (SUBTYPE, |ws, window, cx| ws.delete_entity_type(slug("location-city"), window, cx)),
         (WEDDING, |ws, window, cx| ws.delete_entity(slug("the-wedding"), window, cx)),
@@ -92,10 +92,10 @@ fn nothing_is_deleted_if_the_commit_before_fails(cx: &mut TestAppContext) {
         assert!(root.join(path).is_file(), "{path} was deleted");
         assert!(notice.contains("wasn't deleted"), "{path}: {notice:?}");
     }
-    workspace.read_with(cx, |ws, _| assert!(ws.open_scene_id().is_some(), "the scene stays open"));
+    workspace.read_with(cx, |ws, _| assert!(ws.open_document_id().is_some(), "the scene stays open"));
 
     // Once it can be committed again, deleting works, and the history has it.
-    workspace.update(cx, |ws, cx| ws.delete_scene(&slug("untitled-scene"), cx));
+    workspace.update(cx, |ws, cx| ws.delete_document(&slug("untitled-scene"), cx));
     assert!(!root.join(SCENE).exists());
     let head = longhand_core::vcs::history::head_id(&root).unwrap();
     let kept = longhand_core::vcs::history::file_at(&root, &head, SCENE).unwrap().unwrap();

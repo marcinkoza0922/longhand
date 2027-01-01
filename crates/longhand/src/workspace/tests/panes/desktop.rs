@@ -48,7 +48,7 @@ fn hiding_the_focused_binder_returns_input_to_the_scene(cx: &mut TestAppContext)
     assert!(!hidden["nodes"].as_object().unwrap().values().any(|node| node["aria"]["role"] == "Tree"));
     novel.workspace.update_in(novel.cx, |ws, window, cx| {
         assert!(!ws.show_binder);
-        assert!(ws.scene_editor().unwrap().read(cx).text_focused(window, cx));
+        assert!(ws.document_editor().unwrap().read(cx).text_focused(window, cx));
     });
     novel.keys("down");
     novel.type_text("Lantern");

@@ -1,7 +1,7 @@
 //! Mentions: the linker that finds entity names in prose, and the index of
-//! which scenes mention which entities.
+//! which documents mention which entities.
 
-use crate::annotation::SceneAnnotations;
+use crate::annotation::DocumentAnnotations;
 use crate::entity::{LinkNameParts, link_name_parts};
 use crate::mentions::{LinkEntity, Linker, MentionIndex};
 use crate::{Project, Slug};
@@ -12,12 +12,12 @@ impl Project {
         &self.linker
     }
 
-    /// Which scenes mention which entities; current with the saved prose.
+    /// Which documents mention which entities; current with the saved prose.
     pub fn mentions(&self) -> &MentionIndex {
         &self.mentions
     }
 
-    /// Rebuild the linker from the Codex and the index from every scene.
+    /// Rebuild the linker from the Codex and the index from every document.
     pub(super) fn rebuild_mentions(&mut self) {
         let entries: Vec<(&Slug, &str, LinkNameParts)> = self
             .entities
@@ -44,10 +44,10 @@ impl Project {
         if self.linker.is_empty() && self.annotations.is_empty() {
             return;
         }
-        let scenes = self.scenes.iter().collect();
-        let counts = super::map_batch(scenes, |(id, scene)| {
-            let overrides = self.annotations.get(id).map(SceneAnnotations::link_overrides).unwrap_or_default();
-            (id, MentionIndex::counts(&self.linker, scene.prose(), &overrides))
+        let documents = self.documents.iter().collect();
+        let counts = super::map_batch(documents, |(id, document)| {
+            let overrides = self.annotations.get(id).map(DocumentAnnotations::link_overrides).unwrap_or_default();
+            (id, MentionIndex::counts(&self.linker, document.prose(), &overrides))
         });
         for (id, counts) in counts {
             if !counts.is_empty() {
@@ -56,14 +56,14 @@ impl Project {
         }
     }
 
-    /// Recount one scene's mentions from its prose in memory.
-    pub(super) fn update_scene_mentions(&mut self, id: &Slug) {
-        match self.scenes.get(id) {
-            Some(scene) => {
-                let overrides = self.annotations.get(id).map(SceneAnnotations::link_overrides).unwrap_or_default();
-                self.mentions.update_scene(&self.linker, id, scene.prose(), &overrides)
+    /// Recount one document's mentions from its prose in memory.
+    pub(super) fn update_document_mentions(&mut self, id: &Slug) {
+        match self.documents.get(id) {
+            Some(document) => {
+                let overrides = self.annotations.get(id).map(DocumentAnnotations::link_overrides).unwrap_or_default();
+                self.mentions.update_document(&self.linker, id, document.prose(), &overrides)
             }
-            None => self.mentions.remove_scene(id),
+            None => self.mentions.remove_document(id),
         }
     }
 }

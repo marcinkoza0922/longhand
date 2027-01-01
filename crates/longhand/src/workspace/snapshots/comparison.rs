@@ -1,4 +1,4 @@
-//! Compare a saved draft on a worker, then expand one scene's diff at a time.
+//! Compare a saved draft on a worker, then expand one document's diff at a time.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme as _, Sizable as _, StyledExt as _, Window
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::vcs::history::ChangeKind;
-use longhand_core::vcs::snapshot::{self, Comparison, SceneChange, Snapshot};
+use longhand_core::vcs::snapshot::{self, Comparison, DocumentChange, Snapshot};
 
 use super::Workspace;
 use crate::bottom_panel::diff_view;
@@ -74,7 +74,7 @@ fn groups(changes: &Comparison, selected: &Selection, cx: &App) -> Div {
         empty = false;
         body = body.child(div().font_semibold().child(format!("{label} · {}", scenes.len())));
         for scene in scenes {
-            body = body.child(scene_row(scene, selected, cx));
+            body = body.child(document_row(scene, selected, cx));
         }
     }
     if !changes.other.is_empty() {
@@ -93,7 +93,7 @@ fn groups(changes: &Comparison, selected: &Selection, cx: &App) -> Div {
     body
 }
 
-fn scene_row(scene: &SceneChange, selected: &Selection, cx: &App) -> Div {
+fn document_row(scene: &DocumentChange, selected: &Selection, cx: &App) -> Div {
     let id = scene.id.clone();
     let open = selected.borrow().as_ref() == Some(&id);
     let place = match (&scene.before, &scene.after) {

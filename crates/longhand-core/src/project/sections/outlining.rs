@@ -1,5 +1,4 @@
-//! Outlining helpers for sections and scenes: section synopses, smart title
-//! suggestions, and blank-entry detection for frictionless deletion.
+//! Binder synopses, title suggestions and checks for blank documents and folders.
 
 use crate::structure::Section;
 use crate::structure::moves::no_section;
@@ -7,7 +6,7 @@ use crate::structure::naming;
 use crate::{Project, Result, Slug};
 
 impl Project {
-    /// Update a section's synopsis in `structure.toml`.
+    /// Update the section synopsis and, for a single document, its file metadata.
     pub fn set_section_synopsis(&mut self, id: &Slug, synopsis: &str) -> Result<()> {
         let synopsis = synopsis.trim().to_owned();
         let mut structure = self.structure.clone();
@@ -22,13 +21,13 @@ impl Project {
                 .flatten()
         };
         self.set_structure(structure)?;
-        if let Some(scene_id) = leaf_scene
-            && let Some(scene) = self.scene(&scene_id)
+        if let Some(document_id) = leaf_scene
+            && let Some(scene) = self.document(&document_id)
             && scene.meta().synopsis != synopsis
         {
             let mut meta = scene.meta().clone();
             meta.synopsis = synopsis;
-            self.set_scene_meta(meta)?;
+            self.set_document_meta(meta)?;
         }
         Ok(())
     }
@@ -37,7 +36,7 @@ impl Project {
         if is_leaf {
             sec.scenes
                 .first()
-                .and_then(|sid| self.scene(sid))
+                .and_then(|sid| self.document(sid))
                 .map_or(sec.title.as_str(), |s| s.meta().title.as_str())
         } else {
             sec.title.as_str()
@@ -72,15 +71,15 @@ impl Project {
         naming::suggest_next_title_with_count(&titles, fallback_number, &level_def.name, default_roman, number_by_default)
     }
 
-    /// Whether `scene` has no written prose, metadata, annotations or custom
-    /// title, so it can be deleted without a confirmation dialog.
-    pub fn is_blank_scene(
+    /// Whether the document is blank enough to delete without confirmation,
+    /// including pending changes to prose and details.
+    pub fn is_blank_document(
         &self,
         id: &Slug,
-        pending: Option<&crate::scene::SceneMeta>,
+        pending: Option<&crate::scene::DocumentMeta>,
         live_prose: Option<&str>,
     ) -> bool {
-        let Some(scene) = self.scene(id) else { return false };
+        let Some(scene) = self.document(id) else { return false };
         if self.check_unchanged_on_disk(id).is_err() {
             return false;
         }
@@ -94,13 +93,13 @@ impl Project {
             || meta.location.is_some()
             || meta.author.is_some()
             || !meta.threads.is_empty()
-            || meta.status != crate::scene::SceneStatus::default()
+            || meta.status != crate::scene::DocumentStatus::default()
             || !self.annotations(id).is_empty()
         {
             return false;
         }
-        let level_name = self.scene_level(id).map_or("Scene", |l| l.name.as_str());
-        let inherited = self.scene_parent(id).is_some_and(|p| p.title == meta.title);
+        let level_name = self.document_level(id).map_or("Scene", |l| l.name.as_str());
+        let inherited = self.document_parent(id).is_some_and(|p| p.title == meta.title);
         inherited || naming::is_default_title(&meta.title, level_name)
     }
 

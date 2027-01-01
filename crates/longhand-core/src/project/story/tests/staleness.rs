@@ -6,10 +6,10 @@ use super::*;
 fn records_go_stale_when_their_scenes_change_or_go() {
     let (_dir, mut project) = project();
     let (dockside, letter) = (slug("dockside"), slug("the-letter"));
-    let hash = project.scene_hash(&dockside).unwrap();
+    let hash = project.document_hash(&dockside).unwrap();
     assert_eq!(hash, prose_hash("The ship came in."));
-    assert_eq!(project.scene_hash(&slug("nowhere")), None);
-    let letter_hash = project.scene_hash(&letter).unwrap();
+    assert_eq!(project.document_hash(&slug("nowhere")), None);
+    let letter_hash = project.document_hash(&letter).unwrap();
     let arrival = record::<Event>(&mut project, "Arrival", |e| {
         e.provenance = Provenance::Agent;
         e.source_hashes.insert(dockside.clone(), hash.clone());
@@ -26,13 +26,13 @@ fn records_go_stale_when_their_scenes_change_or_go() {
     assert_eq!(project.based_on(&dockside), [RecordRef::Entity(arrival.clone()), RecordRef::Entity(mara.clone())]);
 
     // Changing the frontmatter isn't changing the scene.
-    let mut meta = project.scene(&dockside).unwrap().meta().clone();
+    let mut meta = project.document(&dockside).unwrap().meta().clone();
     meta.synopsis = "Arrival.".into();
-    project.set_scene_meta(meta).unwrap();
+    project.set_document_meta(meta).unwrap();
     assert!(project.stale_records().is_empty());
 
-    project.save_scene_prose(&dockside, "The ship came in late.").unwrap();
-    project.delete_scene(&letter).unwrap();
+    project.save_document_prose(&dockside, "The ship came in late.").unwrap();
+    project.delete_document(&letter).unwrap();
     let stale = project.stale_records();
     assert_eq!(
         stale,
@@ -52,7 +52,7 @@ fn records_go_stale_when_their_scenes_change_or_go() {
     project.mark_up_to_date(&RecordRef::Entity(arrival.clone())).unwrap();
     let event = project.record::<Event>(&arrival).unwrap();
     assert_eq!(event.provenance, Provenance::Agent);
-    assert_eq!(event.source_hashes, [(dockside.clone(), project.scene_hash(&dockside).unwrap())].into());
+    assert_eq!(event.source_hashes, [(dockside.clone(), project.document_hash(&dockside).unwrap())].into());
     project.mark_up_to_date(&RecordRef::Entity(mara.clone())).unwrap();
     assert_eq!(project.entity(&mara).unwrap().meta().provenance, Provenance::Human);
     project.mark_up_to_date(&RecordRef::Thread(thread.clone())).unwrap();

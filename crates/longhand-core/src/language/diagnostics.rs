@@ -42,7 +42,7 @@ pub(super) fn adjust(lints: &mut BTreeMap<String, Vec<Lint>>, chars: &[char]) {
     }
 }
 
-/// A diagnostic for `lint`, which is at `span` (chars) in the scene.
+/// A diagnostic for `lint` at character range `span` in the document.
 pub(super) fn diagnostic(rule: String, lint: &Lint, span: Span<char>, offsets: &CharOffsets) -> Diagnostic {
     let range = offsets.byte(span.start)..offsets.byte(span.end);
     let fixes = lint

@@ -36,7 +36,7 @@ impl EventForm {
         window: &mut Window,
         cx: &mut Context<RecordSheet>,
     ) -> Self {
-        let text = record.time.as_ref().map(|time| time_text::format(time, |id| lookup.is_scene(id))).unwrap_or_default();
+        let text = record.time.as_ref().map(|time| time_text::format(time, |id| lookup.is_document(id))).unwrap_or_default();
         let time = cx.new(|cx| {
             InputState::new(window, cx)
                 .placeholder("1182-03-14T18:00, 1157-05 to 1157-07, after an-event + 2d")
@@ -84,7 +84,7 @@ impl RecordSheet {
         let text = form.time.read(cx).value().to_string();
         let parsed = match text.trim() {
             "" => Ok(None),
-            text => time_text::parse(text, self.lookup.calendars(), |id| self.lookup.is_scene(id)).map(Some),
+            text => time_text::parse(text, self.lookup.calendars(), |id| self.lookup.is_document(id)).map(Some),
         };
         let Form::Event(form) = &mut self.form else { return };
         match parsed {
@@ -118,7 +118,7 @@ impl RecordSheet {
 
     /// Put a time in the event's field, as if it was typed there.
     pub fn set_time(&mut self, time: &TimeSpec, window: &mut Window, cx: &mut Context<Self>) {
-        let text = time_text::format(time, |id| self.lookup.is_scene(id));
+        let text = time_text::format(time, |id| self.lookup.is_document(id));
         let Some(input) = self.event_form().map(|form| form.time.clone()) else { return };
         input.update(cx, |input, cx| input.replace_all(text, window, cx));
     }

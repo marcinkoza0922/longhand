@@ -1,7 +1,7 @@
-//! `structure`: the manuscript's sections, as anyone may have written them
-//! by hand, through what the binder and Project settings do to them. No
-//! scene is ever lost, changing the levels keeps the scenes of a project
-//! without mistakes in order, and nothing the app does makes a mistake.
+//! `structure` exercises binder and Project settings operations on hand-edited
+//! sections. The operations must preserve documents and keep a valid structure
+//! free of mistakes. Except for moves, level changes must also preserve the
+//! reading order of a project that starts without mistakes.
 
 use longhand_core::Slug;
 use longhand_core::levels::{Levels, ProjectPreset};
@@ -32,7 +32,7 @@ pub fn run(data: &[u8]) {
 fn step(structure: &mut Structure, levels: &mut Levels, ops: &mut Input) {
     let before = structure.clone();
     let tidy = before.mistakes(levels).is_empty();
-    let mut scenes = sorted(&before);
+    let mut documents = sorted(&before);
     let op = ops.choice(7);
     let id = nth(ops, before.sections.iter().map(|s| s.id.clone()));
     let what = match (op, id) {
@@ -50,12 +50,12 @@ fn step(structure: &mut Structure, levels: &mut Levels, ops: &mut Input) {
         (2, Some(id)) => {
             // Refused for the last manuscript while it holds sections.
             let Ok(unplaced) = structure.delete_section(&id, levels) else { return };
-            scenes.retain(|scene| !unplaced.contains(scene));
+            documents.retain(|document| !unplaced.contains(document));
             "a deletion"
         }
         (3, _) => {
-            let Some(scene) = nth(ops, before.scenes().cloned()) else { return };
-            structure.step_scene(&scene, ops.flag(), levels);
+            let Some(document) = nth(ops, before.documents().cloned()) else { return };
+            structure.step_document(&document, ops.flag(), levels);
             "a scene's step"
         }
         (4, near) => {
@@ -67,14 +67,14 @@ fn step(structure: &mut Structure, levels: &mut Levels, ops: &mut Input) {
             let change = change(levels, ops);
             let Ok(reshaped) = before.reshaped(levels, &change) else { return };
             if tidy && !matches!(change, LevelChange::Move { .. }) {
-                assert!(reshaped.structure.scenes().eq(before.scenes()), "{change:?} changed the order of the scenes");
+                assert!(reshaped.structure.documents().eq(before.documents()), "{change:?} changed the order of the scenes");
             }
             *structure = reshaped.structure;
             *levels = reshaped.levels;
             "a change of the levels"
         }
     };
-    assert_eq!(sorted(structure), scenes, "{what} lost scenes of {before:?}");
+    assert_eq!(sorted(structure), documents, "{what} lost scenes of {before:?}");
     structure.validate().expect("the app writes a structure it can read");
     let written = toml::to_string(structure).expect("a structure serializes");
     let again: Structure = toml::from_str(&written).expect("what was written parses");
@@ -107,7 +107,7 @@ fn nth<T>(ops: &mut Input, items: impl Iterator<Item = T>) -> Option<T> {
 }
 
 fn sorted(structure: &Structure) -> Vec<Slug> {
-    let mut scenes: Vec<Slug> = structure.scenes().cloned().collect();
-    scenes.sort();
-    scenes
+    let mut documents: Vec<Slug> = structure.documents().cloned().collect();
+    documents.sort();
+    documents
 }

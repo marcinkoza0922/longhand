@@ -102,7 +102,7 @@ fn transition_edits_stay_in_the_chapter_and_undo_in_their_own_scene(cx: &mut Tes
     assert_eq!(book.at().0, Some(BinderRef::Section(chapter)));
     assert!(book.cx.debug_bounds("reading").is_some());
     book.workspace.read_with(book.cx, |ws, _| {
-        assert_eq!(ws.project.scene(&Slug::new("harbour").unwrap()).unwrap().prose(), "Later. At dawn.");
+        assert_eq!(ws.project.document(&Slug::new("harbour").unwrap()).unwrap().prose(), "Later. At dawn.");
     });
 }
 
@@ -130,7 +130,7 @@ fn passage_survives_reopen_and_restores_the_comment_and_italics(cx: &mut TestApp
     assert_eq!(comment(&ws, window), None);
     let saved = Project::open(&root).unwrap();
     let scene = Slug::new("untitled-scene").unwrap();
-    assert_eq!(saved.scene_word_count(&scene), 2);
+    assert_eq!(saved.document_word_count(&scene), 2);
     assert!(!fs::read_to_string(root.join(SCENE)).unwrap().contains("red"));
     let book = Book::from_project(&saved, None, &BookOptions::default()).unwrap();
     let export = longhand_core::export::markdown(&book);

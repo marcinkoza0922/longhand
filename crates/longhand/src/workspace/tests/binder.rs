@@ -22,7 +22,7 @@ fn a_group_or_empty_filter_cannot_delete_the_open_scene(cx: &mut TestAppContext)
             ws.on_rename(&RenameItem, window, cx);
             ws.on_change_id(&ChangeItemId, window, cx);
             assert!(ws.binder_undo.is_empty());
-            assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene");
+            assert_eq!(ws.open_document_id().unwrap().as_str(), "untitled-scene");
         });
         assert_eq!(std::fs::read(root.join("manuscript/structure.toml")).unwrap(), before);
         assert!(root.join(super::SCENE).exists());
@@ -59,17 +59,17 @@ fn a_filtered_undo_offers_to_reveal_the_restored_scene(cx: &mut TestAppContext) 
 fn filtering_can_open_a_match_beside_the_original_scene(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, cx| {
-        ws.project.create_scene(&ws.project.structure.sections[0].id.clone(), "Havana").unwrap();
+        ws.project.append_document(&ws.project.structure.sections[0].id.clone(), "Havana").unwrap();
         ws.refresh_binder(cx);
     });
     cx.simulate_keystrokes("ctrl-1 ctrl-f h a v a n a");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id().unwrap().as_str(), "untitled-scene"));
     cx.simulate_keystrokes("ctrl-enter");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {
-        assert_eq!(ws.open_scene_id().unwrap().as_str(), "havana");
-        assert!(ws.is_beside(&crate::binder::BinderRef::Scene(Slug::new("untitled-scene").unwrap())));
+        assert_eq!(ws.open_document_id().unwrap().as_str(), "havana");
+        assert!(ws.is_beside(&crate::binder::BinderRef::Document(Slug::new("untitled-scene").unwrap())));
     });
 }
 
@@ -78,8 +78,8 @@ fn binder_filter_narrows_the_tree(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, cx| {
         let id = Slug::new("untitled-scene").unwrap();
-        ws.project.rename_scene(&id, "Dockside").unwrap();
-        ws.project.create_scene(&ws.project.structure.sections[0].id.clone(), "The Admiralty").unwrap();
+        ws.project.rename_document(&id, "Dockside").unwrap();
+        ws.project.append_document(&ws.project.structure.sections[0].id.clone(), "The Admiralty").unwrap();
         ws.refresh_binder(cx);
     });
     let visible = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
@@ -98,7 +98,7 @@ fn binder_filter_narrows_the_tree(cx: &mut TestAppContext) {
     // Enter goes to the results, and Enter again opens the scene.
     cx.simulate_keystrokes("enter enter");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id().unwrap().as_str(), "untitled-scene"));
     cx.simulate_input("Typed.");
     assert_eq!(editor_text(&workspace, cx), "Typed.", "the scene has focus");
 
@@ -244,7 +244,7 @@ fn clicking_a_file_in_the_binder_keeps_focus_for_arrow_navigation(cx: &mut TestA
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, cx| {
         let ch = ws.project.structure.sections[0].id.clone();
-        ws.project.create_scene(&ch, "Second").unwrap();
+        ws.project.append_document(&ch, "Second").unwrap();
         ws.refresh_binder(cx);
     });
     cx.run_until_parked();
@@ -253,7 +253,7 @@ fn clicking_a_file_in_the_binder_keeps_focus_for_arrow_navigation(cx: &mut TestA
     cx.simulate_click(second, gpui::Modifiers::none());
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        assert_eq!(ws.open_scene_id().unwrap().as_str(), "second");
+        assert_eq!(ws.open_document_id().unwrap().as_str(), "second");
         assert_eq!(ws.binder.read(cx).selected_item().unwrap().id.as_ref(), "scene:second");
     });
 
@@ -261,13 +261,13 @@ fn clicking_a_file_in_the_binder_keeps_focus_for_arrow_navigation(cx: &mut TestA
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
         assert_eq!(ws.binder.read(cx).selected_item().unwrap().id.as_ref(), "scene:untitled-scene");
-        assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene");
+        assert_eq!(ws.open_document_id().unwrap().as_str(), "untitled-scene");
     });
 
     cx.simulate_keystrokes("down");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
         assert_eq!(ws.binder.read(cx).selected_item().unwrap().id.as_ref(), "scene:second");
-        assert_eq!(ws.open_scene_id().unwrap().as_str(), "second");
+        assert_eq!(ws.open_document_id().unwrap().as_str(), "second");
     });
 }

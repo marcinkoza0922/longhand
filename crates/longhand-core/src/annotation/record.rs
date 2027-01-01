@@ -1,6 +1,6 @@
-//! One annotation as a line of the file stores it: its kind, status and
-//! anchor, and the timestamp it's made with. The scene's set of them, and
-//! where each sits in the prose, is `SceneAnnotations` in the parent.
+//! Each annotation line records its kind, status, anchor and timestamp.
+//! [`super::DocumentAnnotations`] tracks the document's annotations and
+//! their positions in the prose.
 
 use std::ops::Range;
 
@@ -25,9 +25,9 @@ pub enum Kind {
     NextTime,
     /// A passage set aside from the draft.
     Cut,
-    /// A named copy of a scene's prose.
+    /// A named copy of a document's prose.
     SceneVersion,
-    /// Private highlight shared by scenes and Continuous draft.
+    /// Private highlight shared by single-document and combined Draft views.
     ReaderHighlight,
     /// Draft text marked as still to be written or checked (included in collation).
     Todo,
@@ -106,10 +106,10 @@ impl Anchor {
 /// One line of an annotations file.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Annotation {
-    /// Short random hex, unique within its file ([`SceneAnnotations::new_id`]).
+    /// Short random hex, unique within its file ([`super::DocumentAnnotations::new_id`]).
     pub id: String,
     pub kind: Kind,
-    /// [`AUTHOR_HUMAN`], [`AUTHOR_HARPER`] or `agent:<name>`.
+    /// [`super::AUTHOR_HUMAN`], [`super::AUTHOR_HARPER`] or `agent:<name>`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub author: String,
     /// When it was made: RFC 3339, UTC ([`now_rfc3339`]).
@@ -146,7 +146,7 @@ pub struct Annotation {
     /// For a reply: the id of the comment that starts the thread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply_to: Option<String>,
-    /// For a cut or scene version, the exact source to put back.
+    /// For a cut or document version, the exact source to put back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub original: Option<String>,
     #[serde(default, skip_serializing_if = "Status::is_open")]
@@ -158,7 +158,7 @@ pub struct Annotation {
 
 impl Annotation {
     /// A new annotation of `kind` by `author`, created now, with a
-    /// placeholder id ([`SceneAnnotations::add`] assigns the real one).
+    /// placeholder id ([`super::DocumentAnnotations::add`] assigns the real one).
     pub fn new(kind: Kind, author: impl Into<String>) -> Self {
         Self {
             id: String::new(),
@@ -186,7 +186,7 @@ impl Annotation {
         self.reply_to.is_some()
     }
 
-    /// Shown with the scene, outside comment lists and the agent's tools.
+    /// Shown with the document, outside comment lists and the agent's tools.
     pub fn is_writing_aid(&self) -> bool {
         matches!(self.kind, Kind::NextTime | Kind::Cut | Kind::SceneVersion | Kind::ReaderHighlight)
     }

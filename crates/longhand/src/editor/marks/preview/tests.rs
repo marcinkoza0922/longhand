@@ -1,19 +1,19 @@
 //! The mark under the pointer, the preview and the jump must agree.
 
-use super::{Hover, Mark, SceneEditor};
+use super::{Hover, Mark, ProseEditor};
 use crate::editor::marks::{MarkKind, MarkLayer};
 use crate::editor::{MarkSettings, ProseKind};
 use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
-use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations, Status};
+use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, DocumentAnnotations, Status};
 use longhand_core::language::{Diagnostic, DiagnosticKind};
 use std::time::Duration;
 
-fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<ProseEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::app::init_with(Default::default(), None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, ProseKind::Formatted, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new(text, ProseKind::Formatted, window, cx));
     editor.update_in(cx, |editor, window, cx| editor.focus(window, cx));
     cx.run_until_parked();
     (editor, cx)
@@ -34,7 +34,7 @@ fn hover(cx: &mut VisualTestContext, target: &'static str) {
 fn overlapping_marks_share_a_preview_and_jump_to_the_quoted_passage(cx: &mut TestAppContext) {
     let text = "Then *nobody* was waiting.\n\nShe stood alone.";
     let (editor, cx) = editor(cx, text);
-    let mut notes = SceneAnnotations::default();
+    let mut notes = DocumentAnnotations::default();
     let mut closed = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
     closed.status = Status::Resolved;
     notes.add(closed, Some(0..4), text);
@@ -95,7 +95,7 @@ fn overlapping_marks_share_a_preview_and_jump_to_the_quoted_passage(cx: &mut Tes
 fn grouped_comments_jump_to_the_first_passage(cx: &mut TestAppContext) {
     let text = "The ship sailed.";
     let (editor, cx) = editor(cx, text);
-    let mut notes = SceneAnnotations::default();
+    let mut notes = DocumentAnnotations::default();
     for range in [9..15, 4..8] {
         notes.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(range), text);
     }

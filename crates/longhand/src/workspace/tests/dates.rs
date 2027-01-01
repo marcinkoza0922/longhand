@@ -24,9 +24,9 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     init(cx);
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
-    let mut scene = project.scene(&slug("untitled-scene")).unwrap().meta().clone();
+    let mut scene = project.document(&slug("untitled-scene")).unwrap().meta().clone();
     scene.time = Some(TimeSpec::at("1182-01-14"));
-    project.set_scene_meta(scene).unwrap();
+    project.set_document_meta(scene).unwrap();
     let root = project.root().to_path_buf();
     drop(project);
     for (path, text) in [
@@ -75,7 +75,7 @@ fn saved(root: &std::path::Path, path: &str, cx: &mut VisualTestContext) -> Stri
 #[gpui::test]
 fn a_scenes_time(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    open(&workspace, BinderRef::Scene(slug("untitled-scene")), cx);
+    open(&workspace, BinderRef::Document(slug("untitled-scene")), cx);
     press(&workspace, "scene-time-choose", cx);
     // The year has the keyboard.
     keys(cx, "ctrl-a 1 1 9 0 enter");

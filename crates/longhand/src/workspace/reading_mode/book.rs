@@ -1,6 +1,6 @@
 //! Flatten a compiled book into Reading mode order. Keeps visible,
-//! non-selectable scene delimiters, Jump to targets for divisions, chapters
-//! and scenes, single-scene selection clamping, and footnotes.
+//! non-selectable document delimiters, Jump to targets for divisions, chapters
+//! and documents, single-document selection clamping, and footnotes.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -51,7 +51,7 @@ pub(super) struct Row {
     pub text: String,
     pub styles: Vec<(Range<usize>, HighlightStyle)>,
     pub center: bool,
-    /// Visible, non-selectable delimiter emitted at the start of every scene.
+    /// Visible, non-selectable delimiter emitted at the start of every document.
     pub delimiter: Option<(Slug, String)>,
     /// Block figure, plate, or spread rendered inline in Reading mode.
     pub figure: Option<Figure>,
@@ -183,15 +183,15 @@ impl Content {
                 content.rows.push(Row::title(ch.heading()));
             }
             for (scene, included) in ch.scenes.iter().zip(&chapter.scenes) {
-                let Some(file) = project.scene(&scene.id) else { continue };
+                let Some(file) = project.document(&scene.id) else { continue };
                 let map = visible::scene(file.prose());
                 content.sources.insert(scene.id.clone(), file.prose().to_owned());
                 let title = file.meta().title.clone();
-                let scene_row = content.rows.len();
+                let document_row = content.rows.len();
                 content.jump_targets.push(JumpTarget {
                     label: if title.is_empty() { "Untitled scene".to_owned() } else { title.clone() },
                     detail: ch_label.clone(),
-                    row: scene_row,
+                    row: document_row,
                     kind: JumpKind::Scene,
                 });
                 content.rows.push(Row::delimiter(scene.id.clone(), title));
@@ -271,7 +271,7 @@ impl Content {
             .or_else(|| self.rows.iter().position(|r| r.passage.as_ref().is_some_and(|(id, _)| id == scene)))
     }
 
-    /// The chapter/scene context label at `row` for progress tooltips.
+    /// The chapter/document context label at `row` for progress tooltips.
     pub fn context_at_row(&self, row: usize) -> Option<String> {
         let target = self
             .jump_targets
@@ -285,7 +285,7 @@ impl Content {
         }
     }
 
-    /// Clamp `target` so a selection starting at `anchor` cannot cross a scene
+    /// Clamp `target` so a selection starting at `anchor` cannot cross a document
     /// delimiter or between prose and footnotes.
     pub fn clamp_to_scene(&self, anchor: Point, target: Point) -> Point {
         let Some(anchor_row) = self.rows.get(anchor.row) else { return anchor };
@@ -356,7 +356,7 @@ impl Content {
         start..end
     }
 
-    /// Resolve a clamped single-scene selection into `(scene, source_range)`.
+    /// Resolve a clamped single-document selection into `(scene, source_range)`.
     pub fn anchor(&self, range: Range<Point>) -> Result<(Slug, Range<usize>), String> {
         let mut result: Option<(Slug, Range<usize>)> = None;
         for i in range.start.row..=range.end.row {

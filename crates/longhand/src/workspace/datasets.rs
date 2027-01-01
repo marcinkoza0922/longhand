@@ -68,7 +68,7 @@ impl Workspace {
 
     fn dataset_link(&mut self, source: Source, link: &Link, window: &mut Window, cx: &mut Context<Self>) {
         let target = if let Some(scene) = &link.scene {
-            BinderRef::Scene(scene.clone())
+            BinderRef::Document(scene.clone())
         } else if source == Source::Sessions {
             BinderRef::View(StoryView::Progress)
         } else {
@@ -79,7 +79,7 @@ impl Workspace {
                 Source::Codex => BinderRef::Entity(id),
                 Source::Events => BinderRef::Event(id),
                 Source::Knowledge => BinderRef::Fact(id),
-                Source::Issues => return self.open_finding(id, true, window, cx),
+                Source::Issues => return self.open_issue(id, true, window, cx),
                 Source::Sessions => BinderRef::View(StoryView::Progress),
                 Source::Scenes | Source::Mentions | Source::Reviews | Source::Threads => return,
             }
@@ -90,7 +90,7 @@ impl Workspace {
         if let Some(scene) = &link.scene
             && link.passage.is_some()
             && (self.project.check_review_target(scene).is_err()
-                || !self.project.scene(scene).is_some_and(|s| link.current(s.prose())))
+                || !self.project.document(scene).is_some_and(|s| link.current(s.prose())))
         {
             return self.report("The passage changed. Refresh the dataset and try again.".into(), cx);
         }

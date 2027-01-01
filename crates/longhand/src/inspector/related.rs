@@ -1,4 +1,4 @@
-//! Linked notes and research in the scene and Codex inspectors.
+//! Linked notes and research in the document and Codex inspectors.
 use super::{Colors, Inspector, InspectorEvent, Section};
 use gpui_kit::component::{menu::{ContextMenuExt as _, PopupMenuItem}, v_flex};
 use gpui_kit::*;

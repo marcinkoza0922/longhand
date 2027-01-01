@@ -16,7 +16,7 @@ pub(crate) fn sample_project(dir: &Path) -> Result<PathBuf> {
     Ok(sample::create_with_problems(dir)?.root().canonicalize()?)
 }
 
-/// A new novel, as New project makes it: one empty scene and the default types.
+/// New project creates a novel with one empty document and the default types.
 pub(crate) fn new_project(dir: &Path) -> Result<PathBuf> {
     if dir.exists() {
         fs::remove_dir_all(dir)?;

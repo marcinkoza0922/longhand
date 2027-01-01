@@ -190,8 +190,8 @@ fn the_sample_scenes_parse_and_show_the_dialect() {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         let text = std::fs::read_to_string(&path).unwrap();
-        let scene = crate::scene::SceneFile::parse(&path, &text, || unreachable!()).unwrap();
-        let content = parse(scene.prose());
+        let document = crate::scene::DocumentFile::parse(&path, &text, || unreachable!()).unwrap();
+        let content = parse(document.prose());
         assert!(!content.blocks.is_empty());
         walk(&content.blocks, &mut found);
         notes += content.notes.len();

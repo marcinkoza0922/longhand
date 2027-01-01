@@ -158,7 +158,7 @@ fn research_filters_opens_beside_the_draft_and_refreshes_after_a_move(cx: &mut T
     cx.run_until_parked();
     assert!(cx.debug_bounds("research-image").is_some());
     workspace.read_with(cx, |ws, cx| {
-        assert!(matches!(ws.beside.as_ref().unwrap().target(), Some(BinderRef::Scene(_))));
+        assert!(matches!(ws.beside.as_ref().unwrap().target(), Some(BinderRef::Document(_))));
         let (size, cover, status) = details(ws, cx);
         assert!(size.contains("400 × 235"), "{size}");
         assert_eq!(cover, "Project cover");
@@ -175,7 +175,7 @@ fn research_filters_opens_beside_the_draft_and_refreshes_after_a_move(cx: &mut T
         assert!(!ws.exists(&BinderRef::Research(file.into())));
         assert_eq!(ws.research_labels()[&crate::binder::RESEARCH.id()].as_str(), "missing cover");
         assert!(ws.exists(&BinderRef::Research("research/Charts/map.png".into())));
-        assert!(ws.open_scene_id().is_some());
+        assert!(ws.open_document_id().is_some());
     });
     assert_eq!(fs::read(root.join("research/Charts/Guide.xyz")).unwrap(), [0, 255, 1]);
 }
@@ -448,7 +448,7 @@ fn recording_in_other_pane_ignores_commands(cx: &mut TestAppContext) {
             panic!("recording")
         };
         let view = view.clone();
-        ws.open_to_side(BinderRef::Scene(Slug::new("untitled-scene").unwrap()), window, cx);
+        ws.open_to_side(BinderRef::Document(Slug::new("untitled-scene").unwrap()), window, cx);
         ws.focus_open(window, cx);
         view
     });

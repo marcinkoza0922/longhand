@@ -143,8 +143,8 @@ fn verify(book: &mut Novel<'_>, expected: &str, before: &Project) {
     for section in &before.structure.sections {
         assert_eq!(after.structure.section(&section.id), Some(section));
     }
-    for (id, file) in before.scenes() {
-        assert_eq!(after.scene(id).unwrap().prose(), file.prose());
+    for (id, file) in before.documents() {
+        assert_eq!(after.document(id).unwrap().prose(), file.prose());
     }
     book.click("undo-binder");
     assert_eq!(persisted(book).structure, before.structure);
@@ -281,9 +281,9 @@ fn filtered_root_uses_hidden_siblings(cx: &mut TestAppContext) {
     let mut book = mixed(cx);
     book.workspace.update(book.cx, |ws, cx| {
         for id in ["p", "r"] {
-            let mut meta = ws.project.scene(&slug(id)).unwrap().meta().clone();
-            meta.status = SceneStatus::Revised;
-            ws.project.set_scene_meta(meta).unwrap();
+            let mut meta = ws.project.document(&slug(id)).unwrap().meta().clone();
+            meta.status = DocumentStatus::Revised;
+            ws.project.set_document_meta(meta).unwrap();
         }
         ws.story_changed(cx);
     });
@@ -305,8 +305,8 @@ fn rejects_stale_target_and_scope(cx: &mut TestAppContext) {
             let movement = CardMove {
                 scope,
                 parent: None,
-                sources: vec![ItemRef::Scene(slug("p"))],
-                target: ItemRef::Scene(slug(target)),
+                sources: vec![ItemRef::Document(slug("p"))],
+                target: ItemRef::Document(slug(target)),
                 after: true,
             };
             ws.reorder_cards(&movement, window, cx);
@@ -314,8 +314,8 @@ fn rejects_stale_target_and_scope(cx: &mut TestAppContext) {
         let moved = CardMove {
             scope: None,
             parent: Some(slug("a")),
-            sources: vec![ItemRef::Scene(slug("p"))],
-            target: ItemRef::Scene(slug("q")),
+            sources: vec![ItemRef::Document(slug("p"))],
+            target: ItemRef::Document(slug("q")),
             after: true,
         };
         ws.reorder_cards(&moved, window, cx);

@@ -26,14 +26,14 @@ pub(super) const MERGE_NEEDS: &str = "on a file with a neighbouring file in the 
 impl Workspace {
     /// The open scene and the cursor in it, if it can be split there.
     pub(super) fn split_place(&self, cx: &App) -> Option<(Slug, usize)> {
-        let id = self.open_scene_id()?.clone();
+        let id = self.open_document_id()?.clone();
         let editor = self.prose_editor(cx)?;
         let (text, at) = (editor.read(cx).text(cx), editor.read(cx).cursor(cx));
         can_split(&text, at).then_some((id, at))
     }
 
     pub(super) fn merge_pair(&self, previous: bool, cx: &App) -> Option<(BinderRef, BinderRef)> {
-        let Some(BinderRef::Scene(id)) = self.target(cx) else { return None };
+        let Some(BinderRef::Document(id)) = self.target(cx) else { return None };
         let order = &self.project.structure;
         let section = order.section_of(&id)?;
         let levels = self.project.levels();
@@ -53,9 +53,9 @@ impl Workspace {
             let pos = section.scenes.iter().position(|scene| scene == &id)?;
             section.scenes.get(neighbour(pos)?)?
         };
-        self.project.scene(&id)?;
-        self.project.scene(other)?;
-        Some((BinderRef::Scene(id), BinderRef::Scene(other.clone())))
+        self.project.document(&id)?;
+        self.project.document(other)?;
+        Some((BinderRef::Document(id), BinderRef::Document(other.clone())))
     }
 
     fn on_merge_with_next(&mut self, _: &MergeWithNextScene, window: &mut Window, cx: &mut Context<Self>) {
@@ -73,11 +73,11 @@ impl Workspace {
         self.combine_drop(&target, &other, window, cx);
     }
 
-    fn on_split_scene(&mut self, _: &SplitScene, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_split_document(&mut self, _: &SplitScene, window: &mut Window, cx: &mut Context<Self>) {
         let Some((id, at)) = self.split_place(cx) else {
             return self.report(format!("Split file works {SPLIT_NEEDS}.").into(), cx);
         };
-        let name = self.scene_title(&id);
+        let name = self.document_title(&id);
         if !self.commit_before_rearranging(&[&id], &format!("“{name}” wasn't split"), cx) {
             return;
         }
@@ -86,23 +86,23 @@ impl Workspace {
             return self.report("Save a revision in History before splitting a file.".into(), cx);
         };
         self.leave_place(cx);
-        let split = self.project.split_scene(&id, at, &title);
+        let split = self.project.split_document(&id, at, &title);
         // The editor has the text as it was, which mustn't be saved again.
         self.close_open(cx);
         self.structure_changed(cx);
         match split {
             Ok(new) => {
-                self.open_scene(new, true, window, cx);
+                self.open_document(new, true, window, cx);
                 let message = format!("Split “{name}”: the rest is “{title}”");
                 if self.commit_blocking(Some(message.clone()), cx) {
                     match Edit::combination(self.project.root(), &before, None, None) {
-                        Ok(edit) => self.record_combination(BinderRef::Scene(id), message, edit, cx),
+                        Ok(edit) => self.record_combination(BinderRef::Document(id), message, edit, cx),
                         Err(error) => self.report_error(error, cx),
                     }
                 }
             }
             Err(e) => {
-                self.open_scene(id, true, window, cx);
+                self.open_document(id, true, window, cx);
                 self.report_error(e, cx);
             }
         }
@@ -113,8 +113,8 @@ impl Workspace {
     /// can't be saved or the commit fails.
     fn commit_before_rearranging(&mut self, scenes: &[&Slug], not_done: &str, cx: &mut Context<Self>) -> bool {
         for scene in scenes {
-            if !self.save_to_delete(&BinderRef::Scene((*scene).clone()), cx) {
-                let name = self.scene_title(scene);
+            if !self.save_to_delete(&BinderRef::Document((*scene).clone()), cx) {
+                let name = self.document_title(scene);
                 self.report(format!("{not_done}: “{name}” has edits that can't be saved.").into(), cx);
                 return false;
             }
@@ -125,7 +125,7 @@ impl Workspace {
     /// A title for what is split from the scene `title`: "Arrival 2", or the
     /// next number no scene has.
     pub(super) fn next_title(&self, title: &str) -> String {
-        let taken = |title: &str| self.project.scenes().any(|(_, scene)| scene.meta().title == title);
+        let taken = |title: &str| self.project.documents().any(|(_, scene)| scene.meta().title == title);
         // "Arrival 2" is followed by "Arrival 3" if there is an "Arrival"; a
         // title like "Berlin 1945" just ends with a number.
         let numbered = title.rsplit_once(' ').filter(|(base, n)| n.parse::<u32>().is_ok() && taken(base));
@@ -135,7 +135,7 @@ impl Workspace {
     }
 
     pub(super) fn split_merge_actions(div: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
-        div.on_action(cx.listener(Self::on_split_scene)).on_action(cx.listener(Self::on_merge_with_next))
+        div.on_action(cx.listener(Self::on_split_document)).on_action(cx.listener(Self::on_merge_with_next))
             .on_action(cx.listener(Self::on_merge_with_previous))
     }
 }

@@ -35,7 +35,10 @@ pub const REVIEW_FORMAT: u32 = 13;
 pub const ITEM_LINKS_FORMAT: u32 = 14;
 pub const TRANSCRIPT_FORMAT: u32 = 15;
 pub const RELATED_FORMAT: u32 = 16;
+/// The Section collation hint for continuing a scene across documents.
 pub const SECTION_FORMAT: u32 = 17;
+/// Highest readable format. New projects start at [`REVIEW_FORMAT`]
+/// and upgrade on feature writes (docs/spec/project.md#project-020).
 pub const FORMAT_VERSION: u32 = SECTION_FORMAT;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -55,7 +58,7 @@ pub struct Manifest {
         skip_serializing_if = "crate::templates::Templates::is_default"
     )]
     pub templates: crate::templates::Templates,
-    /// The levels above the scene (`[[manuscript.level]]`).
+    /// Manuscript defaults, per-book overrides and legacy levels.
     #[serde(default, skip_serializing_if = "ManuscriptSettings::is_default")]
     pub manuscript: ManuscriptSettings,
     /// Version-control settings (`[versioning]`).
@@ -161,11 +164,11 @@ pub enum StartupOpen {
     Progress,
     /// The timeline.
     Timeline,
-    /// The findings: plot holes, loose ends and the like.
+    /// The Issues page.
     Issues,
-    /// The corkboard: a card per scene.
+    /// The Corkboard, with a card per document.
     Corkboard,
-    /// The outline: a table of the scenes.
+    /// The Outline, with documents in a table.
     Outline,
     /// Nothing: the editor area is empty.
     None,
@@ -190,8 +193,8 @@ impl TimelineSettings {
 }
 
 /// `[goals]` in `longhand.toml`: word goals
-/// (`docs/design/editor/writing-aids.md`). All optional; a scene's own goal
-/// is its `goal_words`.
+/// (`docs/design/editor/writing-aids.md`). Each document stores its own
+/// goal as `goal_words`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Goals {
@@ -230,9 +233,9 @@ pub struct ExportSettings {
     /// Between scenes, outside a standard manuscript; default `* * *`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scene_break: Option<String>,
-    /// The lowest status exported; `None` exports every scene.
+    /// Minimum document status for export. `None` skips the status filter.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub include: Option<crate::scene::SceneStatus>,
+    pub include: Option<crate::scene::DocumentStatus>,
     /// The EPUB's cover image, relative to the project.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cover: Option<String>,
@@ -311,7 +314,7 @@ pub struct LanguageSettings {
     /// `british`, `canadian`, `australian` or `indian`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dialect: Option<String>,
-    /// Words accepted as spelled right, besides entity names and aliases.
+    /// Words accepted as spelled right, besides Codex names and aliases.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dictionary: Vec<String>,
     /// Harper rule names to turn off, in addition to

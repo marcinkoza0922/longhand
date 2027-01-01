@@ -1,12 +1,12 @@
-//! Editing a scene's metadata in the inspector: the title, status, synopsis,
+//! Editing a document's metadata in the inspector: the title, status, synopsis,
 //! word goal and point of view, each change reported whole
-//! ([`InspectorEvent::SceneMeta`]).
+//! ([`InspectorEvent::DocumentMetaChanged`]).
 
 use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::select::{SelectEvent, SelectState};
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 use longhand_core::story::TimeSpec;
 
 use super::{Inspector, InspectorEvent, StatusItem, Subject};
@@ -29,25 +29,25 @@ impl Inspector {
         }
     }
 
-    /// A click can switch the inspector to another scene before GPUI reports
+    /// A click can switch the inspector to another document before GPUI reports
     /// the old input's blur. Navigation and explicit saves accept a valid
-    /// value synchronously, while it still belongs to the original scene.
-    pub(crate) fn accept_draft(&mut self) -> Option<SceneMeta> {
-        let Subject::Scene(info) = &mut self.subject else { return None };
+    /// value synchronously, while it still belongs to the original document.
+    pub(crate) fn accept_draft(&mut self) -> Option<DocumentMeta> {
+        let Subject::Document(info) = &mut self.subject else { return None };
         match self.draft.take()? {
             Draft::Time(time) => info.meta.time = time.map(|spec| *spec),
         }
         Some(info.meta.clone())
     }
 
-    /// Change the scene's metadata and report it, if it changed.
-    pub(super) fn apply(&mut self, edit: impl FnOnce(&mut SceneMeta), cx: &mut Context<Self>) {
-        let Subject::Scene(info) = &mut self.subject else { return };
+    /// Change the document's metadata and report it, if it changed.
+    pub(super) fn apply(&mut self, edit: impl FnOnce(&mut DocumentMeta), cx: &mut Context<Self>) {
+        let Subject::Document(info) = &mut self.subject else { return };
         let mut meta = info.meta.clone();
         edit(&mut meta);
         if meta != info.meta {
             info.meta = meta.clone();
-            cx.emit(InspectorEvent::SceneMetaChanged(meta));
+            cx.emit(InspectorEvent::DocumentMetaChanged(meta));
         }
         cx.notify();
     }
@@ -88,7 +88,7 @@ impl Inspector {
             ChoiceValue::Item(id) => self.apply(|meta| meta.pov = Some(id), cx),
             ChoiceValue::Create(name) => {
                 let (what, _) = self.cards.types.new_entry(Some("character"));
-                let current = self.scene_meta().and_then(|meta| meta.pov.clone());
+                let current = self.document_meta().and_then(|meta| meta.pov.clone());
                 self.sync_pov(current.as_ref(), true, window, cx);
                 self.create(what, name, |form, id, cx| form.apply(|meta| meta.pov = Some(id), cx), cx);
             }
@@ -127,8 +127,8 @@ impl Inspector {
             ChoiceValue::Create(name) => {
                 let (what, _) = self.cards.types.new_entry(Some("location"));
                 let (current, locations) = match &self.subject {
-                    Subject::Scene(info) => (info.meta.location.clone(), info.locations.clone()),
-                    Subject::None | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
+                    Subject::Document(info) => (info.meta.location.clone(), info.locations.clone()),
+                    Subject::None | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Issue(_) => {
                         return;
                     }
                 };
@@ -231,7 +231,7 @@ impl Inspector {
         cx.notify();
     }
 
-    /// Have something made, and use it in the form of the scene it was
+    /// Have something made, and use it in the form of the document it was
     /// asked for in.
     pub(super) fn create(
         &self,
@@ -241,10 +241,10 @@ impl Inspector {
         cx: &mut Context<Self>,
     ) {
         let this = cx.entity().downgrade();
-        let scene = self.scene_meta().map(|meta| meta.id.clone());
+        let scene = self.document_meta().map(|meta| meta.id.clone());
         cx.emit(InspectorEvent::Create(Create::new(what, name, move |id, _, cx| {
             let used = this.update(cx, |this, cx| {
-                if this.scene_meta().map(|meta| &meta.id) == scene.as_ref() {
+                if this.document_meta().map(|meta| &meta.id) == scene.as_ref() {
                     then(this, id, cx);
                 }
             });
@@ -255,7 +255,7 @@ impl Inspector {
     /// Ask for the point-of-view character: characters (including subtypes),
     /// the built-in narrator (unless a character fills that role), and "None".
     pub(crate) fn pick_pov(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Subject::Scene(info) = &self.subject else { return };
+        let Subject::Document(info) = &self.subject else { return };
         let current = info.meta.pov.clone();
         let character = Slug::new("character").ok();
         let mut choices: Vec<(Slug, String, String)> = self

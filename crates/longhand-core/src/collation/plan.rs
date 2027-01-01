@@ -130,7 +130,7 @@ impl CollationPlan {
         for ix in (0..scoped.len()).rev() {
             let own: usize = scoped
                 .get(ix)
-                .map(|s| s.scenes.iter().map(|id| project.scene_word_count(id)).sum())
+                .map(|s| s.scenes.iter().map(|id| project.document_word_count(id)).sum())
                 .unwrap_or(0);
             let child_sum: usize = children
                 .get(ix)
@@ -151,7 +151,7 @@ impl CollationPlan {
             .enumerate()
             .filter(|(ix, _)| !excluded.get(*ix).copied().unwrap_or(false))
             .flat_map(|(_, s)| s.scenes.iter())
-            .map(|id| project.scene_word_count(id))
+            .map(|id| project.document_word_count(id))
             .sum();
 
         let (item_marks, draft_marks) = compute_draft_marks(project, scoped, &children, &excluded);

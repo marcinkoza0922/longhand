@@ -22,7 +22,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn scene(id: &str) -> BinderRef {
-    BinderRef::Scene(slug(id))
+    BinderRef::Document(slug(id))
 }
 
 /// A project with two scenes ("untitled-scene", empty and open, and
@@ -30,7 +30,7 @@ fn scene(id: &str) -> BinderRef {
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    project.create_scene(&chapter, "Harbour").unwrap();
+    project.append_document(&chapter, "Harbour").unwrap();
     project.create_entity(&slug("character"), "Mara").unwrap();
     project.create_note(None, "Ideas", None).unwrap();
     project.root().to_path_buf()
@@ -144,7 +144,7 @@ fn a_document_changed_meanwhile_opens_anew_at_its_cursor(cx: &mut TestAppContext
     go(&workspace, scene("harbour"), cx);
 
     let changed = "Mara ran to Dockside.";
-    workspace.update(cx, |ws, _| ws.project.save_scene_prose(&slug("untitled-scene"), changed).unwrap());
+    workspace.update(cx, |ws, _| ws.project.save_document_prose(&slug("untitled-scene"), changed).unwrap());
     go(&workspace, scene("untitled-scene"), cx);
     assert_eq!(prose(&workspace, cx), (changed.to_owned(), 5..5));
     cx.simulate_keystrokes("ctrl-z");
@@ -212,7 +212,7 @@ fn a_comment_added_meanwhile_shows(cx: &mut TestAppContext) {
     });
     go(&workspace, scene("untitled-scene"), cx);
     workspace.read_with(cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
+        let editor = ws.document_editor().unwrap().read(cx);
         assert_eq!(editor.annotations().iter().count(), 1);
     });
     cx.simulate_keystrokes("ctrl-z");
@@ -228,9 +228,9 @@ fn a_new_document_with_a_deleted_ones_id_starts_empty(cx: &mut TestAppContext) {
     cx.run_until_parked();
     go(&workspace, scene("untitled-scene"), cx);
     workspace.update(cx, |ws, cx| {
-        ws.delete_scene(&slug("harbour"), cx);
+        ws.delete_document(&slug("harbour"), cx);
         let chapter = ws.project.structure.sections[0].id.clone();
-        assert_eq!(ws.project.create_scene(&chapter, "Harbour").unwrap(), slug("harbour"));
+        assert_eq!(ws.project.append_document(&chapter, "Harbour").unwrap(), slug("harbour"));
     });
     go(&workspace, scene("harbour"), cx);
     assert_eq!(prose(&workspace, cx), (String::new(), 0..0));
@@ -243,7 +243,7 @@ fn the_cursor_follows_a_new_id(cx: &mut TestAppContext) {
     cx.run_until_parked();
     select(&workspace, 5..5, cx);
     go(&workspace, scene("harbour"), cx);
-    workspace.update(cx, |ws, cx| ws.change_scene_id(&slug("untitled-scene"), &slug("dockside"), cx).unwrap());
+    workspace.update(cx, |ws, cx| ws.change_document_id(&slug("untitled-scene"), &slug("dockside"), cx).unwrap());
     go(&workspace, scene("dockside"), cx);
     assert_eq!(prose(&workspace, cx), (PROSE.to_owned(), 5..5));
 }
@@ -275,10 +275,10 @@ fn only_so_many_editors_are_kept(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     let ids: Vec<Slug> = workspace.update(cx, |ws, _| {
         let chapter = ws.project.structure.sections[0].id.clone();
-        (0..MAX_KEPT + 3).map(|i| ws.project.create_scene(&chapter, &format!("Scene {i}")).unwrap()).collect()
+        (0..MAX_KEPT + 3).map(|i| ws.project.append_document(&chapter, &format!("Scene {i}")).unwrap()).collect()
     });
     for id in ids {
-        go(&workspace, BinderRef::Scene(id), cx);
+        go(&workspace, BinderRef::Document(id), cx);
     }
     workspace.read_with(cx, |ws, _| assert_eq!(ws.kept.len(), MAX_KEPT));
 }
@@ -320,10 +320,10 @@ fn an_evicted_scene_starts_at_zero_on_a_document_visit(cx: &mut TestAppContext) 
     cx.run_until_parked();
     let ids: Vec<Slug> = workspace.update(cx, |ws, _| {
         let chapter = ws.project.structure.sections[0].id.clone();
-        (0..=MAX_KEPT).map(|i| ws.project.create_scene(&chapter, &format!("Scene {i}")).unwrap()).collect()
+        (0..=MAX_KEPT).map(|i| ws.project.append_document(&chapter, &format!("Scene {i}")).unwrap()).collect()
     });
     for id in ids {
-        go(&workspace, BinderRef::Scene(id), cx);
+        go(&workspace, BinderRef::Document(id), cx);
     }
     workspace.update_in(cx, |ws, window, cx| ws.open_beginning(scene("untitled-scene"), window, cx));
     cx.run_until_parked();

@@ -9,7 +9,7 @@
 use std::ops::Range;
 use std::time::Instant;
 
-use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations};
+use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, DocumentAnnotations};
 use longhand_core::num::LossyFrom;
 
 fn main() {
@@ -31,7 +31,7 @@ fn main() {
             Some(start..end)
         })
         .collect();
-    let mut set = SceneAnnotations::default();
+    let mut set = DocumentAnnotations::default();
     for range in &ranges {
         set.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(range.clone()), &prose);
     }
@@ -46,7 +46,7 @@ fn main() {
         deleted.replace_range(r.clone(), "");
     }
     for (name, text) in [("unchanged", &prose), ("shifted", &shifted), ("one letter changed", &fuzzy), ("deleted", &deleted)] {
-        let (mut reread, _) = SceneAnnotations::parse(&file);
+        let (mut reread, _) = DocumentAnnotations::parse(&file);
         let t = Instant::now();
         reread.attach(text);
         let ms = t.elapsed().as_secs_f64() * 1000.;

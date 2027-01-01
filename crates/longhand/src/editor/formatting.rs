@@ -3,9 +3,9 @@
 use gpui_kit::*;
 use gpui_kit::component::input::InputContent;
 use longhand_core::format::{self, Edit, Inline};
-use super::{SceneEditor, ToggleBold, ToggleItalic, ToggleQuote, InsertSceneBreak};
+use super::{ProseEditor, ToggleBold, ToggleItalic, ToggleQuote, InsertSceneBreak};
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn on_toggle_visible_break(
         &mut self, _: &super::ToggleVisibleBreak, window: &mut Window, cx: &mut Context<Self>,
     ) {

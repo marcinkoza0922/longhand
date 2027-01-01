@@ -8,7 +8,7 @@ use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 use super::options::GroupBy;
 use super::reorder::CardMove;
@@ -114,10 +114,10 @@ impl Render for DraggedCard {
     }
 }
 
-/// Target lane when dropping scenes in a grouped / Kanban board.
+/// Target lane when dropping documents in a grouped / Kanban board.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum LaneTarget {
-    Status(SceneStatus),
+    Status(DocumentStatus),
     Pov(Option<Slug>),
     Thread(Option<Slug>),
 }
@@ -158,7 +158,7 @@ pub(super) struct Dragging {
 }
 
 impl Corkboard {
-    pub(super) fn is_dragged_scene(&self, id: &Slug) -> bool {
+    pub(super) fn is_dragged_document(&self, id: &Slug) -> bool {
         matches!(&self.dragging.active, Some(DragKind::Scenes(ids)) if ids.contains(id))
     }
 
@@ -180,7 +180,7 @@ impl Corkboard {
                 if ids.len() == 1
                     && let Some(first) = ids.first()
                 {
-                    self.select(Some(ItemRef::Scene(first.clone())), cx);
+                    self.select(Some(ItemRef::Document(first.clone())), cx);
                 }
             }
             DragKind::Section(sec) => {
@@ -207,7 +207,7 @@ impl Corkboard {
             return;
         }
         let sources = match drag {
-            DragKind::Scenes(ids) => ids.iter().cloned().map(ItemRef::Scene).collect(),
+            DragKind::Scenes(ids) => ids.iter().cloned().map(ItemRef::Document).collect(),
             DragKind::Section(id) => vec![ItemRef::Section(id.clone())],
         };
         let movement = CardMove {
@@ -234,7 +234,7 @@ impl Corkboard {
     pub(super) fn drag_over_lane(&mut self, drag: &DragKind, target: LaneTarget, cx: &mut Context<Self>) {
         let DragKind::Scenes(moving) = drag else { return };
         let changes = moving.iter().any(|id| {
-            self.manuscript.scene(id).is_some_and(|scene| match &target {
+            self.manuscript.document(id).is_some_and(|scene| match &target {
                 LaneTarget::Status(s) => scene.meta.status != *s,
                 LaneTarget::Pov(p) => &scene.meta.pov != p,
                 LaneTarget::Thread(Some(t)) => !scene.meta.threads.contains(t),
@@ -250,7 +250,7 @@ impl Corkboard {
         }
     }
 
-    pub(super) fn scenes_of<'a>(&'a self, section: &'a Slug) -> impl Iterator<Item = &'a Slug> {
+    pub(super) fn documents_of<'a>(&'a self, section: &'a Slug) -> impl Iterator<Item = &'a Slug> {
         let scenes = self.manuscript.scenes.iter();
         scenes
             .filter(move |scene| scene.section.as_ref() == Some(section))
@@ -272,12 +272,12 @@ impl Corkboard {
                 LaneTarget::Thread(Some(thread)) => self.toggle_thread(scenes, &thread, cx),
                 LaneTarget::Thread(None) => {
                     for id in scenes {
-                        if let Some(row) = self.manuscript.scene(id)
+                        if let Some(row) = self.manuscript.document(id)
                             && !row.meta.threads.is_empty()
                         {
                             let mut next = row.meta.clone();
                             next.threads.clear();
-                            cx.emit(StoryEvent::SceneMeta(Box::new(next)));
+                            cx.emit(StoryEvent::DocumentMeta(Box::new(next)));
                         }
                     }
                 }

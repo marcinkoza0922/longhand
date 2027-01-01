@@ -66,7 +66,7 @@ fn the_welcome_screen_opens_a_copy_to_change(cx: &mut TestAppContext) {
     cx.simulate_input("Gulls. ");
     cx.dispatch_action(OpenSampleNovel);
     cx.run_until_parked();
-    let scene = Project::open(&dir).unwrap().scene(&Slug::new("untitled-scene").unwrap()).unwrap().prose().to_owned();
+    let scene = Project::open(&dir).unwrap().document(&Slug::new("untitled-scene").unwrap()).unwrap().prose().to_owned();
     assert!(scene.contains("Gulls. "), "{scene}");
 }
 

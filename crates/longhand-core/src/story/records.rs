@@ -25,8 +25,8 @@ pub const EVENTS_DIR: &str = "codex/events";
 pub const FACTS_DIR: &str = "codex/facts";
 pub const THREADS_DIR: &str = "threads";
 
-/// `source_hashes`: scene id → `"b3:"` and 16 hex digits of the BLAKE3 hash
-/// of the scene's prose when the record was derived from it.
+/// Document IDs mapped to the prose hashes captured when deriving the
+/// record. See [`super::stale::prose_hash`] for the stored format.
 pub type SourceHashes = BTreeMap<Slug, String>;
 
 /// The `who` of a fact's state that stands for the reader.
@@ -51,7 +51,7 @@ impl RecordKind {
         }
     }
 
-    /// `event`, `fact`, `thread`: in proposals' targets and binder ids.
+    /// `event`, `fact` or `thread` in suggestion targets and binder IDs.
     pub fn key(self) -> &'static str {
         match self {
             Self::Event => "event",
@@ -69,7 +69,7 @@ impl RecordKind {
     }
 }
 
-/// Any record that can be derived from scenes, and so be stale.
+/// Any record that can become stale when its source documents change.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum RecordRef {
     Entity(Slug),
@@ -129,7 +129,7 @@ pub struct Event {
     /// Threads the event belongs to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub threads: Vec<Slug>,
-    /// Scenes that show this event on the page.
+    /// IDs of the documents that depict this event.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub depicted_in: Vec<Slug>,
     /// Events this one causes.

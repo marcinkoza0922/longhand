@@ -1,6 +1,6 @@
-//! Edit one scene between its neighbours in Draft.
-//! Keep the reading list parked at its paragraph, and give the scene its
-//! usual pane, editor, annotations, undo history and save checks.
+//! Each document in a combined Draft has its own editor, annotations,
+//! undo history and saves. Opening a document separately preserves
+//! the return position in Draft (docs/spec/editor.md#edit-003).
 
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{Sizable as _, v_flex};
@@ -27,7 +27,7 @@ impl Workspace {
             .on_action(cx.listener(|this, _: &EditNextScene, window, cx| this.edit_adjacent(true, window, cx)))
     }
 
-    /// Mount inline `SceneEditor`s for every child in `view` when it's small
+    /// Mount inline editors for every child in `view` when it's small
     /// enough to keep all children immediately editable on open.
     pub(super) fn mount_reading_editors(
         &mut self,
@@ -44,29 +44,28 @@ impl Workspace {
         }
     }
 
-    /// Build a fully-wired inline `SceneEditor` for `scene_id` and mount it
-    /// inside `view`, optionally focusing it at `focus_at`.
+    /// Mount the document's editor inside Draft, optionally focusing it at `focus_at`.
     pub(super) fn mount_inline_editor(
         &mut self,
         view: &Entity<crate::manuscript::reading::ReadingView>,
-        scene_id: &Slug,
+        document_id: &Slug,
         focus_at: Option<usize>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         use std::rc::Rc;
-        use crate::editor::{ProseKind, SceneEditor, SceneEditorEvent};
+        use crate::editor::{ProseKind, ProseEditor, ProseEditorEvent};
 
-        let Some(scene) = self.project.scene(scene_id) else { return };
+        let Some(document) = self.project.document(document_id) else { return };
         let links = self.links(None);
-        let annotations = self.project.annotations(scene_id);
-        let checker = self.scene_checker(scene_id);
+        let annotations = self.project.annotations(document_id);
+        let checker = self.scene_checker(document_id);
         let has_languages = self.language_field().is_some();
-        let passages = self.project.scene_passages(scene_id);
-        let finding_cards = Rc::new(self.finding_cards(&passages));
+        let passages = self.project.document_passages(document_id);
+        let issue_cards = Rc::new(self.issue_cards(&passages));
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         let editor = cx.new(|cx| {
-            SceneEditor::new_with(scene.prose(), ProseKind::Formatted, window, cx, |editor, window, cx| {
+            ProseEditor::new_with(document.prose(), ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_inline(true);
                 editor.set_placeholder("Write…", window, cx);
                 editor.share_palette(self.palette.clone(), cx);
@@ -74,37 +73,37 @@ impl Workspace {
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
                 editor.set_links(Some(links), cx);
                 editor.set_annotations(annotations, cx);
-                editor.set_findings(passages, finding_cards, cx);
+                editor.set_issues(passages, issue_cards, cx);
                 editor.set_has_languages(has_languages);
                 editor.set_checker(checker, cx);
             })
         });
-        let doc=longhand_core::review::Document::Scene(scene_id.clone());
-        let ws_sub = cx.subscribe_in(&editor, window, move |this, editor, event: &SceneEditorEvent, window, cx| {
+        let doc=longhand_core::review::Document::Scene(document_id.clone());
+        let ws_sub = cx.subscribe_in(&editor, window, move |this, editor, event: &ProseEditorEvent, window, cx| {
             if event.is_request() {
                 this.lead_from(editor.entity_id(), window, cx);
             }
             match event {
-                SceneEditorEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
-                SceneEditorEvent::Review(mark)=>this.review_mark(mark,window,cx),
-                SceneEditorEvent::Finding(request) => this.on_finding_request(request, window, cx),
-                SceneEditorEvent::Create(create) => this.create_for(create, window, cx),
-                SceneEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
-                SceneEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
-                SceneEditorEvent::AddToLanguageLexicon(word) => {
+                ProseEditorEvent::OpenEntity { id, to_side } => this.open_linked(id, *to_side, window, cx),
+                ProseEditorEvent::Review(mark)=>this.review_mark(mark,window,cx),
+                ProseEditorEvent::Issue(request) => this.on_issue_request(request, window, cx),
+                ProseEditorEvent::Create(create) => this.create_for(create, window, cx),
+                ProseEditorEvent::AddAlias(id, name) => this.add_alias(id, name, window, cx),
+                ProseEditorEvent::AddToDictionary(word) => this.add_to_dictionary(word, cx),
+                ProseEditorEvent::AddToLanguageLexicon(word) => {
                     this.add_word_to_language_lexicon(word, window, cx)
                 }
-                SceneEditorEvent::IgnoreHere { issue, quote, revision } => this.ignore_here(doc.clone(), issue, quote, revision, cx),
-                SceneEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
-                SceneEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
-                SceneEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
-                SceneEditorEvent::Changed => this.invalidate_checks(&doc,cx),
-                SceneEditorEvent::TitleChanged(_)
-                | SceneEditorEvent::SelectionChanged
-                | SceneEditorEvent::Focused
-                | SceneEditorEvent::HeightChanged
-                | SceneEditorEvent::BoundaryUp
-                | SceneEditorEvent::BoundaryDown => {}
+                ProseEditorEvent::IgnoreHere { issue, quote, revision } => this.ignore_here(doc.clone(), issue, quote, revision, cx),
+                ProseEditorEvent::IgnoreDiagnostic { rule, text } => this.ignore_diagnostic(rule, text, cx),
+                ProseEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
+                ProseEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
+                ProseEditorEvent::Changed => this.invalidate_checks(&doc,cx),
+                ProseEditorEvent::TitleChanged(_)
+                | ProseEditorEvent::SelectionChanged
+                | ProseEditorEvent::Focused
+                | ProseEditorEvent::HeightChanged
+                | ProseEditorEvent::BoundaryUp
+                | ProseEditorEvent::BoundaryDown => {}
             }
         });
         cx.subscribe_in(&editor, window, |this, _, event: &crate::editor::draft::StyleEdit, window, cx| {
@@ -125,7 +124,7 @@ impl Workspace {
             this.draft_dialog(editor.clone(), event.0, window, cx);
         })
         .detach();
-        view.update(cx, |v, cx| v.mount_editor(scene_id, editor, ws_sub, focus_at, window, cx));
+        view.update(cx, |v, cx| v.mount_editor(document_id, editor, ws_sub, focus_at, window, cx));
     }
 
     /// Save every modified inline child editor inside `view` back to its file.
@@ -138,50 +137,22 @@ impl Workspace {
         if dirty.is_empty() {
             return Ok(());
         }
-        let mut any_saved = false;
         let mut binder_dirty = false;
         for (id, editor) in dirty {
-            let text = editor.read(cx).text_str().to_owned();
-            let annotations = editor.read(cx).annotations().clone();
-            let passages = editor.read(cx).finding_passages();
-            let words_before = self.project.scene_word_count(&id);
-            let label = self.project.scene(&id).map(crate::scene_title::label);
-            self.project
-                .save_scene_prose(&id, &text)
-                .and_then(|()| self.project.set_annotations(&id, annotations.clone()))
-                .and_then(|()| self.project.save_passages(&id, passages))
-                .map_err(super::save::SaveError::from)?;
-            let words_after = self.project.scene_word_count(&id);
-            let saved = self.project.annotations(&id);
-            if saved.to_jsonl(&text) != annotations.to_jsonl(&text) {
-                editor.update(cx, |ed, cx| ed.merge_annotations(&annotations, &saved, &text, cx));
-                self.review_changed(cx);
-            }
-            self.count_session_words(id.as_str(), words_before, words_after, cx);
-            if self.project.scene(&id).map(crate::scene_title::label) != label {
-                binder_dirty = true;
-            }
-            view.update(cx, |v, _| v.mark_saved(&id, &text));
-            any_saved = true;
+            binder_dirty |= self.save_checked_editor(&id, &editor, cx)?;
+            // A later child can fail. Retry only the unfinished children.
+            view.update(cx, |view, cx| view.mark_saved(&id, editor.read(cx).text_str()));
         }
-        if any_saved {
-            self.inspector_dirty = true;
-            self.review_dirty = true;
-            self.update_stale(cx);
-            self.sync_findings(cx);
-            if binder_dirty {
-                self.refresh_binder(cx);
-            }
-        }
+        self.refresh_after_prose_save(binder_dirty, cx);
         Ok(())
     }
 
-    pub(super) fn edit_while_reading(&mut self, scene: &Slug, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn edit_while_reading(&mut self, document_id: &Slug, at: usize, window: &mut Window, cx: &mut Context<Self>) {
         let page = self.pane.reading.clone().or_else(|| self.pane.target().cloned());
-        let beside = self.is_beside(&BinderRef::Scene(scene.clone()));
-        self.open_scene_at(scene, at, window, cx);
-        // If the scene is already beside Read both are visible as they are.
-        if !beside && self.open_scene_id() == Some(scene) {
+        let beside = self.is_beside(&BinderRef::Document(document_id.clone()));
+        self.open_document_at(document_id, at, window, cx);
+        // If the document is already open beside Draft, both stay visible.
+        if !beside && self.open_document_id() == Some(document_id) {
             self.pane.reading = page;
             cx.notify();
         }
@@ -191,7 +162,7 @@ impl Workspace {
         let Some(page) = self.pane.reading.clone() else {
             return self.report("Open a scene from Draft first.".into(), cx);
         };
-        let (Some(id), Some(editor)) = (self.open_scene_id().cloned(), self.annotated_editor(cx)) else { return };
+        let (Some(id), Some(editor)) = (self.open_document_id().cloned(), self.annotated_editor(cx)) else { return };
         let cursor = editor.read(cx).cursor(cx);
         if !self.exists(&page) {
             self.pane.reading = None;
@@ -204,16 +175,16 @@ impl Workspace {
     }
 
     pub(super) fn adjacent<'a>(&'a self, pane: &Pane) -> Option<(Option<&'a Slug>, Option<&'a Slug>)> {
-        let scene = pane.open.as_ref()?.scene_id()?;
+        let document_id = pane.open.as_ref()?.document_id()?;
         let order = &self.project.structure;
         let sections = if let BinderRef::Section(id) = pane.reading.as_ref()? {
             order.sections.get(order.subtree(id)?)?
         } else {
             order.sections.as_slice()
         };
-        let (before, after) = longhand_core::neighbours(sections.iter().flat_map(|section| &section.scenes), scene);
-        let book = self.project.scene_manuscript(scene);
-        let same_book = |id: &&Slug| self.project.scene_manuscript(id) == book;
+        let (before, after) = longhand_core::neighbours(sections.iter().flat_map(|section| &section.scenes), document_id);
+        let book = self.project.document_manuscript(document_id);
+        let same_book = |id: &&Slug| self.project.document_manuscript(id) == book;
         Some((before.filter(same_book), after.filter(same_book)))
     }
 
@@ -226,8 +197,8 @@ impl Workspace {
             let message = if next { "No next scene." } else { "No previous scene." };
             return self.report(message.into(), cx);
         };
-        let Some(scene) = self.project.scene(&id) else { return };
-        let at = scene_edge(scene.prose(), next).map_or(0, |range| if next { range.start } else { range.end });
+        let Some(document) = self.project.document(&id) else { return };
+        let at = scene_edge(document.prose(), next).map_or(0, |range| if next { range.start } else { range.end });
         self.edit_while_reading(&id, at, window, cx);
     }
 
@@ -268,8 +239,8 @@ impl Workspace {
 
     /// Clip a long paragraph at the far edge, away from the transition.
     fn adjoining_paragraph(&self, id: &Slug, next: bool, width: Pixels, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let scene = self.project.scene(id)?;
-        let line = scene_edge(scene.prose(), next).and_then(|range| scene.prose().get(range));
+        let document = self.project.document(id)?;
+        let line = scene_edge(document.prose(), next).and_then(|range| document.prose().get(range));
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         let block = blocks::formatted(line.unwrap_or_default(), &styles).pop();
         let label = if next { "reading-next" } else { "reading-previous" };
@@ -278,7 +249,7 @@ impl Workspace {
         let text = match block {
             Some(block) if block.kind == BlockKind::SceneBreak => StyledText::new("⁂"),
             Some(block) => block.styled(cx),
-            None => StyledText::new(scene.meta().title.clone()),
+            None => StyledText::new(document.meta().title.clone()),
         };
         let paragraph = v_flex()
             .id(label)
@@ -288,7 +259,7 @@ impl Workspace {
             .w_full()
             .items_center()
             .cursor_pointer()
-            .tooltip(crate::keys::tip(format!("{tip} · {}", scene.meta().title)))
+            .tooltip(crate::keys::tip(format!("{tip} · {}", document.meta().title)))
             .text_color(crate::theme::document::theme(cx).muted_foreground)
             .hover(|s| s.text_color(crate::theme::document::theme(cx).foreground))
             .child(crate::page::writing_page(width, cx))

@@ -42,7 +42,7 @@ impl ProgressView {
             r.group == Group::Feedback && kind.is_none_or(|k| r.summary.kind == k) && r.summary.outcome == outcome
         }).count();
         let link = |label, kind, outcome, checks| self.feedback_link(label, kind, outcome, checks, cx);
-        let words = data.scene_words;
+        let words = data.document_words;
         match data.stage {
             Stage::Plan => {
                 let (synopses, planning) = data.planning;

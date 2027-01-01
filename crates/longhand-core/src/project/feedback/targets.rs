@@ -109,7 +109,7 @@ impl Project {
         match target {
             Target::Scene(id, _) => {
                 self.check_review_target(id)?;
-                self.scene(id).map(|s| s.prose().to_owned()).ok_or_else(|| Error::Invalid("Missing scene.".into()))
+                self.document(id).map(|s| s.prose().to_owned()).ok_or_else(|| Error::Invalid("Missing scene.".into()))
             }
             Target::Entry(id) | Target::Field(id, _) | Target::EntryText(id, ..) => {
                 self.check_entry_source(id)?;

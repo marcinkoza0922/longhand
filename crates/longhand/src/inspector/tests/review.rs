@@ -2,7 +2,7 @@
 use super::*;
 use crate::inspector::AnnotationList;
 use longhand_core::{
-    annotation::{Annotation, Kind, SceneAnnotations, Status},
+    annotation::{Annotation, Kind, DocumentAnnotations, Status},
     review::ReviewKey,
 };
 
@@ -10,8 +10,8 @@ use longhand_core::{
 // full-height accent (docs/spec/review.md#review-001).
 #[gpui::test]
 fn quote_line_tracks_the_passage_and_yields_to_the_open_item(cx: &mut TestAppContext) {
-    let (inspector, cx, _) = setup(cx, Subject::Scene(scene("quay", "Quay")));
-    let mut notes = SceneAnnotations::default();
+    let (inspector, cx, _) = setup(cx, Subject::Document(scene("quay", "Quay")));
+    let mut notes = DocumentAnnotations::default();
     let mut comment = Annotation::new(Kind::Comment, "reader");
     comment.body = "Who is here?\nIs the boat still at the quay?".into();
     notes.add(comment, Some(0..4), "Here we are.");
@@ -55,8 +55,8 @@ fn quote_line_tracks_the_passage_and_yields_to_the_open_item(cx: &mut TestAppCon
 
 #[gpui::test]
 fn folds_are_independent_and_reveal_opens_one_detail(cx: &mut TestAppContext) {
-    let (inspector, cx, events) = setup(cx, Subject::Scene(scene("quay", "Quay")));
-    let mut notes = SceneAnnotations::default();
+    let (inspector, cx, events) = setup(cx, Subject::Document(scene("quay", "Quay")));
+    let mut notes = DocumentAnnotations::default();
     let mark = |kind| Annotation::new(kind, "reader");
     let text = "Here we are.";
     notes.add(mark(Kind::Comment), Some(0..4), text);
@@ -102,12 +102,12 @@ fn folds_are_independent_and_reveal_opens_one_detail(cx: &mut TestAppContext) {
         last_event(&events),
         InspectorEvent::RevealAnnotation(id) if id == "suggestion"
     ));
-    show(&inspector, Subject::Scene(scene("other", "Other")), cx);
+    show(&inspector, Subject::Document(scene("other", "Other")), cx);
     inspector.update(cx, |i, cx| i.set_annotations(None, cx));
     redraw(cx);
     assert!(cx.debug_bounds("review-Comments").is_none());
     assert!(cx.debug_bounds("review-detail").is_none());
-    show(&inspector, Subject::Scene(scene("quay", "Quay")), cx);
+    show(&inspector, Subject::Document(scene("quay", "Quay")), cx);
     refresh(cx);
     assert!(cx.debug_bounds("annotation-closed").is_none());
     assert!(cx.debug_bounds("annotation-comment").is_some());
@@ -115,8 +115,8 @@ fn folds_are_independent_and_reveal_opens_one_detail(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn review_reveals_one_continuous_group_and_scrolls_to_a_row(cx: &mut TestAppContext) {
-    let (inspector, cx, _) = setup(cx, Subject::Scene(scene("quay", "Quay")));
-    let mut notes = SceneAnnotations::default();
+    let (inspector, cx, _) = setup(cx, Subject::Document(scene("quay", "Quay")));
+    let mut notes = DocumentAnnotations::default();
     let text = "Here we are.";
     for index in 0..12 {
         let mut note = Annotation::new(Kind::Comment, "reader");

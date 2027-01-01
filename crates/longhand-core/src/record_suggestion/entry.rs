@@ -45,13 +45,13 @@ fn apply_change<T: PartialEq + Clone>(current: &mut T, base: &T, proposed: &T) -
 }
 
 impl Project {
-    pub(crate) fn entry_changes(&self, proposal: &RecordSuggestion) -> Result<Vec<String>> {
-        let id = proposal.entry_id().ok_or_else(|| Error::Invalid("Choose an entry.".into()))?;
+    pub(crate) fn entry_changes(&self, suggestion: &RecordSuggestion) -> Result<Vec<String>> {
+        let id = suggestion.entry_id().ok_or_else(|| Error::Invalid("Choose an entry.".into()))?;
         let current = self.entity(id).ok_or_else(|| Error::Invalid("Missing entry.".into()))?;
         let path = self.entity_path(id).ok_or_else(|| Error::Invalid("Missing entry.".into()))?;
         let parse = |text: &str| EntityFile::parse(&path, text, || current.meta().clone());
-        let base = parse(&proposal.base)?;
-        let proposed = parse(&proposal.proposed)?;
+        let base = parse(&suggestion.base)?;
+        let proposed = parse(&suggestion.proposed)?;
         let mut keys = changed_keys(base.meta(), proposed.meta()).into_iter().map(str::to_owned).collect::<Vec<_>>();
         if base.meta().name != proposed.meta().name {
             keys.push("name".into());
@@ -87,7 +87,7 @@ impl Project {
         }
         let path = self.entity_path(id).ok_or_else(|| Error::Invalid("Missing entry.".into()))?;
         let record = RecordSuggestion {
-            id: self.new_proposal_id(),
+            id: self.new_record_suggestion_id(),
             author: author.trim().into(),
             created: crate::annotation::now_rfc3339(),
             task: agent.and_then(|a| a.task.clone()),
@@ -144,12 +144,12 @@ impl Project {
         Ok(())
     }
 
-    pub(crate) fn merge_entry_suggestion(&self, proposal: &RecordSuggestion, id: &Slug) -> Result<EntityFile> {
+    pub(crate) fn merge_entry_suggestion(&self, suggestion: &RecordSuggestion, id: &Slug) -> Result<EntityFile> {
         let current = self.entity(id).ok_or_else(|| Error::Invalid("Missing entry.".into()))?;
         let path = self.entity_path(id).ok_or_else(|| Error::Invalid("Missing entry.".into()))?;
         let parse = |text: &str| EntityFile::parse(&path, text, || current.meta().clone());
-        let base = parse(&proposal.base)?;
-        let proposed = parse(&proposal.proposed)?;
+        let base = parse(&suggestion.base)?;
+        let proposed = parse(&suggestion.proposed)?;
         let (old, new) = (base.meta(), proposed.meta());
         let mut meta = current.meta().clone();
         if old.id != *id || new.id != *id || old.kind != meta.kind || new.kind != meta.kind {
@@ -157,14 +157,14 @@ impl Project {
         }
         apply_change(&mut meta.name, &old.name, &new.name)?;
         apply_change(&mut meta.changes, &old.changes, &new.changes)?;
-        if proposal.author.starts_with("agent:") && old.source_hashes != new.source_hashes {
-            for (scene, hash) in &new.source_hashes {
-                if old.source_hashes.get(scene) != Some(hash) {
-                    self.check_review_target(scene)?;
-                    if self.scene_hash(scene).as_ref() != Some(hash) {
+        if suggestion.author.starts_with("agent:") && old.source_hashes != new.source_hashes {
+            for (document, hash) in &new.source_hashes {
+                if old.source_hashes.get(document) != Some(hash) {
+                    self.check_review_target(document)?;
+                    if self.document_hash(document).as_ref() != Some(hash) {
                         return Err(Error::Invalid("A supporting scene changed.".into()));
                     }
-                    meta.source_hashes.insert(scene.clone(), hash.clone());
+                    meta.source_hashes.insert(document.clone(), hash.clone());
                 }
             }
         }
@@ -189,10 +189,10 @@ impl Project {
         checked.set_meta(values)?;
         self.validate_entry_edit(&checked)?;
         // An explicit request for review can start on an unreviewed entry.
-        // Automatic proposals still require a protected target (docs/spec/review.md#review-020).
-        if proposal.author.starts_with("agent:")
+        // Automatic record suggestions still require a protected target (docs/spec/review.md#review-020).
+        if suggestion.author.starts_with("agent:")
             && current.meta().provenance == Provenance::Agent
-            && proposal.extra.get("explicit_review").and_then(toml::Value::as_bool) != Some(true)
+            && suggestion.extra.get("explicit_review").and_then(toml::Value::as_bool) != Some(true)
         {
             return Err(Error::Invalid("The agent now owns this entry. Review it again.".into()));
         }

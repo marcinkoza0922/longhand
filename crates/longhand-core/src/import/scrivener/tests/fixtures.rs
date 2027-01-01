@@ -28,7 +28,7 @@ fn scrivener_3_metadata() {
     let plan = plan(&fixture("Harbour.scriv")).unwrap();
     let dockside = scene(&plan, "Dockside");
     assert_eq!(dockside.synopsis, "Mara arrives in Port Calder and is met by no one.");
-    assert_eq!(dockside.status, Some(SceneStatus::Draft));
+    assert_eq!(dockside.status, Some(DocumentStatus::Draft));
     assert_eq!(dockside.extra, extra(&[("label", json!("Mara"))]));
     assert_eq!(dockside.notes.as_deref(), Some("Check the tide tables for *March*.\n"));
 
@@ -40,7 +40,7 @@ fn scrivener_3_metadata() {
 
     // The first scene from a sub-folder keeps its title.
     let lamp = scene(&plan, "The Lamp");
-    assert_eq!(lamp.status, Some(SceneStatus::Final));
+    assert_eq!(lamp.status, Some(DocumentStatus::Final));
     assert_eq!(lamp.extra, extra(&[("scrivener_folder", json!("Night Watch"))]));
     assert!(scene(&plan, "Untitled").extra.is_empty());
 
@@ -53,11 +53,11 @@ fn scrivener_3_metadata() {
 
     // -1 is "no status".
     assert_eq!(scene(&plan, "The Admiralty").status, None);
-    assert_eq!(scene(&plan, "Summons").status, Some(SceneStatus::Revised));
+    assert_eq!(scene(&plan, "Summons").status, Some(DocumentStatus::Revised));
     let interlude = scene(&plan, "Interlude");
-    assert_eq!(interlude.status, Some(SceneStatus::Idea));
+    assert_eq!(interlude.status, Some(DocumentStatus::Idea));
     assert_eq!(interlude.extra, extra(&[("compile", json!(false))]));
-    assert_eq!(scene(&plan, "Storm").status, Some(SceneStatus::Final));
+    assert_eq!(scene(&plan, "Storm").status, Some(DocumentStatus::Final));
 }
 
 #[test]
@@ -168,20 +168,20 @@ fn scrivener_2_project() {
         "The keeper climbed “one hundred and twelve” steps every night.\n\nHe never once looked down.\n"
     );
     assert_eq!(keeper.synopsis, "The keeper’s routine.");
-    assert_eq!(keeper.status, Some(SceneStatus::Draft));
+    assert_eq!(keeper.status, Some(DocumentStatus::Draft));
     assert_eq!(keeper.extra, extra(&[("label", json!("Concept"))]));
     assert_eq!(keeper.notes.as_deref(), Some("Was it 112 or 121?\n"));
 
     let fog = scene(&plan, "Fog");
     assert_eq!(fog.prose, "Fog rolled in from the *west*. The horn sounded ***twice***.\n");
-    assert_eq!(fog.status, Some(SceneStatus::Final));
+    assert_eq!(fog.status, Some(DocumentStatus::Final));
     assert_eq!(fog.extra, extra(&[("compile", json!(false))]));
 
     assert_eq!(scene(&plan, "Chapter Two").extra, extra(&[("label", json!("Chapter"))]));
     assert_eq!(scene(&plan, "Wreck").prose, "");
     let epilogue = scene(&plan, "Épilogue");
     assert_eq!(epilogue.prose, "The light went out in Ôctober, naïve as ever.\n");
-    assert_eq!(epilogue.status, Some(SceneStatus::Final));
+    assert_eq!(epilogue.status, Some(DocumentStatus::Final));
 
     assert_eq!(
         plan.notes,

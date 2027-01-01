@@ -1,6 +1,6 @@
 //! Checked storage for Codex feedback, including detached sidecars.
 
-use crate::annotation::SceneAnnotations;
+use crate::annotation::DocumentAnnotations;
 use crate::fsutil::{read_optional, write_checked};
 use crate::review::{Document, ENTRY_ANNOTATIONS_DIR};
 use crate::{Error, Problem, Project, Result, Slug};
@@ -13,7 +13,7 @@ mod targets;
 
 #[derive(Debug, PartialEq)]
 pub(super) struct Sidecar {
-    notes: SceneAnnotations,
+    notes: DocumentAnnotations,
     text: String,
 }
 
@@ -31,7 +31,7 @@ impl Project {
         self.root.join(ENTRY_ANNOTATIONS_DIR).join(format!("{id}.jsonl"))
     }
 
-    pub fn entry_annotations(&self, id: &Slug) -> Option<&SceneAnnotations> {
+    pub fn entry_annotations(&self, id: &Slug) -> Option<&DocumentAnnotations> {
         self.entry_feedback.get(id).map(|file| &file.notes)
     }
 
@@ -50,7 +50,7 @@ impl Project {
         let path = self.entry_feedback_path(id);
         let text = read_optional(self.root(), &format!("{ENTRY_ANNOTATIONS_DIR}/{id}.jsonl"))?
             .ok_or_else(|| Error::ChangedOnDisk(path.clone()))?;
-        let (mut notes, errors) = SceneAnnotations::parse_entry(&text);
+        let (mut notes, errors) = DocumentAnnotations::parse_entry(&text);
         problems.extend(
             errors
                 .into_iter()
@@ -60,7 +60,7 @@ impl Project {
         Ok(Sidecar { notes, text })
     }
 
-    fn attach_sidecar(&self, id: &Slug, notes: &mut SceneAnnotations) {
+    fn attach_sidecar(&self, id: &Slug, notes: &mut DocumentAnnotations) {
         notes.attach_entry(|slot| self.slot_text(id, slot).ok());
     }
 
@@ -73,15 +73,15 @@ impl Project {
 
     pub(super) fn clean_entry_decisions(&mut self, id: &Slug) -> Result<()> {
         let Some(file) = self.entry_feedback.get(id) else { return Ok(()) };
-        let old = SceneAnnotations::parse_entry(&file.text).0;
+        let old = DocumentAnnotations::parse_entry(&file.text).0;
         if old.ignored() == file.notes.ignored() { return Ok(()); }
         self.save_proofreading(&Document::Entry(id.clone()), file.notes.ignored().to_vec())
     }
 
-    fn checked_notes(&self, document: &Document) -> Result<SceneAnnotations> {
+    fn checked_notes(&self, document: &Document) -> Result<DocumentAnnotations> {
         match document {
             Document::Scene(id) => {
-                if self.scene(id).is_some() {
+                if self.document(id).is_some() {
                     self.check_review_target(id)?;
                 } else if read_optional(self.root(), &format!("annotations/{id}.jsonl"))?.as_ref()
                     != self.annotation_files.get(id)
@@ -106,7 +106,7 @@ impl Project {
     }
 
     /// A concurrent append can be combined if the thread itself is still open.
-    fn notes_for_reply(&mut self, document: &Document, id: &str) -> Result<SceneAnnotations> {
+    fn notes_for_reply(&mut self, document: &Document, id: &str) -> Result<DocumentAnnotations> {
         let Document::Entry(entry) = document else { return self.checked_notes(document) };
         let Some(previous) = self.entry_feedback.get(entry) else { return self.checked_notes(document) };
         let mut errors = Vec::new();
@@ -121,9 +121,9 @@ impl Project {
         self.checked_notes(document)
     }
 
-    fn write_notes(&mut self, document: &Document, mut notes: SceneAnnotations) -> Result<()> {
+    fn write_notes(&mut self, document: &Document, mut notes: DocumentAnnotations) -> Result<()> {
         match document {
-            Document::Scene(id) if self.scene(id).is_none() => {
+            Document::Scene(id) if self.document(id).is_none() => {
                 self.ensure_review_format()?;
                 let path = self.annotations_path(id);
                 let text = notes.to_jsonl("");
@@ -138,7 +138,7 @@ impl Project {
                 let path = self.entry_feedback_path(id);
                 let before = self.entry_feedback.get(id).map(|file| file.text.as_str());
                 let text = notes.entry_jsonl();
-                if !SceneAnnotations::parse_entry(&text).1.is_empty() {
+                if !DocumentAnnotations::parse_entry(&text).1.is_empty() {
                     return Err(Error::Invalid("Invalid entry feedback.".into()));
                 }
                 if text.is_empty() {

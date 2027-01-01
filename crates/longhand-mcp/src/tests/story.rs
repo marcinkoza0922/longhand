@@ -43,7 +43,7 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
-/// Change a scene's prose on disk, as the writer does.
+/// Change a document's prose on disk, as the writer does.
 fn revise_scene(h: &Harness, scene: &str, extra: &str) {
     let path = h.root.join(format!("manuscript/scenes/{scene}.html"));
     let text = fs::read_to_string(&path).unwrap();
@@ -54,7 +54,7 @@ fn file(h: &Harness, path: &str) -> String {
     fs::read_to_string(h.root.join(path)).unwrap()
 }
 
-/// The proposal id in a write's text: "… suggestion `p-…` …".
+/// The suggestion ID in a write's response.
 fn proposal_id(text: &str) -> String {
     let at = text.find("suggestion `p-").expect("a proposal") + "suggestion `".len();
     text[at..].split('`').next().unwrap().to_owned()

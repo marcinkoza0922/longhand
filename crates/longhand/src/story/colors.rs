@@ -39,14 +39,13 @@ pub fn state_icon(state: KnowledgeState) -> &'static str {
     }
 }
 
-/// Findings' color wherever they are marked: orange, which no annotation,
-/// diagnostic or link uses. Their kinds differ by icon ([`finding_icon`]).
-pub fn finding_color(cx: &App) -> Hsla {
+/// All issues share a theme color. [`issue_icon`] distinguishes the kinds.
+pub fn issue_color(cx: &App) -> Hsla {
     crate::theme::semantic_color("thread-6", cx)
 }
 
-/// A finding kind's icon, in the Findings view, the gutter and the cards.
-pub fn finding_icon(kind: IssueKind) -> IconName {
+/// The icon for an issue kind on the Issues page, in the gutter and on cards.
+pub fn issue_icon(kind: IssueKind) -> IconName {
     match kind {
         IssueKind::Contradiction => IconName::GitCompareArrows,
         IssueKind::PlotHole => IconName::CircleDashed,

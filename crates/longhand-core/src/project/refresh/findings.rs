@@ -1,5 +1,4 @@
-//! Refreshing the findings: files added, changed or removed, and passages
-//! in scenes that were.
+//! Refresh issues when their files or the documents they cite change.
 
 use std::collections::HashSet;
 
@@ -9,11 +8,10 @@ use crate::project::files_with_extension;
 use crate::{Project, Slug};
 
 impl Project {
-    /// After [`Self::refresh_scenes`]: the scenes in `changes` have their
-    /// passages placed again.
-    pub(super) fn refresh_findings(&mut self, changes: &mut ExternalChanges) {
-        for scene in &changes.scenes {
-            changes.findings.extend(self.replace_scene_passages(scene));
+    /// After [`Self::refresh_documents`], place passages in each changed document again.
+    pub(super) fn refresh_issues(&mut self, changes: &mut ExternalChanges) {
+        for document in &changes.documents {
+            changes.issues.extend(self.replace_document_passages(document));
         }
 
         let dir = self.root.join(ISSUES_DIR);
@@ -24,9 +22,9 @@ impl Project {
             return;
         }
         let ids: HashSet<&Slug> = listed.iter().map(|(id, _)| id).collect();
-        for id in self.finding_ids().into_iter().filter(|id| !ids.contains(id)) {
-            self.forget_finding(&id);
-            changes.findings.insert(id);
+        for id in self.issue_ids().into_iter().filter(|id| !ids.contains(id)) {
+            self.forget_issue(&id);
+            changes.issues.insert(id);
         }
         for (id, path) in listed {
             if self.disk.check(&path) != Seen::Changed && !self.problems.iter().any(|p| p.path == path) {
@@ -34,16 +32,16 @@ impl Project {
             }
             let Some(text) = self.read_or_report(&path) else { continue };
             match Issue::parse(&text, &id) {
-                Ok(finding) => {
+                Ok(issue) => {
                     self.replace_problems(&path, []);
-                    if !self.is_finding_as_filed(&finding) {
-                        self.take_finding(finding);
-                        changes.findings.insert(id);
+                    if !self.is_issue_as_filed(&issue) {
+                        self.take_issue(issue);
+                        changes.issues.insert(id);
                     }
                 }
                 Err(message) => {
                     self.report(&path, message);
-                    changes.findings.insert(id);
+                    changes.issues.insert(id);
                 }
             }
         }

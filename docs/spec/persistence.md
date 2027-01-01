@@ -135,8 +135,11 @@ merge MUST prefer the local record when both sides edited it and discard replies
 whose parent disappeared. A conflicting change first discovered **during
 save** MUST stop the write if the same record changed differently on
 both sides. A newly malformed or unexpectedly removed previously populated
-annotation file MUST also block that write. A successful merge MUST feed the
-result back to the editor.
+annotation file MUST also block that write. Once the annotations save, the
+editor MUST receive the merged result even if writing issue passages then
+fails. The failure MUST still be reported and retrying MUST preserve the
+merged annotations. This applies to a single document, each edited document
+in a combined Draft and **Keep mine**.
 
 ## Leaving and recovering
 
@@ -192,7 +195,7 @@ snapshots MUST leave the stylesheet alone.
 | 001–005 | [Save](../../crates/longhand/src/workspace/save.rs), [combined Draft](../../crates/longhand/src/workspace/reading.rs), [inspector](../../crates/longhand/src/workspace/inspector.rs) | [typing_autosaves_after_a_pause](../../crates/longhand/src/workspace/tests.rs), [editing_a_sheet_requires_save_and_marks_it_human](../../crates/longhand/src/workspace/tests/codex.rs) asserts explicit save, [failed_save_keeps_the_input_and_blocks_navigation](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs) |
 | 006–008 | [File operations](../../crates/longhand-core/src/fsutil.rs), [scenes](../../crates/longhand-core/src/project/scenes.rs), [settings](../../crates/longhand-core/src/project/settings.rs) | [saving_again_after_a_failed_write_writes](../../crates/longhand-core/src/project/tests/scenes.rs), [settings_follow_fresh_text_and_refuse_conflicting_or_broken_edits](../../crates/longhand-core/src/project/tests/settings.rs) |
 | 009–013 | [Refresh](../../crates/longhand-core/src/project/refresh.rs), [watcher](../../crates/longhand/src/workspace/external.rs) | [broken_files_are_reported_and_the_old_version_kept](../../crates/longhand-core/src/project/refresh/tests/external.rs), [the_document_beside_can_be_in_conflict](../../crates/longhand/src/workspace/tests/panes.rs), [keep_mine_writes_the_inspectors_edits](../../crates/longhand/src/workspace/tests/leaving.rs) |
-| 014–015 | [Merge](../../crates/longhand-core/src/annotation/merge.rs), [save checks](../../crates/longhand-core/src/project/annotations.rs) | [moving_in_our_prose_is_not_a_change](../../crates/longhand-core/src/annotation/merge/tests.rs), [an_annotation_written_between_refreshes_merges_on_save](../../crates/longhand/src/workspace/tests/external.rs) |
+| 014–015 | [Merge](../../crates/longhand-core/src/annotation/merge.rs), [save checks](../../crates/longhand-core/src/project/annotations.rs), [editor updates](../../crates/longhand/src/workspace/save.rs) | [moving_in_our_prose_is_not_a_change](../../crates/longhand-core/src/annotation/merge/tests.rs), [an_annotation_written_between_refreshes_merges_on_save](../../crates/longhand/src/workspace/tests/external.rs), [partial saves, combined Draft and Keep mine](../../crates/longhand/src/workspace/tests/stateful/failures.rs) |
 | 016–018 | [Leaving](../../crates/longhand/src/workspace/leave.rs), [window](../../crates/longhand/src/app/leave.rs), [sessions](../../crates/longhand/src/workspace/writing.rs) | [closing_with_unsaved_edits_asks_first](../../crates/longhand/src/app/tests.rs), [a_conflict_found_at_the_last_moment_stops_it](../../crates/longhand/src/workspace/tests/deleting.rs), [a_session_left_by_a_crash_is_written_on_open](../../crates/longhand/src/workspace/tests/writing.rs) |
 | 019 | [Recovery](../../crates/longhand/src/workspace/save/recovery.rs) | [deleted_scene_keeps_edits_until_recovered and autosave_before_refresh_also_requires_recovery](../../crates/longhand/src/workspace/tests/external.rs) |
 | 020 | [Project styles](../../crates/longhand-core/src/project/settings.rs) | [External edits and background snapshots](../../crates/longhand-core/src/project/tests/on_disk.rs) |

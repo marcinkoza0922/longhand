@@ -168,8 +168,8 @@ fn opening_line_is_checked_on_disk_including_the_other_fields() {
     assert_eq!(status(), "FAIL");
     let mut project = Project::open(&book).unwrap();
     let id = Slug::new("untitled-scene").unwrap();
-    project.save_scene_prose(&id, "It was raining.").unwrap();
+    project.save_document_prose(&id, "It was raining.").unwrap();
     assert_eq!(status(), "PASS");
-    project.rename_scene(&id, "Rain").unwrap();
+    project.rename_document(&id, "Rain").unwrap();
     assert_eq!(status(), "FAIL");
 }

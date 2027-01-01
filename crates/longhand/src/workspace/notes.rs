@@ -11,7 +11,7 @@ use longhand_core::note::{NOTE_KEYS, NoteMeta, NotePath};
 use super::doc::NoteDoc;
 use super::{Doc, FocusEditor, OpenDoc, Workspace};
 use crate::binder::BinderRef;
-use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
+use crate::editor::{ProseEditor, ProseEditorEvent, ProseKind};
 use crate::picker::{Picked, Picker, PickerItem};
 use crate::sheet::{EntitySheet, EntitySheetEvent};
 
@@ -104,7 +104,7 @@ impl Workspace {
         let (doc, subscription) = match note.meta().cloned() {
             None => {
                 let kind = if path.is_plain_text() { ProseKind::PlainText } else { ProseKind::Formatted };
-                let editor = cx.new(|cx| SceneEditor::new(&prose, kind, window, cx));
+                let editor = cx.new(|cx| ProseEditor::new(&prose, kind, window, cx));
                 let subscription = cx.subscribe_in(&editor, window, Self::on_note_event);
                 (NoteDoc::Text(editor), subscription)
             }
@@ -161,8 +161,8 @@ impl Workspace {
 
     fn on_note_event(
         &mut self,
-        editor: &Entity<SceneEditor>,
-        event: &SceneEditorEvent,
+        editor: &Entity<ProseEditor>,
+        event: &ProseEditorEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -170,27 +170,27 @@ impl Workspace {
             self.lead_from(editor.entity_id(), window, cx);
         }
         match event {
-            SceneEditorEvent::Changed => self.schedule_save(window, cx),
-            SceneEditorEvent::SelectionChanged => cx.notify(),
-            SceneEditorEvent::OpenEntity { id, to_side } => self.open_linked(id, *to_side, window, cx),
-            SceneEditorEvent::Create(create) => self.create_for(create, window, cx),
-            SceneEditorEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
-            SceneEditorEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
-            SceneEditorEvent::AddToLanguageLexicon(word) => {
+            ProseEditorEvent::Changed => self.schedule_save(window, cx),
+            ProseEditorEvent::SelectionChanged => cx.notify(),
+            ProseEditorEvent::OpenEntity { id, to_side } => self.open_linked(id, *to_side, window, cx),
+            ProseEditorEvent::Create(create) => self.create_for(create, window, cx),
+            ProseEditorEvent::AddAlias(id, name) => self.add_alias(id, name, window, cx),
+            ProseEditorEvent::AddToDictionary(word) => self.add_to_dictionary(word, cx),
+            ProseEditorEvent::AddToLanguageLexicon(word) => {
                 self.add_word_to_language_lexicon(word, window, cx)
             }
-            SceneEditorEvent::IgnoreHere { issue, quote, revision } => self.ignore_note(editor, issue, quote, revision, cx),
-            SceneEditorEvent::IgnoreDiagnostic { rule, text } => self.ignore_diagnostic(rule, text, cx),
-            // Comments and findings are about scenes.
-            SceneEditorEvent::TitleChanged(_)
-            | SceneEditorEvent::AnnotationsChanged
-            | SceneEditorEvent::Review(_)
-            | SceneEditorEvent::Finding(_)
-            | SceneEditorEvent::Focused
-            | SceneEditorEvent::DiagnosticsChanged
-            | SceneEditorEvent::HeightChanged
-            | SceneEditorEvent::BoundaryUp
-            | SceneEditorEvent::BoundaryDown => {}
+            ProseEditorEvent::IgnoreHere { issue, quote, revision } => self.ignore_note(editor, issue, quote, revision, cx),
+            ProseEditorEvent::IgnoreDiagnostic { rule, text } => self.ignore_diagnostic(rule, text, cx),
+            // Notes pages are outside Review (docs/spec/review.md#review-003).
+            ProseEditorEvent::TitleChanged(_)
+            | ProseEditorEvent::AnnotationsChanged
+            | ProseEditorEvent::Review(_)
+            | ProseEditorEvent::Issue(_)
+            | ProseEditorEvent::Focused
+            | ProseEditorEvent::DiagnosticsChanged
+            | ProseEditorEvent::HeightChanged
+            | ProseEditorEvent::BoundaryUp
+            | ProseEditorEvent::BoundaryDown => {}
         }
     }
 
@@ -223,7 +223,7 @@ impl Workspace {
                 self.open_record(longhand_core::story::RecordKind::Fact, id.clone(), true, window, cx);
             }
             // A note is not an entity, so it has no staleness, type switching, or entity knowledge links.
-            EntitySheetEvent::ReviewMark(_) | EntitySheetEvent::Review(_) | EntitySheetEvent::Feedback(..) | EntitySheetEvent::Finding(_) | EntitySheetEvent::FeedbackChanged | EntitySheetEvent::MarkUpToDate(_)
+            EntitySheetEvent::ReviewMark(_) | EntitySheetEvent::Review(_) | EntitySheetEvent::Feedback(..) | EntitySheetEvent::Issue(_) | EntitySheetEvent::FeedbackChanged | EntitySheetEvent::MarkUpToDate(_)
             | EntitySheetEvent::EditStarted
             | EntitySheetEvent::SaveRequested
             | EntitySheetEvent::EditFinished

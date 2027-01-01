@@ -76,13 +76,13 @@ impl Workspace {
         };
         let mut sources = Vec::new();
         for (scene, hash) in self.project.source_hashes_of(record)? {
-            let prose = self.project.scene(scene).map(|s| s.prose());
+            let prose = self.project.document(scene).map(|s| s.prose());
             if prose.is_some_and(|p| prose_hash(p) == *hash) {
                 continue;
             }
             sources.push(Source {
                 id: scene.clone(),
-                name: self.scene_label(scene),
+                name: self.document_label(scene),
                 hash: hash.clone(),
                 now: prose.map(String::from),
             });
@@ -234,7 +234,7 @@ impl Source {
                         .on_click(move |_, window, cx| {
                             window.close_dialog(cx);
                             // The workspace may have closed with the dialog.
-                            ws.update(cx, |ws, cx| ws.go_to(BinderRef::Scene(id.clone()), false, window, cx))
+                            ws.update(cx, |ws, cx| ws.go_to(BinderRef::Document(id.clone()), false, window, cx))
                                 .ok();
                         }),
                 )

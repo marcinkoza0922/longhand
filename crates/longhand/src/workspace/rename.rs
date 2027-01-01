@@ -1,5 +1,5 @@
 //! Reviewing manuscript occurrences after saving a Codex edit (hitting Save,
-//! renaming in the binder, or accepting an agent proposal). Only the writer's
+//! renaming in the binder, or accepting an agent suggestion). Only the writer's
 //! confirmation reaches the manuscript, and dismissing the modal with `x` or
 //! `Escape` returns to editing the Codex entry without saving.
 
@@ -33,7 +33,7 @@ pub(super) struct EditBaseline {
 
 impl Workspace {
     /// Capture the current entry + linker snapshot before an immediate change
-    /// (binder rename, accepted agent proposal).
+    /// (binder rename, accepted agent suggestion).
     pub(super) fn capture_codex_snapshot(&self, id: &Slug) -> Option<EntrySnapshot> {
         let meta = self.project.entity(id)?.meta().clone();
         Some(EntrySnapshot { meta, linker: (*self.linker).clone() })
@@ -91,7 +91,7 @@ impl Workspace {
         let alias_renames = sheet.read(cx).alias_renames(cx);
         let baseline = self.edit_baselines.get(id).map(|b| b.snapshot.clone());
         if let Some(snapshot) = baseline {
-            // Save any edited scene in the other pane first so the preview
+            // Save any edited document in the other pane first so the preview
             // reflects its current text, without touching this Codex entry.
             if self.pane.target() == Some(&BinderRef::Entity(id.clone())) {
                 self.in_other_pane(cx, |ws, cx| {
@@ -267,7 +267,7 @@ impl Workspace {
         }
     }
 
-    /// The sheet often replaced the scene that identified the active
+    /// The sheet often replaced the document that identified the active
     /// manuscript. Fall back to the other pane, then recent documents.
     fn mention_book(&self, cx: &App) -> Option<Slug> {
         self.active_book(cx)
@@ -277,8 +277,8 @@ impl Workspace {
                     .filter_map(|p| p.target().cloned())
                     .chain(self.recent_items.iter().filter_map(|s| BinderRef::parse(s)))
                     .find_map(|item| {
-                        let book = if let BinderRef::Scene(id) = item {
-                            self.project.scene_manuscript(&id)
+                        let book = if let BinderRef::Document(id) = item {
+                            self.project.document_manuscript(&id)
                         } else if let BinderRef::Section(id) = item {
                             self.project.manuscript_of(&id)
                         } else {

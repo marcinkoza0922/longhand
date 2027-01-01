@@ -53,7 +53,7 @@ fn book_with_blocks(blocks: Vec<Block>, assets: Vec<BookAsset>) -> Book {
             scenes: vec![Scene {
                 id: longhand_core::Slug::new("s1").unwrap(),
                 title: "S1".into(),
-                status: longhand_core::scene::SceneStatus::Draft,
+                status: longhand_core::scene::DocumentStatus::Draft,
                 marker: None,
                 words: 0,
                 blocks,

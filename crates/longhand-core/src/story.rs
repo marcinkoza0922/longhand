@@ -6,9 +6,9 @@
 //! - [`calendar`]: calendar files and the tick line they map to.
 //! - [`time`]: dates, times as written in records, and resolved spans.
 //! - [`records`]: events, facts and threads as files.
-//! - [`timeline`]: story order and reading order of events and scenes.
+//! - [`timeline`]: story order and reading order of events and documents.
 //! - [`knowledge`]: each character's state of each fact at a position.
-//! - [`continuity`]: the POV and the reader in a scene and across a move.
+//! - [`continuity`]: what the POV and reader know in a document and across a move.
 //! - [`stale`]: source hashes and which records are stale.
 
 pub mod calendar;

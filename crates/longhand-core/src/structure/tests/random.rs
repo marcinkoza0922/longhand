@@ -104,13 +104,13 @@ fn a_change_of_schema_keeps_every_scene_in_order() {
         if matches!(change, LevelChange::Move { .. }) {
             // Detaching one sibling branch from a parent that still holds another
             // sibling branch can separate interleaved sections without losing scenes.
-            let mut a: Vec<Slug> = after.structure.scenes().cloned().collect();
-            let mut b: Vec<Slug> = before.scenes().cloned().collect();
+            let mut a: Vec<Slug> = after.structure.documents().cloned().collect();
+            let mut b: Vec<Slug> = before.documents().cloned().collect();
             a.sort();
             b.sort();
             assert_eq!(a, b, "{what}: {}", show(&after.structure));
         } else {
-            assert!(after.structure.scenes().eq(before.scenes()), "{what}: {}", show(&after.structure));
+            assert!(after.structure.documents().eq(before.documents()), "{what}: {}", show(&after.structure));
         }
     }
     assert!(changed > 2000, "{changed}");
@@ -124,7 +124,7 @@ fn moving_and_deleting_lose_no_scene() {
         let mut s = random.structure(&levels);
         let Some(id) = random.pick(&s) else { continue };
         let before = s.clone();
-        let mut scenes: Vec<Slug> = s.scenes().cloned().collect();
+        let mut scenes: Vec<Slug> = s.documents().cloned().collect();
         let what;
         match random.below(5) {
             0 => {
@@ -163,17 +163,17 @@ fn moving_and_deleting_lose_no_scene() {
                 let Ok(unplaced) = s.delete_section(&id, &levels) else { continue };
                 scenes.retain(|scene| !unplaced.contains(scene));
                 if !is_ms {
-                    assert!(s.scenes().eq(&scenes), "{what}: the rest keeps its order: {}", show(&s));
+                    assert!(s.documents().eq(&scenes), "{what}: the rest keeps its order: {}", show(&s));
                 }
             }
             _ => {
                 let Some(scene) = scenes.first().cloned() else { continue };
                 what = format!("{}: step {scene}", show(&before));
-                s.step_scene(&scene, random.below(2) == 0, &levels);
+                s.step_document(&scene, random.below(2) == 0, &levels);
             }
         }
         check(&s, &levels, &what);
-        let mut after: Vec<Slug> = s.scenes().cloned().collect();
+        let mut after: Vec<Slug> = s.documents().cloned().collect();
         after.sort();
         scenes.sort();
         assert_eq!(after, scenes, "{what}");
@@ -215,7 +215,7 @@ fn hand_made_lists_keep_everything() {
         let change = random.change(&levels);
         if let Ok(after) = read.reshaped(&levels, &change) {
             let sorted = |s: &Structure| {
-                let mut scenes: Vec<Slug> = s.scenes().cloned().collect();
+                let mut scenes: Vec<Slug> = s.documents().cloned().collect();
                 scenes.sort();
                 scenes
             };

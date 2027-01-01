@@ -5,8 +5,8 @@ use gpui_kit::*;
 use longhand_core::format::Edit;
 use longhand_core::language::{DiagnosticKind, Fix};
 
-use super::super::SceneEditor;
-use super::super::SceneEditorEvent;
+use super::super::ProseEditor;
+use super::super::ProseEditorEvent;
 use super::super::links::Target;
 use super::{
     AddWordToDictionary, AddWordToLanguageLexicon, FixDiagnostic, IgnoreDiagnostic, NextDiagnostic,
@@ -23,7 +23,7 @@ enum Choice {
     Lexicon(String),
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Apply a fix as one undo step, the cursor after it. Ignored if the text
     /// it was made for has changed.
     pub(crate) fn apply_fix(&mut self, fix: &Fix, window: &mut Window, cx: &mut Context<Self>) {
@@ -47,7 +47,7 @@ impl SceneEditor {
             .collect();
         self.hide_card(cx);
         self.set_diagnostics(remaining, cx);
-        cx.emit(SceneEditorEvent::AddToDictionary(word.to_owned()));
+        cx.emit(ProseEditorEvent::AddToDictionary(word.to_owned()));
     }
 
     /// Ask for `word` to be added to a Language entry's lexicon.
@@ -56,7 +56,7 @@ impl SceneEditor {
             return;
         }
         self.hide_card(cx);
-        cx.emit(SceneEditorEvent::AddToLanguageLexicon(word.to_owned()));
+        cx.emit(ProseEditorEvent::AddToLanguageLexicon(word.to_owned()));
     }
 
     /// Ask for a specific diagnostic (`rule` on `text`) to be ignored in
@@ -72,7 +72,7 @@ impl SceneEditor {
             .collect();
         self.hide_card(cx);
         self.set_diagnostics(remaining, cx);
-        cx.emit(SceneEditorEvent::IgnoreDiagnostic { rule: rule.to_owned(), text: text.to_owned() });
+        cx.emit(ProseEditorEvent::IgnoreDiagnostic { rule: rule.to_owned(), text: text.to_owned() });
     }
 
     /// The diagnostic at the cursor (the start of the selection).
@@ -212,7 +212,7 @@ impl SceneEditor {
     pub(super) fn ignore_here(&mut self, issue: &longhand_core::language::Diagnostic, cx: &mut Context<Self>) {
         if !self.diagnostics.diagnostics.contains(issue) { return; }
         let Some(quote) = self.text.get(issue.range.clone()) else { return };
-        cx.emit(SceneEditorEvent::IgnoreHere {
+        cx.emit(ProseEditorEvent::IgnoreHere {
             issue: issue.clone(), quote: quote.to_owned(),
             revision: longhand_core::story::stale::prose_hash(&self.text),
         });

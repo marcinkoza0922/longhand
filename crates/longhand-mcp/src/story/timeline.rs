@@ -35,7 +35,7 @@ pub fn get_timeline(server: &mut Server, args: &Args) -> ToolResult {
     }
     let story = Story::new(project);
     if let Some(id) = id {
-        if project.record::<Event>(&id).is_none() && project.scene(&id).is_some() {
+        if project.record::<Event>(&id).is_none() && project.document(&id).is_some() {
             return Err(format!("`{id}` is a scene, not an event: read_document shows it, and get_timeline lists it"));
         }
         let event = find_record::<Event>(project, &id)?;
@@ -50,7 +50,7 @@ pub fn get_timeline(server: &mut Server, args: &Args) -> ToolResult {
                 && who.as_ref().is_none_or(|w| event.is_some_and(|e| e.participants.contains(w)))
         }
         TimeRef::Scene(id) => {
-            let pov = project.scene(id).and_then(|s| s.meta().pov.as_ref());
+            let pov = project.document(id).and_then(|s| s.meta().pov.as_ref());
             thread.as_ref().is_none_or(|t| story.threads_of_scene(id).contains(t))
                 && who.as_ref().is_none_or(|w| pov == Some(w))
         }

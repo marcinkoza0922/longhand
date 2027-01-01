@@ -98,7 +98,7 @@ pub(super) struct Cover {
     pub words: String,
     /// The title as typed, centered halfway down.
     pub title: String,
-    /// "by <byline>", or empty when there's no byline.
+    /// `by <byline>`, or empty when there's no byline.
     pub byline: String,
 }
 
@@ -266,7 +266,7 @@ pub(super) fn body(book: &Book, draft: bool) -> Vec<Para<'_>> {
     body_with_images(book, draft, false)
 }
 
-/// Like [`body`], optionally emitting [`Role::Figure`] entries instead of
+/// Like `body`, optionally emitting [`Role::Figure`] entries instead of
 /// centered bracketed placeholders when `include_images` is true.
 pub(super) fn body_with_images(book: &Book, draft: bool, include_images: bool) -> Vec<Para<'_>> {
     let mut out = Vec::new();

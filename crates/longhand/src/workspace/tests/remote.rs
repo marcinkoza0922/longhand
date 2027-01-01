@@ -104,16 +104,16 @@ fn preview_cancel_and_fast_forward_delete_the_open_scene_and_refresh_the_other(c
     let first = Slug::new("untitled-scene").unwrap();
     let second = ws.update_in(cx, |ws, window, cx| {
         let chapter = ws.project.structure.sections.first().unwrap().id.clone();
-        let second = ws.project.create_scene(&chapter, "Two").unwrap();
+        let second = ws.project.append_document(&chapter, "Two").unwrap();
         ws.commit_blocking(None, cx);
-        ws.open_to_side(BinderRef::Scene(second.clone()), window, cx);
+        ws.open_to_side(BinderRef::Document(second.clone()), window, cx);
         second
     });
     cx.run_until_parked();
     let other = pair(&root);
     let mut project = Project::open(&other).unwrap();
-    project.delete_scene(&first).unwrap();
-    project.save_scene_prose(&second, "Back on the quay.").unwrap();
+    project.delete_document(&first).unwrap();
+    project.save_document_prose(&second, "Back on the quay.").unwrap();
     send(&other);
     cx.dispatch_action(CheckForChanges);
     cx.run_until_parked();
@@ -122,7 +122,7 @@ fn preview_cancel_and_fast_forward_delete_the_open_scene_and_refresh_the_other(c
         assert!(ws.update_preview.upgrade().is_some());
         ws.push(cx);
         assert!(matches!(ws.push_state, PushState::Idle));
-        assert!(ws.project.scene(&first).is_some());
+        assert!(ws.project.document(&first).is_some());
     });
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
@@ -137,8 +137,8 @@ fn preview_cancel_and_fast_forward_delete_the_open_scene_and_refresh_the_other(c
     assert_eq!(super::editor_text(&ws, cx), "Back on the quay.");
     ws.read_with(cx, |ws, _| {
         assert!(ws.beside.is_none());
-        assert_eq!(ws.open_scene_id(), Some(&second));
-        assert!(ws.project.scene(&first).is_none());
+        assert_eq!(ws.open_document_id(), Some(&second));
+        assert!(ws.project.document(&first).is_none());
     });
 }
 
@@ -148,8 +148,8 @@ fn merge_from_the_palette_requires_a_choice_and_resumes_automatic_push(cx: &mut 
     let (_dir, root, ws, cx) = setup(cx);
     let other = pair(&root);
     let mut project = longhand_core::Project::open(&other).unwrap();
-    let scene = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&scene, "Incoming.").unwrap();
+    let scene = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&scene, "Incoming.").unwrap();
     send(&other);
     cx.simulate_input("Home.");
     cx.simulate_keystrokes("ctrl-s");

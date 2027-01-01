@@ -6,7 +6,7 @@
 use std::fs;
 
 use super::fields::field_list;
-use super::{Agent, Draft, EntityInput, FieldError, WriteOutcome, invalid, rel_string};
+use super::{Agent, AutomaticUpdate, Draft, EntityInput, FieldError, WriteOutcome, invalid, rel_string};
 use crate::entity::{EntityFile, EntityMeta, EntityType, Provenance};
 use crate::record_suggestion::Target;
 use crate::{Error, Project, Result, Slug};
@@ -32,15 +32,13 @@ impl Project {
         Ok((id, path))
     }
 
-    /// Create or change an entity as `agent`. A new entity, or one whose
-    /// provenance is `agent`, is written with provenance `agent`; a `human`
-    /// or `confirmed` one gets a proposal (replacing the agent's earlier
-    /// open proposal for it). Fails, writing nothing, if the input doesn't
-    /// fit the type; the message lists what's allowed.
+    /// Create or change an entity as `agent`. New entities and existing
+    /// `agent` entities are written directly. Substantive changes to `human`
+    /// or `confirmed` entities become record suggestions. Input that fails
+    /// type validation leaves the files untouched.
     ///
-    /// A proposal builds on the agent's earlier open proposal for the same
-    /// record, if that was made against the file as it is now, so several
-    /// writes in a row add up to one proposal.
+    /// Successive writes build on the agent's open suggestion for the same
+    /// record while its base still matches the file.
     pub fn agent_upsert_entity(&mut self, agent: &Agent, input: EntityInput) -> Result<WriteOutcome> {
         let ty = self.resolved_entity_type(&input.kind).ok_or_else(|| self.no_type_error(&input.kind))?;
         let Some(current) = input.id.as_ref().and_then(|id| self.entity(id)).cloned() else {
@@ -128,12 +126,12 @@ impl Project {
             return Ok(unchanged);
         }
         let target = Target::EntityType(id.clone());
-        let earlier = self.own_proposals(agent, &target);
+        let earlier = self.own_record_suggestions(agent, &target);
         if earlier.iter().any(|p| p.base == base && p.proposed == proposed) {
             return Ok(unchanged);
         }
         let draft = Draft { target, path: rel_string(&self.relative(&abs)), base, proposed, note };
-        let (proposal, path) = self.write_proposal(agent, draft, &earlier)?;
+        let (proposal, path) = self.write_record_suggestion(agent, draft, &earlier)?;
         Ok(WriteOutcome::Proposed { id: id.clone(), proposal, path })
     }
 
@@ -197,49 +195,39 @@ impl Project {
         let abs = self.entity_path(&id).ok_or_else(|| invalid(format!("no entity {id}")))?;
         let base = current.to_text();
         let target = Target::Entity(id.clone());
-        let earlier = self.own_proposals(agent, &target);
-        // Build on the agent's open proposal, if it was made against the
-        // file as it is now and still parses as this entity.
-        let start = earlier.iter().filter(|p| p.base == base).find_map(|p| {
-            let doc = EntityFile::parse(&abs, &p.proposed, || current.meta().clone()).ok()?;
+        let pending = self.pending_suggestions(agent, &target, &base, |proposed| {
+            let doc = EntityFile::parse(&abs, proposed, || current.meta().clone()).ok()?;
             (doc.meta().id == id && doc.meta().kind == current.meta().kind).then_some(doc)
         });
-        let builds_on_earlier = start.is_some();
-        let start = start.unwrap_or_else(|| current.clone());
-        let mut updated = self.merge_entity_input(ty, &start, input)?;
+        let start = pending.start(current);
+        let mut updated = self.merge_entity_input(ty, start, input)?;
         if updated.meta().provenance != current.meta().provenance {
             let mut meta = updated.meta().clone();
             meta.provenance = current.meta().provenance;
             updated.set_meta(meta)?;
         }
-        let unchanged = WriteOutcome::Unchanged { id: id.clone() };
-        if same_entity_but_hashes(&updated, current) {
-            // Nothing the writer wrote changes. Back to the file as it is:
-            // the earlier proposal is withdrawn.
-            if builds_on_earlier {
-                for p in &earlier {
-                    self.finish_decision(p, crate::record_suggestion::Decision::Rejected)?;
-                }
+        let earlier = match pending.after_merge(
+            self,
+            same_entity_but_hashes(&updated, current),
+            &current.meta().source_hashes,
+            &updated.meta().source_hashes,
+            || same_entity(&updated, start),
+        )? {
+            AutomaticUpdate::Unchanged => return Ok(WriteOutcome::Unchanged { id }),
+            AutomaticUpdate::RefreshSources => {
+                let mut stamped = current.clone();
+                let mut meta = current.meta().clone();
+                meta.source_hashes = updated.meta().source_hashes.clone();
+                meta.extra.insert("source_agent".into(), agent.author().into());
+                stamped.set_meta(meta)?;
+                let path = self.put_entity(stamped)?;
+                return Ok(WriteOutcome::Updated { id, path: self.relative(&path) });
             }
-            // New hashes alone are written in place
-            // (`docs/design/file-formats/story-records.md`, "Staleness").
-            if updated.meta().source_hashes == current.meta().source_hashes {
-                return Ok(unchanged);
-            }
-            let mut stamped = current.clone();
-            let mut meta = current.meta().clone();
-            meta.source_hashes = updated.meta().source_hashes.clone();
-            meta.extra.insert("source_agent".into(), agent.author().into());
-            stamped.set_meta(meta)?;
-            let path = self.put_entity(stamped)?;
-            return Ok(WriteOutcome::Updated { id, path: self.relative(&path) });
-        }
-        if same_entity(&updated, &start) {
-            return Ok(unchanged);
-        }
+            AutomaticUpdate::Propose(earlier) => earlier,
+        };
         let path = rel_string(&self.relative(&abs));
         let draft = Draft { target, path, base, proposed: updated.to_text(), note: &input.note };
-        let (proposal, path) = self.write_proposal(agent, draft, &earlier)?;
+        let (proposal, path) = self.write_record_suggestion(agent, draft, earlier)?;
         Ok(WriteOutcome::Proposed { id, proposal, path })
     }
 

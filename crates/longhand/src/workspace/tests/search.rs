@@ -30,8 +30,8 @@ fn slug(s: &str) -> Slug {
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    let dockside = project.create_scene(&chapter, "Dockside").unwrap();
-    project.save_scene_prose(&dockside, DOCKSIDE).unwrap();
+    let dockside = project.append_document(&chapter, "Dockside").unwrap();
+    project.save_document_prose(&dockside, DOCKSIDE).unwrap();
     let mut set = project.annotations(&dockside);
     let start = DOCKSIDE.find("the harbourmaster").unwrap();
     set.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(start..start + "the harbourmaster".len()), DOCKSIDE);
@@ -68,10 +68,10 @@ fn summary(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String 
 }
 
 /// The open scene's id, its text and its selection.
-fn open_scene(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> (String, String, std::ops::Range<usize>) {
+fn open_document(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> (String, String, std::ops::Range<usize>) {
     workspace.read_with(cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
-        (ws.open_scene_id().unwrap().to_string(), editor.text(cx), editor.selection(cx))
+        let editor = ws.document_editor().unwrap().read(cx);
+        (ws.open_document_id().unwrap().to_string(), editor.text(cx), editor.selection(cx))
     })
 }
 
@@ -94,7 +94,7 @@ fn searching_as_you_type_finds_unsaved_text(cx: &mut TestAppContext) {
     // Ctrl+Shift+F with the cursor on "waited": the Search tab, with the
     // word in its field and the keyboard there.
     workspace.update_in(cx, |ws, window, cx| {
-        let editor = ws.scene_editor().unwrap().clone();
+        let editor = ws.document_editor().unwrap().clone();
         editor.update(cx, |e, cx| e.set_cursor(9, window, cx));
     });
     run(cx, "ctrl-shift-f");
@@ -139,17 +139,17 @@ fn enter_opens_the_match_and_f4_goes_on(cx: &mut TestAppContext) {
     // keyboard stays in the panel.
     run(cx, "down");
     run(cx, "enter");
-    assert_eq!(open_scene(&workspace, cx), ("dockside".into(), DOCKSIDE.into(), 0..6));
+    assert_eq!(open_document(&workspace, cx), ("dockside".into(), DOCKSIDE.into(), 0..6));
     run(cx, "down");
     run(cx, "enter");
-    assert_eq!(open_scene(&workspace, cx).2, 16..22, "the keyboard stayed in the results");
+    assert_eq!(open_document(&workspace, cx).2, 16..22, "the keyboard stayed in the results");
 
     // F4 from the editor wraps around to the first match.
     run(cx, "escape");
     run(cx, "f4");
-    assert_eq!(open_scene(&workspace, cx), ("untitled-scene".into(), "Calder waited.".into(), 0..6));
+    assert_eq!(open_document(&workspace, cx), ("untitled-scene".into(), "Calder waited.".into(), 0..6));
     run(cx, "shift-f4");
-    assert_eq!(open_scene(&workspace, cx).0, "dockside");
+    assert_eq!(open_document(&workspace, cx).0, "dockside");
 }
 
 #[gpui::test]
@@ -169,16 +169,16 @@ fn replacing_one_match_in_the_open_scene_is_undoable(cx: &mut TestAppContext) {
     cx.run_until_parked();
     run(cx, "enter");
     settle(cx);
-    assert_eq!(open_scene(&workspace, cx).1, "Kader waited. calder slept.");
+    assert_eq!(open_document(&workspace, cx).1, "Kader waited. calder slept.");
     let selected = cx.read(|cx| panel.read(cx).selected().map(|(i, d, h)| (i, d.title.clone(), h.range.clone())));
     assert_eq!(selected, Some((0, "Untitled scene".into(), 14..20)), "the next match");
     run(cx, "enter");
     settle(cx);
-    assert_eq!(open_scene(&workspace, cx).1, "Kader waited. kader slept.");
+    assert_eq!(open_document(&workspace, cx).1, "Kader waited. kader slept.");
 
     run(cx, "escape");
     run(cx, "ctrl-z");
-    assert_eq!(open_scene(&workspace, cx).1, "Kader waited. calder slept.", "one step undone");
+    assert_eq!(open_document(&workspace, cx).1, "Kader waited. calder slept.", "one step undone");
 }
 
 #[gpui::test]
@@ -193,12 +193,12 @@ fn replace_all_asks_then_makes_one_commit(cx: &mut TestAppContext) {
     assert!(cx.update(gpui_kit::component::WindowExt::has_active_dialog), "asks first");
     run(cx, "escape");
     assert!(!cx.update(gpui_kit::component::WindowExt::has_active_dialog));
-    assert_eq!(open_scene(&workspace, cx).1, "Calder waited.", "nothing replaced when cancelled");
+    assert_eq!(open_document(&workspace, cx).1, "Calder waited.", "nothing replaced when cancelled");
 
     workspace.update_in(cx, |ws, window, cx| ws.replace_all(window, cx));
     cx.run_until_parked();
     settle(cx);
-    assert_eq!(open_scene(&workspace, cx).1, "Kaderly waited.", "the open scene, through its editor");
+    assert_eq!(open_document(&workspace, cx).1, "Kaderly waited.", "the open scene, through its editor");
     let dockside = fs::read_to_string(root.join("manuscript/scenes/dockside.html")).unwrap();
     assert!(dockside.contains("Kaderly came in. KADERLY! said the harbourmaster.</p>"), "{dockside}");
     assert_eq!(head_summary(&root), "Replace “calder” with “Kaderly”: 3 in 2 scenes");
@@ -206,18 +206,18 @@ fn replace_all_asks_then_makes_one_commit(cx: &mut TestAppContext) {
 
     // The closed scene's comment moved with the text.
     let project = Project::open(&root).unwrap();
-    let prose = project.scene(&slug("dockside")).unwrap().prose().to_owned();
+    let prose = project.document(&slug("dockside")).unwrap().prose().to_owned();
     let quotes: Vec<&str> =
         project.annotations(&slug("dockside")).iter().map(|(_, r)| &prose[r.unwrap().clone()]).collect();
     assert_eq!(quotes, ["the harbourmaster"]);
 
     // The open scene's replacement is one step to undo.
     workspace.update_in(cx, |ws, window, cx| {
-        let editor = ws.scene_editor().unwrap().clone();
+        let editor = ws.document_editor().unwrap().clone();
         editor.update(cx, |e, cx| e.focus(window, cx));
     });
     run(cx, "ctrl-z");
-    assert_eq!(open_scene(&workspace, cx).1, "Calder waited.");
+    assert_eq!(open_document(&workspace, cx).1, "Calder waited.");
 }
 
 #[gpui::test]
@@ -261,14 +261,14 @@ fn the_search_panel_keeps_its_keys(cx: &mut TestAppContext) {
     cx.simulate_input(prose);
     cx.run_until_parked();
     run(cx, "ctrl-f");
-    let focused = cx.update(|window, cx| workspace.read(cx).scene_editor().unwrap().read(cx).text_focused(window, cx));
+    let focused = cx.update(|window, cx| workspace.read(cx).document_editor().unwrap().read(cx).text_focused(window, cx));
     assert!(!focused, "focus left the prose");
     cx.simulate_input("quay");
     settle(cx);
     let search = panel(&workspace, cx);
     assert_eq!(cx.read(|cx| search.read(cx).query_text(cx)), "quay");
     run(cx, "home end enter tab");
-    assert_eq!(open_scene(&workspace, cx).1, prose, "the text is untouched");
+    assert_eq!(open_document(&workspace, cx).1, prose, "the text is untouched");
 }
 
 #[gpui::test]
@@ -311,7 +311,7 @@ fn replace_all_renames_scenes_sections_notes_and_note_folders(cx: &mut TestAppCo
         ws.project.refresh();
         let chapter = ws.project.structure.sections[0].id.clone();
         ws.project.rename_section(&chapter, "Calder Arrives").unwrap();
-        ws.project.rename_scene(&slug("dockside"), "Calder Dockside").unwrap();
+        ws.project.rename_document(&slug("dockside"), "Calder Dockside").unwrap();
         ws.search.panel.update(cx, |p, cx| p.set_areas(SearchIn::ALL, cx));
     });
     find(&workspace, "", "Calder", cx);
@@ -323,7 +323,7 @@ fn replace_all_renames_scenes_sections_notes_and_note_folders(cx: &mut TestAppCo
 
     let project = Project::open(&root).unwrap();
     assert_eq!(project.structure.sections[0].title, "Kader Arrives");
-    assert_eq!(project.scene(&slug("dockside")).unwrap().meta().title, "Kader Dockside");
+    assert_eq!(project.document(&slug("dockside")).unwrap().meta().title, "Kader Dockside");
     assert!(root.join("notes/Kader Notes/Kader log.md").exists());
     assert!(!root.join("notes/Calder Notes").exists());
     assert_eq!(fs::read_to_string(root.join("notes/Kader Notes/Kader log.md")).unwrap(), "Met Kader.");

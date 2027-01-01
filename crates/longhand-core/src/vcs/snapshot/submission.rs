@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use super::{Author, CommitOutcome, Snapshot, Vcs, Versioning, history, vcs};
 use crate::manuscript::sample::IncludedChapter;
-use crate::scene::SceneStatus;
+use crate::scene::DocumentStatus;
 use crate::{Error, Result, Slug};
 
 const DIR: &str = "submissions";
@@ -31,7 +31,7 @@ pub struct Summary {
     pub include_images: Option<bool>,
     pub highlights: bool,
     pub cover_blake3: Option<String>,
-    pub min_status: Option<SceneStatus>,
+    pub min_status: Option<DocumentStatus>,
     pub selection: String,
     pub limit: Option<usize>,
     pub words: usize,
@@ -94,7 +94,7 @@ pub fn load(root: &Path, id: Uuid) -> Result<Record> {
 /// The sent words come from the export map. Check its source ranges against
 /// the pinned scenes, even if the export code has changed since then.
 pub(crate) fn baseline(root: &Path, draft: &Snapshot) -> Result<Record> {
-    use crate::scene::{SCENES_DIR, SceneFile, SceneMeta, UNTITLED};
+    use crate::scene::{SCENES_DIR, DocumentFile, DocumentMeta, UNTITLED};
 
     let record = load(root, draft.id)?;
     if record.draft != *draft || record.paragraphs.is_empty() {
@@ -108,8 +108,8 @@ pub(crate) fn baseline(root: &Path, draft: &Snapshot) -> Result<Record> {
     for scene in record.paragraphs.iter().flat_map(|c| &c.scenes) {
         let path = format!("{SCENES_DIR}/{}.html", scene.id);
         let data = history::blob_at(&repo, commit, &path)?.ok_or_else(unavailable)?;
-        let source = SceneFile::parse(Path::new(&path), std::str::from_utf8(&data).map_err(vcs)?, || {
-            SceneMeta::new(scene.id.clone(), UNTITLED)
+        let source = DocumentFile::parse(Path::new(&path), std::str::from_utf8(&data).map_err(vcs)?, || {
+            DocumentMeta::new(scene.id.clone(), UNTITLED)
         })?;
         if scene.paragraphs.iter().any(|p| source.prose().get(p.source.clone()).is_none()) {
             return Err(unavailable());

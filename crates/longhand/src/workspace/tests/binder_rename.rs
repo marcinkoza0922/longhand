@@ -21,7 +21,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     let root = Project::create(dir.path().join("novel"), "Harbour").unwrap().root().to_path_buf();
     let mut project = Project::open(&root).unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    project.create_scene(&chapter, "Dockside").unwrap();
+    project.append_document(&chapter, "Dockside").unwrap();
     project.create_entity(&slug("character"), "Mara").unwrap();
     let folder = project.create_note_folder(None, "Act two").unwrap();
     project.create_note(Some(&folder), "Flood", None).unwrap();
@@ -68,7 +68,7 @@ fn clicking_selected_scene_title_renames_inline(cx: &mut TestAppContext) {
     // First click selects and opens Dockside instead of renaming.
     click("binder-scene:dockside", cx);
     assert!(cx.debug_bounds("binder-rename-input").is_none());
-    ws.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id(), Some(&slug("dockside"))));
+    ws.read_with(cx, |ws, _| assert_eq!(ws.open_document_id(), Some(&slug("dockside"))));
 
     // Second click on the already-selected & open scene starts inline rename.
     click("binder-scene:dockside", cx);
@@ -78,7 +78,7 @@ fn clicking_selected_scene_title_renames_inline(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(cx.debug_bounds("binder-rename-input").is_none());
     ws.read_with(cx, |ws, _| {
-        assert_eq!(ws.project.scene(&slug("dockside")).unwrap().meta().title, "Night Pier");
+        assert_eq!(ws.project.document(&slug("dockside")).unwrap().meta().title, "Night Pier");
     });
 }
 

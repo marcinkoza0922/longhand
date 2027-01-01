@@ -275,7 +275,7 @@ impl ThreadGraph {
         match selection {
             Selection::Node(n) => graph.nodes.get(n).map(|node| match self.model.mode {
                 ThreadMode::Events => BinderRef::Event(node.event.clone()),
-                ThreadMode::Manuscript => BinderRef::Scene(node.event.clone()),
+                ThreadMode::Manuscript => BinderRef::Document(node.event.clone()),
             }),
             Selection::Lane(l) => graph.lanes.get(l)?.thread.clone().map(BinderRef::Thread),
         }
@@ -326,7 +326,7 @@ impl ThreadGraph {
         cx.notify();
     }
 
-    pub(crate) fn reveal_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
+    pub(crate) fn reveal_document(&mut self, scene: &Slug, cx: &mut Context<Self>) {
         if self.mode == ThreadMode::Manuscript
             && let Some(n) = self.model.graph.find(scene, self.selected_lane().and_then(|l| self.lane_id(l)).as_ref())
         {

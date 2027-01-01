@@ -1,4 +1,4 @@
-//! Staleness: which records were based on scene prose that has changed
+//! Staleness: which records were based on document prose that has changed
 //! since, and marking them up to date.
 
 use std::collections::BTreeMap;
@@ -10,9 +10,9 @@ use crate::story::stale::{StaleRecord, prose_hash, stale_sources};
 use crate::{Error, Project, Result, Slug};
 
 impl Project {
-    /// The hash of a scene's prose as it is now ([`crate::story::stale::prose_hash`]).
-    pub fn scene_hash(&self, scene: &Slug) -> Option<String> {
-        self.scenes.get(scene).map(|s| prose_hash(s.prose()))
+    /// The hash of a document's prose as it is now ([`crate::story::stale::prose_hash`]).
+    pub fn document_hash(&self, scene: &Slug) -> Option<String> {
+        self.documents.get(scene).map(|s| prose_hash(s.prose()))
     }
 
     /// Every stale record (entities, events, facts, threads), in that
@@ -27,7 +27,7 @@ impl Project {
         self.stale(record.clone(), hashes)
     }
 
-    /// Records whose `source_hashes` include a scene.
+    /// Records whose `source_hashes` include a document.
     pub fn based_on(&self, scene: &Slug) -> Vec<RecordRef> {
         self.all_source_hashes().filter(|(_, hashes)| hashes.contains_key(scene)).map(|(r, _)| r).collect()
     }
@@ -42,7 +42,7 @@ impl Project {
         }
         if track {
             self.check_source(scene)?;
-            let hash = self.scene_hash(scene).ok_or_else(|| super::super::no_scene(scene))?;
+            let hash = self.document_hash(scene).ok_or_else(|| super::super::no_document(scene))?;
             hashes.insert(scene.clone(), hash);
         } else {
             hashes.remove(scene);
@@ -53,9 +53,9 @@ impl Project {
     /// A review must not certify a newer file or mistake a parse failure
     /// for a deletion while waiting for the folder watcher.
     fn check_source(&self, scene: &Slug) -> Result<()> {
-        let path = self.scene_path(scene);
+        let path = self.document_path(scene);
         let disk = super::super::read_if_exists(&path)?;
-        if disk != self.scene(scene).map(crate::scene::SceneFile::to_text) {
+        if disk != self.document(scene).map(crate::scene::DocumentFile::to_text) {
             return Err(Error::ChangedOnDisk(path));
         }
         Ok(())
@@ -70,14 +70,14 @@ impl Project {
             self.check_source(scene)?;
         }
         let fresh: SourceHashes =
-            hashes.keys().filter_map(|scene| Some((scene.clone(), self.scene_hash(scene)?))).collect();
+            hashes.keys().filter_map(|scene| Some((scene.clone(), self.document_hash(scene)?))).collect();
         if &fresh == hashes {
             return Ok(());
         }
         self.set_source_hashes(record, fresh)
     }
 
-    /// Write which scenes a record is based on, and nothing else of it.
+    /// Write which documents a record is based on, and nothing else of it.
     /// Fails with [`Error::ChangedOnDisk`] if its file changed since it was
     /// read.
     pub(crate) fn set_source_hashes(&mut self, record: &RecordRef, fresh: SourceHashes) -> Result<()> {
@@ -114,7 +114,7 @@ impl Project {
     }
 
     fn stale(&self, record: RecordRef, hashes: &SourceHashes) -> Option<StaleRecord> {
-        let scenes = stale_sources(hashes, |scene| self.scene_hash(scene));
+        let scenes = stale_sources(hashes, |scene| self.document_hash(scene));
         (!scenes.is_empty()).then_some(StaleRecord { record, scenes })
     }
 

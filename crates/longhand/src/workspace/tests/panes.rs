@@ -18,7 +18,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn scene(id: &str) -> BinderRef {
-    BinderRef::Scene(slug(id))
+    BinderRef::Document(slug(id))
 }
 fn entity(id: &str) -> BinderRef {
     BinderRef::Entity(slug(id))
@@ -29,7 +29,7 @@ fn entity(id: &str) -> BinderRef {
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    project.create_scene(&chapter, "Harbour").unwrap();
+    project.append_document(&chapter, "Harbour").unwrap();
     project.create_entity(&slug("character"), "Mara").unwrap();
     project.create_entity(&slug("character"), "Tobin").unwrap();
     project.root().to_path_buf()
@@ -196,7 +196,7 @@ fn the_pane_with_the_keyboard_leads(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     novel.beside(scene("harbour"));
     let shown =
-        |novel: &mut Novel| novel.workspace.read_with(novel.cx, |ws, cx| (ws.open_scene_id().cloned(), ws.target(cx)));
+        |novel: &mut Novel| novel.workspace.read_with(novel.cx, |ws, cx| (ws.open_document_id().cloned(), ws.target(cx)));
     assert_eq!(shown(&mut novel), (Some(slug("harbour")), Some(scene("harbour"))));
 
     novel.keys("f6");
@@ -341,7 +341,7 @@ fn another_id_is_followed_in_both_panes(cx: &mut TestAppContext) {
     novel.beside(entity("mara"));
     novel
         .workspace
-        .update(novel.cx, |ws, cx| ws.change_scene_id(&slug("untitled-scene"), &slug("arrival"), cx).unwrap());
+        .update(novel.cx, |ws, cx| ws.change_document_id(&slug("untitled-scene"), &slug("arrival"), cx).unwrap());
     novel.cx.run_until_parked();
     assert_eq!(novel.panes(), (Some(scene("arrival")), Some(entity("mara")), true));
     novel.keys("f6");
@@ -375,7 +375,7 @@ fn focus_mode_and_narrow_windows_show_one(cx: &mut TestAppContext) {
     assert!(novel.cx.debug_bounds("pane-left").is_none(), "no room for both");
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(scene("harbour")), true), "but both are open");
     novel.keys("f6");
-    let open = novel.workspace.read_with(novel.cx, |ws, _| ws.open_scene_id().cloned());
+    let open = novel.workspace.read_with(novel.cx, |ws, _| ws.open_document_id().cloned());
     assert_eq!(open, Some(slug("untitled-scene")), "and it shows the one with the keyboard");
     novel.click("pane-tab-1");
     assert!(novel.panes().2);
@@ -408,7 +408,7 @@ fn both_panes_are_back_the_next_time(cx: &mut TestAppContext) {
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(entity("mara")), false));
     novel.type_text("Here.");
     assert!(novel.dir.path().exists());
-    let text = novel.workspace.read_with(novel.cx, |ws, cx| ws.scene_editor().unwrap().read(cx).text(cx));
+    let text = novel.workspace.read_with(novel.cx, |ws, cx| ws.document_editor().unwrap().read(cx).text(cx));
     assert_eq!(text, "Here.", "the keyboard is where it was");
 }
 

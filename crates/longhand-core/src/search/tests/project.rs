@@ -17,13 +17,13 @@ fn project() -> (tempfile::TempDir, Project) {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let one = project.structure.sections[0].id.clone();
-    let first = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&first, "Calder waited.").unwrap();
+    let first = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&first, "Calder waited.").unwrap();
     let two = project.create_chapter("Chapter 2").unwrap();
-    let b = project.create_scene(&two, "B").unwrap();
-    project.save_scene_prose(&b, "Calder came in. The harbour was quiet; Calder’s ship lay at anchor.").unwrap();
-    let a = project.create_scene(&one, "A").unwrap();
-    project.save_scene_prose(&a, "Nobody spoke of Calder.").unwrap();
+    let b = project.append_document(&two, "B").unwrap();
+    project.save_document_prose(&b, "Calder came in. The harbour was quiet; Calder’s ship lay at anchor.").unwrap();
+    let a = project.append_document(&one, "A").unwrap();
+    project.save_document_prose(&a, "Nobody spoke of Calder.").unwrap();
     project.structure.unplace(&a);
     project.save_structure().unwrap();
 
@@ -93,7 +93,7 @@ fn scopes_cover_their_documents_in_order() {
 fn open_documents_text_replaces_the_saved_one() {
     let (_dir, project) = project();
     let mut corpus = Corpus::build(&project, Scope::Manuscript);
-    let first = project.structure.scenes().next().unwrap().clone();
+    let first = project.structure.documents().next().unwrap().clone();
     assert!(corpus.set_text(&DocRef::Scene(first.clone()), &Field::Prose, "Unsaved Calder, Calder."));
     assert!(!corpus.set_text(&DocRef::Scene(first), &Field::Name, "x"));
     assert_eq!(search(&corpus, &query("calder")).docs[0].hits.len(), 2);
@@ -103,7 +103,7 @@ fn open_documents_text_replaces_the_saved_one() {
 fn replacing_a_closed_scene_moves_its_annotations_exactly() {
     let (_dir, mut project) = project();
     let b = slug("b");
-    let prose = project.scene(&b).unwrap().prose().to_owned();
+    let prose = project.document(&b).unwrap().prose().to_owned();
     let mut set = project.annotations(&b);
     // On "The harbour was quiet", after the first match; on the second
     // "Calder" itself; and on "ship", after both.
@@ -116,14 +116,14 @@ fn replacing_a_closed_scene_moves_its_annotations_exactly() {
     let corpus = Corpus::build(&project, Scope::Manuscript);
     let edits = plan_doc(corpus.doc(&DocRef::Scene(b.clone())).unwrap(), &query("calder"), "Kaderly");
     assert_eq!(project.replace_text(&DocRef::Scene(b.clone()), &edits).unwrap(), 2);
-    let text = project.scene(&b).unwrap().prose().to_owned();
+    let text = project.document(&b).unwrap().prose().to_owned();
     assert_eq!(text, "Kaderly came in. The harbour was quiet; Kaderly’s ship lay at anchor.");
     let quotes: Vec<String> =
         project.annotations(&b).iter().map(|(_, r)| text[r.unwrap().clone()].to_owned()).collect();
     assert_eq!(quotes, ["The harbour was quiet", "Kaderly’s", "ship"]);
     // Saved, anchors and all.
     let reopened = Project::open(project.root()).unwrap();
-    assert!(reopened.scene(&b).unwrap().prose().starts_with("Kaderly came in."));
+    assert!(reopened.document(&b).unwrap().prose().starts_with("Kaderly came in."));
     let saved = fs::read_to_string(project.annotations_path(&b)).unwrap();
     assert!(saved.contains("\"quote\":\"Kaderly’s\""), "{saved}");
 }
@@ -144,10 +144,10 @@ fn replacing_a_stale_match_changes_nothing() {
     let b = slug("b");
     let corpus = Corpus::build(&project, Scope::Manuscript);
     let edits = plan_doc(corpus.doc(&DocRef::Scene(b.clone())).unwrap(), &query("calder"), "Kade");
-    project.save_scene_prose(&b, "Calder left. The harbour was empty.").unwrap();
+    project.save_document_prose(&b, "Calder left. The harbour was empty.").unwrap();
     let err = project.replace_text(&DocRef::Scene(b.clone()), &edits).unwrap_err();
     assert!(err.to_string().contains("changed since the search"), "{err}");
-    assert_eq!(project.scene(&b).unwrap().prose(), "Calder left. The harbour was empty.");
+    assert_eq!(project.document(&b).unwrap().prose(), "Calder left. The harbour was empty.");
 }
 
 #[test]

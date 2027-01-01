@@ -17,7 +17,7 @@ use gpui_kit::*;
 use longhand_core::autocorrect;
 use longhand_core::format::Edit;
 
-use super::SceneEditor;
+use super::ProseEditor;
 use crate::config::Config;
 
 #[derive(Default)]
@@ -49,7 +49,7 @@ fn enabled(cx: &App) -> bool {
     cx.try_global::<Config>().is_none_or(|config| config.editor.autocorrect)
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn on_typed(&mut self, _: &InputTypedEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.autocorrect.last = None;
         if !enabled(cx) {

@@ -88,7 +88,7 @@ impl Project {
 
     pub(in crate::project) fn write_renamed_suggestions(&mut self, changes: Vec<(RecordSuggestion, RecordSuggestion)>) -> Result<()> {
         for (original, mut updated) in changes {
-            if let Some(path) = self.proposal_target_path(&updated) {
+            if let Some(path) = self.record_suggestion_target_path(&updated) {
                 updated.path = path.to_string_lossy().into_owned();
             }
             self.replace_suggestion(&original, &updated)?;

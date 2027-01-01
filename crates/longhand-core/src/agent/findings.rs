@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use super::{Agent, invalid};
 use crate::annotation::AUTHOR_HUMAN;
 use crate::issue::{Issue, IssueKind, IssueStatus, MAX_SUMMARY, PlacedIssue};
-use crate::project::findings::no_finding;
+use crate::project::findings::no_issue;
 use crate::review::{EntryLocation, Target};
 use crate::story::records::RecordRef;
 use crate::{Project, Result, Slug};
@@ -43,7 +43,7 @@ impl Project {
         issue.evidence = input.evidence;
         issue.uncertain = input.uncertain;
         self.save_agent_issue(issue, input.locations, None)?;
-        Ok((id.clone(), self.relative(&self.finding_path(&id))))
+        Ok((id.clone(), self.relative(&self.issue_path(&id))))
     }
 
     pub fn agent_update_issue(&mut self, agent: &Agent, id: &Slug, update: IssueUpdate) -> Result<PathBuf> {
@@ -51,7 +51,7 @@ impl Project {
         if update == IssueUpdate::default() {
             return Err(invalid("nothing to change"));
         }
-        let mut issue = self.finding(id).ok_or_else(|| no_finding(id))?.finding().clone();
+        let mut issue = self.issue(id).ok_or_else(|| no_issue(id))?.issue().clone();
         for id in &update.remove_locations {
             if issue
                 .passages
@@ -86,13 +86,13 @@ impl Project {
             issue.uncertain = uncertain;
         }
         self.save_agent_issue(issue, update.add_locations, Some(id))?;
-        Ok(self.relative(&self.finding_path(id)))
+        Ok(self.relative(&self.issue_path(id)))
     }
 
     fn save_agent_issue(&mut self, mut issue: Issue, added: Vec<(Target, String)>, own: Option<&Slug>) -> Result<()> {
         let mut passages = Vec::new();
-        let current = own.and_then(|id| self.finding(id));
-        let changed_kind = current.is_some_and(|old| old.finding().kind != issue.kind);
+        let current = own.and_then(|id| self.issue(id));
+        let changed_kind = current.is_some_and(|old| old.issue().kind != issue.kind);
         if let Some(old) = current {
             for (p, range) in old.passages() {
                 if issue.passages.contains(p)
@@ -105,15 +105,15 @@ impl Project {
         let kept = passages.len();
         for (target, note) in added {
             match target {
-                Target::Scene(scene, range) => {
-                    self.check_review_target(&scene)?;
-                    if passages.iter().any(|(id, r, _)| id == &scene && r == &range) {
+                Target::Scene(document, range) => {
+                    self.check_review_target(&document)?;
+                    if passages.iter().any(|(id, r, _)| id == &document && r == &range) {
                         return Err(invalid("duplicate location"));
                     }
-                    let mut passage = self.new_passage(&scene, range.clone(), &note)?;
+                    let mut passage = self.new_passage(&document, range.clone(), &note)?;
                     passage.extra.insert("added_by".into(), issue.author.clone().into());
                     issue.passages.push(passage);
-                    passages.push((scene, range, note));
+                    passages.push((document, range, note));
                 }
                 Target::Entry(_) | Target::Field(..) | Target::EntryText(..) => {
                     let mut location = self.entry_location(&target, &note)?;
@@ -133,7 +133,7 @@ impl Project {
         }
         self.check_not_raised(issue.kind, &passages, own)?;
         self.check_entry_duplicates(&issue, own)?;
-        self.write_finding(self.placed(issue))
+        self.write_issue(self.placed(issue))
     }
 
     pub(crate) fn same_entry_location(&self, a: &EntryLocation, b: &EntryLocation) -> bool {
@@ -163,7 +163,7 @@ impl Project {
 
     fn check_entry_duplicates(&self, issue: &Issue, own: Option<&Slug>) -> Result<()> {
         let normalized = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
-        for other in self.findings_by_id().map(PlacedIssue::finding) {
+        for other in self.issues_by_id().map(PlacedIssue::issue) {
             if other.kind != issue.kind || own == Some(&other.id) || other.status == IssueStatus::Resolved {
                 continue;
             }
@@ -200,12 +200,12 @@ impl Project {
     /// Delete one of the agent's own open issues. Returns its file.
     pub fn agent_withdraw_issue(&mut self, agent: &Agent, id: &Slug) -> Result<PathBuf> {
         self.own_open_issue(agent, id)?;
-        self.check_finding_on_disk(id)?;
+        self.check_issue_on_disk(id)?;
         let (rows, problems) = self.review(None);
         if !problems.is_empty() {
             return Err(invalid("Check unreadable feedback before withdrawing an issue."));
         }
-        let issue = self.finding(id).ok_or_else(|| no_finding(id))?.finding();
+        let issue = self.issue(id).ok_or_else(|| no_issue(id))?.issue();
         let attached = issue
             .passages
             .iter()
@@ -217,18 +217,18 @@ impl Project {
                 "This issue has attached locations, replies or linked suggestions. Reply instead.",
             ));
         }
-        self.delete_finding(id)?;
-        Ok(self.relative(&self.finding_path(id)))
+        self.delete_issue(id)?;
+        Ok(self.relative(&self.issue_path(id)))
     }
 
     /// Fail unless `id` is an open issue by this agent.
     fn own_open_issue(&self, agent: &Agent, id: &Slug) -> Result<()> {
-        let finding = self
-            .finding(id)
+        let issue = self
+            .issue(id)
             .ok_or_else(|| invalid(format!("there's no issue {id}; list_issues shows the ids")))?
-            .finding();
-        if finding.author != agent.author() {
-            let by = match finding.author.as_str() {
+            .issue();
+        if issue.author != agent.author() {
+            let by = match issue.author.as_str() {
                 AUTHOR_HUMAN | "" => "the writer",
                 other => other,
             };
@@ -237,12 +237,12 @@ impl Project {
                 agent.author()
             )));
         }
-        match finding.status {
+        match issue.status {
             IssueStatus::Open => Ok(()),
             IssueStatus::Dismissed | IssueStatus::Resolved => Err(invalid(format!(
                 "the writer {} {id}{}; only open issues can be changed",
-                finding.status.key(),
-                reason(finding.reason.as_deref())
+                issue.status.key(),
+                reason(issue.reason.as_deref())
             ))),
         }
     }
@@ -277,8 +277,8 @@ impl Project {
     /// (other than `own`), or one the writer dismissed whose text there is
     /// still the same.
     fn check_not_raised(&self, kind: IssueKind, passages: &[Located], own: Option<&Slug>) -> Result<()> {
-        for other in self.findings() {
-            let issue = other.finding();
+        for other in self.issues() {
+            let issue = other.issue();
             if issue.kind != kind || own == Some(&issue.id) {
                 continue;
             }
@@ -309,13 +309,13 @@ impl Project {
 }
 
 /// Whether passage `ix` of an issue overlaps one of `passages`.
-fn covers(finding: &PlacedIssue, ix: usize, passages: &[Located]) -> bool {
-    let Some((passage, range)) = finding.finding().passages.get(ix).zip(finding.range(ix)) else {
+fn covers(placed: &PlacedIssue, ix: usize, passages: &[Located]) -> bool {
+    let Some((passage, range)) = placed.issue().passages.get(ix).zip(placed.range(ix)) else {
         return false;
     };
     passages
         .iter()
-        .any(|(scene, r, _)| scene == &passage.scene && r.start < range.end && range.start < r.end)
+        .any(|(document, r, _)| document == &passage.scene && r.start < range.end && range.start < r.end)
 }
 
 fn reason(reason: Option<&str>) -> String {

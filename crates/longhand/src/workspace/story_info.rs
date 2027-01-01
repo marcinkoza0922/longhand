@@ -1,6 +1,6 @@
 //! What the inspector, the binder, Review and the entity sheet show of the
 //! story records (`docs/design/ui/views/README.md`): a
-//! scene's time, threads, events and the records based on it; a record's
+//! document's time, threads, events and the records based on it; a record's
 //! summary and what refers to it; and staleness, kept as a set so the views
 //! follow it without rebuilding on every save.
 
@@ -9,7 +9,7 @@ use std::rc::Rc;
 
 use longhand_core::Slug;
 use longhand_core::project::{StoryReference, StoryTarget};
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 use longhand_core::story::records::RecordRef;
 use longhand_core::story::time::{Span, TimeRef, TimeSpec};
 use longhand_core::story::timeline::{Timeline, thread_members};
@@ -21,15 +21,15 @@ use crate::inspector::{Link, RecordInfo, TimeShown};
 
 mod stale;
 
-/// A scene's story parts, for [`crate::inspector::SceneInfo`].
-pub(super) struct SceneStory {
+/// A document's story parts, for [`crate::inspector::DocumentInfo`].
+pub(super) struct DocumentStory {
     pub time: TimeShown,
     pub threads: Vec<(Slug, String)>,
     pub inherited_threads: Vec<Slug>,
     pub event_threads: Vec<Slug>,
     pub depicted: Vec<(Slug, String)>,
     pub based_on: Vec<(BinderRef, String, String, bool)>,
-    pub continuity: Rc<crate::inspector::continuity::SceneContinuity>,
+    pub continuity: Rc<crate::inspector::continuity::DocumentContinuity>,
     pub scenes: Rc<HashSet<Slug>>,
 }
 
@@ -47,7 +47,7 @@ impl Workspace {
                 })
             }
             Doc::Issues(_) => None,
-            Doc::Scene(_)
+            Doc::Document(_)
             | Doc::Entity(_)
             | Doc::Note(_)
             | Doc::Record(_)
@@ -59,18 +59,18 @@ impl Workspace {
         }
     }
 
-    /// The scene whose metadata the inspector edits: the open scene, or the
-    /// scene selected in the open story view.
-    pub(super) fn inspected_scene(&self) -> Option<Slug> {
+    /// The document whose metadata the inspector edits: the open document, or the
+    /// document selected in the open story view.
+    pub(super) fn inspected_document(&self) -> Option<Slug> {
         match self.inspected()? {
-            BinderRef::Scene(id) => Some(id),
+            BinderRef::Document(id) => Some(id),
             BinderRef::Group(_)
             | BinderRef::Section(_)
             | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
@@ -84,17 +84,17 @@ impl Workspace {
         }
     }
 
-    /// A scene's time, threads, events and the records based on it, with
+    /// A document's time, threads, events and the records based on it, with
     /// `meta` as the inspector has it (perhaps not saved yet).
-    pub(super) fn scene_story(&self, id: &Slug, meta: &SceneMeta) -> SceneStory {
-        let saved = self.project.scene(id).and_then(|s| s.meta().time.as_ref());
+    pub(super) fn document_story(&self, id: &Slug, meta: &DocumentMeta) -> DocumentStory {
+        let saved = self.project.document(id).and_then(|s| s.meta().time.as_ref());
         let same_time = meta.time.as_ref() == saved;
         let cached = self.story_cache();
         let owned_timeline;
         let timeline = if same_time {
             &cached.timeline
         } else {
-            owned_timeline = self.project.timeline_with_scene(meta);
+            owned_timeline = self.project.timeline_with_document(meta);
             &owned_timeline
         };
         let events = self.project.records::<Event>();
@@ -142,7 +142,7 @@ impl Workspace {
             .map(|record| {
                 let (name, kind, target) = self.describe_record(&record);
                 let stale = self.stale.iter().any(|s| s.record == record);
-                (target.unwrap_or(BinderRef::Scene(id.clone())), name, kind, stale)
+                (target.unwrap_or(BinderRef::Document(id.clone())), name, kind, stale)
             })
             .collect();
         let cached_orders = same_time.then(|| {
@@ -150,15 +150,15 @@ impl Workspace {
                 longhand_core::story::continuity::Continuity::new(&self.project, &cached.timeline)
             })
         });
-        SceneStory {
+        DocumentStory {
             time,
             threads: self.project.records::<Thread>().values().map(|t| (t.id.clone(), t.title.clone())).collect(),
             inherited_threads,
             event_threads,
             depicted: depicting.iter().map(|e| (e.id.clone(), e.title.clone())).collect(),
             based_on,
-            continuity: Rc::new(self.scene_continuity(meta, timeline, &cached.reading, cached_orders)),
-            scenes: Rc::new(self.project.scenes().map(|(id, _)| id.clone()).collect()),
+            continuity: Rc::new(self.document_continuity(meta, timeline, &cached.reading, cached_orders)),
+            scenes: Rc::new(self.project.documents().map(|(id, _)| id.clone()).collect()),
         }
     }
 
@@ -254,8 +254,8 @@ impl Workspace {
                     details,
                 )
             }
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
-            | BinderRef::Entity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_)
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Document(_) | BinderRef::EntityType(_)
+            | BinderRef::Entity(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Issue(_)
             | BinderRef::Calendar(_) | BinderRef::Manual
             | BinderRef::Settings | BinderRef::History | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
             | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,
@@ -267,7 +267,7 @@ impl Workspace {
             provenance,
             details,
             summary,
-            stale: self.stale_scenes(&record),
+            stale: self.stale_documents(&record),
             referenced_by: self.story_references(&story_target),
         })
     }
@@ -280,8 +280,8 @@ impl Workspace {
     }
 
     fn scene_link(&self, id: &Slug) -> Link {
-        match self.project.scene(id) {
-            Some(s) => Link::to(BinderRef::Scene(id.clone()), s.meta().title.clone()),
+        match self.project.document(id) {
+            Some(s) => Link::to(BinderRef::Document(id.clone()), s.meta().title.clone()),
             None => Link::text(format!("{id} (missing)")),
         }
     }
@@ -294,7 +294,7 @@ impl Workspace {
         }
     }
 
-    /// What refers to a record or an entity from story records and scenes:
+    /// What refers to a record or an entity from story records and documents:
     /// where to go, its name, and how ("event · participants").
     pub(super) fn story_references(&self, target: &StoryTarget) -> Vec<(BinderRef, String, String)> {
         (self.project.story_references_to(target).into_iter())
@@ -303,8 +303,8 @@ impl Workspace {
                     StoryReference::Event { event, field } => (BinderRef::Event(event), "event", field.to_owned()),
                     StoryReference::Fact { fact, field } => (BinderRef::Fact(fact), "fact", field.to_owned()),
                     StoryReference::Thread { thread, field } => (BinderRef::Thread(thread), "thread", field.to_owned()),
-                    StoryReference::Issue { finding, field } => (BinderRef::Finding(finding), "issue", field.to_owned()),
-                    StoryReference::Scene { scene, field } => (BinderRef::Scene(scene), "scene", field.to_owned()),
+                    StoryReference::Issue { finding, field } => (BinderRef::Issue(finding), "issue", field.to_owned()),
+                    StoryReference::Scene { scene, field } => (BinderRef::Document(scene), "scene", field.to_owned()),
                     StoryReference::Section(id) => (BinderRef::Section(id), "section", "custom".into()),
                     StoryReference::Entity { entity, field } => (BinderRef::Entity(entity), "entry", field),
                     StoryReference::Calendar { calendar, field } => {
@@ -336,8 +336,8 @@ pub(super) fn record_ref(item: &BinderRef) -> Option<RecordRef> {
         BinderRef::Event(id) => RecordRef::Event(id.clone()),
         BinderRef::Fact(id) => RecordRef::Fact(id.clone()),
         BinderRef::Thread(id) => RecordRef::Thread(id.clone()),
-        BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Scene(_) | BinderRef::EntityType(_)
-        | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Calendar(_)
+        BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::Document(_) | BinderRef::EntityType(_)
+        | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Issue(_) | BinderRef::Calendar(_)
         | BinderRef::Manual | BinderRef::Settings | BinderRef::History
         | BinderRef::Import | BinderRef::Note(_) | BinderRef::Research(_)
         | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => return None,

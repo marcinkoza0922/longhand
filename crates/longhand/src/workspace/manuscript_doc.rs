@@ -1,12 +1,10 @@
-//! The Manuscript document in the workspace
-//! (`docs/design/ui/views/manuscript.md`): its views, opened by the name of
-//! the binder's Manuscript row, and what they ask for. Their selected scene
-//! is selected in the binder too, so that Rename, Delete, Move up and the
-//! other commands about a scene act on it, but there it isn't opened.
+//! Manuscript views in the workspace (`docs/design/ui/views/manuscript.md`).
+//! Mirror the selected item in the binder without opening it so Rename,
+//! Delete and Move up can act on it while the planning view stays open.
 
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 
 use super::{Doc, OpenDoc, Workspace};
 use crate::binder::{BinderRef, ManuscriptView};
@@ -16,7 +14,7 @@ use crate::manuscript::model::Filters;
 use crate::manuscript::outline::OutlineView;
 use crate::manuscript::reading::ReadingView;
 use crate::story::thread_graph::ThreadGraph;
-use crate::story::{ScenePicker, StoryEvent};
+use crate::story::{DocumentPicker, StoryEvent};
 
 actions!(
     workspace,
@@ -31,7 +29,7 @@ actions!(
 );
 
 impl Workspace {
-    /// Open the Manuscript document at a view.
+    /// Open a manuscript view without a folder scope.
     pub(super) fn open_manuscript(
         &mut self,
         view: ManuscriptView,
@@ -42,7 +40,7 @@ impl Workspace {
         self.open_manuscript_at(BinderRef::Manuscript(view), focus, None, window, cx);
     }
 
-    /// Open a part or a chapter to read.
+    /// Open a view scoped to a manuscript folder.
     pub(super) fn open_section(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.open_manuscript_at(BinderRef::Section(id), focus, None, window, cx);
     }
@@ -62,7 +60,7 @@ impl Workspace {
                 return;
             }
             let previous = self.manuscript().cloned();
-            let from = self.scene_at(cx);
+            let from = self.document_at(cx);
             let kept = if let BinderRef::Manuscript(view) = target {
                 self.manuscript_doc.last = view;
                 self.manuscript_doc.take(view)
@@ -115,19 +113,19 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let Some(doc) = self.manuscript().cloned() else { return };
-        if let Some(previous) = previous && previous.has_scenes() && doc.has_scenes() {
+        if let Some(previous) = previous && previous.is_corkboard_or_outline() && doc.is_corkboard_or_outline() {
             doc.follow(previous, cx);
             return;
         }
         if let ManuscriptDoc::Reading(draft) = &doc && previous.is_some() {
             draft.update(cx, |draft, cx| draft.follow_plan(from, cx));
-        } else if let Some(scene) = from {
-            doc.reveal(scene, cx);
+        } else if let Some(document_id) = from {
+            doc.reveal(document_id, cx);
         }
     }
 
-    pub(super) fn scene_at(&self, cx: &App) -> Option<Slug> {
-        self.open_scene_id().cloned().or_else(|| self.manuscript()?.place(cx))
+    pub(super) fn document_at(&self, cx: &App) -> Option<Slug> {
+        self.open_document_id().cloned().or_else(|| self.manuscript()?.place(cx))
     }
 
     /// Switching views on a container section keeps that section as the pane's
@@ -135,7 +133,7 @@ impl Workspace {
     pub(super) fn switch_manuscript(&mut self, view: ManuscriptView, window: &mut Window, cx: &mut Context<Self>) {
         let Some(BinderRef::Section(id)) = self.pane.target() else {
             if view != ManuscriptView::Reading
-                && let Some(parent) = self.open_scene_id().and_then(|id| self.project.scene_parent(id))
+                && let Some(parent) = self.open_document_id().and_then(|id| self.project.document_parent(id))
             {
                 return self.open_manuscript_at(BinderRef::Section(parent.id.clone()), true, Some(view), window, cx);
             }
@@ -157,7 +155,7 @@ impl Workspace {
             return;
         }
         let previous = self.manuscript().cloned();
-        let from = self.scene_at(cx);
+        let from = self.document_at(cx);
         self.view_states = self.current_view_states(cx);
         let open = self.new_manuscript_view(target, view, window, cx);
         self.pane.open = Some(open);
@@ -171,17 +169,17 @@ impl Workspace {
     }
 
     pub(super) fn show_in_folder(&mut self, item: &ItemRef, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()).cloned() else { return };
+        let Some(doc) = self.manuscript().filter(|doc| doc.is_corkboard_or_outline()).cloned() else { return };
         let structure = &self.project.structure;
         let section = match item {
-            ItemRef::Scene(id) => structure.section_of(id),
+            ItemRef::Document(id) => structure.section_of(id),
             ItemRef::Section(id) => structure.section(id),
         };
         let Some(section) = section else { return };
         let parent = section.parent.clone();
         doc.finish_edits(cx);
         if self.planning.filters.active() {
-            self.filter_scenes(Filters::default(), cx);
+            self.filter_documents(Filters::default(), cx);
         }
         self.scope_manuscript(parent, window, cx);
         match &doc {
@@ -190,7 +188,7 @@ impl Workspace {
             ManuscriptDoc::Reading(_) | ManuscriptDoc::Threads(_) => return,
         }
         match item {
-            ItemRef::Scene(id) => doc.reveal(id, cx),
+            ItemRef::Document(id) => doc.reveal(id, cx),
             ItemRef::Section(id) => doc.reveal_section(id, cx),
         }
         self.pane.story_selection = self.view_selection(cx);
@@ -200,7 +198,7 @@ impl Workspace {
 
     /// Change the planning scope. `None` means Project root.
     pub(super) fn scope_manuscript(&mut self, section: Option<Slug>, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()) else { return };
+        let Some(doc) = self.manuscript().filter(|doc| doc.is_corkboard_or_outline()) else { return };
         let view = doc.view();
         if let Some(id) = &section
             && !self
@@ -294,7 +292,7 @@ impl Workspace {
     }
 
     /// A kept view picks this up on opening. Both visible views follow now.
-    pub(super) fn filter_scenes(&mut self, filters: Filters, cx: &mut Context<Self>) {
+    pub(super) fn filter_documents(&mut self, filters: Filters, cx: &mut Context<Self>) {
         self.planning.filters = filters;
         self.refresh_planning(cx);
     }
@@ -302,27 +300,27 @@ impl Workspace {
     pub(super) fn refresh_planning(&self, cx: &mut Context<Self>) {
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
             if let Doc::Manuscript(doc) = &open.doc
-                && (doc.has_scenes() || matches!(doc, ManuscriptDoc::Threads(_)))
+                && (doc.is_corkboard_or_outline() || matches!(doc, ManuscriptDoc::Threads(_)))
             {
                 doc.project_changed(&self.project, &self.pane.pending_meta, &self.planning, &open.target, cx);
             }
         }
     }
 
-    /// New and Undo must land on the actual scene, even if it doesn't match.
-    pub(super) fn reveal_created_scene(&mut self, scene: &Slug, cx: &mut Context<Self>) {
-        let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()).cloned() else { return };
-        if self.planning.filters.active() && !doc.shows(scene, cx) {
-            self.filter_scenes(Filters::default(), cx);
+    /// Reveal the created or restored document even if a planning filter hides it.
+    pub(super) fn reveal_created_document(&mut self, document_id: &Slug, cx: &mut Context<Self>) {
+        let Some(doc) = self.manuscript().filter(|doc| doc.is_corkboard_or_outline()).cloned() else { return };
+        if self.planning.filters.active() && !doc.shows(document_id, cx) {
+            self.filter_documents(Filters::default(), cx);
         }
-        doc.reveal(scene, cx);
+        doc.reveal(document_id, cx);
     }
 
     /// Select the active item in the binder.
     pub(super) fn select_open_in_binder(&self, cx: &mut Context<Self>) {
         let Some(target) = self.pane.target() else { return };
-        let scene = if self.manuscript().is_some() { self.pane.story_selection.as_ref() } else { None };
-        self.select_in_current_tab(scene.unwrap_or(target), cx);
+        let selection = if self.manuscript().is_some() { self.pane.story_selection.as_ref() } else { None };
+        self.select_in_current_tab(selection.unwrap_or(target), cx);
     }
 
     /// Whether the item is selected in a manuscript view.
@@ -330,21 +328,20 @@ impl Workspace {
         self.manuscript().is_some() && self.pane.story_selection.as_ref() == Some(item)
     }
 
-    /// Focus the new scene in the active planning view.
-    pub(super) fn show_new_scene(&mut self, scene: &Slug, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(doc) = self.manuscript().filter(|doc| doc.has_scenes()).cloned() else { return false };
-        self.reveal_created_scene(scene, cx);
-        if !doc.shows(scene, cx) {
+    /// Focus the new document in the active planning view.
+    pub(super) fn show_new_document(&mut self, document_id: &Slug, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(doc) = self.manuscript().filter(|doc| doc.is_corkboard_or_outline()).cloned() else { return false };
+        self.reveal_created_document(document_id, cx);
+        if !doc.shows(document_id, cx) {
             return false;
         }
         doc.edit_new(window, cx);
         true
     }
 
-    /// A scene's details were edited in a view or in the inspector: they are
-    /// written after a pause, like prose, and shown at once.
-    pub(super) fn scene_meta_edited(&mut self, meta: &SceneMeta, window: &mut Window, cx: &mut Context<Self>) {
-        let before = self.pane.pending_meta.get(&meta.id).or_else(|| self.project.scene(&meta.id).map(|s| s.meta()));
+    /// Show document metadata edits immediately and save them after a pause.
+    pub(super) fn document_meta_edited(&mut self, meta: &DocumentMeta, window: &mut Window, cx: &mut Context<Self>) {
+        let before = self.pane.pending_meta.get(&meta.id).or_else(|| self.project.document(&meta.id).map(|s| s.meta()));
         let Some(before) = before else { return };
         // A new time is resolved at once, beside the field.
         let continuity_changed = before.time != meta.time || before.pov != meta.pov;
@@ -367,7 +364,7 @@ impl Workspace {
         self.schedule_commit(cx);
     }
 
-    /// Insert a new blank scene directly in `section` at index `at` (e.g., from
+    /// Insert a blank document directly in `section` at index `at` (e.g., from
     /// a corkboard ghost card or context menu).
     pub(super) fn insert_scene_at(
         &mut self,
@@ -378,42 +375,41 @@ impl Workspace {
     ) {
         let title = longhand_core::scene::UNTITLED.to_owned();
         let result = self.project.create_scene_from_template_titled(section, at, &title, None);
-        self.created_scene(result, window, cx);
+        self.created_document(result, window, cx);
     }
 
 
-    /// Move several scenes together into `section` starting at `at`, keeping
-    /// their relative manuscript order and respecting continuity checks via the
-    /// first scene.
-    pub(super) fn place_scenes(
+    /// Move documents together into `section` starting at `at`, preserving
+    /// manuscript order. The first document identifies the move in the preview.
+    pub(super) fn place_documents(
         &mut self,
-        scenes: &[Slug],
+        document_ids: &[Slug],
         section: &Slug,
         at: usize,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if scenes.is_empty() {
+        if document_ids.is_empty() {
             return;
         }
-        if let [single] = scenes {
+        if let [single] = document_ids {
             let landing = super::binder_panel::Landing::Scene { section: section.clone(), at };
-            return self.land(&BinderRef::Scene(single.clone()), landing, window, cx);
+            return self.land(&BinderRef::Document(single.clone()), landing, window, cx);
         }
         self.save_now(cx);
-        let proposed = self.project.plan_scenes_placement(scenes, section, at);
-        if let Some(first) = scenes.first() {
-            self.preview_move(&BinderRef::Scene(first.clone()), proposed, window, cx);
+        let proposed = self.project.plan_documents_placement(document_ids, section, at);
+        if let Some(first) = document_ids.first() {
+            self.preview_move(&BinderRef::Document(first.clone()), proposed, window, cx);
         }
     }
 
-    /// Choose the POV or the threads of the scene selected in the outline,
+    /// Choose the POV or the threads of the document selected in the outline,
     /// with the inspector's pickers.
-    pub(super) fn pick_for_scene(&mut self, what: ScenePicker, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn pick_for_document(&mut self, what: DocumentPicker, window: &mut Window, cx: &mut Context<Self>) {
         self.refresh_inspector(window, cx);
         self.inspector.update(cx, |inspector, cx| match what {
-            ScenePicker::Pov => inspector.pick_pov(window, cx),
-            ScenePicker::Threads => inspector.pick_threads(window, cx),
+            DocumentPicker::Pov => inspector.pick_pov(window, cx),
+            DocumentPicker::Threads => inspector.pick_threads(window, cx),
         });
     }
 
@@ -430,7 +426,7 @@ impl Workspace {
         if self.is_open(&BinderRef::Manuscript(view))
             && let Some(ManuscriptDoc::Reading(draft)) = self.manuscript().cloned()
         {
-            draft.update(cx, |draft, cx| draft.clear_active_scene(cx));
+            draft.update(cx, |draft, cx| draft.clear_active_document(cx));
         }
         self.focus_open(window, cx);
         if matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) {

@@ -119,7 +119,7 @@ fn book_collects_assets_and_missing_assets_and_upgrades_format() {
     let chapter = project.new_folder("One", None, None, None).unwrap();
     let scene = project.new_document("Opening", Some(&chapter), None, None, "", |_| {}).unwrap();
     let prose = "![Harbour](media/harbour.png){width=50%}\n\n![Missing](media/gone.png)";
-    project.save_scene_prose(&scene, prose).unwrap();
+    project.save_document_prose(&scene, prose).unwrap();
     assert_eq!(project.manifest.format, crate::manifest::IMAGE_FORMAT);
 
     let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();

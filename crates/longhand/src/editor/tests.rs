@@ -7,16 +7,16 @@ mod review;
 use gpui::{Bounds, Entity, Modifiers, MouseButton, Pixels, Point, TestAppContext, VisualTestContext, point, px};
 
 use super::marks::{Mark, MarkKind, MarkLayer};
-use super::{SceneEditor, ProseKind};
+use super::{ProseEditor, ProseKind};
 use crate::config::{Config, KeymapConfig, Preset};
 
-fn editor<'a>(cx: &'a mut TestAppContext, kind: ProseKind, text: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+fn editor<'a>(cx: &'a mut TestAppContext, kind: ProseKind, text: &str) -> (Entity<ProseEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, kind, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new(text, kind, window, cx));
     editor.update_in(cx, |editor, window, cx| editor.focus(window, cx));
     cx.run_until_parked();
     (editor, cx)
@@ -26,7 +26,7 @@ fn draw(cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
 }
 
-fn cursor(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> usize {
+fn cursor(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> usize {
     editor.read_with(cx, |e, cx| e.cursor(cx))
 }
 
@@ -176,22 +176,22 @@ fn the_cursor_moves_through_spaced_lines(cx: &mut TestAppContext) {
 
 const SPACED: &str = "One line of the scene.\n\nTwo.\n\nThree, the last.\n";
 
-fn line_height(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> f32 {
+fn line_height(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> f32 {
     editor.read_with(cx, |e, cx| f32::from(e.state.read(cx).line_height().unwrap()))
 }
 
 /// The bounds of a buffer line's rows, as last painted.
-fn line_bounds(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, line: usize) -> Bounds<Pixels> {
+fn line_bounds(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, line: usize) -> Bounds<Pixels> {
     editor.read_with(cx, |e, cx| e.state.read(cx).row_bounds(line)).unwrap_or_else(|| panic!("line {line} is laid out"))
 }
 
 /// The active caret, in window coordinates.
-fn caret(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Bounds<Pixels> {
+fn caret(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> Bounds<Pixels> {
     editor.read_with(cx, |e, cx| e.state.read(cx).prepaint_caret_geometry().unwrap().cursor_bounds())
 }
 
 /// Where the text of a line starts, a little inside it, in window coordinates.
-fn text_left(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Pixels {
+fn text_left(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> Pixels {
     editor.read_with(cx, |e, cx| e.state.read(cx).range_to_bounds(&(0..0))).unwrap().left()
 }
 
@@ -338,7 +338,7 @@ fn revealing_the_cursor_counts_short_rows(cx: &mut TestAppContext) {
     let long = paragraphs(80);
     let (editor, cx) = editor(cx, ProseKind::Formatted, &long);
     draw(cx);
-    let visible = |editor: &Entity<SceneEditor>, cx: &mut VisualTestContext| {
+    let visible = |editor: &Entity<ProseEditor>, cx: &mut VisualTestContext| {
         let viewport = editor.read_with(cx, |e, cx| e.state.read(cx).prepaint_caret_geometry().unwrap().input_bounds());
         let at = caret(editor, cx);
         at.top() >= viewport.top() && at.bottom() <= viewport.bottom()

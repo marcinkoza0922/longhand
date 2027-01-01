@@ -22,8 +22,8 @@ fn preview_drops_the_warning_when_the_word_limit_cuts_off_a_todo(cx: &mut TestAp
     let mut p = Project::create(dir.path(), "Harbour").unwrap();
     let id = Slug::new("untitled-scene").unwrap();
     let text = format!("{}\n\n{}\n\nTODO.", "one ".repeat(29), "two ".repeat(12));
-    p.save_scene_prose(&id, &text).unwrap();
-    let prose = p.scene(&id).unwrap().prose();
+    p.save_document_prose(&id, &text).unwrap();
+    let prose = p.document(&id).unwrap().prose();
     let start = prose.find("TODO").unwrap();
     let mut marks = p.annotations(&id);
     marks.add(Annotation::new(Kind::Todo, "me"), Some(start..start + 4), prose);
@@ -47,7 +47,7 @@ fn markdown_writes_only_selected_images_and_preserves_an_existing_destination_on
     for name in ["map.png", "other.png"] {
         image::RgbImage::new(10, 16).save(root.join("media").join(name)).unwrap();
     }
-    p.save_scene_prose(
+    p.save_document_prose(
         &Slug::new("untitled-scene").unwrap(),
         "Here ![map](media/map.png).\n\nMore words ![other](media/other.png).",
     ).unwrap();
@@ -112,8 +112,8 @@ fn checking_a_document_beneath_an_unchecked_folder_exports_that_document_alone(c
     cx.simulate_resize(size(px(1400.), px(960.)));
     cx.simulate_input("Arrival.");
     ws.update(cx, |ws, _| {
-        let second = ws.project.create_scene(&Slug::new("chapter-1").unwrap(), "Later").unwrap();
-        ws.project.save_scene_prose(&second, "Leave this out.").unwrap();
+        let second = ws.project.append_document(&Slug::new("chapter-1").unwrap(), "Later").unwrap();
+        ws.project.save_document_prose(&second, "Leave this out.").unwrap();
     });
     let structure = || fs::read(root.join("manuscript/structure.toml")).unwrap();
     let before = structure();

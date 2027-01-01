@@ -3,7 +3,7 @@
 //! ruler (`docs/design/editor/README.md#gutter-overview-ruler-and-spacing`).
 //!
 //! Marks come in layers, each set whole by its owner (annotations,
-//! findings, diagnostics) whenever it changes; the owner keeps them in step with
+//! issues, diagnostics) whenever it changes; the owner keeps them in step with
 //! edits. Clicking a gutter icon or a ruler tick puts the cursor at the
 //! mark's start.
 //!
@@ -33,8 +33,8 @@ use gpui_kit::*;
 
 use longhand_core::issue::IssueKind;
 
-use super::SceneEditor;
-use crate::story::colors::finding_icon;
+use super::ProseEditor;
+use crate::story::colors::issue_icon;
 
 mod preview;
 mod ruler;
@@ -63,9 +63,9 @@ pub enum MarkKind {
     Provisional,
     Comment,
     Suggestion,
-    /// A passage of an open finding, by its kind, in the findings' color
+    /// A passage of an open issue, by its kind, in the issues' color
     /// (`docs/design/ui/views/findings.md`).
-    Finding(IssueKind, Hsla),
+    Issue(IssueKind, Hsla),
     /// A comment or suggestion that's resolved, applied or rejected.
     Closed,
     Spelling,
@@ -75,7 +75,7 @@ pub enum MarkKind {
 impl MarkKind {
     /// Which kind a row's one icon shows when several marks start there:
     /// the highest. TODO and provisional passages lead (unfinished draft
-    /// text), then open annotations, then findings, then the checker's
+    /// text), then open annotations, then issues, then the checker's
     /// issues, then closed annotations.
     pub fn importance(self) -> u8 {
         match self {
@@ -84,7 +84,7 @@ impl MarkKind {
             Self::Provisional => 8,
             Self::Comment => 7,
             Self::Suggestion => 6,
-            Self::Finding(..) => 5,
+            Self::Issue(..) => 5,
             Self::Grammar => 4,
             Self::Spelling => 3,
             Self::Closed => 1,
@@ -101,7 +101,7 @@ impl MarkKind {
             Self::Grammar => 4,
             Self::Spelling => 5,
             Self::Closed => 6,
-            Self::Finding(..) => 7,
+            Self::Issue(..) => 7,
             Self::Reminder => 8,
         }
     }
@@ -113,7 +113,7 @@ impl MarkKind {
             Self::Provisional => IconName::CircleDashed,
             Self::Comment => IconName::MessageSquareText,
             Self::Suggestion => IconName::PencilLine,
-            Self::Finding(kind, _) => finding_icon(kind),
+            Self::Issue(kind, _) => issue_icon(kind),
             Self::Closed => IconName::CircleCheck,
             Self::Spelling => IconName::SpellCheck2,
             Self::Grammar => IconName::WholeWord,
@@ -127,7 +127,7 @@ impl MarkKind {
             Self::Provisional => theme.cyan,
             Self::Comment => theme.yellow,
             Self::Suggestion => theme.success,
-            Self::Finding(_, color) => color,
+            Self::Issue(_, color) => color,
             Self::Closed => theme.muted_foreground,
             Self::Spelling => theme.danger,
             Self::Grammar => theme.blue,
@@ -146,8 +146,8 @@ impl MarkKind {
             (Self::Comment, false) => "comments",
             (Self::Suggestion, true) => "suggestion",
             (Self::Suggestion, false) => "suggestions",
-            (Self::Finding(..), true) => "issue",
-            (Self::Finding(..), false) => "issues",
+            (Self::Issue(..), true) => "issue",
+            (Self::Issue(..), false) => "issues",
             (Self::Closed, true) => "closed annotation",
             (Self::Closed, false) => "closed annotations",
             (Self::Spelling, true) => "spelling mistake",
@@ -157,7 +157,7 @@ impl MarkKind {
         }
     }
 
-    /// In slot order. A row keeps the first finding’s actual kind and color.
+    /// In slot order. A row keeps the first issue’s actual kind and color.
     const ALL: [Self; 9] = [
         Self::Todo,
         Self::Provisional,
@@ -166,7 +166,7 @@ impl MarkKind {
         Self::Grammar,
         Self::Spelling,
         Self::Closed,
-        Self::Finding(
+        Self::Issue(
             IssueKind::Other,
             Hsla {
                 h: 0.,
@@ -209,7 +209,7 @@ impl Marks {
     }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Replace one layer of marks.
     pub fn set_marks(&mut self, layer: MarkLayer, marks: Vec<Mark>, cx: &mut Context<Self>) {
         if self.marks.layers.get(&layer) == Some(&marks) {
@@ -242,7 +242,7 @@ impl SceneEditor {
         let mark=leading_mark(self.marks.ordered.iter().filter(|m|m.range.start==offset));
         let review=mark.and_then(|mark|match mark.kind{
             MarkKind::Spelling|MarkKind::Grammar=>self.diagnostics().iter().find(|d|d.range==mark.range).cloned().map(ReviewMark::Check),
-            MarkKind::Finding(..)=>self.finding_passages().iter().find(|p|p.range.as_ref()==Some(&mark.range)).map(|p|ReviewMark::Issue(p.finding.clone())),
+            MarkKind::Issue(..)=>self.issue_passages().iter().find(|p|p.range.as_ref()==Some(&mark.range)).map(|p|ReviewMark::Issue(p.finding.clone())),
             MarkKind::Comment|MarkKind::Suggestion|MarkKind::Closed|MarkKind::Todo|MarkKind::Provisional=>self.mark_annotation(mark).map(|a|ReviewMark::Annotation(a.id.clone())),
             MarkKind::Reminder=>None,
         });
@@ -251,7 +251,7 @@ impl SceneEditor {
         if self.selection(cx).is_empty() || review.is_none(){
             self.set_cursor(offset, window, cx);
         }
-        if let Some(mark)=review{cx.emit(super::SceneEditorEvent::Review(mark));}
+        if let Some(mark)=review{cx.emit(super::ProseEditorEvent::Review(mark));}
         self.focus(window, cx);
     }
 
@@ -276,7 +276,7 @@ struct Row {
 }
 
 /// The gutter and each side of the ruler show the first mark of the most
-/// important kind, including its own finding icon.
+/// important kind, including its own issue icon.
 fn leading_mark<'a>(marks: impl DoubleEndedIterator<Item = &'a Mark>) -> Option<&'a Mark> {
     marks.rev().max_by_key(|mark| mark.kind.importance())
 }
@@ -311,7 +311,7 @@ fn capitalize(s: &str) -> String {
 pub(super) type Painted = Rc<RefCell<Vec<(Bounds<Pixels>, usize)>>>;
 
 pub(super) struct MarkGutter {
-    editor: WeakEntity<SceneEditor>,
+    editor: WeakEntity<ProseEditor>,
     state: Entity<EditorState>,
     /// Sorted by start.
     marks: Rc<[Mark]>,

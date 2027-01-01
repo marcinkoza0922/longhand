@@ -211,7 +211,7 @@ impl CollationOverrides {
     }
 }
 
-/// Counts of TODO and provisional passages in a scene, section or collation.
+/// Counts of TODO and provisional passages in a document, section or collation.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DraftMarkCounts {
     pub todo: usize,
@@ -296,18 +296,18 @@ pub struct CollationPlan {
     pub draft_marks: DraftMarkCounts,
 }
 
-/// Count open TODO and provisional annotations in a single scene.
-pub fn scene_draft_marks(project: &Project, scene: &Slug) -> DraftMarkCounts {
-    scene_draft_marks_in(project, scene, |_| true)
+/// Count open TODO and provisional annotations in a single document.
+pub fn document_draft_marks(project: &Project, document: &Slug) -> DraftMarkCounts {
+    document_draft_marks_in(project, document, |_| true)
 }
 
-pub(crate) fn scene_draft_marks_in(
+pub(crate) fn document_draft_marks_in(
     project: &Project,
-    scene: &Slug,
+    document: &Slug,
     included: impl Fn(&std::ops::Range<usize>) -> bool,
 ) -> DraftMarkCounts {
     let mut counts = DraftMarkCounts::default();
-    for (annotation, range) in project.saved_annotations(scene).iter() {
+    for (annotation, range) in project.saved_annotations(document).iter() {
         if annotation.status.is_open() && annotation.is_draft_mark() && !annotation.is_reply()
             && range.is_some_and(|r| !r.is_empty() && included(r))
         {
@@ -342,7 +342,7 @@ pub(crate) fn compute_draft_marks(
         let mut own = DraftMarkCounts::default();
         if let Some(section) = scoped.get(ix) {
             for id in &section.scenes {
-                own.add(scene_draft_marks(project, id));
+                own.add(document_draft_marks(project, id));
             }
         }
         if let Some(kids) = children.get(ix) {
@@ -362,7 +362,7 @@ pub(crate) fn compute_draft_marks(
     for (ix, section) in scoped.iter().enumerate() {
         if !excluded.get(ix).copied().unwrap_or(false) {
             for id in &section.scenes {
-                total.add(scene_draft_marks(project, id));
+                total.add(document_draft_marks(project, id));
             }
         }
     }

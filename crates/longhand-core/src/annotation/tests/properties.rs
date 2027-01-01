@@ -27,7 +27,7 @@ proptest! {
         let left = edit.0 % (size + 1);
         let right = left + edit.1 % (size + 1 - left);
         let mut prose = tokens.concat();
-        let mut notes = SceneAnnotations::default();
+        let mut notes = DocumentAnnotations::default();
         let id = notes.add(Annotation::new(Kind::Comment, "human"),
             Some(bytes(&tokens, start)..bytes(&tokens, end)), &prose);
         let range = bytes(&tokens, left)..bytes(&tokens, right);
@@ -62,7 +62,7 @@ proptest! {
     fn repeated_context_blocks_a_suggestion(before in "[a-z]{0,20}", after in "[a-z]{0,20}") {
         let prose = format!("{before}🌊{after}");
         let range = before.len()..before.len() + "🌊".len();
-        let mut notes = SceneAnnotations::default();
+        let mut notes = DocumentAnnotations::default();
         let mut suggestion = Annotation::new(Kind::Suggestion, "agent:test");
         suggestion.replacement = Some("tide".into());
         let id = notes.add(suggestion, Some(range.clone()), &prose);

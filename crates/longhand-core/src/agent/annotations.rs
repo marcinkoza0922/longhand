@@ -6,13 +6,13 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::path::PathBuf;
 
-use super::{Agent, AnnotationInput, invalid, no_scene};
+use super::{Agent, AnnotationInput, invalid, no_document};
 use crate::annotation::{Annotation, Kind};
 use crate::{Project, Result};
 
 impl Project {
-    /// Add an annotation to a scene, anchored to the quote as the scene is
-    /// on disk now, and write the scene's annotations file (merging with
+    /// Add an annotation to a document, anchored to the quote as the document is
+    /// on disk now, and write the document's annotations file (merging with
     /// any change made since it was read). Returns the annotation's id and
     /// the file written. An ambiguous or missing quote fails, saying which
     /// paragraphs it occurs in.
@@ -23,7 +23,7 @@ impl Project {
                 "agents can add comment, suggestion, link and no-link annotations; other kinds are the writer's",
             ));
         }
-        let prose = self.scene(scene_id).ok_or_else(|| no_scene(scene_id))?.prose().to_owned();
+        let prose = self.document(scene_id).ok_or_else(|| no_document(scene_id))?.prose().to_owned();
         self.check_review_target(scene_id)?;
         let mut set = self.annotations(scene_id);
         let mut annotation = Annotation::new(input.kind.clone(), agent.author());

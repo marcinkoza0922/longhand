@@ -112,8 +112,8 @@ impl FieldKind {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Field {
-    /// "scene" or "level:<level id>" in the manifest. The editor also
-    /// uses "codex:<type id>" for fields stored in a Codex type file.
+    /// The manifest uses `scene` for document fields and `level:<level id>`
+    /// for level fields. The editor uses `codex:<type id>` for Codex type files.
     pub target: String,
     pub key: String,
     pub name: String,
@@ -176,7 +176,7 @@ impl Field {
         self.target
             .strip_prefix("level:")
             .and_then(|s| Slug::new(s).ok())
-            .is_some_and(|id| levels.uses_scene_fields(&id))
+            .is_some_and(|id| levels.uses_document_fields(&id))
     }
 
     /// Whether this field applies to a text file belonging to `leaf_level`.
@@ -325,7 +325,7 @@ impl Field {
                     .is_none_or(|to| project.entity_type_is_or_subtype_of(&meta.kind, to))
                     .then_some(&meta.name)
             }
-            FieldKind::Scene => Some(&project.scene(&id)?.meta().title),
+            FieldKind::Scene => Some(&project.document(&id)?.meta().title),
             FieldKind::Section => {
                 let section = project.structure.section(&id)?;
                 self.to.as_ref().is_none_or(|to| to == &section.level).then_some(&section.title)
@@ -346,7 +346,7 @@ impl Field {
         match self.kind {
             FieldKind::Ref => project.entities().filter_map(|(id, _)| refs(id)).collect(),
             FieldKind::Section => project.structure.sections.iter().filter_map(|s| refs(&s.id)).collect(),
-            FieldKind::Scene => project.scenes().filter_map(|(id, _)| refs(id)).collect(),
+            FieldKind::Scene => project.documents().filter_map(|(id, _)| refs(id)).collect(),
             FieldKind::Thread => project.records::<crate::story::Thread>().keys().filter_map(refs).collect(),
             FieldKind::Enum => self.options.iter().map(|s| (s.clone(), s.clone())).collect(),
             FieldKind::Bool => vec![("true".into(), "Yes".into()), ("false".into(), "No".into())],

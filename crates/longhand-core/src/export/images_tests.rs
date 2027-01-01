@@ -51,7 +51,7 @@ fn sample_image_book(include_asset: bool) -> Book {
             scenes: vec![Scene {
                 id: crate::Slug::new("s1").unwrap(),
                 title: "S1".into(),
-                status: crate::scene::SceneStatus::Draft,
+                status: crate::scene::DocumentStatus::Draft,
                 marker: None,
                 words: 0,
                 blocks: vec![

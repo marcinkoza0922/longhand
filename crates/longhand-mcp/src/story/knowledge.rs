@@ -9,7 +9,7 @@ use longhand_core::story::{Fact, RecordRef};
 use longhand_core::{Project, Slug};
 
 use super::{Story, find_record, record_header, record_toml};
-use crate::read::{find_entity, find_scene, one_line, provenance_key};
+use crate::read::{find_entity, find_document, one_line, provenance_key};
 use crate::server::{Server, plural};
 use crate::tools::{Args, ToolResult};
 
@@ -29,7 +29,7 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
     let knowledge = project.knowledge(Order::Reading, &story.timeline);
     let step = match &at_scene {
         Some(scene) => {
-            let title = find_scene(project, scene)?.meta().title.clone();
+            let title = find_document(project, scene)?.meta().title.clone();
             let step = knowledge.step_of(&Step::Scene(scene.clone())).ok_or_else(|| {
                 format!("scene `{scene}` isn't placed in any {}, so it has no place in reading order", project.levels().chapter_level().lower())
             })?;
@@ -89,8 +89,8 @@ pub fn get_knowledge(server: &mut Server, args: &Args) -> ToolResult {
             about.push(format!("**stale**: {stale}"));
         }
         if only_fact.is_none() {
-            let proposals = project.proposals().0.into_iter().filter(|p| p.target == Target::Fact(fact.id.clone()));
-            for p in proposals {
+            let suggestions = project.open_record_suggestions().0.into_iter().filter(|p| p.target == Target::Fact(fact.id.clone()));
+            for p in suggestions {
                 about.push(format!("open suggestion `record:{}` by {}", p.id, p.author));
             }
         }

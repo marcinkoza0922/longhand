@@ -42,7 +42,7 @@ fn open<'a>(cx: &'a mut TestAppContext, time: &str) -> (Entity<DatePanel>, &'a m
     });
     let lookup = lookup();
     let time =
-        (!time.is_empty()).then(|| time_text::parse(time, lookup.calendars(), |id| lookup.is_scene(id)).unwrap());
+        (!time.is_empty()).then(|| time_text::parse(time, lookup.calendars(), |id| lookup.is_document(id)).unwrap());
     let init = DatePanelInit { time, own: Some(TimeRef::Event(slug("the-trial"))), only_date: false, lookup };
     cx.add_window_view(|window, cx| DatePanel::new(init, window, cx))
 }
@@ -50,7 +50,7 @@ fn open<'a>(cx: &'a mut TestAppContext, time: &str) -> (Entity<DatePanel>, &'a m
 /// The time the panel would give, as the field would have it.
 fn says(panel: &Entity<DatePanel>, cx: &mut VisualTestContext) -> String {
     panel.read_with(cx, |panel, cx| match panel.time(cx) {
-        Ok(time) => time_text::format(&time, |id| panel.lookup.is_scene(id)),
+        Ok(time) => time_text::format(&time, |id| panel.lookup.is_document(id)),
         Err(problem) => format!("{problem:?}"),
     })
 }

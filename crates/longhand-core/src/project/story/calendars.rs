@@ -86,7 +86,7 @@ impl Project {
     }
 
     /// Rename a calendar's id, updating every `calendar` key and the
-    /// manifest. Returns how many records changed (files: scenes, sheets,
+    /// manifest. Returns how many records changed (files: documents, sheets,
     /// events, other calendars and the manifest).
     pub fn change_calendar_id(&mut self, id: &Slug, new_id: &Slug) -> Result<usize> {
         let text = self.story.calendar_texts.get(id).cloned().ok_or_else(|| no_calendar(id))?;
@@ -145,7 +145,7 @@ impl Project {
         }
     }
 
-    /// Place the calendars in [`StoryStore::calendar_texts`] on the tick
+    /// Place the calendars in [`super::StoryStore::calendar_texts`] on the tick
     /// line again, with the manifest's default, and replace the problems
     /// found doing so.
     pub(in crate::project) fn rebuild_calendars(&mut self) {

@@ -172,7 +172,7 @@ impl Workspace {
             // current selection has no details (docs/spec/planning.md#plan-005).
             Some(
                 Doc::Manuscript(_)
-                | Doc::Scene(_)
+                | Doc::Document(_)
                 | Doc::Entity(_)
                 | Doc::Record(_)
                 | Doc::Timeline(_)

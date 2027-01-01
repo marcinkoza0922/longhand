@@ -73,7 +73,7 @@ fn a_recent_project_opens_with_a_click(cx: &mut TestAppContext) {
     click("recent-project-1", cx);
     app.read_with(cx, |app, cx| {
         let Screen::Workspace(workspace) = &app.screen else { panic!("a project is open") };
-        assert!(workspace.read(cx).open_scene_id().is_some());
+        assert!(workspace.read(cx).open_document_id().is_some());
     });
     let first = cx.update(|_, cx| recent_projects::entries(cx).remove(0));
     assert_eq!(first.name(), "One", "now the most recent");
@@ -161,8 +161,8 @@ fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext
     let project = Project::open(&root).unwrap();
     let hints: Vec<_> = project.structure.sections.iter().map(|s| s.hint.map(|h| h.name())).collect();
     assert_eq!(hints, [Some("Act"), Some("Chapter"), None]);
-    let first = project.structure.scenes().next().unwrap();
-    assert_eq!(project.scene(first).unwrap().prose(), "Mara waited.");
+    let first = project.structure.documents().next().unwrap();
+    assert_eq!(project.document(first).unwrap().prose(), "Mara waited.");
     assert_eq!(project.title(), "Quiet");
     click("inspector-rail", cx);
     cx.update(|window, cx| window.draw(cx).clear(cx));
@@ -172,7 +172,7 @@ fn start_writing_has_the_keyboard_and_a_rail_for_details(cx: &mut TestAppContext
     cx.run_until_parked();
     app.read_with(cx, |app, cx| {
         let Screen::Workspace(ws) = &app.screen else { panic!("the project is open") };
-        assert!(ws.read(cx).open_scene_id().is_none());
+        assert!(ws.read(cx).open_document_id().is_none());
     });
 }
 
@@ -276,12 +276,12 @@ fn split_before_creating_and_keep_the_rules_through_help_and_a_refused_folder(cx
         assert!(app.manuscript.is_none());
         let Screen::Workspace(ws) = &app.screen else { panic!("the project is open") };
         let ws = ws.read(cx);
-        assert_eq!(ws.open_scene_id(), ws.project().structure.scenes().next());
+        assert_eq!(ws.open_document_id(), ws.project().structure.documents().next());
         assert_eq!(ws.info_message().as_deref(), Some("Imported 2 scenes from Letters.md"));
     });
     let project = Project::open(&root).unwrap();
     assert_eq!(project.title(), "Letters");
-    assert_eq!(project.scenes().count(), 2);
+    assert_eq!(project.documents().count(), 2);
     assert_eq!(project.chapters().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["Arrival", "Departure"]);
     assert_eq!(std::fs::read_to_string(draft).unwrap(), text);
     let repo = gix::open(root).unwrap();

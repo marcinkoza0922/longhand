@@ -11,9 +11,9 @@ fn planned(cx: &mut TestAppContext) -> Novel<'_> {
         let project = &mut ws.project;
         project.set_section_synopsis(&slug("chapter-1"), &"A storm at sea. ".repeat(45)).unwrap();
         project.set_section_synopsis(&slug("chapter-2"), "They make landfall.").unwrap();
-        let mut meta = project.scene(&slug("untitled-scene")).unwrap().meta().clone();
+        let mut meta = project.document(&slug("untitled-scene")).unwrap().meta().clone();
         meta.synopsis = "The ship sails. ".repeat(48);
-        project.set_scene_meta(meta).unwrap();
+        project.set_document_meta(meta).unwrap();
         ws.story_changed(cx);
     });
     book.cx.run_until_parked();
@@ -176,7 +176,7 @@ fn returning_to_draft_shows_scene_fields_before_a_click(cx: &mut TestAppContext)
         assert!(book.drawn("inspector-location"), "{view}");
         assert!(book.drawn("inspector-time"), "{view}");
         let inspected = book.workspace.read_with(book.cx, |ws, cx| {
-            ws.inspector.read(cx).scene_meta().map(|meta| BinderRef::Scene(meta.id.clone()))
+            ws.inspector.read(cx).document_meta().map(|meta| BinderRef::Document(meta.id.clone()))
         });
         assert_eq!(inspected, Some(expected), "{view}");
     }
@@ -187,7 +187,7 @@ fn returning_to_draft_shows_scene_fields_before_a_click(cx: &mut TestAppContext)
     assert!(book.drawn("inspector-location"));
     book.click("reading-scene-harbour");
     assert_eq!(book.selected(), Some(scene("harbour")));
-    assert_eq!(book.workspace.read_with(book.cx, |ws, _| ws.inspected_scene()), Some(slug("harbour")));
+    assert_eq!(book.workspace.read_with(book.cx, |ws, _| ws.inspected_document()), Some(slug("harbour")));
 }
 
 #[gpui::test]

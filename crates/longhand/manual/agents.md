@@ -276,8 +276,10 @@ by other programs and by you in a text editor:
   "Changed on disk", and you choose: **Reload from disk** drops your edits
   since the last save and loads the file, **Keep mine** writes your
   version over the file. Both cover what you changed in the inspector too.
-- Comments and suggestions are merged, never overwritten, so a note an
-  agent adds while you are writing in the same scene is kept.
+- Longhand merges comments and suggestions an agent adds while you
+  write, even when you choose **Keep mine**. If saving an issue fails
+  after the comments have been saved, you can retry without losing
+  those comments.
 - If the file disappears, a saved document closes with a notice.
   If you have unsaved edits, Longhand pauses saving and keeps the editor
   open. Choose **Recover edits…** in the status bar, press **Save** or

@@ -15,7 +15,7 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let (scenes, mut items) = self.scene_items();
+        let (scenes, mut items) = self.document_items();
         let mut targets = scenes.into_iter().map(|id| Target::Scene(id, 0..0)).collect::<Vec<_>>();
         for (id, entry) in self.project.entities() {
             let name = &entry.meta().name;
@@ -38,8 +38,8 @@ impl Workspace {
                 };
                 weak.update(cx, |ws, cx| {
                     if let Target::Scene(id, _) = target {
-                        ws.open_scene(id.clone(), true, window, cx);
-                        if ws.open_scene_id() == Some(&id) {
+                        ws.open_document(id.clone(), true, window, cx);
+                        if ws.open_document_id() == Some(&id) {
                             ws.pending_location = issue.clone().map(|issue| (issue, id));
                             let command = if issue.is_some() {
                                 "Add to issue…"
@@ -84,7 +84,7 @@ impl Workspace {
                     .add_issue_location(&id, &source.target, &note)
                     .map_err(|e| e.to_string())?;
                 ws.pending_location = None;
-                ws.findings_changed(cx);
+                ws.issues_changed(cx);
                 ws.refresh_feedback(cx);
                 ws.open_view(crate::binder::StoryView::Issues, true, window, cx);
                 if let Some(page) = ws.issues() {

@@ -28,7 +28,7 @@ pub struct LinkEntity<'a> {
 }
 
 /// Finds entity names in prose. Built once from the Codex and reused for
-/// every scene; rebuild it when an entity's names or aliases change.
+/// every document. Rebuild it when an entry's names or aliases change.
 #[derive(Debug, Clone, Default)]
 pub struct Linker {
     /// Matches every pattern, linked and ambiguous alike. `None` when there

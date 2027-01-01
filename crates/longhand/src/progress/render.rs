@@ -181,7 +181,7 @@ impl ProgressView {
 
     fn render_sessions(&self, c: Colors, cx: &App) -> Div {
         let tz = self.data.tz.clone();
-        let titles = &self.data.scene_titles;
+        let titles = &self.data.document_titles;
         let header = h_flex()
             .gap_3()
             .text_xs()

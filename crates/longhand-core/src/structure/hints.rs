@@ -322,8 +322,9 @@ impl Structure {
         self.excluded_mask().get(ix).copied().unwrap_or(false)
     }
 
-    /// Placed scenes belonging to non-excluded items, in reading order.
-    pub fn included_scenes(&self) -> Vec<&Slug> {
+    /// Prose file IDs in the active draft, in reading order. Excluding a
+    /// folder leaves its descendants' own flags intact (docs/spec/project.md#project-013).
+    pub fn included_documents(&self) -> Vec<&Slug> {
         let mask = self.excluded_mask();
         self.sections
             .iter()
@@ -334,7 +335,7 @@ impl Structure {
     }
 
     /// A section's share of the active draft, including inherited exclusions.
-    pub fn included_scenes_in(&self, id: &Slug) -> impl Iterator<Item = &Slug> {
+    pub fn included_documents_in(&self, id: &Slug) -> impl Iterator<Item = &Slug> {
         let mask = self.excluded_mask();
         self.subtree(id).unwrap_or_default()
             .filter(move |&ix| mask.get(ix) == Some(&false))

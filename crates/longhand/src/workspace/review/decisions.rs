@@ -14,7 +14,7 @@ impl Workspace {
     pub(in crate::workspace) fn issues(&self) -> Option<Entity<IssuesView>> {
         match &self.pane.open.as_ref()?.doc {
             Doc::Issues(view) => Some(view.clone()),
-            Doc::Scene(_)
+            Doc::Document(_)
             | Doc::Entity(_)
             | Doc::Note(_)
             | Doc::Research(_)
@@ -75,7 +75,7 @@ impl Workspace {
             Event::Jump(row, ix, side) => self.jump_to_feedback(row, *ix, *side, window, cx),
             Event::Decide(row, accept) => self.decide_feedback(row, *accept, window, cx),
             Event::Dismiss(id) => self.ask_to_dismiss(id.clone(), window, cx),
-            Event::Delete(id) => self.ask_to_delete_finding(id.clone(), window, cx),
+            Event::Delete(id) => self.ask_to_delete_issue(id.clone(), window, cx),
             Event::MarkCurrent(row) => self.mark_review_current(row,cx),
             Event::Back => {
                 if self.can_travel(true, cx) {
@@ -107,9 +107,9 @@ impl Workspace {
                 }
                 let issues: Vec<_> = self
                     .project
-                    .findings()
+                    .issues()
                     .into_iter()
-                    .map(|p| p.finding())
+                    .map(|p| p.issue())
                     .filter(|i| i.status.is_open())
                     .collect();
                 let items = issues
@@ -209,7 +209,7 @@ impl Workspace {
         }
         let target = loc
             .map(|l| match &l.document {
-                Document::Scene(id) => BinderRef::Scene(id.clone()),
+                Document::Scene(id) => BinderRef::Document(id.clone()),
                 Document::Entry(id) => BinderRef::Entity(id.clone()),
             })
             .or_else(|| row.proposal.as_ref()?.target.clone())
@@ -247,7 +247,7 @@ impl Workspace {
                     }
                 }
             }
-            ReviewKey::Issue(id) if matches!(target, BinderRef::Scene(_)) => {
+            ReviewKey::Issue(id) if matches!(target, BinderRef::Document(_)) => {
                 if let Some(editor) = self.annotated_editor(cx)
                     && let Some(ix) = ix
                 {
@@ -291,11 +291,11 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let key = &row.summary.key;
-        if let Some(p) = &row.proposal {
+        if let Some(suggestion) = &row.proposal {
             if accept {
-                self.accept_proposal(&p.reviewed, window, cx);
+                self.accept_record_suggestion(&suggestion.reviewed, window, cx);
             } else {
-                self.reject_proposal(&p.reviewed, cx);
+                self.reject_record_suggestion(&suggestion.reviewed, cx);
             }
             return;
         }
@@ -303,7 +303,7 @@ impl Workspace {
             return self.report(e.into(), cx);
         }
         if let ReviewKey::Issue(id) = key {
-            return self.set_finding_status(
+            return self.set_issue_status(
                 id,
                 if accept {
                     IssueStatus::Resolved
@@ -314,20 +314,20 @@ impl Workspace {
                 cx,
             );
         }
-        if let ReviewKey::Scene(scene, id) = key {
-            if self.project.saved_annotations(scene).get(id) != row.note.as_ref()
-                || accept && self.project.check_review_target(scene).is_err()
+        if let ReviewKey::Scene(document_id, id) = key {
+            if self.project.saved_annotations(document_id).get(id) != row.note.as_ref()
+                || accept && self.project.check_review_target(document_id).is_err()
             {
                 self.review_changed(cx);
                 return self.report("The feedback changed. Review it again.".into(), cx);
             }
             if accept && row.summary.kind == Kind::Suggestion {
-                if self.project.saved_annotations(scene).suggestion_edit(id,self.project.scene(scene).map_or("",|s|s.prose())).is_err(){
+                if self.project.saved_annotations(document_id).suggestion_edit(id,self.project.document(document_id).map_or("",|s|s.prose())).is_err(){
                     self.review_changed(cx);
                     return self.report("The passage changed. Review it again.".into(),cx);
                 }
-                self.open_scene(scene.clone(), true, window, cx);
-                if self.is_open(&BinderRef::Scene(scene.clone()))
+                self.open_document(document_id.clone(), true, window, cx);
+                if self.is_open(&BinderRef::Document(document_id.clone()))
                     && let Some(editor) = self.annotated_editor(cx)
                 {
                     editor.update(cx, |e, cx| e.apply_suggestion(id, window, cx));
@@ -414,7 +414,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let doc = match self.inspected() {
-            Some(BinderRef::Scene(id)) => Some(Document::Scene(id)),
+            Some(BinderRef::Document(id)) => Some(Document::Scene(id)),
             Some(BinderRef::Entity(id)) => Some(Document::Entry(id)),
             _ => None,
         };

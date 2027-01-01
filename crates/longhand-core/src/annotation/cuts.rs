@@ -1,9 +1,9 @@
-//! Passages and versions kept with a scene, outside the draft. A passage
+//! Passages and versions kept with a document, outside the draft. A passage
 //! has a standalone Markdown copy and the exact inverse of its deletion.
 
 use std::ops::Range;
 
-use super::{AUTHOR_HUMAN, Anchor, Annotation, Kind, Line, SceneAnnotations};
+use super::{AUTHOR_HUMAN, Anchor, Annotation, Kind, Line, DocumentAnnotations};
 use crate::format::{Edit, prose};
 
 impl Annotation {
@@ -62,7 +62,7 @@ struct Place {
     range: Option<Range<usize>>,
 }
 
-impl SceneAnnotations {
+impl DocumentAnnotations {
     /// A version replaces prose alone. For a cut require a live point
     /// and the exact Markdown left by the deletion. Never guess a place.
     pub fn restore_cut(&self, id: &str, text: &str) -> Result<Edit, &'static str> {
@@ -154,12 +154,12 @@ mod tests {
         ] {
             let at = text.find(selected).unwrap();
             let (cut, edit) = Annotation::cut(text, at..at + selected.len()).unwrap();
-            let mut notes = SceneAnnotations::default();
+            let mut notes = DocumentAnnotations::default();
             let point = edit.range.start;
             let id = notes.add(cut, Some(point..point), text);
             let after = edit.apply(text);
             notes.apply_edit(edit.range, edit.text.len());
-            let (mut loaded, bad) = SceneAnnotations::parse(&notes.to_jsonl(&after));
+            let (mut loaded, bad) = DocumentAnnotations::parse(&notes.to_jsonl(&after));
             assert!(bad.is_empty());
             loaded.attach(&after);
             assert_eq!(loaded.restore_cut(&id, &after).unwrap().apply(&after), text);
@@ -169,7 +169,7 @@ mod tests {
     #[test]
     fn an_orphan_has_a_copy_but_no_automatic_restore() {
         let (cut, _) = Annotation::cut("The *red* door.", 5..8).unwrap();
-        let mut notes = SceneAnnotations::default();
+        let mut notes = DocumentAnnotations::default();
         let id = notes.add(cut, Some(4..4), "The *red* door.");
         notes.attach("Somewhere else");
         assert!(notes.restore_cut(&id, "Somewhere else").is_err());

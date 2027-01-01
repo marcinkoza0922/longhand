@@ -11,7 +11,7 @@ use std::path::Path;
 
 use super::history::{blob_at, changes, first_parent, resolve};
 use super::vcs;
-use crate::annotation::{ANNOTATIONS_DIR, SceneAnnotations};
+use crate::annotation::{ANNOTATIONS_DIR, DocumentAnnotations};
 use crate::scene::SCENES_DIR;
 use crate::{Error, Result};
 
@@ -98,8 +98,8 @@ pub fn plan(root: &Path, commit: &str) -> Result<UndoPlan> {
     let id = resolve(&repo, commit)?;
     let parent = first_parent(&repo, id)?;
     let summary = super::history::commit_info(root, commit)?.summary;
-    // Annotations to merge wait until every scene's step is known, so they
-    // are anchored to the prose the scene will have after the undo.
+    // Plan document restores first so merged annotations can anchor to
+    // the prose each document will have after undo.
     let mut steps = Vec::new();
     let mut to_merge = Vec::new();
     for change in changes(root, commit)? {
@@ -136,22 +136,22 @@ pub fn plan(root: &Path, commit: &str) -> Result<UndoPlan> {
             }
             continue;
         }
-        let Some(scene) = annotations_scene(&path) else { continue };
-        let scene_path = format!("{SCENES_DIR}/{scene}.html");
+        let Some(scene) = annotation_document_id(&path) else { continue };
+        let document_path = format!("{SCENES_DIR}/{scene}.html");
         let restored = steps.iter().find_map(|s| match &s.action {
-            UndoAction::Restore(bytes) if s.path == scene_path => Some(bytes.clone()),
+            UndoAction::Restore(bytes) if s.path == document_path => Some(bytes.clone()),
             UndoAction::Restore(_)
             | UndoAction::Delete
             | UndoAction::Merge(_)
             | UndoAction::AlreadyUndone
             | UndoAction::Kept => None,
         });
-        let scene_text = match restored {
+        let document_text = match restored {
             Some(bytes) => String::from_utf8(bytes).ok(),
-            None => fs::read_to_string(root.join(&scene_path)).ok(),
+            None => fs::read_to_string(root.join(&document_path)).ok(),
         };
-        let Some(scene_text) = scene_text else { continue };
-        let action = match merge_annotations(&scene_text, now.as_deref(), after.as_deref(), before.as_deref()) {
+        let Some(document_text) = document_text else { continue };
+        let action = match merge_annotations(&document_text, now.as_deref(), after.as_deref(), before.as_deref()) {
             None => UndoAction::Kept,
             Some(merged) if merged == now => UndoAction::AlreadyUndone,
             Some(merged) => UndoAction::Merge(merged),
@@ -165,7 +165,7 @@ pub fn plan(root: &Path, commit: &str) -> Result<UndoPlan> {
 
 fn merge_entry(now: Option<&[u8]>, after: Option<&[u8]>, before: Option<&[u8]>) -> Option<Option<Vec<u8>>> {
     let parse = |bytes: Option<&[u8]>| {
-        let (notes, errors) = SceneAnnotations::parse_entry(std::str::from_utf8(bytes.unwrap_or_default()).ok()?);
+        let (notes, errors) = DocumentAnnotations::parse_entry(std::str::from_utf8(bytes.unwrap_or_default()).ok()?);
         errors.is_empty().then_some(notes)
     };
     let mut ours = parse(now)?;
@@ -180,24 +180,23 @@ fn merge_entry(now: Option<&[u8]>, after: Option<&[u8]>, before: Option<&[u8]>) 
     Some((!text.is_empty()).then(|| text.into_bytes()))
 }
 
-/// The scene id an annotations file (`annotations/<id>.jsonl`) belongs to.
-fn annotations_scene(path: &str) -> Option<&str> {
-    let scene = path.strip_prefix(ANNOTATIONS_DIR)?.strip_prefix('/')?.strip_suffix(".jsonl")?;
-    (!scene.contains('/')).then_some(scene)
+/// The document ID shared by the prose file and `annotations/<id>.jsonl`.
+fn annotation_document_id(path: &str) -> Option<&str> {
+    let id = path.strip_prefix(ANNOTATIONS_DIR)?.strip_prefix('/')?.strip_suffix(".jsonl")?;
+    (!id.contains('/')).then_some(id)
 }
 
-/// For an annotations file: the file now with the commit's changes taken
-/// out, merged by id with the commit's version as the base
-/// ([`SceneAnnotations::merge`]) and anchored to `scene_text`, the scene as
-/// it will be after the undo; `Some(None)` if nothing is left. `None` if a
-/// version can't be read as text.
+/// Undo the commit's annotation changes by ID using the committed version
+/// as the base for [`DocumentAnnotations::merge`]. Anchor all three versions
+/// to the post-undo prose in `document_text`. Return `Some(None)` for an
+/// empty result and `None` if a version can't be read.
 fn merge_annotations(
-    scene_text: &str,
+    document_text: &str,
     now: Option<&[u8]>,
     after: Option<&[u8]>,
     before: Option<&[u8]>,
 ) -> Option<Option<Vec<u8>>> {
-    let prose = crate::scene::SceneFile::parts(scene_text)?.1;
+    let prose = crate::scene::DocumentFile::parts(document_text)?.1;
     let text = |bytes: Option<&[u8]>| -> Option<String> {
         match bytes {
             Some(bytes) => std::str::from_utf8(bytes).ok().map(str::to_owned),
@@ -205,7 +204,7 @@ fn merge_annotations(
         }
     };
     let attached = |text: &str| {
-        let mut set = SceneAnnotations::parse(text).0;
+        let mut set = DocumentAnnotations::parse(text).0;
         set.attach(&prose);
         set
     };

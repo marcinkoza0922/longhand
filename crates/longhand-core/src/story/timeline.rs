@@ -1,4 +1,4 @@
-//! Story order and reading order of events and scenes
+//! Story order and reading order of events and documents
 //! (`docs/design/file-formats/story-records.md`, "Story order"), and thread
 //! membership.
 
@@ -9,34 +9,32 @@ use super::records::{Event, Thread};
 use super::time::{Span, TimeRef, TimeSpec};
 use crate::Slug;
 
-/// What the timeline needs of a scene.
+/// A document's timeline data, keyed by the ID of its prose file.
 #[derive(Debug, Clone, Copy)]
-pub struct SceneTime<'a> {
+pub struct DocumentTime<'a> {
     pub id: &'a Slug,
     pub title: &'a str,
     pub time: Option<&'a TimeSpec>,
-    /// The scene's `threads` field.
+    /// The document's `threads` field.
     pub threads: &'a [Slug],
     pub pov: Option<&'a Slug>,
 }
 
-/// An event or a scene on the timeline.
+/// An event or a document on the timeline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
     pub item: TimeRef,
     /// Its story time; `None` if undated (or unresolved).
     pub span: Option<Span>,
-    /// Its place in reading order: a scene's index among the placed scenes;
-    /// an event's first depicting scene's. `None` if neither.
+    /// The document's index in reading order. An event takes the earliest
+    /// index of any document depicting it. Either can lack a reading position.
     pub reading: Option<usize>,
 }
 
 /// The resolved timeline of a project.
 #[derive(Debug, Clone, Default)]
 pub struct Timeline {
-    /// Every event and scene: those with a story time in story order (by
-    /// start, then end, then reading order, then title), then the undated
-    /// ones in reading order (events no scene depicts last, by title).
+    /// All documents and events, dated items first. See `sort_key` for ties.
     pub story: Vec<Item>,
     /// Times that didn't resolve, with why: a bad date, an unknown
     /// calendar, a missing reference, a cycle of relative times.
@@ -45,50 +43,49 @@ pub struct Timeline {
 }
 
 impl Timeline {
-    /// Resolve every event's and scene's time. `reading` is the placed
-    /// scenes in reading order; scenes not in it (unplaced) are on the
-    /// timeline too, with no reading position. Relative times are resolved
-    /// through what they refer to; a cycle leaves each time in it
-    /// unresolved.
+    /// Resolve document and event times. The project supplies active draft
+    /// IDs in `reading`. Excluded and unplaced documents still appear on
+    /// the timeline without reading positions (docs/spec/story.md#story-005).
+    /// A cycle of relative times leaves every member unresolved.
     ///
-    /// A scene's story time is its own `time`, or else the smallest span
-    /// covering the events that list it in `depicted_in`.
+    /// An explicit document time takes precedence even if it fails to
+    /// resolve. Only documents without a time inherit the smallest span
+    /// covering the dated events they depict (docs/spec/story.md#story-004).
     pub fn build(
         calendars: &Calendars,
         events: &BTreeMap<Slug, Event>,
-        scenes: &[SceneTime<'_>],
+        documents: &[DocumentTime<'_>],
         reading: &[Slug],
     ) -> Self {
         let positions = first_positions(reading);
         let mut depicting: BTreeMap<&Slug, Vec<&Slug>> = BTreeMap::new();
         for (id, event) in events {
-            for scene in &event.depicted_in {
-                depicting.entry(scene).or_default().push(id);
+            for document_id in &event.depicted_in {
+                depicting.entry(document_id).or_default().push(id);
             }
         }
         let mut resolver = Resolver {
             calendars,
             events,
-            scenes: scenes.iter().map(|scene| (scene.id, *scene)).collect(),
+            scenes: documents.iter().map(|doc| (doc.id, *doc)).collect(),
             depicting,
             results: BTreeMap::new(),
             stack: Vec::new(),
         };
 
-        // Each item with what it sorts by: its kind (a scene before an
-        // event on a tie) and title.
+        // Keep the kind (document before event on a tie) and title for sorting.
         let mut items: Vec<(Item, bool, &str)> = Vec::new();
         for (id, event) in events {
             let item = TimeRef::Event(id.clone());
             let span = resolver.resolve(&item).ok().flatten();
-            let reading = event.depicted_in.iter().filter_map(|scene| positions.get(scene).copied()).min();
+            let reading = event.depicted_in.iter().filter_map(|id| positions.get(id).copied()).min();
             items.push((Item { item, span, reading }, true, &event.title));
         }
         let mut seen = HashSet::new();
-        for scene in scenes.iter().filter(|scene| seen.insert(scene.id)) {
-            let item = TimeRef::Scene(scene.id.clone());
+        for doc in documents.iter().filter(|doc| seen.insert(doc.id)) {
+            let item = TimeRef::Scene(doc.id.clone());
             let span = resolver.resolve(&item).ok().flatten();
-            items.push((Item { item, span, reading: positions.get(scene.id).copied() }, false, scene.title));
+            items.push((Item { item, span, reading: positions.get(doc.id).copied() }, false, doc.title));
         }
         items.sort_by(|a, b| sort_key(a).cmp(&sort_key(b)));
 
@@ -109,9 +106,8 @@ impl Timeline {
         self.spans.get(item).copied()
     }
 
-    /// The items in reading order: scenes as placed, each followed by the
-    /// events whose first depicting scene it is (in story order). Events
-    /// no scene depicts and unplaced scenes are left out.
+    /// Each document in reading order followed by the events it first
+    /// depicts, in story order. Omit items without a reading position.
     pub fn reading_order(&self) -> Vec<&Item> {
         let mut placed: Vec<(usize, bool, usize, &Item)> = (self.story.iter().enumerate())
             .filter_map(|(i, item)| Some((item.reading?, matches!(item.item, TimeRef::Event(_)), i, item)))
@@ -121,8 +117,8 @@ impl Timeline {
     }
 }
 
-/// Dated items first, by start, then end; then by reading position
-/// (unplaced last), a scene before an event, title, and id.
+/// Sort dated items first by start and end. Break ties by reading position
+/// (missing last), document before event, title and ID.
 #[expect(clippy::type_complexity, reason = "a sort key tuple, read field by field above")]
 fn sort_key<'k>(
     (item, is_event, title): &'k (Item, bool, &str),
@@ -131,22 +127,22 @@ fn sort_key<'k>(
     (span.is_none(), span, item.reading.is_none(), item.reading, *is_event, title, &item.item)
 }
 
-/// Each scene's index in reading order (its first, if listed twice).
+/// Each document's first index in reading order.
 fn first_positions(reading: &[Slug]) -> HashMap<&Slug, usize> {
     let mut positions = HashMap::new();
-    for (i, scene) in reading.iter().enumerate() {
-        positions.entry(scene).or_insert(i);
+    for (i, id) in reading.iter().enumerate() {
+        positions.entry(id).or_insert(i);
     }
     positions
 }
 
-/// Resolves story times, each once, following relative times and scenes'
-/// depicted events, and finding cycles among them.
+/// Resolve each story time once, detecting cycles through relative times
+/// and the events a document depicts.
 struct Resolver<'a> {
     calendars: &'a Calendars,
     events: &'a BTreeMap<Slug, Event>,
-    scenes: BTreeMap<&'a Slug, SceneTime<'a>>,
-    /// Scene → the events that list it in `depicted_in`.
+    scenes: BTreeMap<&'a Slug, DocumentTime<'a>>,
+    /// Document ID → events that list it in `depicted_in`.
     depicting: BTreeMap<&'a Slug, Vec<&'a Slug>>,
     /// Each item's story time once known: `Ok(None)` if it has none, an
     /// error if it didn't resolve.
@@ -186,7 +182,7 @@ impl Resolver<'_> {
                 Some(spec) => self.resolve_spec(spec).map(Some),
                 None => Ok(None),
             },
-            TimeRef::Scene(id) => match self.scenes.get(id).and_then(|scene| scene.time) {
+            TimeRef::Scene(id) => match self.scenes.get(id).and_then(|doc| doc.time) {
                 Some(spec) => self.resolve_spec(spec).map(Some),
                 None => Ok(self.depicted_hull(id)),
             },
@@ -216,9 +212,9 @@ impl Resolver<'_> {
         spec.resolve(self.calendars, referenced.as_ref())
     }
 
-    /// The smallest span covering the dated events that depict a scene.
-    fn depicted_hull(&mut self, scene: &Slug) -> Option<Span> {
-        let events: Vec<Slug> = self.depicting.get(scene).into_iter().flatten().map(|&id| id.clone()).collect();
+    /// The smallest span covering the dated events depicted in this document.
+    fn depicted_hull(&mut self, document_id: &Slug) -> Option<Span> {
+        let events: Vec<Slug> = self.depicting.get(document_id).into_iter().flatten().map(|&id| id.clone()).collect();
         events
             .into_iter()
             .filter_map(|event| self.resolve(&TimeRef::Event(event)).ok().flatten())

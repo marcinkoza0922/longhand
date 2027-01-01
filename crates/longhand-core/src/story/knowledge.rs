@@ -21,7 +21,7 @@ pub enum Order {
 /// A position of the knowledge view's scrubber.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Step {
-    /// Before the first scene: only `from = "start"` changes apply.
+    /// Before the first document, event or date. Only `from = "start"` changes apply.
     Start,
     Scene(Slug),
     Event(Slug),
@@ -37,8 +37,8 @@ pub struct Cell {
     /// Which of the character's changes (index into
     /// [`crate::story::records::CharacterStates::changes`]) is in effect.
     pub change: Option<usize>,
-    /// How many of their changes can't be placed in this order (an event
-    /// no scene depicts, an undated scene, a missing scene or event).
+    /// How many changes lack a step in this order, such as an undated
+    /// document in story order or a calendar date in reading order.
     pub unplaced: usize,
 }
 
@@ -46,8 +46,8 @@ pub struct Cell {
 #[derive(Debug, Clone, Default)]
 pub struct Knowledge {
     pub order: Order,
-    /// `Start`, then in reading order every placed scene; in story order
-    /// every dated scene and event (`timeline.story`, dated ones).
+    /// After `Start`, reading order has one step per supplied document.
+    /// Story order includes dated documents, events and fact change dates.
     pub steps: Vec<Step>,
     /// For each fact and `who`, the step index of each change (`None` if
     /// it can't be placed), in the order the file lists them.
@@ -55,11 +55,9 @@ pub struct Knowledge {
 }
 
 impl Knowledge {
-    /// Place every fact's changes on the steps of `order`. A change at a
-    /// scene happens at that scene; at an event, in reading order, at the
-    /// event's first depicting scene, in story order at the event; at a
-    /// scene, in story order, at the scene; at a calendar date, in story
-    /// order at that date's tick (unplaced in reading order). `from = "start"` is step 0.
+    /// Place changes at their anchor's step (docs/spec/story.md#story-009).
+    /// In reading order an event shares the step of the first document
+    /// that depicts it. Only story order has separate event and date steps.
     pub fn build(
         order: Order,
         timeline: &Timeline,
@@ -72,9 +70,8 @@ impl Knowledge {
         match order {
             Order::Reading => steps.extend(reading.iter().cloned().map(Step::Scene)),
             Order::Story => {
-                // Merge dated timeline items and any valid `at_date` anchors from facts
-                // in chronological order (date steps at the same tick come before scenes/events
-                // so a change on that date is already active during a scene on that date).
+                // Date steps precede documents and events at the same tick
+                // so changes anchored to that date are already in effect.
                 let mut story_steps: Vec<(i64, u8, usize, Step)> = Vec::new();
                 let mut seen_dates: BTreeMap<(String, Option<Slug>), i64> = BTreeMap::new();
                 for fact in facts.values() {
@@ -103,14 +100,14 @@ impl Knowledge {
                 steps.extend(story_steps.into_iter().map(|(_, _, _, step)| step));
             }
         }
-        let mut scene_steps: HashMap<&Slug, usize> = HashMap::with_capacity(reading.len());
+        let mut document_steps: HashMap<&Slug, usize> = HashMap::with_capacity(reading.len());
         let mut event_steps: HashMap<&Slug, usize> = HashMap::new();
         let mut date_steps: HashMap<(&str, Option<&Slug>), usize> = HashMap::new();
         for (i, step) in steps.iter().enumerate() {
             match step {
                 Step::Start => {}
                 Step::Scene(id) => {
-                    scene_steps.entry(id).or_insert(i);
+                    document_steps.entry(id).or_insert(i);
                 }
                 Step::Event(id) => {
                     event_steps.entry(id).or_insert(i);
@@ -122,12 +119,12 @@ impl Knowledge {
         }
         let place = |change: &Change| match change.anchor()? {
             Anchor::Start => Some(0),
-            Anchor::Scene(scene) => scene_steps.get(&scene).copied(),
+            Anchor::Scene(id) => document_steps.get(&id).copied(),
             Anchor::Event(event) => match order {
                 Order::Story => event_steps.get(&event).copied(),
-                // At the event's first depicting scene.
+                // The order of IDs in `depicted_in` can differ from reading order.
                 Order::Reading => {
-                    events.get(&event)?.depicted_in.iter().filter_map(|scene| scene_steps.get(scene).copied()).min()
+                    events.get(&event)?.depicted_in.iter().filter_map(|id| document_steps.get(id).copied()).min()
                 }
             },
             Anchor::Date { at, calendar } => match order {
@@ -175,7 +172,7 @@ impl Knowledge {
         self.placed.get(fact)?.get(who)?.get(change).copied().flatten()
     }
 
-    /// The step a scene or event is at in this order, if any.
+    /// The index of a step in this order, if present.
     pub fn step_of(&self, step: &Step) -> Option<usize> {
         self.steps.iter().position(|s| s == step)
     }
@@ -199,7 +196,7 @@ pub fn characters<'a>(facts: impl IntoIterator<Item = &'a Fact>) -> Vec<String> 
 /// Evaluate `who`'s state of `fact` at a [`StoryPoint`] (for Codex sheet
 /// "View as of…" preview and knowledge queries). Uses story time when the
 /// target point resolves to a tick, falling back to reading order for undated
-/// scenes/events.
+/// documents and events.
 pub fn state_at_point<'a>(
     project: &Project,
     timeline: &Timeline,
@@ -252,7 +249,7 @@ pub fn state_at_point<'a>(
             .and_then(|(_, ix)| history.changes.get(ix))
             .map_or((KnowledgeState::Unaware, None), |c| (c.state, Some(c)));
     }
-    // Undated scene/event fallback: evaluate on reading order.
+    // For an undated document or event, evaluate in reading order.
     let target_reading = match point {
         StoryPoint::Scene(sc) => reading.iter().position(|s| s == sc),
         StoryPoint::Event(ev) => project

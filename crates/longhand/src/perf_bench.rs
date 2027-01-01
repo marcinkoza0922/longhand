@@ -73,9 +73,9 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     let open_dur = t0.elapsed();
     let mut report = report::Report::new(label, &project);
     report.timings("open", &[open_dur]);
-    let scene_ids: Vec<Slug> = project.structure.scenes().cloned().collect();
+    let scene_ids: Vec<Slug> = project.structure.documents().cloned().collect();
     let longest_scene = project
-        .scenes()
+        .documents()
         .max_by_key(|(_, s)| s.prose().len())
         .map(|(id, _)| id.clone())
         .unwrap();
@@ -116,7 +116,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     let second_scene = scene_ids.get(1).cloned().unwrap_or_else(|| normal_scene.clone());
     let t0 = Instant::now();
     cx.update_window(window, |_, window, cx| {
-        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(second_scene.clone()), true, window, cx));
+        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Document(second_scene.clone()), true, window, cx));
     })
     .unwrap();
     let open_normal_logic = t0.elapsed();
@@ -151,7 +151,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     // Open longest scene (cold)
     let t0 = Instant::now();
     cx.update_window(window, |_, window, cx| {
-        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(longest_scene.clone()), true, window, cx));
+        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Document(longest_scene.clone()), true, window, cx));
     })
     .unwrap();
     let open_long_logic = t0.elapsed();
@@ -224,7 +224,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     // Resume normal scene (warm from `kept`)
     let t0 = Instant::now();
     cx.update_window(window, |_, window, cx| {
-        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(second_scene.clone()), true, window, cx));
+        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Document(second_scene.clone()), true, window, cx));
     })
     .unwrap();
     let resume_logic = t0.elapsed();
@@ -283,7 +283,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     let t0 = Instant::now();
     for sid in scene_ids.iter().take(count) {
         cx.update_window(window, |_, window, cx| {
-            ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(sid.clone()), true, window, cx));
+            ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Document(sid.clone()), true, window, cx));
         })
         .unwrap();
         let _ = draw_frame(cx, window);
@@ -300,7 +300,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
     // whenever the window is invalidated, so `dispatch_keystroke` alone times
     // keystroke dispatch + state updates + 1 real frame draw.
     cx.update_window(window, |_, window, cx| {
-        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Scene(longest_scene.clone()), true, window, cx));
+        ws.update(cx, |ws, cx| ws.open_item_for_perf(BinderRef::Document(longest_scene.clone()), true, window, cx));
     })
     .unwrap();
     let mut real_type_dispatch = Vec::with_capacity(30);
@@ -352,7 +352,7 @@ fn run_project_bench(label: &str, project_root: &Path, cx: &mut HeadlessAppConte
 
     // A body style gives every paragraph rich runs. Inserting near the
     // beginning shifts the byte offsets of nearly all of them.
-    let editor = cx.update(|cx| ws.read(cx).scene_editor().unwrap().clone());
+    let editor = cx.update(|cx| ws.read(cx).document_editor().unwrap().clone());
     let before = cx.update(|cx| editor.read(cx).text_str().len());
     let mut properties = longhand_core::draft::Properties::default();
     assert!(properties.set("first", "12"));

@@ -74,7 +74,7 @@ impl Workspace {
                 cx.defer(move |cx| {
                     this.update(cx, |ws, cx| {
                         if changed.scenes {
-                            ws.save_beside_scenes(cx);
+                            ws.save_documents_in_other_pane(cx);
                         }
                         ws.after_replacing(&changed, cx);
                         ws.schedule_commit(cx);
@@ -123,7 +123,7 @@ impl Workspace {
             let count = short_count(made, docs, all_scenes);
             format!("Replace “{}” with “{}”: {count}", plan.pattern, plan.with)
         });
-        // Scene editors move annotation anchors and mark their Draft child dirty
+        // Document editors move annotation anchors and mark their Draft child dirty
         // through queued input events. Save after those events, before History.
         let this = cx.entity().downgrade();
         cx.defer(move |cx| {
@@ -140,7 +140,7 @@ impl Workspace {
     ) {
         self.save_now(cx);
         if changed.scenes {
-            self.save_beside_scenes(cx);
+            self.save_documents_in_other_pane(cx);
         }
         self.after_replacing(&changed, cx);
         if !self.pane.is_saved() || self.beside_unsaved() {
@@ -159,7 +159,7 @@ impl Workspace {
         self.run_search(cx);
     }
 
-    /// A scene can be mounted in either or both panes. Keep each editor's
+    /// A document can be mounted in either or both panes. Keep each editor's
     /// undo history and anchors in sync with the same confirmed edits.
     fn apply_search_edits(
         &mut self,
@@ -171,7 +171,7 @@ impl Workspace {
         let DocRef::Scene(id) = doc else {
             return self.apply_replacements(doc, edits, window, cx);
         };
-        let editors: Vec<_> = self.panes().filter_map(|pane| pane.open.as_ref()?.editor_for_scene(id, cx)).collect();
+        let editors: Vec<_> = self.panes().filter_map(|pane| pane.open.as_ref()?.editor_for_document(id, cx)).collect();
         let Some(first) = editors.first() else {
             return self.project.replace_text(doc, edits).map_err(|e| e.to_string());
         };
@@ -236,8 +236,8 @@ impl Workspace {
         let (prose, fields): (Vec<&Replacement>, Vec<&Replacement>) =
             edits.iter().partition(|e| e.field == Field::Prose);
         if !fields.is_empty() {
-            // A sheet's fields, a note's, a record's, or a scene's title:
-            // saved, changed in the project, and shown again.
+            // Save before replacing fields or a document title in the project,
+            // then refresh the editor.
             self.save_now(cx);
             let old_note = match doc {
                 DocRef::Note(path) => NotePath::page_path(path),
@@ -270,9 +270,9 @@ impl Workspace {
         Ok(edits.len())
     }
 
-    fn save_beside_scenes(&mut self, cx: &mut Context<Self>) {
+    fn save_documents_in_other_pane(&mut self, cx: &mut Context<Self>) {
         self.in_other_pane(cx, |ws, cx| {
-            if ws.open_scene_id().is_some() || matches!(ws.manuscript(), Some(ManuscriptDoc::Reading(_))) {
+            if ws.open_document_id().is_some() || matches!(ws.manuscript(), Some(ManuscriptDoc::Reading(_))) {
                 ws.save_now(cx);
             }
         });
@@ -281,7 +281,7 @@ impl Workspace {
     fn suggesting_in(&self, doc: &DocRef, cx: &App) -> bool {
         self.panes().filter_map(|pane| pane.open.as_ref()).any(|open| {
             let editor = if let DocRef::Scene(id) = doc {
-                open.editor_for_scene(id, cx)
+                open.editor_for_document(id, cx)
             } else {
                 Self::matches_doc(open, doc).then(|| open.prose(cx)).flatten()
             };
@@ -295,7 +295,7 @@ impl Workspace {
 
     fn matches_doc(open: &OpenDoc, doc: &DocRef) -> bool {
         match (doc, &open.target, &open.doc) {
-            (DocRef::Scene(a), BinderRef::Scene(b), Doc::Scene(_))
+            (DocRef::Scene(a), BinderRef::Document(b), Doc::Document(_))
             | (DocRef::Entity(a), BinderRef::Entity(b), Doc::Entity(_))
             | (DocRef::Event(a), BinderRef::Event(b), Doc::Record(_))
             | (DocRef::Fact(a), BinderRef::Fact(b), Doc::Record(_))
@@ -335,7 +335,7 @@ impl Workspace {
 }
 
 impl Workspace {
-    /// A checked selection from Review mentions. A scene beside the sheet
+    /// A checked selection from Review mentions. A document beside the sheet
     /// has a live editor too. Save it in place without changing focus.
     pub(super) fn replace_mentions(
         &mut self,
@@ -356,7 +356,7 @@ impl Workspace {
                 }
                 Ok(n)
             };
-            let result = if self.is_beside(&BinderRef::Scene(id.clone())) {
+            let result = if self.is_beside(&BinderRef::Document(id.clone())) {
                 self.in_other_pane(cx, apply).expect("a scene is open beside the lead")
             } else {
                 apply(self, cx)

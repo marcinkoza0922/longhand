@@ -6,7 +6,7 @@ use std::fs;
 use serde_json::Value;
 
 use super::fields::scalar_string;
-use super::{Agent, Draft, FieldError, RecordInput, WriteOutcome, invalid, rel_string};
+use super::{Agent, AutomaticUpdate, Draft, FieldError, RecordInput, WriteOutcome, invalid, rel_string};
 use crate::entity::Provenance;
 use crate::project::Stored;
 use crate::project::story::{a_kind, parse_record, same_value, title_key};
@@ -27,9 +27,9 @@ impl Project {
                 Ok(()) | Err(FieldError::Unknown) => {}
             }
         }
-        for (scene, hash) in record.source_hashes() {
-            self.check_review_target(scene)?;
-            if self.scene_hash(scene).as_ref() != Some(hash) {
+        for (document, hash) in record.source_hashes() {
+            self.check_review_target(document)?;
+            if self.document_hash(document).as_ref() != Some(hash) {
                 return Err(invalid("A supporting scene changed."));
             }
         }
@@ -39,7 +39,7 @@ impl Project {
     /// Create or change an event, fact or thread as `agent`, as
     /// [`Project::agent_upsert_entity`] does for entities: a new record, or
     /// an `agent` one, is written (as `agent`); a `human` or `confirmed`
-    /// one gets a proposal, unless the write changes only its source
+    /// one gets a record suggestion, unless the write changes only its source
     /// hashes, which are written in place. Fails, writing nothing, if the
     /// input doesn't fit (unknown keys, missing references, a time that
     /// doesn't parse or resolve, an unknown state or kind); the message
@@ -52,16 +52,16 @@ impl Project {
         }
     }
 
-    /// Stamp each of `sources` with its scene's current hash; a scene that
-    /// doesn't exist is removed. Other sources stay.
+    /// Refresh the document hashes for `sources`, dropping any listed
+    /// documents that no longer exist. Other sources stay.
     pub(crate) fn stamp_sources(&self, hashes: &mut SourceHashes, sources: &[Slug]) {
-        for scene in sources {
-            match self.scene_hash(scene) {
+        for document in sources {
+            match self.document_hash(document) {
                 Some(hash) => {
-                    hashes.insert(scene.clone(), hash);
+                    hashes.insert(document.clone(), hash);
                 }
                 None => {
-                    hashes.remove(scene);
+                    hashes.remove(document);
                 }
             }
         }
@@ -165,48 +165,40 @@ impl Project {
             }
         };
         let target = target(R::KIND, id.clone());
-        let earlier = self.own_proposals(agent, &target);
-        // Build on the agent's open proposal, if it was made against the
-        // file as it is now and still parses as this record.
-        let start = earlier.iter().filter(|p| p.base == base).find_map(|p| {
-            if R::KIND == RecordKind::Event && p.proposed.trim_start().starts_with("---") {
+        let pending = self.pending_suggestions(agent, &target, &base, |proposed| {
+            if R::KIND == RecordKind::Event && proposed.trim_start().starts_with("---") {
                 let kind = self.entity(&id).map(|e| e.meta().kind.clone()).unwrap_or_else(|| self.event_type_id());
-                let doc = crate::entity::EntityFile::parse(&abs, &p.proposed, || {
+                let doc = crate::entity::EntityFile::parse(&abs, proposed, || {
                     crate::entity::EntityMeta::new(id.clone(), kind.clone(), id.to_string())
                 })
                 .ok()?;
                 let ev = crate::project::story::events::event_from_entity(&doc);
                 serde_json::to_value(ev).ok().and_then(|v| serde_json::from_value::<R>(v).ok())
             } else {
-                parse_record::<R>(&p.proposed, &id).ok()
+                parse_record::<R>(proposed, &id).ok()
             }
         });
-        let builds_on_earlier = start.is_some();
-        let start = start.unwrap_or_else(|| current.clone());
-        let mut updated = self.merge_record_input(&start, input)?;
+        let start = pending.start(current);
+        let mut updated = self.merge_record_input(start, input)?;
         updated.set_provenance(current.provenance());
 
-        let unchanged = WriteOutcome::Unchanged { id: id.clone() };
-        if same_but_hashes(&updated, current) {
-            // Nothing the writer wrote changes: no proposal (an earlier one
-            // is withdrawn), and new hashes are written in place.
-            if builds_on_earlier {
-                for p in &earlier {
-                    self.finish_decision(p, crate::record_suggestion::Decision::Rejected)?;
-                }
+        let earlier = match pending.after_merge(
+            self,
+            same_but_hashes(&updated, current),
+            current.source_hashes(),
+            updated.source_hashes(),
+            || same_value(&updated, start),
+        )? {
+            AutomaticUpdate::Unchanged => return Ok(WriteOutcome::Unchanged { id }),
+            AutomaticUpdate::RefreshSources => {
+                let mut stamped = current.clone();
+                *stamped.source_hashes_mut() = updated.source_hashes().clone();
+                stamped.extra_mut().insert("source_agent".into(), agent.author().into());
+                let path = self.put_record(stamped)?;
+                return Ok(WriteOutcome::Updated { id, path: self.relative(&path) });
             }
-            if updated.source_hashes() == current.source_hashes() {
-                return Ok(unchanged);
-            }
-            let mut stamped = current.clone();
-            *stamped.source_hashes_mut() = updated.source_hashes().clone();
-            stamped.extra_mut().insert("source_agent".into(), agent.author().into());
-            let path = self.put_record(stamped)?;
-            return Ok(WriteOutcome::Updated { id, path: self.relative(&path) });
-        }
-        if same_value(&updated, &start) {
-            return Ok(unchanged);
-        }
+            AutomaticUpdate::Propose(earlier) => earlier,
+        };
         let path = rel_string(&self.relative(&abs));
         let proposed = if R::KIND == RecordKind::Event
             && let Some(existing) = self.entity(&id)
@@ -222,7 +214,7 @@ impl Project {
             records::to_toml(&updated)?
         };
         let draft = Draft { target, path, base, proposed, note: &input.note };
-        let (proposal, path) = self.write_proposal(agent, draft, &earlier)?;
+        let (proposal, path) = self.write_record_suggestion(agent, draft, earlier)?;
         Ok(WriteOutcome::Proposed { id, proposal, path })
     }
 

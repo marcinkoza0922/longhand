@@ -5,13 +5,13 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 
-use longhand_core::annotation::{Kind, SceneAnnotations};
-use longhand_core::issue::ScenePassage;
+use longhand_core::annotation::{Kind, DocumentAnnotations};
+use longhand_core::issue::DocumentPassage;
 
 #[derive(Default)]
 struct Places {
     notes: BTreeMap<String, Range<usize>>,
-    issues: Vec<ScenePassage>,
+    issues: Vec<DocumentPassage>,
 }
 
 #[derive(Default)]
@@ -22,7 +22,7 @@ pub(super) struct History {
 }
 
 impl History {
-    pub(super) fn begin(&mut self, notes: &SceneAnnotations, issues: &[ScenePassage]) {
+    pub(super) fn begin(&mut self, notes: &DocumentAnnotations, issues: &[DocumentPassage]) {
         self.start.notes.clear();
         for (note, range) in notes.iter() {
             if matches!(note.kind, Kind::Comment | Kind::Suggestion)
@@ -38,7 +38,7 @@ impl History {
     }
 
     /// Keep history only for the attachments that actually disappeared.
-    pub(super) fn record_losses(&mut self, step: u64, notes: &SceneAnnotations, issues: &[ScenePassage]) {
+    pub(super) fn record_losses(&mut self, step: u64, notes: &DocumentAnnotations, issues: &[DocumentPassage]) {
         for (note, range) in notes.iter() {
             if range.is_none()
                 && let Some(at) = self.start.notes.remove(&note.id)
@@ -62,8 +62,8 @@ impl History {
     pub(super) fn restore(
         &self,
         step: u64,
-        notes: &mut SceneAnnotations,
-        issues: &mut [ScenePassage],
+        notes: &mut DocumentAnnotations,
+        issues: &mut [DocumentPassage],
         text: &str,
     ) -> bool {
         let Some(lost) = self.lost.get(&step) else { return false };

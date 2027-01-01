@@ -10,7 +10,7 @@ use gpui::{Bounds, Entity, Modifiers, Pixels, Point, TestAppContext, VisualTestC
 use longhand_core::Slug;
 use longhand_core::mentions::{Ambiguous, AmbiguousMention, Linker, Mention};
 
-use super::super::{GoToEntity, Links, SceneEditor, SceneEditorEvent, ProseKind};
+use super::super::{GoToEntity, Links, ProseEditor, ProseEditorEvent, ProseKind};
 use super::{Finder, HIDE_DELAY, HOVER_DELAY, Target};
 use crate::codex::EntityCard;
 use crate::config::{Config, KeymapConfig, Preset};
@@ -86,13 +86,13 @@ fn links(exclude: Option<&str>) -> (Links, Rc<dyn Finder>) {
     (links, Rc::new(names))
 }
 
-fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<ProseEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(text, ProseKind::PlainText, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new(text, ProseKind::PlainText, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.install_links(Some(links(None)), cx);
@@ -102,7 +102,7 @@ fn editor<'a>(cx: &'a mut TestAppContext, text: &str) -> (Entity<SceneEditor>, &
 }
 
 /// The decorations on `range`, as (has underline, has background, italic).
-fn styles_on(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, range: Range<usize>) -> Vec<(bool, bool, bool)> {
+fn styles_on(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, range: Range<usize>) -> Vec<(bool, bool, bool)> {
     editor.read_with(cx, |editor, cx| {
         (editor.decorations(cx).iter())
             .filter(|d| d.range == range)
@@ -114,12 +114,12 @@ fn styles_on(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, range: Ra
     })
 }
 
-fn opened(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Rc<RefCell<Vec<Slug>>> {
+fn opened(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> Rc<RefCell<Vec<Slug>>> {
     let opened = Rc::new(RefCell::new(Vec::new()));
     let sink = opened.clone();
     cx.update(|_, cx| {
-        cx.subscribe(editor, move |_, event: &SceneEditorEvent, _| {
-            if let SceneEditorEvent::OpenEntity { id, .. } = event {
+        cx.subscribe(editor, move |_, event: &ProseEditorEvent, _| {
+            if let ProseEditorEvent::OpenEntity { id, .. } = event {
                 sink.borrow_mut().push(id.clone());
             }
         })
@@ -128,12 +128,12 @@ fn opened(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Rc<RefCel
     opened
 }
 
-fn set_cursor(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, at: usize) {
+fn set_cursor(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, at: usize) {
     editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(at..at, cx)));
     cx.run_until_parked();
 }
 
-fn card_shown(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Option<Target> {
+fn card_shown(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> Option<Target> {
     editor.read_with(cx, |e, _| e.hover.card.clone())
 }
 
@@ -141,7 +141,7 @@ fn draw(cx: &mut VisualTestContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
 }
 
-fn bounds_of(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, range: Range<usize>) -> Bounds<Pixels> {
+fn bounds_of(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, range: Range<usize>) -> Bounds<Pixels> {
     draw(cx);
     editor.read_with(cx, |e, cx| e.state.read(cx).range_to_bounds(&range)).expect("laid out")
 }
@@ -320,7 +320,7 @@ fn adjacent_links_to_the_same_entry_consolidate_for_hover_and_underline(cx: &mut
             crate::app::init_with(config, None, cx);
         });
         cx.add_window_view(|window, cx| {
-            let mut ed = SceneEditor::new_with(text, ProseKind::Formatted, window, cx, |_, _, _| {});
+            let mut ed = ProseEditor::new_with(text, ProseKind::Formatted, window, cx, |_, _, _| {});
             ed.set_links(Some(Links { linker: linker.clone(), cards, exclude: None }), cx);
             ed
         })

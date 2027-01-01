@@ -6,7 +6,7 @@ use gpui::{Entity, TestAppContext, VisualTestContext};
 use longhand_core::Slug;
 use longhand_core::entity::EntityMeta;
 use longhand_core::note::NotePath;
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 use longhand_core::story::{Event, RecordKind, Thread};
 
 use super::{select, setup_with_root};
@@ -42,10 +42,10 @@ fn open_id(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String 
 }
 
 /// The scene's details, as saved.
-fn scene(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> SceneMeta {
+fn scene(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> DocumentMeta {
     workspace.update(cx, |ws, cx| ws.save_now(cx));
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| ws.project.scene(&slug("untitled-scene")).unwrap().meta().clone())
+    workspace.read_with(cx, |ws, _| ws.project.document(&slug("untitled-scene")).unwrap().meta().clone())
 }
 
 fn entry(workspace: &Entity<Workspace>, id: &str, cx: &mut VisualTestContext) -> EntityMeta {

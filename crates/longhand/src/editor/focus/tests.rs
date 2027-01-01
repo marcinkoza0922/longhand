@@ -3,7 +3,7 @@
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
-use super::super::{SceneEditor, ProseKind};
+use super::super::{ProseEditor, ProseKind};
 use crate::config::{Config, FocusConfig, FocusDim, KeymapConfig, Preset};
 
 const TEXT: &str = "First paragraph. It has *two* sentences.\n\nSecond one. Also two.\n\nThird.";
@@ -13,7 +13,7 @@ fn editor(
     dim: FocusDim,
     kind: ProseKind,
     at: usize,
-) -> (Entity<SceneEditor>, &mut VisualTestContext) {
+) -> (Entity<ProseEditor>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config {
@@ -23,7 +23,7 @@ fn editor(
         };
         crate::app::init_with(config, None, cx);
     });
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(TEXT, kind, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new(TEXT, kind, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.state.update(cx, |s, cx| s.set_selected_range(at..at, cx));
@@ -33,11 +33,11 @@ fn editor(
 }
 
 /// The dimmed ranges, as text.
-fn dimmed(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Vec<String> {
+fn dimmed(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> Vec<String> {
     editor.read_with(cx, |e, cx| e.dim.get_ranges(cx).into_iter().map(|r| e.text[r].to_owned()).collect())
 }
 
-fn set_focus_mode(editor: &Entity<SceneEditor>, on: bool, cx: &mut VisualTestContext) {
+fn set_focus_mode(editor: &Entity<ProseEditor>, on: bool, cx: &mut VisualTestContext) {
     editor.update(cx, |e, cx| e.set_focus_mode(on, cx));
     cx.run_until_parked();
 }

@@ -29,8 +29,8 @@ pub fn project_info(server: &mut Server) -> ToolResult {
         .filter(|(level, n)| !levels.is_leaf(&level.id) && (*n > 0 || levels.is_chapter_level(&level.id)))
         .map(|(level, n)| level.count(n))
         .collect();
-    let scenes = project.scenes().count();
-    let unplaced = project.unplaced_scenes().len();
+    let scenes = project.documents().count();
+    let unplaced = project.unplaced_documents().len();
     write!(
         out,
         "- Manuscript: {}, {scenes} scene{}, {} words",

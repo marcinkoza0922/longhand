@@ -1,17 +1,17 @@
 //! Writing sessions and progress towards the goals
 //! (`docs/design/editor/writing-aids.md`).
 //!
-//! A session is a stretch of writing: it starts with the first change to a
-//! scene's prose and ends after [`IDLE`] without one, or when the project
-//! closes. Each ended session is one line of `stats/sessions.jsonl`, so the
-//! file only grows by whole lines and merges cleanly in git:
+//! A session starts with the first change to a document's prose and ends
+//! after [`IDLE`] without a change or when the project closes. Each completed
+//! session with additions or removals appends one line to `stats/sessions.jsonl`.
+//! Older lines may omit the `changes` breakdown, as in this example.
 //!
 //! ```json
 //! {"start":"2026-12-14T09:02:11Z","end":"2026-12-14T10:15:40Z","added":1320,"removed":210,"scenes":{"dockside":980,"customs-house":130},"goal":500}
 //! ```
 //!
-//! `added` and `removed` sum each save's change in a scene's word count
-//! (positive or negative); `scenes` holds each scene's net change. Days are
+//! `added` and `removed` accumulate gains and losses in word count between
+//! saves. The `scenes` map holds each document's nonzero net change. Days are
 //! local days, by a session's start. The aggregates (words per day, the
 //! streak, the pace, the projected finish, the words a day a deadline needs)
 //! are plain functions of the sessions, a date and a time zone, so they can
@@ -52,18 +52,18 @@ pub struct Session {
     /// The last change, to the second.
     #[serde(with = "rfc3339")]
     pub end: Timestamp,
-    /// Words added: the sum of the saves that made a scene longer.
+    /// Words added across saves that made a document longer.
     pub added: u64,
-    /// Words removed: the sum of the saves that made a scene shorter.
+    /// Words removed across saves that made a document shorter.
     pub removed: u64,
-    /// Each scene's net change, by scene id.
+    /// Nonzero net changes by document ID.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub scenes: BTreeMap<String, i64>,
     /// The session's goal, in words.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub goal: Option<u64>,
-    /// Changes between saves, including scenes whose net came back to zero.
-    /// Earlier sessions only kept the project totals and per-scene net.
+    /// Changes between saves, including documents whose net came back to zero.
+    /// Earlier sessions only kept the project totals and the net per document.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<SaveTotals>,
 }
@@ -97,17 +97,17 @@ impl Session {
         self.end = self.end.max(to_second(at));
     }
 
-    /// A save took `scene` from `before` words to `after`.
-    pub fn record(&mut self, scene: &str, before: usize, after: usize) {
+    /// A save took the document from `before` words to `after`.
+    pub fn record(&mut self, document_id: &str, before: usize, after: usize) {
         let delta = i64::lossy_from(after) - i64::lossy_from(before);
         if delta == 0 {
             return;
         }
-        let change = match self.changes.iter_mut().find(|c| c.scene == scene) {
+        let change = match self.changes.iter_mut().find(|c| c.scene == document_id) {
             Some(change) => change,
             None => {
                 self.changes.push(SaveTotals {
-                    scene: scene.to_owned(), added: 0, removed: 0,
+                    scene: document_id.to_owned(), added: 0, removed: 0,
                 });
                 self.changes.last_mut().expect("just added")
             }
@@ -119,10 +119,10 @@ impl Session {
             self.removed += delta.unsigned_abs();
             change.removed += delta.unsigned_abs();
         }
-        let net = self.scenes.entry(scene.to_owned()).or_default();
+        let net = self.scenes.entry(document_id.to_owned()).or_default();
         *net += delta;
         if *net == 0 {
-            self.scenes.remove(scene);
+            self.scenes.remove(document_id);
         }
     }
 
@@ -357,7 +357,7 @@ pub fn parse_deadline(text: &str) -> std::result::Result<Date, String> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Progress {
     pub today: Date,
-    /// Words in the placed scenes.
+    /// Words in the active draft.
     pub manuscript: u64,
     /// `[goals] words`, if set (and not 0).
     pub target: Option<u64>,

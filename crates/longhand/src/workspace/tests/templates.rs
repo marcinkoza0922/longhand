@@ -47,10 +47,10 @@ fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppCon
     cx.run_until_parked();
     let p = Project::open(&root).unwrap();
     let chapter = p.chapters().last().unwrap();
-    let first_scene = p.structure.scenes_in(&chapter.id).next().unwrap().clone();
+    let first_scene = p.structure.documents_in(&chapter.id).next().unwrap().clone();
     assert_eq!(chapter.template, Some(slug("sky")));
     assert_eq!(chapter.title, "Chapter II");
-    assert_eq!(p.scene(&first_scene).unwrap().meta().template, Some(slug("star")));
+    assert_eq!(p.document(&first_scene).unwrap().meta().template, Some(slug("star")));
     cx.simulate_input("Visible.");
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
@@ -59,7 +59,7 @@ fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppCon
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
-    let file = saved.scene(&first_scene).unwrap();
+    let file = saved.document(&first_scene).unwrap();
     assert_eq!(file.prose(), "Visible.");
     assert_eq!(file.meta().template, None);
     cx.dispatch_action(crate::workspace::NewScene);
@@ -70,8 +70,8 @@ fn escape_cancels_both_commands_and_a_chapter_asks_only_once(cx: &mut TestAppCon
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
-    let last = saved.structure.scenes().last().unwrap();
-    assert_eq!(saved.scene(last).unwrap().meta().template, Some(slug("star")));
+    let last = saved.structure.documents().last().unwrap();
+    assert_eq!(saved.document(last).unwrap().meta().template, Some(slug("star")));
 }
 
 #[gpui::test]
@@ -90,8 +90,8 @@ fn a_single_scene_choice_skips_the_picker_even_with_several_chapters(cx: &mut Te
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
     assert_eq!(saved.chapters().count(), 0, "a scene can stand on its own");
-    let scene = saved.structure.scenes().next().unwrap();
-    let choice = saved.scene(scene).unwrap().meta().template.as_ref();
+    let scene = saved.structure.documents().next().unwrap();
+    let choice = saved.document(scene).unwrap().meta().template.as_ref();
     assert_eq!(saved.template(Kind::Scene, None, choice).id, slug("star"));
     assert!(saved.structure.section_of(scene).unwrap().parent.is_none());
 }

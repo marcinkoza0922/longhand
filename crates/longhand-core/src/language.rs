@@ -11,13 +11,13 @@
 //!
 //! Harper's own Markdown parser isn't used: it enables every pulldown-cmark
 //! extension (math, wikilinks, …), lints footnote definitions and knows
-//! nothing of Pandoc's fenced divs and bracketed spans. [`tokenize`] walks
+//! nothing of Pandoc's fenced divs and bracketed spans. `tokenize` walks
 //! the source with the same pulldown-cmark options as [`crate::markdown`]
 //! and hands only the prose to Harper's plain-English tokenizer.
 //!
 //! Harper takes about 100 µs a word, so a checker remembers each
 //! paragraph's lints: after an edit, only changed paragraphs are checked
-//! again (a few milliseconds for a long scene).
+//! again (a few milliseconds for a long document).
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -304,7 +304,7 @@ impl Checker {
         Self { dictionary, state: Mutex::new(state), name_words, lexicon_words, ignored, tense, unknown_settings }
     }
 
-    /// Diagnostics for a scene's Markdown, sorted by start.
+    /// Diagnostics for the document's prose, sorted by start.
     pub fn check(&self, source_markdown: &str) -> Vec<Diagnostic> {
         let projection = crate::draft::projection::Projection::new(source_markdown);
         let markdown = projection.text.as_ref();
@@ -375,8 +375,8 @@ impl Checker {
         out
     }
 
-    /// Lint `paragraphs` of a scene (`chars`) as one Harper document, which
-    /// is quicker than one each. Their lints, in scene positions, in order.
+    /// Lint the selected paragraphs as one Harper document to avoid repeated
+    /// setup. Keep character positions relative to the full `chars` slice.
     fn lint_paragraphs(
         &self,
         linter: &mut LintGroup,

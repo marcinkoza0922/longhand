@@ -22,7 +22,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn first_scene(project: &Project) -> Slug {
-    project.structure.scenes().next().unwrap().clone()
+    project.structure.documents().next().unwrap().clone()
 }
 
 /// A project whose first scene holds [`PROSE`] with a comment on "evening
@@ -31,7 +31,7 @@ fn first_scene(project: &Project) -> Slug {
 fn project_with_content() -> (tempfile::TempDir, Project, Slug, Slug) {
     let (dir, mut project) = temp_project();
     let scene = first_scene(&project);
-    project.save_scene_prose(&scene, PROSE).unwrap();
+    project.save_document_prose(&scene, PROSE).unwrap();
     comment(&mut project, &scene, 25..37, "Which tide?");
     let mara = project.create_entity(&slug("character"), "Mara Voss").unwrap();
     assert!(project.refresh().is_empty());
@@ -40,7 +40,7 @@ fn project_with_content() -> (tempfile::TempDir, Project, Slug, Slug) {
 
 /// Comment on `range` of the scene's saved prose, and save. Returns its id.
 fn comment(project: &mut Project, scene: &Slug, range: std::ops::Range<usize>, body: &str) -> String {
-    let prose = project.scene(scene).unwrap().prose().to_owned();
+    let prose = project.document(scene).unwrap().prose().to_owned();
     let mut set = project.annotations(scene);
     let mut annotation = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
     annotation.body = body.into();

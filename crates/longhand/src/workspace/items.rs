@@ -20,6 +20,7 @@ mod settings;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum NewItem {
     Document,
+    /// A document with the Scene collation hint.
     Scene,
     Folder(SectionRole),
 }
@@ -87,7 +88,7 @@ impl Workspace {
         self.add_in_manuscript(NewItem::Folder(SectionRole::Chapter), window, cx);
     }
 
-    /// Keep a remembered card or scene only if it belongs to the chosen work.
+    /// Use the selected item as a destination only within the chosen manuscript.
     pub(super) fn add_in_manuscript(&mut self, item: NewItem, window: &mut Window, cx: &mut Context<Self>) {
         let near = self.target_section(cx);
         self.with_destination(window, cx, move |ws, book, window, cx| {
@@ -162,7 +163,7 @@ impl Workspace {
                                 meta.template = choice;
                                 meta.pov = pov;
                             });
-                        ws.created_scene(result, window, cx);
+                        ws.created_document(result, window, cx);
                     },
                 );
             }
@@ -315,7 +316,7 @@ impl Workspace {
                                 m.pov = pov;
                             },
                         );
-                        ws.created_scene(result, window, cx);
+                        ws.created_document(result, window, cx);
                     } else {
                         let id = ws
                             .project
@@ -371,7 +372,7 @@ impl Workspace {
                         return Ok(());
                     }
                 };
-                ws.created_scene(result, window, cx);
+                ws.created_document(result, window, cx);
                 Ok(())
             },
             window,
@@ -467,10 +468,10 @@ impl Workspace {
     }
 
     pub(super) fn on_make_folder(&mut self, _: &MakeFolder, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(item @ BinderRef::Scene(_)) = self.target(cx) else {
+        let Some(item @ BinderRef::Document(_)) = self.target(cx) else {
             return self.report("Select a manuscript document to convert.".into(), cx);
         };
-        let BinderRef::Scene(id) = &item else { return };
+        let BinderRef::Document(id) = &item else { return };
         let Ok(change) = self
             .capture_change(&item, "Converted", false)
             .map_err(|e| self.report_error(e, cx))

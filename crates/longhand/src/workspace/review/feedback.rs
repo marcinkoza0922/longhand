@@ -8,7 +8,7 @@ use crate::story::issues_view::{Group, Model, Row, Scope};
 use crate::workspace::Doc;
 use gpui_kit::*;
 use longhand_core::{
-    annotation::{Kind as NoteKind, SceneAnnotations},
+    annotation::{Kind as NoteKind, DocumentAnnotations},
     review::{Availability, Document, Kind, Location, Outcome, ReviewKey, Summary},
 };
 use std::collections::HashMap;
@@ -28,8 +28,8 @@ impl Workspace {
         for pane in self.panes() {
             if let Some(open) = &pane.open {
                 match &open.doc {
-                    Doc::Scene(editor) => {
-                        if let Some(id) = open.scene_id() {
+                    Doc::Document(editor) => {
+                        if let Some(id) = open.document_id() {
                             live.insert(Document::Scene(id.clone()), editor.clone());
                         }
                     }
@@ -41,7 +41,7 @@ impl Workspace {
                         for (id, editor) in view.dirty_editors() {
                             live.insert(Document::Scene(id), editor);
                         }
-                        if let Some(id) = view.active_scene()
+                        if let Some(id) = view.active_document()
                             && let Some(editor) = view.active_editor()
                         {
                             live.insert(Document::Scene(id.clone()), editor);
@@ -67,7 +67,7 @@ impl Workspace {
             }
         }
         model.previous = self.recent_items.iter().find_map(|id| match BinderRef::parse(id)? {
-            BinderRef::Scene(id) => Some(Document::Scene(id)),
+            BinderRef::Document(id) => Some(Document::Scene(id)),
             BinderRef::Entity(id) => Some(Document::Entry(id)),
             BinderRef::Group(_)
             | BinderRef::Section(_)
@@ -78,7 +78,7 @@ impl Workspace {
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History
@@ -89,10 +89,10 @@ impl Workspace {
             | BinderRef::ResearchFolder(_) => None,
         });
         let mut highlights = Vec::new();
-        let mut scenes: Vec<_> = self.project.structure.scenes().cloned().collect();
-        let mut unplaced = self.project.unplaced_scenes();
+        let mut document_ids: Vec<_> = self.project.structure.documents().cloned().collect();
+        let mut unplaced = self.project.unplaced_documents();
         unplaced.sort();
-        scenes.extend(unplaced.into_iter().cloned());
+        document_ids.extend(unplaced.into_iter().cloned());
         let mut positions = HashMap::new();
         model.stages.insert(Scope::Project, self.project.effective_stage(None));
         model.stages.insert(Scope::Codex, self.project.effective_stage(None));
@@ -105,19 +105,19 @@ impl Workspace {
                 .scopes
                 .push((Scope::Section(section.id.clone()), section.title.clone()));
         }
-        for (ix, id) in scenes.iter().enumerate() {
+        for (ix, id) in document_ids.iter().enumerate() {
             let doc = Document::Scene(id.clone());
-            let book = self.project.scene_manuscript(id).map(|s| &s.id);
+            let book = self.project.document_manuscript(id).map(|s| &s.id);
             model.stages.insert(Scope::Document(doc.clone()), self.project.effective_stage(book));
             positions.insert(doc.clone(), ix);
-            let title = self.scene_title(id);
+            let title = self.document_title(id);
             model.scopes.push((Scope::Document(doc.clone()), title.clone()));
-            if let Some(parent)=self.project.scene_parent(id){model.scope_details.insert(Scope::Document(doc.clone()),parent.title.clone());}
+            if let Some(parent)=self.project.document_parent(id){model.scope_details.insert(Scope::Document(doc.clone()),parent.title.clone());}
             let editor = live.get(&doc).map(|e| e.read(cx));
             let text = editor.map(|e| e.text(cx));
             let prose = text
                 .as_deref()
-                .or_else(|| self.project.scene(id).map(|s| s.prose()))
+                .or_else(|| self.project.document(id).map(|s| s.prose()))
                 .unwrap_or_default();
             let notes = editor.map_or_else(|| self.project.saved_annotations(id), |e| e.annotations());
             if editor.is_some() {
@@ -145,7 +145,7 @@ impl Workspace {
         entries.sort_by_key(|(_, e)| e.meta().name.to_lowercase());
         for (ix, (id, entry)) in entries.into_iter().enumerate() {
             let doc = Document::Entry(id.clone());
-            positions.insert(doc.clone(), scenes.len() + ix);
+            positions.insert(doc.clone(), document_ids.len() + ix);
             model.stages.insert(Scope::Document(doc.clone()), self.project.effective_stage(None));
             if let Some(ty)=self.project.entity_type(&entry.meta().kind){model.scope_details.insert(Scope::Document(doc.clone()),ty.name.clone());}
             model.scopes.push((Scope::Document(doc), entry.meta().name.clone()));
@@ -154,10 +154,10 @@ impl Workspace {
         for summary in summaries {
             let mut row = self.feedback_row(summary, &positions);
             match &row.summary.key {
-                ReviewKey::Scene(scene, id) => {
+                ReviewKey::Scene(document_id, id) => {
                     let notes = live
-                        .get(&Document::Scene(scene.clone()))
-                        .map_or_else(|| self.project.saved_annotations(scene), |e| e.read(cx).annotations());
+                        .get(&Document::Scene(document_id.clone()))
+                        .map_or_else(|| self.project.saved_annotations(document_id), |e| e.read(cx).annotations());
                     let id = id.clone();
                     attach_note(&mut row, notes, id);
                 }
@@ -168,7 +168,7 @@ impl Workspace {
                     }
                 }
                 ReviewKey::Issue(id) => {
-                    if let Some(issue) = self.project.finding(id).map(|p| p.finding()) {
+                    if let Some(issue) = self.project.issue(id).map(|p| p.issue()) {
                         row.issue = Some(issue.kind);
                         row.kind = format!("Issue · {}", issue.kind.label());
                         row.evidence.clone_from(&issue.evidence);
@@ -199,15 +199,15 @@ impl Workspace {
                 }
                 ReviewKey::Record(id) => {
                     if let Some(record) = records.remove(id) {
-                        let p = self.proposal_item(&record);
-                        row.source = p.record.clone();
-                        row.title = p.note.clone();
+                        let suggestion = self.record_suggestion_item(&record);
+                        row.source = suggestion.record.clone();
+                        row.title = suggestion.note.clone();
                         row.search.push_str(&record.proposed);
                         row.search.push_str(&record.base);
                         if let Some(book) = record.review_data().ok().and_then(|d| d.book) {
                             row.scopes.push(Scope::Section(book));
                         }
-                        row.proposal = Some(p);
+                        row.proposal = Some(suggestion);
                     }
                 }
                 ReviewKey::Language { .. } | ReviewKey::Stale(_) => continue,
@@ -216,7 +216,7 @@ impl Workspace {
                 && let Some(note)=&row.note && let Some(loc)=row.summary.locations.first()
                 && let Some(range)=&loc.range {
                 let current=match &loc.document{
-                    Document::Scene(id)=>live.get(&loc.document).map(|e|e.read(cx).text(cx)).or_else(||self.project.scene(id).map(|s|s.prose().to_owned())),
+                    Document::Scene(id)=>live.get(&loc.document).map(|e|e.read(cx).text(cx)).or_else(||self.project.document(id).map(|s|s.prose().to_owned())),
                     Document::Entry(id)=>note.entry.as_ref().and_then(|e|e.slot()).and_then(|slot|self.project.slot_text(id,&slot).ok()),
                 };
                 if let Some(text)=current.as_ref().and_then(|s|s.get(range.clone())){
@@ -302,7 +302,7 @@ impl Workspace {
                         scopes.extend(ids.iter().cloned().map(Scope::Section));
                         sections.insert(doc.clone(), ids);
                     }
-                    self.scene_title(id)
+                    self.document_title(id)
                 }
                 Document::Entry(id) => {
                     scopes.push(Scope::Codex);
@@ -360,7 +360,7 @@ impl Workspace {
     }
 }
 
-fn attach_note(row: &mut Row, notes: &SceneAnnotations, id: String) {
+fn attach_note(row: &mut Row, notes: &DocumentAnnotations, id: String) {
     let Some(note) = notes.get(&id) else { return };
     row.import = note
         .extra

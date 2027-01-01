@@ -11,7 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use super::cards::words;
 use super::dropdown::{Dropdown, Host, Row};
-use super::model::{Filters, Gap, HintFilter, Manuscript, SceneRow};
+use super::model::{Filters, Gap, HintFilter, Manuscript, DocumentRow};
 use std::collections::{BTreeMap, BTreeSet};
 use longhand_core::Slug;
 use super::ClearFilters;
@@ -65,7 +65,7 @@ pub(crate) enum FilterScope {
 }
 
 impl FilterScope {
-    pub(super) fn scenes(self, book: &Manuscript) -> impl Iterator<Item = &SceneRow> {
+    pub(super) fn documents(self, book: &Manuscript) -> impl Iterator<Item = &DocumentRow> {
         book.scenes.iter().filter(move |scene| match self {
             Self::Tree => scene.document.is_some(),
             Self::Unplaced => scene.document.is_none(),
@@ -75,7 +75,7 @@ impl FilterScope {
 
     fn hints(self, book: &Manuscript) -> impl Iterator<Item = HintFilter> {
         let folders = book.sections.iter().filter(move |_| matches!(self, Self::Tree)).map(|s| s.hint);
-        folders.chain(self.scenes(book).map(|s| s.hint)).map(HintFilter::from_hint)
+        folders.chain(self.documents(book).map(|s| s.hint)).map(HintFilter::from_hint)
     }
 
     pub(super) fn has_hints(self, book: &Manuscript) -> bool {
@@ -83,7 +83,7 @@ impl FilterScope {
     }
 
     fn povs(self, book: &Manuscript) -> BTreeMap<&Slug, &str> {
-        self.scenes(book).filter_map(|s| Some((s.meta.pov.as_ref()?, s.pov.as_deref()?))).collect()
+        self.documents(book).filter_map(|s| Some((s.meta.pov.as_ref()?, s.pov.as_deref()?))).collect()
     }
 
     pub fn planning(unplaced: bool) -> Self {
@@ -93,7 +93,7 @@ impl FilterScope {
     fn count(self, book: &Manuscript, filters: &Filters) -> usize {
         match self {
             Self::Tree => book.match_count(filters),
-            Self::Unplaced | Self::Threads => self.scenes(book).filter(|scene| filters.matches(scene)).count(),
+            Self::Unplaced | Self::Threads => self.documents(book).filter(|scene| filters.matches(scene)).count(),
         }
     }
 
@@ -210,7 +210,7 @@ impl Manuscript {
                 if view.dropdown().as_ref().is_some_and(|menu| menu.kind != super::dropdown::Kind::Field("Hint")) {
                     view.dismiss(window, cx);
                 }
-                cx.emit(StoryEvent::FilterScenes(filters));
+                cx.emit(StoryEvent::FilterDocuments(filters));
             },
             cx,
         )
@@ -286,7 +286,7 @@ impl Manuscript {
                                     if matches!(event.keystroke.key.as_str(),"enter"|"space"|"delete"|"backspace"){
                                         cx.stop_propagation();
                                         view.focus_handle(cx).focus(window,cx);
-                                        cx.emit(StoryEvent::FilterScenes(keyboard.clone()));
+                                        cx.emit(StoryEvent::FilterDocuments(keyboard.clone()));
                                     }
                                 }))
                                 .debug_selector(move || format!("remove-filter-{name}"))
@@ -304,7 +304,7 @@ impl Manuscript {
                                 .child("×")
                                 .on_click(cx.listener(move |view, _, window, cx| {
                                     view.focus_handle(cx).focus(window, cx);
-                                    cx.emit(StoryEvent::FilterScenes(next.clone()));
+                                    cx.emit(StoryEvent::FilterDocuments(next.clone()));
                                 }))
                         }))
                         .overflow_y_scrollbar()
@@ -359,7 +359,7 @@ impl Manuscript {
                             )))
                             .on_click(cx.listener(move |view, _, window, cx| {
                                 view.focus_handle(cx).focus(window, cx);
-                                cx.emit(StoryEvent::FilterScenes(next.clone()));
+                                cx.emit(StoryEvent::FilterDocuments(next.clone()));
                             }))
                     }))
                     .overflow_x_scrollbar(),

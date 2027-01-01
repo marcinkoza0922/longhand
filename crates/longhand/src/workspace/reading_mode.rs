@@ -267,7 +267,7 @@ impl Workspace {
             && let Some(BinderRef::Section(id)) = self.pane.target()
             && Some(id) != session.book.as_ref()
         {
-            let mut scenes = self.project.structure.scenes_in(id);
+            let mut scenes = self.project.structure.documents_in(id);
             if let Some(scene) = scenes.find(|s| session.content.sources.contains_key(*s))
                 && let Some(row) = session.content.scene_start_row(scene)
             {
@@ -275,11 +275,11 @@ impl Workspace {
             } else {
                 notice = Some("This section has no written, included scenes.");
             }
-        } else if let Some(id) = self.open_scene_id().filter(|_| !resume) {
+        } else if let Some(id) = self.open_document_id().filter(|_| !resume) {
             if !session.content.sources.contains_key(id) {
                 notice = Some(if self.project.structure.section_of(id).is_none() {
                     "This scene is unplaced. Place it in the book to include it."
-                } else if self.project.scene(id).is_some_and(|s| s.prose().trim().is_empty()) {
+                } else if self.project.document(id).is_some_and(|s| s.prose().trim().is_empty()) {
                     "This scene is empty. Reading mode shows written scenes."
                 } else {
                     "This scene is excluded from collation."

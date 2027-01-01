@@ -63,7 +63,7 @@ impl Workspace {
         match item {
             BinderRef::EntityType(id) => codex(id),
             BinderRef::Entity(id) => codex(&self.project.entity(id)?.meta().kind),
-            BinderRef::Scene(_)
+            BinderRef::Document(_)
             | BinderRef::Section(_)
             | BinderRef::Group(_)
             | BinderRef::View(_)
@@ -72,7 +72,7 @@ impl Workspace {
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History

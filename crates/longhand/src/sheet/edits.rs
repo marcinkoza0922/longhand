@@ -330,7 +330,7 @@ impl EntitySheet {
         };
         let Ok(target) = Slug::new(id) else { return };
         match field.def.kind {
-            FieldKind::Scene => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Scene(target))),
+            FieldKind::Scene => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Document(target))),
             FieldKind::Section => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Section(target))),
             FieldKind::Thread => cx.emit(EntitySheetEvent::OpenManuscript(BinderRef::Thread(target))),
             FieldKind::Ref => cx.emit(EntitySheetEvent::OpenEntity { id: target, to_side }),

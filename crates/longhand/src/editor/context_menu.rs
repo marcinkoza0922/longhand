@@ -22,7 +22,7 @@ use super::annotations::{
     MarkAsProvisional, MarkAsTodo,
 };
 use super::diagnostics::{AddWordToDictionary, AddWordToLanguageLexicon, IgnoreDiagnostic};
-use super::{GoToEntity, GoToEntityToSide, SceneEditor};
+use super::{GoToEntity, GoToEntityToSide, ProseEditor};
 use super::to_codex::{AddAlias, AddToCodex};
 use crate::workspace::{NewEntity, SplitScene};
 
@@ -46,7 +46,7 @@ pub struct ApplyFix {
 /// One group of the menu: labels and the commands they run.
 type Group = Vec<(SharedString, Box<dyn Action>)>;
 
-impl SceneEditor {
+impl ProseEditor {
     /// The menu's groups, in order; separators go between the ones that
     /// aren't empty.
     pub(super) fn context_menu_groups(&self, cx: &App) -> Vec<Group> {
@@ -150,13 +150,13 @@ impl SceneEditor {
             }
         }
         edit.push(("Paste".into(), Box::new(text_input::Paste)));
-        let mut scene: Group = Vec::new();
+        let mut document: Group = Vec::new();
         if annotations {
-            scene.push(("Reminder…".into(), Box::new(crate::workspace::NextTime)));
+            document.push(("Reminder…".into(), Box::new(crate::workspace::NextTime)));
         }
-        // Only scenes have annotations.
+        // Only manuscript documents use this editor’s annotation layer.
         if annotations && !prose.scene && can_split(&self.text, at) {
-            scene.push(("Split file at cursor".into(), Box::new(SplitScene)));
+            document.push(("Split file at cursor".into(), Box::new(SplitScene)));
         }
         let mut groups = vec![fixes];
         if self.focus_mode() {
@@ -168,7 +168,7 @@ impl SceneEditor {
         if self.suggesting() && !self.read_only {
             groups.push(self.feedback_menu(prose));
         }
-        groups.extend([notes, codex, edit, scene]);
+        groups.extend([notes, codex, edit, document]);
         groups
     }
 

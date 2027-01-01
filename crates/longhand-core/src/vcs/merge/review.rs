@@ -7,7 +7,7 @@ use std::path::Path;
 use super::combine::{Options, combine};
 use super::{BTreeMap, BTreeSet, CommitInfo, Entry, Files, Preview, Repository, Result, history, vcs};
 use crate::Error;
-use crate::scene::{SCENES_DIR, SceneFile};
+use crate::scene::{SCENES_DIR, DocumentFile};
 use crate::structure::{STRUCTURE_FILE, Structure};
 use crate::vcs::{is_binary, snapshot};
 
@@ -91,7 +91,7 @@ impl Preview {
                 && let Ok(text) = std::str::from_utf8(&blob.data)
             {
                 if doc.path.starts_with(SCENES_DIR)
-                    && let Some((meta, prose)) = SceneFile::parts(text)
+                    && let Some((meta, prose)) = DocumentFile::parts(text)
                 {
                     return Ok(format!("{}\n{prose}", meta.unwrap_or_default()));
                 }
@@ -160,7 +160,7 @@ fn changes(repo: &Repository, base: &Files, files: &Files, moves: &Moves) -> BTr
     }
     if let (Some(old), Some(new)) = (order(repo, base), order(repo, files)) {
         let kept = snapshot::stationary(&old, &new);
-        for scene in new.scenes().filter(|id| !kept.contains(*id)) {
+        for scene in new.documents().filter(|id| !kept.contains(*id)) {
             let path = format!("{SCENES_DIR}/{scene}.html");
             if let (Some(from), Some(to)) = (snapshot::place(&old, scene), snapshot::place(&new, scene)) {
                 let edit = if labels.contains_key(&path) { " and edited" } else { "" };

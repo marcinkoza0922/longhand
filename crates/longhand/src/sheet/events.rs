@@ -8,7 +8,7 @@ pub enum EntitySheetEvent {
     Review(Option<String>),
     ReviewMark(crate::editor::ReviewMark),
     Feedback(super::FeedbackAction, String),
-    Finding(crate::editor::findings::FindingRequest),
+    Issue(crate::editor::findings::IssueRequest),
     FeedbackChanged,
     /// A field or the prose changed; the workspace saves after a pause.
     Changed,
@@ -115,7 +115,7 @@ impl EntitySheetEvent {
     pub fn is_request(&self) -> bool {
         match self {
             Self::FeedbackChanged | Self::Changed | Self::EditStarted | Self::SaveRequested | Self::EditFinished | Self::DiagnosticsChanged | Self::SelectionChanged => false,
-            Self::ReviewMark(_) | Self::Review(_) | Self::Feedback(..) | Self::Finding(_) | Self::OpenEntity { .. }
+            Self::ReviewMark(_) | Self::Review(_) | Self::Feedback(..) | Self::Issue(_) | Self::OpenEntity { .. }
             | Self::Create(_)
             | Self::OpenManuscript(_)
             | Self::AddAlias(..)

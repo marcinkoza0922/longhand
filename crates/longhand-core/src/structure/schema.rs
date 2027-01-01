@@ -202,7 +202,7 @@ impl Reshaped {
         };
         self.levels = self.levels.edit(|levels| levels.push(level))?;
         if let Some(pid) = parent.filter(|_| parent_was_leaf) {
-            self.wrap_scenes_of(pid, &id);
+            self.wrap_documents_of(pid, &id);
         }
         Ok(())
     }
@@ -294,7 +294,7 @@ impl Reshaped {
 
         if let Some(pid) = new_parent.filter(|_| parent_was_leaf) {
             let leaf = self.levels.lowest_under(level).id.clone();
-            self.wrap_scenes_of(pid, &leaf);
+            self.wrap_documents_of(pid, &leaf);
         }
         self.reconcile_moved_subtree(level);
         if let Some(ms) = self.levels.manuscript_ancestor(level).map(|m| m.id.clone()) {
@@ -415,7 +415,7 @@ impl Reshaped {
 
     /// Put the scenes of each section of `parent_level` into a new child
     /// section of `child_level`.
-    fn wrap_scenes_of(&mut self, parent_level: &Slug, child_level: &Slug) {
+    fn wrap_documents_of(&mut self, parent_level: &Slug, child_level: &Slug) {
         let Some(name) = self.levels.get(child_level).map(|l| l.name.clone()) else { return };
         let mut ids = self.structure.clone();
         let mut sections = Vec::new();

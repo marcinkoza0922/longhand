@@ -22,19 +22,19 @@ fn part(bytes: &[u8], name: &str) -> String {
 fn capped_sequel_filters_before_counting_and_remaps_reachable_notes() {
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path(), "Series").unwrap();
-    p.save_scene_prose(&slug("untitled-scene"), "Other volume.").unwrap();
+    p.save_document_prose(&slug("untitled-scene"), "Other volume.").unwrap();
     p.convert_to_series("First").unwrap();
     let book = p.create_section(&slug("manuscript"), "Sequel", None).unwrap();
     let chapter = p.create_section(&slug("chapter"), "Return", Some(&book)).unwrap();
-    let first = p.create_scene(&chapter, "Leave out").unwrap();
-    p.save_scene_prose(&first, "Unrevised.[^x]\n\n[^x]: Wrong.").unwrap();
-    let id = p.create_scene(&chapter, "Private label").unwrap();
+    let first = p.append_document(&chapter, "Leave out").unwrap();
+    p.save_document_prose(&first, "Unrevised.[^x]\n\n[^x]: Wrong.").unwrap();
+    let id = p.append_document(&chapter, "Private label").unwrap();
     let prose = "[Mára]{.run highlight=#FFDDAA} *sailed*.\n\n> At **last**.[^a][^c]\n>\n> *Out beyond the harbour*.[^b]\n\n[^a]: High tide.\n[^b]: Spoiler.\n[^c]: Also kept.";
-    p.save_scene_prose(&id, prose).unwrap();
-    let mut meta = p.scene(&id).unwrap().meta().clone();
-    meta.status = SceneStatus::Final;
-    p.set_scene_meta(meta).unwrap();
-    let selection = Selection { limit: Some(5), min_status: Some(SceneStatus::Revised), ..Default::default() };
+    p.save_document_prose(&id, prose).unwrap();
+    let mut meta = p.document(&id).unwrap().meta().clone();
+    meta.status = DocumentStatus::Final;
+    p.set_document_meta(meta).unwrap();
+    let selection = Selection { limit: Some(5), min_status: Some(DocumentStatus::Revised), ..Default::default() };
     for standard in [true, false] {
         let options = Selection { standard, ..selection.clone() };
         let preview = Sample::new(&p, Some(&book), &options).unwrap();
@@ -67,12 +67,34 @@ fn capped_sequel_filters_before_counting_and_remaps_reachable_notes() {
 }
 
 #[test]
+fn sampled_body_and_note_ranges_include_removed_highlight_delimiters() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path(), "Harbour").unwrap();
+    let body = "[É]{.run highlight=#FFDDAA}[té]{.run highlight=#AABBCC}";
+    let note = "[海]{.run highlight=#FFDDAA}";
+    let prose = format!("{body}\n\nTide.[^n]\n\nToo late.\n\n[^n]: {note}");
+    project.save_document_prose(&slug("untitled-scene"), &prose).unwrap();
+
+    let selection = Selection { limit: Some(2), ..Default::default() };
+    let sample = Sample::new(&project, None, &selection).unwrap();
+    let scene = sample.scenes().next().unwrap();
+    assert!(sample.stopped);
+    assert_eq!(scene.paragraphs.len(), 2);
+    assert_eq!(scene.paragraphs[0].text, "Été");
+    assert_eq!(scene.paragraphs[0].source, 0..body.len() + 1);
+    assert_eq!(scene.paragraphs[1].with_marks(), "Tide.[1]");
+    let footnote = &scene.notes[0].paragraphs[0];
+    assert_eq!(footnote.text, "海");
+    assert_eq!(&prose[footnote.source.clone()], note);
+}
+
+#[test]
 fn export_warns_once_per_mark_intersecting_the_sample_and_its_reachable_notes() {
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path(), "Harbour").unwrap();
     let id = slug("untitled-scene");
     let prose = "First line.[^a]\n\nSecond line.\n\nThird line.[^b]\n\n[^a]: Kept.\n[^b]: Omitted.";
-    p.save_scene_prose(&id, prose).unwrap();
+    p.save_document_prose(&id, prose).unwrap();
     let mut marks = p.annotations(&id);
     for (kind, text) in [(Kind::Todo, "Third"), (Kind::Provisional, "Omitted")] {
         let start = prose.find(text).unwrap();
@@ -98,10 +120,10 @@ fn export_warns_once_per_mark_intersecting_the_sample_and_its_reachable_notes() 
 fn continued_scenes_keep_their_own_source_ranges_and_marks_without_adding_a_break() {
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path(), "Harbour").unwrap();
-    p.save_scene_prose(&slug("untitled-scene"), "Start.").unwrap();
-    let second = p.create_scene(&slug("chapter-1"), "Next").unwrap();
+    p.save_document_prose(&slug("untitled-scene"), "Start.").unwrap();
+    let second = p.append_document(&slug("chapter-1"), "Next").unwrap();
     let prose = "Continued.[^a]\n\n[^a]: Note.";
-    p.save_scene_prose(&second, prose).unwrap();
+    p.save_document_prose(&second, prose).unwrap();
     let mut marks = p.annotations(&second);
     marks.add(Annotation::new(Kind::Todo, "me"), Some(0..9), prose);
     p.set_annotations(&second, marks).unwrap();
@@ -122,12 +144,12 @@ fn continued_scenes_keep_their_own_source_ranges_and_marks_without_adding_a_brea
 fn arbitrary_chapters_keep_binder_order_and_drop_unused_divisions_and_breaks() {
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path(), "Harbour").unwrap();
-    p.save_scene_prose(&slug("untitled-scene"), "One.").unwrap();
+    p.save_document_prose(&slug("untitled-scene"), "One.").unwrap();
     for name in ["Two", "Three", "Four"] {
         let part = p.create_section(&slug("part"), name, None).unwrap();
         let chapter = p.create_section(&slug("chapter"), name, Some(&part)).unwrap();
-        let id = p.create_scene(&chapter, name).unwrap();
-        p.save_scene_prose(&id, &format!("::: centered\n{name}.[^n]\n:::\n\n[^n]: A note.")).unwrap();
+        let id = p.append_document(&chapter, name).unwrap();
+        p.save_document_prose(&id, &format!("::: centered\n{name}.[^n]\n:::\n\n[^n]: A note.")).unwrap();
     }
     let selection = Selection { chapters: "4, 2-3, 3".into(), limit: Some(2), ..Default::default() };
     let preview = Sample::new(&p, None, &selection).unwrap();

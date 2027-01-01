@@ -1,5 +1,6 @@
-//! Structural roles belong to items. An ordinary folder is transparent to
-//! both the nearest enclosing boundary and the book's printed headings.
+//! Resolve item kinds and manuscript boundaries across project formats.
+//! Legacy roles and levels can supply a missing hint. Only a Manuscript
+//! role establishes a separate work (docs/spec/project.md#project-017).
 
 use super::{Levels, Mistake, Section, Structure};
 use crate::levels::Level;
@@ -52,7 +53,7 @@ impl SectionRole {
         Slug::from_title(name).expect("built-in role names are valid IDs")
     }
 
-    /// Direct creation choices in the binder and planning views.
+    /// Creation choices under the legacy role hierarchy.
     pub fn additions(self) -> impl Iterator<Item = (Self, bool, &'static str)> {
         [
             (Self::Scene, true, "Scene"),
@@ -103,7 +104,7 @@ impl Levels {
 
     /// Planning fields for prose live with the text. Structural fields
     /// live on the item so that converting a chapter keeps its answers.
-    pub fn uses_scene_fields(&self, id: &Slug) -> bool {
+    pub fn uses_document_fields(&self, id: &Slug) -> bool {
         matches!(id.as_str(), "document" | "scene") || self.is_leaf(id)
     }
 
@@ -138,6 +139,8 @@ impl Section {
         self.role.unwrap_or_else(|| levels.inherited_role(&self.level))
     }
 
+    /// Ordinary items declare their kind directly. Older items can use
+    /// the same role for a folder and a document, so check for prose.
     pub fn is_file(&self, levels: &Levels) -> bool {
         if self.level.as_str() == "document" {
             true
@@ -150,8 +153,8 @@ impl Section {
         }
     }
 
-    pub fn uses_scene_fields(&self, levels: &Levels) -> bool {
-        self.is_file(levels) && levels.uses_scene_fields(&self.level)
+    pub fn uses_document_fields(&self, levels: &Levels) -> bool {
+        self.is_file(levels) && levels.uses_document_fields(&self.level)
     }
 
     pub fn is_chapter(&self, levels: &Levels) -> bool {
@@ -247,9 +250,8 @@ impl Structure {
         parent.is_none() || target.is_some_and(|s| !s.is_file(levels))
     }
 
-    /// Pure tree integrity checks: missing/cyclic parents, items inside a
-    /// document, or a Format 10/11 document holding more than one prose file.
-    /// Hints and arbitrary nesting depth are never mistakes.
+    /// Check tree integrity. Only legacy sections without an item role
+    /// can hold multiple files (docs/spec/project.md#project-010).
     pub(super) fn tree_mistakes(&self, levels: &Levels) -> Vec<Mistake> {
         let mut problems = Vec::new();
         for (s, parent) in self.sections.iter().zip(self.parents()) {

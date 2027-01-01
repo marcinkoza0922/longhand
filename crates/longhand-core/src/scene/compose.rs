@@ -1,8 +1,7 @@
-//! Splitting a scene's prose in two and joining two scenes' into one
-//! (`docs/design/editor/split-and-merge.md`), keeping track of where every
-//! piece of the text went, so that what is anchored to it can follow.
+//! Split and join documents, tracking each piece of text so its anchors
+//! can follow it (`docs/design/editor/split-and-merge.md`).
 //!
-//! Footnotes are per scene, so each part of a split gets the definitions it
+//! Footnotes are per document, so each part of a split gets the definitions it
 //! refers to, and two notes with one label are told apart when joining.
 
 use std::collections::BTreeMap;
@@ -12,21 +11,21 @@ use pulldown_cmark::{Event, Options, Parser, Tag};
 
 use crate::markdown::{self, SpanKind};
 
-/// The scene break put between two joined scenes.
+/// Optional scene break between joined documents.
 const SCENE_BREAK: &str = "***";
 const PARAGRAPH_BREAK: &str = "\n\n";
 
-/// Text taken from a scene.
+/// Text taken from a document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Piece {
-    /// Which scene's prose, when there are two.
+    /// Index of the source document in text order.
     source: usize,
     from: Range<usize>,
     /// Where it starts in the new text.
     to: usize,
 }
 
-/// A text put together from pieces of scenes, which knows where each was.
+/// Composed prose and the original positions of its pieces.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Composed {
     pub visible_break: bool,
@@ -39,8 +38,8 @@ impl Composed {
         &self.text
     }
 
-    /// The end of the text taken from the scene, footnotes and all: where a
-    /// mark goes whose own place is gone.
+    /// End of the document, including footnotes. A mark goes here when
+    /// its original location has gone.
     pub fn end(&self) -> usize {
         self.text.trim_end().len()
     }
@@ -108,7 +107,7 @@ struct Definition {
     label: Range<usize>,
 }
 
-/// The footnotes in a scene's prose.
+/// The footnotes in a document.
 #[derive(Debug, Default)]
 struct Footnotes {
     definitions: Vec<Definition>,
@@ -177,9 +176,9 @@ fn trimmed(prose: &str, mut range: Range<usize>, breaks: &[Range<usize>]) -> Ran
     }
 }
 
-/// A scene's prose as two, split at `at`. Blank space and a scene break
-/// there go. Each part has the footnotes it refers to; one that both do is
-/// in both. `None` if either part would have no text.
+/// Split a document at `at`, trimming whitespace and scene breaks there.
+/// Both parts keep any shared footnotes. Return `None` if either part
+/// would have no text.
 pub(crate) fn split(prose: &str, at: usize) -> Option<(Composed, Composed)> {
     prose.get(..at)?;
     let notes = Footnotes::of(prose);
@@ -209,7 +208,7 @@ pub(crate) fn split(prose: &str, at: usize) -> Option<(Composed, Composed)> {
             from = next;
         }
         for text in texts {
-            // Only scene breaks at the split go, not one that opens the scene.
+            // Keep a scene break that opens the original document.
             let near: Vec<Range<usize>> = breaks
                 .iter()
                 .filter(|b| if ix == 0 { blank(prose, b.end..side.end) } else { blank(prose, side.start..b.start) })
@@ -253,9 +252,8 @@ fn blank(prose: &str, range: Range<usize>) -> bool {
     text.lines().all(|line| line.chars().all(|c| c.is_whitespace() || matches!(c, '*' | '-' | '_')))
 }
 
-/// Two scenes' prose as one, with a scene break between them or not. The
-/// footnotes that end the first go to the end, before the second's, whose
-/// labels change where the first has the same.
+/// Join two documents with an optional scene break. Collect trailing
+/// footnotes at the end in document order, renaming conflicting labels.
 pub(crate) fn join(first: &str, second: &str, scene_break: bool) -> Composed {
     join_with_marker(first, second, scene_break.then_some(SCENE_BREAK))
 }
@@ -290,8 +288,8 @@ pub(crate) fn join_with_marker(first: &str, second: &str, marker: Option<&str>) 
     out
 }
 
-/// What the second scene's labels become where the first has the same, in
-/// the order they are in the text. A number becomes the next one free.
+/// Rename conflicting labels in the second document in text order.
+/// Numeric labels get the next free number.
 fn renamed_labels(first: (&str, &Footnotes), second: (&str, &Footnotes)) -> Vec<(Range<usize>, String)> {
     let keys = |(prose, notes): (&str, &Footnotes)| notes.labels().map(|l| key(prose, l)).collect::<Vec<_>>();
     let taken = keys(first);

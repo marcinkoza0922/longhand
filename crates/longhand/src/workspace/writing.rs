@@ -1,11 +1,11 @@
 //! Writing sessions and the Progress view in the workspace
 //! (`docs/design/editor/writing-aids.md`, "In the app (milestone 7)").
 //!
-//! - A session starts with the first change to a scene's prose (not an
+//! - A session starts with the first change to a document's prose (not an
 //!   entity sheet's) after the project opens or after [`stats::IDLE`]
 //!   without one, and ends after [`stats::IDLE`] without one or when the
 //!   project closes. Its `end` is its last change.
-//! - Each save of a scene adds the change in its word count since its last
+//! - Each save of a document adds the change in its word count since its last
 //!   save to the running session ([`Session::record`]).
 //! - The running session is kept in UI state with every save, so a crash
 //!   loses at most the last few words; a session found there when the
@@ -139,7 +139,7 @@ impl Workspace {
         let running = writing.running.as_ref().filter(|s| stats::local_date(s.start, &writing.tz) == today);
         if let Some(book) = self.open_book() {
             let saved = writing.by_scene.get(&today);
-            return self.project.structure.scenes_in(book).map(|id| {
+            return self.project.structure.documents_in(book).map(|id| {
                 saved.and_then(|day| day.get(id.as_str())).copied().unwrap_or_default()
                     + running.and_then(|s| s.scenes.get(id.as_str())).copied().unwrap_or_default()
             }).sum();
@@ -183,7 +183,7 @@ impl Workspace {
         self.writing.next_goal.unwrap_or(self.active_goals().session).filter(|g| *g > 0)
     }
 
-    /// The open scene's prose changed: start a session, or go on with the
+    /// The open document's prose changed: start a session, or go on with the
     /// running one (ending it first if it has been idle too long).
     /// Record prose activity; returns whether a new writing session started.
     pub(super) fn scene_prose_changed(&mut self, cx: &mut Context<Self>) -> bool {
@@ -354,7 +354,7 @@ impl Workspace {
         for pane in self.panes() {
             let Some(open) = &pane.open else { continue };
             let editors = match &open.doc {
-                super::Doc::Scene(editor) => open.scene_id().map(|id| vec![(id.clone(), editor.clone())]).unwrap_or_default(),
+                super::Doc::Document(editor) => open.document_id().map(|id| vec![(id.clone(), editor.clone())]).unwrap_or_default(),
                 super::Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view)) => view.read(cx).dirty_editors(),
                 super::Doc::Entity(_) | super::Doc::Note(_) | super::Doc::Research(_) | super::Doc::Timeline(_)
                 | super::Doc::Knowledge(_) | super::Doc::Issues(_) | super::Doc::Record(_) | super::Doc::Calendar(_)

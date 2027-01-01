@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::binder::BinderRef;
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 
 fn open_item(ws: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestContext) {
     ws.update_in(cx, |ws, window, cx| ws.open_item(item, true, window, cx));
@@ -15,8 +15,8 @@ fn draft(ws: &Entity<Workspace>, cx: &mut VisualTestContext) {
     open_item(ws, BinderRef::Section(section), cx);
 }
 
-fn child(ws: &Entity<Workspace>, id: &str, cx: &mut VisualTestContext) -> Entity<SceneEditor> {
-    ws.read_with(cx, |ws, cx| ws.pane.open.as_ref().unwrap().editor_for_scene(&slug(id), cx).unwrap())
+fn child(ws: &Entity<Workspace>, id: &str, cx: &mut VisualTestContext) -> Entity<ProseEditor> {
+    ws.read_with(cx, |ws, cx| ws.pane.open.as_ref().unwrap().editor_for_document(&slug(id), cx).unwrap())
 }
 
 fn search(ws: &Entity<Workspace>, query: &str, with: &str, cx: &mut VisualTestContext) {
@@ -40,7 +40,7 @@ fn file_search_follows_navigation_and_rejects_an_old_confirmation(cx: &mut TestA
     search(&ws, "calder", "Kader", cx);
     let before = ws.read_with(cx, |ws, cx| ws.replacement_plan(cx).unwrap());
     assert!(before.prompt().1.contains("Untitled scene"));
-    open_item(&ws, BinderRef::Scene(slug("dockside")), cx);
+    open_item(&ws, BinderRef::Document(slug("dockside")), cx);
     settle(cx);
     assert_eq!(panel(&ws, cx).read_with(cx, |p, _| p.results().docs[0].title.clone()), "Dockside");
     ws.update_in(cx, |ws, window, cx| {
@@ -48,8 +48,8 @@ fn file_search_follows_navigation_and_rejects_an_old_confirmation(cx: &mut TestA
         ws.replace_confirmed(&before, window, cx);
     });
     cx.run_until_parked();
-    assert_eq!(open_scene(&ws, cx).1, DOCKSIDE);
-    assert_eq!(Project::open(root).unwrap().scene(&slug("dockside")).unwrap().prose(), DOCKSIDE);
+    assert_eq!(open_document(&ws, cx).1, DOCKSIDE);
+    assert_eq!(Project::open(root).unwrap().document(&slug("dockside")).unwrap().prose(), DOCKSIDE);
 }
 
 #[gpui::test]
@@ -67,7 +67,7 @@ fn scope_and_query_changes_count_before_the_search_delay(cx: &mut TestAppContext
         ws.replace_confirmed(&plan, window, cx);
     });
     cx.run_until_parked();
-    assert_eq!(open_scene(&ws, cx).1, "Calder waited.");
+    assert_eq!(open_document(&ws, cx).1, "Calder waited.");
 }
 
 #[gpui::test]
@@ -82,11 +82,11 @@ fn title_changes_use_history_and_undo_reverts_only_prose(cx: &mut TestAppContext
         ws.replace_confirmed(&plan, window, cx);
     });
     cx.run_until_parked();
-    assert_eq!(open_scene(&ws, cx).1, "One published page.");
+    assert_eq!(open_document(&ws, cx).1, "One published page.");
     assert_eq!(head_summary(&root), "Replace “untitled” with “published”: 2 in 1 scene");
     run(cx, "escape ctrl-z");
-    assert_eq!(open_scene(&ws, cx).1, "One untitled page.");
-    assert_eq!(Project::open(root).unwrap().scene(&slug("untitled-scene")).unwrap().meta().title, "Published scene");
+    assert_eq!(open_document(&ws, cx).1, "One untitled page.");
+    assert_eq!(Project::open(root).unwrap().document(&slug("untitled-scene")).unwrap().meta().title, "Published scene");
 }
 
 #[gpui::test]
@@ -109,7 +109,7 @@ fn draft_find_and_replace_include_live_children_and_survive_the_next_save(cx: &m
     assert_eq!(first.read_with(cx, |ed, cx| ed.text(cx)), "Kaderly sails.");
     assert!(second.read_with(cx, |ed, cx| ed.text(cx)).starts_with("Kaderly came in. KADERLY!"));
     let saved = Project::open(&root).unwrap();
-    let prose = saved.scene(&slug("dockside")).unwrap().prose();
+    let prose = saved.document(&slug("dockside")).unwrap().prose();
     assert!(prose.starts_with("Kaderly came in. KADERLY!"));
     let notes = saved.annotations(&slug("dockside"));
     let range = notes.iter().next().unwrap().1.unwrap().clone();
@@ -118,18 +118,18 @@ fn draft_find_and_replace_include_live_children_and_survive_the_next_save(cx: &m
     cx.run_until_parked();
     cx.simulate_input("Today, ");
     run(cx, "ctrl-s");
-    assert_eq!(Project::open(&root).unwrap().scene(&slug("untitled-scene")).unwrap().prose(), "Today, Kaderly sails.");
+    assert_eq!(Project::open(&root).unwrap().document(&slug("untitled-scene")).unwrap().prose(), "Today, Kaderly sails.");
     second.update_in(cx, |e, window, cx| e.focus_at(0, window, cx));
     cx.run_until_parked();
     run(cx, "ctrl-z ctrl-s");
-    assert_eq!(Project::open(&root).unwrap().scene(&slug("dockside")).unwrap().prose(), DOCKSIDE);
+    assert_eq!(Project::open(&root).unwrap().document(&slug("dockside")).unwrap().prose(), DOCKSIDE);
 }
 
 #[gpui::test]
 fn returning_to_a_cached_draft_cannot_revive_replaced_text(cx: &mut TestAppContext) {
     let (_dir, _root, ws, cx) = setup(cx);
     draft(&ws, cx);
-    open_item(&ws, BinderRef::Scene(slug("dockside")), cx);
+    open_item(&ws, BinderRef::Document(slug("dockside")), cx);
     search(&ws, "calder", "Kader", cx);
     ws.update_in(cx, |ws, window, cx| ws.replace_all(window, cx));
     cx.run_until_parked();
@@ -143,15 +143,15 @@ fn both_panes_keep_the_same_replacement_when_a_scene_is_also_in_draft(cx: &mut T
     let (_dir, root, ws, cx) = setup(cx);
     draft(&ws, cx);
     let inline = child(&ws, "dockside", cx);
-    ws.update_in(cx, |ws, window, cx| ws.open_to_side(BinderRef::Scene(slug("dockside")), window, cx));
+    ws.update_in(cx, |ws, window, cx| ws.open_to_side(BinderRef::Document(slug("dockside")), window, cx));
     cx.run_until_parked();
     search(&ws, "calder", "Kader", cx);
     ws.update_in(cx, |ws, window, cx| ws.replace_all(window, cx));
     cx.run_until_parked();
     let revised = "Kader came in. KADER! said the harbourmaster.";
-    assert_eq!(open_scene(&ws, cx).1, revised);
+    assert_eq!(open_document(&ws, cx).1, revised);
     assert_eq!(inline.read_with(cx, |ed, cx| ed.text(cx)), revised);
-    assert_eq!(Project::open(root).unwrap().scene(&slug("dockside")).unwrap().prose(), revised);
+    assert_eq!(Project::open(root).unwrap().document(&slug("dockside")).unwrap().prose(), revised);
 }
 
 #[gpui::test]
@@ -174,8 +174,8 @@ fn suggesting_documents_are_excluded_before_confirmation(cx: &mut TestAppContext
         ws.replace_confirmed(&plan, window, cx);
     });
     cx.run_until_parked();
-    assert_eq!(open_scene(&ws, cx).1, "Calder waited.");
-    assert!(ws.read_with(cx, |ws, _| ws.project.scene(&slug("dockside")).unwrap().prose().starts_with("Kader")));
+    assert_eq!(open_document(&ws, cx).1, "Calder waited.");
+    assert!(ws.read_with(cx, |ws, _| ws.project.document(&slug("dockside")).unwrap().prose().starts_with("Kader")));
 }
 
 #[gpui::test]
@@ -188,7 +188,7 @@ fn replacing_one_match_in_a_later_draft_child_keeps_its_editor(cx: &mut TestAppC
     let row = cx.debug_bounds("reading-editor-dockside").unwrap();
     cx.simulate_click(row.center(), gpui::Modifiers::default());
     cx.run_until_parked();
-    assert_eq!(ws.read_with(cx, |ws, cx| ws.scene_at(cx)), Some(slug("dockside")));
+    assert_eq!(ws.read_with(cx, |ws, cx| ws.document_at(cx)), Some(slug("dockside")));
     search(&ws, "calder", "Kader", cx);
     assert_eq!(summary(&ws, cx), "2 matches in 1 scene");
     run(cx, "ctrl-shift-enter");
@@ -197,7 +197,7 @@ fn replacing_one_match_in_a_later_draft_child_keeps_its_editor(cx: &mut TestAppC
     assert_eq!(second, child(&ws, "dockside", cx));
     run(cx, "escape ctrl-s");
     let project = Project::open(root).unwrap();
-    assert_eq!(project.scene(&slug("dockside")).unwrap().prose(), "Kader came in. CALDER! said the harbourmaster.");
+    assert_eq!(project.document(&slug("dockside")).unwrap().prose(), "Kader came in. CALDER! said the harbourmaster.");
 }
 
 #[gpui::test]

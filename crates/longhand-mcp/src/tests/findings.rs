@@ -1,4 +1,4 @@
-//! The findings tools and the `find_problems` prompt.
+//! The issue tools and the `find_problems` prompt.
 
 use longhand_core::issue::{IssueKind, IssueStatus};
 use serde_json::{Value, json};
@@ -33,7 +33,7 @@ fn findings_are_added_listed_changed_and_withdrawn() {
     assert!(listed.contains("2. `dockside`, paragraph 2: \"Mara\"") && listed.contains("entity:mara-voss"), "{listed}");
     assert!(h.ok("project_info", json!({})).contains("Open issues: 1 (1 yours"));
 
-    let second = h.server.project.finding(&slug(ID)).unwrap().finding().passages[1].id.clone();
+    let second = h.server.project.issue(&slug(ID)).unwrap().issue().passages[1].id.clone();
     let updated = h.ok("update_issue", json!({
         "id": ID, "kind": "continuity", "remove_locations": [second],
         "add_locations": [{ "scene": "dockside", "quote": "The harbourmaster had gone home" }],
@@ -72,7 +72,7 @@ fn mistakes_are_explained() {
 fn what_the_writer_dismissed_stays_dismissed() {
     let mut h = Harness::new();
     add(&mut h);
-    h.server.project.set_finding_status(&slug(ID), IssueStatus::Dismissed, Some("She misses him")).unwrap();
+    h.server.project.set_issue_status(&slug(ID), IssueStatus::Dismissed, Some("She misses him")).unwrap();
     assert!(h.ok("list_issues", json!({})).contains("No issues match (1 in all"));
     assert!(h.ok("list_issues", json!({ "status": "all" })).contains("(reason: \"She misses him\")"));
     let again = h.err("add_issue", json!({

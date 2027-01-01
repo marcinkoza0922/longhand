@@ -22,7 +22,7 @@ impl Manuscript {
                     }
                     max_depth = folder.depth + usize::from(expanded.contains(&folder.id));
                 }
-                Line::Scene(index) => {
+                Line::Document(index) => {
                     if !self.scenes.get(*index).is_some_and(|row| row.depth <= max_depth) {
                         continue;
                     }
@@ -38,7 +38,7 @@ impl Manuscript {
     pub fn line_item(&self, line: &Line) -> Option<ItemRef> {
         match line {
             Line::Section(index) => self.sections.get(*index).map(|row| ItemRef::Section(row.id.clone())),
-            Line::Scene(index) => self.scenes.get(*index).map(|row| ItemRef::Scene(row.id().clone())),
+            Line::Document(index) => self.scenes.get(*index).map(|row| ItemRef::Document(row.id().clone())),
             Line::Gap(_) | Line::Unplaced(_) => None,
         }
     }

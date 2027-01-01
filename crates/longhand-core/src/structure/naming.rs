@@ -1,4 +1,4 @@
-//! Smart title suggestions for new sections and scenes by detecting numbering
+//! Smart title suggestions for new folders and documents by detecting numbering
 //! patterns in existing titles, plus helpers for recognizing untouched default
 //! titles.
 

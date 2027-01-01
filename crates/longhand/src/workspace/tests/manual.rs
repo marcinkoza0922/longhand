@@ -52,7 +52,7 @@ fn the_manual_reopens_where_it_was(cx: &mut TestAppContext) {
     assert_eq!(manual_at(&workspace, cx).as_deref(), Some("planning.md"));
     workspace.update_in(cx, |ws, window, cx| {
         let scene = longhand_core::Slug::new("untitled-scene").unwrap();
-        ws.open_item(BinderRef::Scene(scene), true, window, cx);
+        ws.open_item(BinderRef::Document(scene), true, window, cx);
     });
     assert_eq!(manual_at(&workspace, cx), None);
     workspace.update_in(cx, |ws, window, cx| ws.open_manual(None, true, window, cx));

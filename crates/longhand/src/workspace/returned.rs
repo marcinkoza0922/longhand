@@ -146,13 +146,13 @@ impl Workspace {
         };
         for pane in self.panes() {
             if let Some(open) = &pane.open
-                && let (BinderRef::Scene(id), Doc::Scene(editor)) = (&open.target, &open.doc)
+                && let (BinderRef::Document(id), Doc::Document(editor)) = (&open.target, &open.doc)
             {
                 current.live(id, editor.read(cx).text(cx));
             }
         }
         let selection =
-            self.annotated_scene(cx).map(|(id, e)| (id, e.read(cx).passage_range(cx)));
+            self.annotated_document(cx).map(|(id, e)| (id, e.read(cx).passage_range(cx)));
         let name = file_name(&path);
         self.report_info(format!("Comparing {name}…").into(), None, cx);
         let task = cx.background_spawn(async move {
@@ -203,7 +203,7 @@ impl Workspace {
         self.refresh_feedback(cx);
         let before:std::collections::HashSet<_>=self.story_doc.feedback.rows.iter().map(|r|r.summary.key.clone()).collect();
         let result = preview.comparison.bring_into_review(&mut self.project, &preview.choices);
-        // A disk error can follow a successful write in another scene.
+        // A disk error can follow a successful write in another document.
         // Refresh both panes even then. A repeat skips those already saved.
         self.refresh_open_doc(cx);
         self.review_changed(cx);

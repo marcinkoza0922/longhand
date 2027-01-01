@@ -5,18 +5,18 @@ use std::collections::{HashMap, HashSet};
 
 use crate::levels::{Level, Levels};
 use crate::manifest::{DRAFT_FORMAT, SERIES_FORMAT, SINGLE_FORMAT};
-use crate::scene::SceneMeta;
+use crate::scene::DocumentMeta;
 use crate::structure::schema::Reshaped;
 use crate::{Project, Result, Slug};
 
 impl Project {
-    /// Update scene titles and create scenes for newly-leaf items when levels
+    /// Update document titles and create documents for newly-leaf items when levels
     /// convert between base (leaf text files) and parent (folder) levels.
     pub(super) fn prepare_leaf_conversions(
         &mut self,
         old_levels: &Levels,
         planned: &mut Reshaped,
-    ) -> Result<Vec<SceneMeta>> {
+    ) -> Result<Vec<DocumentMeta>> {
         let became_parent: HashSet<Slug> = old_levels
             .iter()
             .filter(|l| old_levels.is_leaf(&l.id) && planned.levels.is_container(&l.id))
@@ -44,12 +44,12 @@ impl Project {
                 if !planned.levels.is_leaf(&child.level) {
                     continue;
                 }
-                let [scene_id] = child.scenes.as_slice() else { continue };
-                let Some(scene) = self.scenes.get(scene_id) else { continue };
+                let [document_id] = child.scenes.as_slice() else { continue };
+                let Some(scene) = self.documents.get(document_id) else { continue };
                 let mut meta = scene.meta().clone();
                 if meta.title == *parent_title && child.title != meta.title {
                     meta.title = child.title.clone();
-                    self.check_unchanged_on_disk(scene_id)?;
+                    self.check_unchanged_on_disk(document_id)?;
                     scene_meta_updates.push(meta);
                 }
             }
@@ -58,8 +58,8 @@ impl Project {
             for section in &mut planned.structure.sections {
                 if became_leaf.contains(&section.level) && section.scenes.is_empty() {
                     let title = section.title.clone();
-                    let scene_id = self.create_unplaced_scene(&title, "", |_| {})?;
-                    section.scenes.push(scene_id);
+                    let document_id = self.create_unplaced_document(&title, "", |_| {})?;
+                    section.scenes.push(document_id);
                 }
             }
         }

@@ -3,11 +3,11 @@
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use gpui_base::input::CursorShape;
 
-use super::super::{SceneEditor, ProseKind};
+use super::super::{ProseEditor, ProseKind};
 use super::Mode;
 use crate::config::{Config, KeymapConfig, Preset};
 
-fn editor<'a>(cx: &'a mut TestAppContext, preset: Preset, marked: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+fn editor<'a>(cx: &'a mut TestAppContext, preset: Preset, marked: &str) -> (Entity<ProseEditor>, &'a mut VisualTestContext) {
     editor_in(cx, preset, ProseKind::PlainText, marked)
 }
 
@@ -16,7 +16,7 @@ fn editor_in<'a>(
     preset: Preset,
     kind: ProseKind,
     marked: &str,
-) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+) -> (Entity<ProseEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config { keymap: KeymapConfig { preset, ..Default::default() }, ..Default::default() };
@@ -25,7 +25,7 @@ fn editor_in<'a>(
     });
     let at = marked.find('|').expect("a | marks the cursor");
     let text = marked.replacen('|', "", 1);
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(&text, kind, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new(&text, kind, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.state.update(cx, |s, cx| s.set_selected_range(at..at, cx));
@@ -36,7 +36,7 @@ fn editor_in<'a>(
 
 /// The text with the selection marked: `|x` for a cursor on `x` (normal
 /// mode) or between characters (insert mode), `[...]` for a longer one.
-fn show(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> String {
+fn show(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> String {
     editor.read_with(cx, |editor, cx| {
         let text = editor.text(cx);
         if editor.modal.mode == Mode::Insert {
@@ -58,7 +58,7 @@ fn keys(cx: &mut VisualTestContext, keys: &str) {
     cx.run_until_parked();
 }
 
-fn mode(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> Mode {
+fn mode(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> Mode {
     editor.read_with(cx, |editor, _| editor.modal.mode)
 }
 
@@ -345,7 +345,7 @@ fn standard_preset_has_no_modes(cx: &mut TestAppContext) {
 
 /// An indented paragraph that wraps onto several rows, with the cursor in
 /// the middle of a later row; and where the paragraph's text ends.
-fn wrapped(cx: &mut TestAppContext, preset: Preset) -> (Entity<SceneEditor>, &mut VisualTestContext, String, usize) {
+fn wrapped(cx: &mut TestAppContext, preset: Preset) -> (Entity<ProseEditor>, &mut VisualTestContext, String, usize) {
     let text = format!("  {}", super::super::prose_keys::tests::long_paragraph());
     let mid = text.match_indices("nobody").nth(4).unwrap().0;
     let (editor, cx) = editor(cx, preset, &format!("{}|{}", &text[..mid], &text[mid..]));
@@ -362,7 +362,7 @@ fn at(text: &str, offset: usize) -> String {
     format!("{}|{}", &text[..offset], &text[offset..])
 }
 
-fn select_at(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext, offset: usize) {
+fn select_at(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext, offset: usize) {
     editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(offset..offset, cx)));
     cx.run_until_parked();
 }

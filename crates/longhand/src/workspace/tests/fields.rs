@@ -165,7 +165,7 @@ fn binder_menus_open_the_clicked_schema_without_navigating(cx: &mut TestAppConte
         assert!(cx.debug_bounds(result).is_some(), "{action}");
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
-        ws.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene"));
+        ws.read_with(cx, |ws, _| assert_eq!(ws.open_document_id().unwrap().as_str(), "untitled-scene"));
     }
 }
 

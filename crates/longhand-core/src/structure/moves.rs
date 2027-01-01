@@ -1,10 +1,8 @@
-//! Adding, moving and deleting sections and scenes, as the schema allows.
+//! Adding, moving and deleting binder items and placing prose files.
 //!
-//! Everything here goes through the *places* a section can be put: before
-//! and after each section, and at the start and end of what is in it, in
-//! reading order. Moving a section down takes it to the next place its level
-//! is allowed in, so it passes over its neighbours, goes into the next part,
-//! and stops between two parts only when the schema lets it stand there.
+//! A section moves with its subtree. Stepping a section swaps siblings,
+//! while stepping a document can cross a folder boundary.
+//! Legacy level rules still guide placement when adding by level.
 
 use super::{Section, Structure};
 use crate::levels::Levels;
@@ -153,18 +151,18 @@ impl Structure {
         id
     }
 
-    /// Insert a new leaf-level section holding `scene_id` inside `parent`
-    /// (`None` = top-level) at child position `at` (clamped to end).
+    /// Place a document at child index `at` (clamped to the end). Reuse
+    /// its document ID as the section ID only if that section ID is free.
     pub(crate) fn insert_leaf_section(
         &mut self,
         level: &Slug,
         title: &str,
         parent: Option<&Slug>,
         at: Option<usize>,
-        scene_id: Slug,
+        document_id: Slug,
     ) -> Slug {
-        let id = if self.section(&scene_id).is_none() {
-            scene_id.clone()
+        let id = if self.section(&document_id).is_none() {
+            document_id.clone()
         } else {
             self.new_id(title, level)
         };
@@ -189,7 +187,7 @@ impl Structure {
             parent: parent.cloned(),
             title: title.to_owned(),
             synopsis: String::new(),
-            scenes: vec![scene_id],
+            scenes: vec![document_id],
             threads: Vec::new(),
         };
         self.sections.insert(insert_at.min(self.sections.len()), section);
@@ -197,9 +195,9 @@ impl Structure {
         id
     }
 
-    /// Move a leaf section holding `scene` into `parent` at child index `at`,
-    /// updating its level if moving into a branch with a different leaf level.
-    pub(crate) fn move_leaf_section(
+    /// Move an item and its subtree to child index `at` in the order after
+    /// removal. Only the moved item's own level can change.
+    pub(crate) fn move_section_to_index(
         &mut self,
         section_id: &Slug,
         parent: Option<&Slug>,
@@ -283,8 +281,8 @@ impl Structure {
         Ok(())
     }
 
-    /// Whether section `id` can be moved next to section `beside`, into the
-    /// one that is in: its level is allowed there, and `beside` isn't in it.
+    /// Whether the items can become siblings without creating a cycle or
+    /// putting an item inside a document.
     pub fn can_be_beside(&self, id: &Slug, beside: &Slug, levels: &Levels) -> bool {
         let around = self.ancestors(beside);
         self.section(beside).is_some()
@@ -309,8 +307,8 @@ impl Structure {
         Ok(())
     }
 
-    /// Delete a section. Any prose directly on it is taken out of the
-    /// manuscript and returned. Child items stay in place under its parent.
+    /// Promote the children in order and return the IDs of any prose files
+    /// left unplaced (docs/spec/project.md#project-014).
     pub fn delete_section(&mut self, id: &Slug, _levels: &Levels) -> Result<Vec<Slug>> {
         let index = self.section_index(id).ok_or_else(|| no_section(id))?;
         let parents = self.parents();
@@ -319,10 +317,10 @@ impl Structure {
         let inside = self.subtree(id).unwrap_or_default();
         let mut held: Vec<Section> = Vec::new();
         let mut rest: Vec<Section> = Vec::new();
-        let mut scenes = Vec::new();
+        let mut unplaced = Vec::new();
         for (ix, (mut section, parent)) in std::mem::take(&mut self.sections).into_iter().zip(parents).enumerate() {
             if ix == index {
-                scenes = section.scenes;
+                unplaced = section.scenes;
                 continue;
             }
             if parent == Some(index) {
@@ -334,12 +332,12 @@ impl Structure {
         rest.splice(at..at, held);
         self.sections = rest;
         self.arrange();
-        Ok(scenes)
+        Ok(unplaced)
     }
 
-    /// Move `scene` one step earlier or later in reading order. An unplaced
-    /// scene goes to the end of the binder going up. Returns whether anything moved.
-    pub fn step_scene(&mut self, scene: &Slug, up: bool, levels: &Levels) -> bool {
+    /// Move a document one step. Stepping up from an unplaced file
+    /// appends it to the last populated legacy leaf or to the binder root.
+    pub fn step_document(&mut self, scene: &Slug, up: bool, levels: &Levels) -> bool {
         if let Some(section) = self.section_of(scene) {
             if section.is_file(levels) && section.scenes.len() == 1 {
                 let id = section.id.clone();
@@ -361,7 +359,7 @@ impl Structure {
                 };
                 if let Some(folder_id) = target {
                     let at = if up { self.direct_children(Some(&folder_id)).len() } else { 0 };
-                    return self.move_leaf_section(&id, Some(&folder_id), at, None).is_ok();
+                    return self.move_section_to_index(&id, Some(&folder_id), at, None).is_ok();
                 }
                 return false;
             }
@@ -404,8 +402,7 @@ pub(crate) fn no_section(id: &Slug) -> Error {
     Error::Invalid(format!("no section {id}"))
 }
 
-/// An error if the levels don't let `section` be directly in `parent`, or
-/// with `None`, in no other.
+/// Check the destination folder or binder root before moving a subtree.
 fn check_allowed(order: &Structure, section: &Section, parent: Option<&Section>, levels: &Levels) -> Result<()> {
     if order.can_move_into(&section.id, parent.map(|p| &p.id), levels) {
         return Ok(());

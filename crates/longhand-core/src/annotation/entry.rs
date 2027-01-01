@@ -1,9 +1,9 @@
 //! Read and place Codex feedback independently in each text slot.
 
-use super::{Annotation, BadLine, Kind, Line, SceneAnnotations, Status};
+use super::{Annotation, BadLine, Kind, Line, DocumentAnnotations, Status};
 use crate::review::TextSlot;
 
-impl SceneAnnotations {
+impl DocumentAnnotations {
     pub(crate) fn parse_entry(text: &str) -> (Self, Vec<BadLine>) {
         let mut set = Self::default();
         let mut bad = Vec::new();

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use longhand_core::export::{Format, ManuscriptFont, PageSize};
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 use super::setup_with_root;
 use crate::config::{Config, ConfigDir, ExportConfig, FontConfig, PageConfig};
@@ -95,14 +95,14 @@ fn the_dialog_starts_from_config_and_the_project(cx: &mut TestAppContext) {
         };
     });
     workspace.update(cx, |ws, _| {
-        ws.project.manifest.export.include = Some(SceneStatus::Revised);
+        ws.project.manifest.export.include = Some(DocumentStatus::Revised);
         ws.project.manifest.export.cover = Some("research/cover.png".into());
     });
     let dialog = open_dialog(&workspace, cx);
     dialog.read_with(cx, |dialog, cx| {
         let request = dialog.request(cx);
         assert_eq!(request.format, Format::Docx, "the first format, at first");
-        assert_eq!(request.min_status, Some(SceneStatus::Revised), "the project's [export] include");
+        assert_eq!(request.min_status, Some(DocumentStatus::Revised), "the project's [export] include");
         assert_eq!(request.manuscript.contact.legal_name, "Margaret Hale");
         assert_eq!(request.manuscript.contact.lines, ["1 Quay Street", "mh@example.com"]);
         assert_eq!(request.manuscript.page, PageSize::A4);
@@ -119,7 +119,7 @@ fn exporting_at_draft_and_complete_preserves_status_without_feedback(cx: &mut Te
     use longhand_core::{Project, Slug, levels::Stage};
     let (_dir, root, workspace, cx) = setup_with_root(cx);
     let scene = Slug::new("untitled-scene").unwrap();
-    let status = Project::open(&root).unwrap().scene(&scene).unwrap().meta().status;
+    let status = Project::open(&root).unwrap().document(&scene).unwrap().meta().status;
     cx.simulate_input("The ship came in.");
     for stage in [Stage::Draft, Stage::Complete] {
         if stage == Stage::Complete {
@@ -137,7 +137,7 @@ fn exporting_at_draft_and_complete_preserves_status_without_feedback(cx: &mut Te
         assert!(text.contains("The ship came in."));
         let project = Project::open(&root).unwrap();
         assert_eq!(project.effective_stage(None), stage);
-        assert_eq!(project.scene(&scene).unwrap().meta().status, status);
+        assert_eq!(project.document(&scene).unwrap().meta().status, status);
         assert!(project.review(None).0.is_empty());
     }
 }

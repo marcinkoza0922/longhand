@@ -171,7 +171,7 @@ impl Workspace {
         let error = Rc::new(std::cell::RefCell::new(None::<String>));
         // Enter can fire both the input event and the dialog's OK. Run and
         // close exactly once, closing the dialog BEFORE running `submit` so
-        // any new focus (a new scene editor, a card synopsis, or a follow-up
+        // any new focus (a new document editor, a card synopsis, or a follow-up
         // dialog) isn't overwritten by dialog close focus restoration.
         let done = Rc::new(Cell::new(false));
         let previous_focus = window.focused(cx);

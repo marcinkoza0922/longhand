@@ -1,6 +1,6 @@
-//! A scene's prose as the paragraphs the reading page shows: without its
-//! Markdown markers, with its emphasis as ranges, and with where each piece
-//! is in the scene, so that a place on the page can be opened there.
+//! Render paragraphs in Draft with emphasis ranges and hidden Markdown
+//! markers. Keep each piece's source offset so clicking the page can
+//! open the document at the same passage.
 
 use std::ops::Range;
 
@@ -23,14 +23,14 @@ pub struct Block {
     pub draft: Vec<(Range<usize>, longhand_core::draft::Properties)>,
     /// No blank line before it, so no space either.
     pub tight: bool,
-    /// Where it starts in the scene.
+    /// Where it starts in the document.
     pub start: usize,
-    /// Pieces of `text`: where each starts in it and in the scene.
+    /// Pieces of `text`: where each starts in it and in the document.
     pieces: Vec<(usize, usize)>,
 }
 
 impl Block {
-    /// Where the byte `at` of the text is in the scene.
+    /// Where the byte `at` of the text is in the document.
     pub fn source(&self, at: usize) -> usize {
         let piece = self.pieces.iter().rfind(|(shown, _)| *shown <= at);
         piece.map_or(self.start, |(shown, source)| source + (at.min(self.text.len()) - shown))
@@ -142,7 +142,7 @@ impl Block {
         }
     }
 
-    /// Where the byte `source` of the scene is in the text: for one that is
+    /// Where the byte `source` of the document is in the text: for one that is
     /// hidden, where what comes after it is.
     fn shown(&self, source: usize) -> usize {
         let mut ends = self.pieces.iter().skip(1).map(|(shown, _)| *shown).chain([self.text.len()]);

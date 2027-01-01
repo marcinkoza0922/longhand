@@ -13,22 +13,22 @@ use super::MANUSCRIPT;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BinderRef {
     Group(&'static str),
-    /// A section of the manuscript: a chapter, a part… (`longhand_core::levels`).
+    /// A manuscript folder, including one designated as a separate book.
     Section(Slug),
-    Scene(Slug),
+    /// A manuscript document by its prose ID, even when unplaced.
+    Document(Slug),
     EntityType(Slug),
     Entity(Slug),
     /// A standalone view (Timeline, Knowledge, Issues, Progress).
     View(StoryView),
-    /// The Project/Manuscript document at one of its views: Corkboard, Outline,
-    /// Threads, or Draft (`docs/design/ui/views/manuscript.md`).
+    /// Corkboard, Outline, Threads or Draft (`docs/design/ui/views/manuscript.md`).
     Manuscript(ManuscriptView),
     Calendar(Slug),
     Event(Slug),
     Fact(Slug),
     Thread(Slug),
-    /// A problem found in the story (`longhand_core::issue`).
-    Finding(Slug),
+    /// An individual issue (`longhand_core::issue`).
+    Issue(Slug),
     /// The manual, open in the editor area (not in the binder).
     Manual,
     /// Settings, open in the editor area (not in the binder).
@@ -37,22 +37,22 @@ pub enum BinderRef {
     History,
     /// A manuscript being imported, in the split view (not in the binder).
     Import,
-    /// A note, and a folder of notes, by where they are in `notes/`.
+    /// A page in Notes or Research.
     Note(NotePath),
+    /// A folder in Notes.
     NoteFolder(NotePath),
-    /// Project-relative paths under research/.
+    /// A reference file in Research or Notes, by project-relative path.
     Research(String),
     ResearchFolder(String),
 }
 
-/// Standalone analysis/overview views: Timeline & Knowledge (under Codex),
-/// Issues (under Story), and Progress (under View).
+/// Standalone views under Codex, Editorial and View.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum StoryView {
     #[default]
     Timeline,
     Knowledge,
-    /// Problems found in the story, by agents and the writer.
+    /// The Issues page gathers feedback, stale records and language checks.
     Issues,
     /// Goals, words a day and sessions (`crate::progress`).
     Progress,
@@ -86,13 +86,14 @@ impl StoryView {
     }
 }
 
-/// A view of the Project / Manuscript document.
+/// A view of the manuscript root or a folder.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum ManuscriptView {
     #[default]
     Corkboard,
     Outline,
     Threads,
+    /// Editable Draft keeps the `reading` key in saved UI state.
     Reading,
 }
 
@@ -158,7 +159,7 @@ impl BinderRef {
         match self {
             Self::Group(name) => format!("group:{name}").into(),
             Self::Section(id) => format!("section:{id}").into(),
-            Self::Scene(id) => format!("scene:{id}").into(),
+            Self::Document(id) => format!("scene:{id}").into(),
             Self::EntityType(id) => format!("type:{id}").into(),
             Self::Entity(id) => format!("entity:{id}").into(),
             Self::View(view) => format!("view:{}", view.key()).into(),
@@ -167,7 +168,7 @@ impl BinderRef {
             Self::Event(id) => format!("event:{id}").into(),
             Self::Fact(id) => format!("fact:{id}").into(),
             Self::Thread(id) => format!("thread:{id}").into(),
-            Self::Finding(id) => format!("issue:{id}").into(),
+            Self::Issue(id) => format!("issue:{id}").into(),
             Self::Manual => "manual:".into(),
             Self::Settings => "settings:".into(),
             Self::History => "history:".into(),
@@ -188,7 +189,7 @@ impl BinderRef {
         let slug = || Slug::new(rest).ok();
         Some(match kind {
             "section" => Self::Section(slug()?),
-            "scene" => Self::Scene(slug()?),
+            "scene" => Self::Document(slug()?),
             "type" => Self::EntityType(slug()?),
             "entity" => Self::Entity(slug()?),
             "view" => Self::View(StoryView::from_key(rest)?),
@@ -197,7 +198,7 @@ impl BinderRef {
             "event" => Self::Event(slug()?),
             "fact" => Self::Fact(slug()?),
             "thread" => Self::Thread(slug()?),
-            "issue" => Self::Finding(slug()?),
+            "issue" => Self::Issue(slug()?),
             "manual" => Self::Manual,
             "settings" => Self::Settings,
             "history" => Self::History,
@@ -218,7 +219,7 @@ impl BinderRef {
     }
 
     /// What a row of the tree refers to: as [`Self::parse`], plus the group
-    /// row whose name opens a view (`Project`).
+    /// row whose name opens a view (`Manuscript`).
     pub fn of_row(id: &str) -> Option<Self> {
         if MANUSCRIPT.id() == id { Some(MANUSCRIPT) } else { Self::parse(id) }
     }
@@ -227,7 +228,7 @@ impl BinderRef {
     /// holds others, or (the import) something only its own command opens.
     pub fn opens(&self) -> bool {
         match self {
-            Self::Scene(_)
+            Self::Document(_)
             | Self::Section(_)
             | Self::Entity(_)
             | Self::View(_)
@@ -236,7 +237,7 @@ impl BinderRef {
             | Self::Event(_)
             | Self::Fact(_)
             | Self::Thread(_)
-            | Self::Finding(_)
+            | Self::Issue(_)
             | Self::Manual
             | Self::Settings
             | Self::History
@@ -259,13 +260,13 @@ impl BinderRef {
         }
     }
 
-    /// The record a proposal changes.
-    pub fn of_proposal(target: &Target) -> Option<Self> {
+    /// The binder item targeted by a record suggestion, when it has one.
+    pub fn of_record_suggestion(target: &Target) -> Option<Self> {
         Some(match target {
             Target::Field { .. } | Target::View(_) | Target::DeleteTravel(_) => return None,
             Target::FieldValue { target, item, .. } => {
                 if target == "scene" {
-                    Self::Scene(item.clone())
+                    Self::Document(item.clone())
                 } else {
                     Self::Section(item.clone())
                 }

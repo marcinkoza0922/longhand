@@ -51,7 +51,7 @@ impl Corkboard {
                     .gap(px(GAP))
                     .items_stretch()
                     .children(cards.into_iter().filter_map(|card| match card {
-                        CardItem::Scene(ix) => {
+                        CardItem::Document(ix) => {
                             let scene = self.manuscript.scenes.get(ix)?.clone();
                             Some(self.render_card(&scene, focused, cx))
                         }
@@ -80,10 +80,10 @@ impl Corkboard {
 
     fn actions(root: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
         root.on_action(cx.listener(|this, _: &crate::workspace::FocusBinder, _, cx| {
-            if this.selected_scenes.len() > 1 {
-                this.selected_scenes.clear();
-                if let Some(ItemRef::Scene(id)) = &this.selected {
-                    this.selected_scenes.insert(id.clone());
+            if this.selected_documents.len() > 1 {
+                this.selected_documents.clear();
+                if let Some(ItemRef::Document(id)) = &this.selected {
+                    this.selected_documents.insert(id.clone());
                 }
                 cx.notify();
             } else {
@@ -117,7 +117,7 @@ impl Corkboard {
         .on_action(cx.listener(|this, _: &FilterScenes, window, cx| this.first_filter.focus(window, cx)))
         .on_action(cx.listener(|this, _: &crate::manuscript::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))
         .on_action(cx.listener(|this, _: &ChooseCardDetails, window, cx| this.show(Kind::Options, window, cx)))
-        .on_action(cx.listener(|_, _: &ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))))
+        .on_action(cx.listener(|_, _: &ClearFilters, _, cx| cx.emit(StoryEvent::FilterDocuments(Filters::default()))))
         .on_action(cx.listener(|this, _: &SelectAllCards, _, cx| this.select_all_visible(cx)))
         .on_action(cx.listener(|this, _: &ToggleThreadLegend, _, cx| {
             this.legend = !this.legend;

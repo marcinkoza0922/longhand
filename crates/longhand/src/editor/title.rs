@@ -1,4 +1,4 @@
-//! A scene's title is a separate input in the space above the prose.
+//! A document's title is a separate input in the space above the prose.
 //! It follows the first row in the same frame, like the mark gutter.
 
 use gpui_base::input::{MoveDown, MoveUp};
@@ -7,24 +7,24 @@ use gpui_kit::component::v_flex;
 use gpui_kit::*;
 use longhand_core::num::LossyFrom;
 
-use super::{SceneEditor, SceneEditorEvent, prose_font, prose_size};
+use super::{ProseEditor, ProseEditorEvent, prose_font, prose_size};
 use crate::scene_title::{field_text, stored};
 
 pub(super) struct Title {
     input: Entity<InputState>,
     value: String,
-    chapter: Option<String>,
+    parent_title: Option<String>,
 }
 
-impl SceneEditor {
-    /// Called for scenes only. The inspector, binder, or a move to another
-    /// chapter can change either line while the scene stays open.
-    pub fn sync_title(&mut self, value: &str, chapter: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+impl ProseEditor {
+    /// Called for documents only. The inspector, binder, or a move between
+    /// folders can change either line while the document stays open.
+    pub fn sync_title(&mut self, value: &str, parent_title: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(title) = &mut self.title {
-            if title.value == value && title.chapter.as_deref() == chapter {
+            if title.value == value && title.parent_title.as_deref() == parent_title {
                 return;
             }
-            title.chapter = chapter.map(str::to_owned);
+            title.parent_title = parent_title.map(str::to_owned);
             if title.value != value {
                 title.value = value.to_owned();
                 title.input.update(cx, |input, cx| input.set_value(field_text(value).to_owned(), window, cx));
@@ -33,7 +33,7 @@ impl SceneEditor {
             let input =
                 cx.new(|cx| InputState::new(window, cx).placeholder("Title").default_value(field_text(value).to_owned()));
             self._subscriptions.push(cx.subscribe_in(&input, window, Self::on_title));
-            self.title = Some(Title { input, value: value.to_owned(), chapter: chapter.map(str::to_owned) });
+            self.title = Some(Title { input, value: value.to_owned(), parent_title: parent_title.map(str::to_owned) });
             self.sync_prose_edits(cx);
             self.state.update(cx, |state, cx| state.set_placeholder("Start writing…", window, cx));
         }
@@ -52,11 +52,11 @@ impl SceneEditor {
                 let text = stored(&text);
                 if text != title.value {
                     title.value = text.to_owned();
-                    cx.emit(SceneEditorEvent::TitleChanged(title.value.clone()));
+                    cx.emit(ProseEditorEvent::TitleChanged(title.value.clone()));
                 }
             }
             InputEvent::Blur => {
-                // Trim the field and show the placeholder for an unnamed scene.
+                // Trim the field and show the placeholder for an unnamed document.
                 let kept = field_text(&title.value);
                 if input.read(cx).value().as_ref() != kept {
                     input.update(cx, |input, cx| input.set_value(kept.to_owned(), window, cx));
@@ -73,11 +73,11 @@ impl SceneEditor {
             return 0;
         }
         let (size, height) = prose_size(cx);
-        let needed = title_height(cx) + px(if title.chapter.is_some() { 32. } else { 14. });
+        let needed = title_height(cx) + px(if title.parent_title.is_some() { 32. } else { 14. });
         usize::lossy_from((needed / (size * height)).ceil()).max(1)
     }
 
-    /// Focus the scene title with the caret at its end.
+    /// Focus the document title with the caret at its end.
     pub(super) fn focus_title_at_end(&self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(title) = &self.title else { return };
         title.input.update(cx, |input, cx| {
@@ -87,7 +87,7 @@ impl SceneEditor {
         });
     }
 
-    /// Pressing Up from the first visual row of a scene moves into its title.
+    /// Pressing Up from the first visual row of a document moves into its title.
     pub(super) fn on_title_up(&mut self, _: &MoveUp, window: &mut Window, cx: &mut Context<Self>) {
         if self.inline || self.focus_mode || self.title.is_none() || self.modal.mode != super::modal::Mode::Insert {
             return;
@@ -125,10 +125,10 @@ impl SceneEditor {
             .text_color(muted)
             .children(
                 title
-                    .chapter
+                    .parent_title
                     .clone()
-                    .map(|chapter| {
-                        div().min_h(px(18.)).line_height(relative(1.5)).text_xs().truncate().child(chapter)
+                    .map(|parent_title| {
+                        div().min_h(px(18.)).line_height(relative(1.5)).text_xs().truncate().child(parent_title)
                     }),
             )
             .child(

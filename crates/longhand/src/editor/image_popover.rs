@@ -18,7 +18,7 @@ use longhand_core::manuscript::{
 };
 use longhand_core::media;
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Role {
@@ -76,7 +76,7 @@ impl ImagePopover {
         span: ImageSpan,
         root: Option<PathBuf>,
         window: &mut Window,
-        cx: &mut Context<SceneEditor>,
+        cx: &mut Context<ProseEditor>,
     ) -> Self {
         let was_block = span.kind.is_block();
         let role = Role::from_kind(&span.kind);
@@ -266,8 +266,8 @@ pub(super) fn seg_btn(
     id: impl Into<SharedString>,
     label: &'static str,
     active: bool,
-    on_click: impl Fn(&mut SceneEditor, &mut Context<SceneEditor>) + 'static,
-    cx: &mut Context<SceneEditor>,
+    on_click: impl Fn(&mut ProseEditor, &mut Context<ProseEditor>) + 'static,
+    cx: &mut Context<ProseEditor>,
 ) -> Button {
     Button::new(id.into())
         .xsmall()
@@ -281,7 +281,7 @@ pub(super) fn seg_btn(
         }))
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Save the active image popover's edits as one atomic undo step and close it.
     pub(crate) fn save_image_popover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(pop) = self.images.popover.take() else { return };

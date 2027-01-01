@@ -105,7 +105,7 @@ fn wrapped_cells_share_lines_after_reflow(cx: &mut TestAppContext) {
          ⟪grid:2⟫C⟫⟪D⟪/⟫\n\nAfter."
     );
     ws.update_in(cx, |ws, window, cx| {
-        let editor = ws.scene_editor().unwrap().clone();
+        let editor = ws.document_editor().unwrap().clone();
         editor.update(cx, |editor, cx| {
             editor.state().update(cx, |state, cx| state.replace_all(text.clone(), window, cx));
         });

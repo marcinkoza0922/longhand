@@ -1,5 +1,5 @@
 //! Agent writes to entities: creating, checking fields against the type,
-//! updating the agent's own in place, and proposals for the writer's.
+//! updating the agent's own in place, and suggestions for the writer's.
 
 use super::*;
 
@@ -10,10 +10,10 @@ fn accepting_an_explicit_change_protects_an_unreviewed_entry() {
     p.agent_upsert_entity(&claude(), input("character", None, Some("Mara"), json!({}))).unwrap();
     let mut change = input("character", Some("mara"), Some("Mara Hall"), json!({}));
     change.note = "Full name".into();
-    let (proposal, _) = p.agent_suggest_entry_change(&claude(), change, None).unwrap();
+    let (suggestion_id, _) = p.agent_suggest_entry_change(&claude(), change, None).unwrap();
     let update = || input("character", Some("mara"), None, json!({"role":"rival"}));
     p.agent_upsert_entity(&claude(), update()).unwrap();
-    p.accept_proposal(&proposal).unwrap();
+    p.accept_record_suggestion(&suggestion_id).unwrap();
     let mut reopened = Project::open(p.root()).unwrap();
     let meta = reopened.entity(&id).unwrap().meta();
     assert_eq!(meta.provenance, Provenance::Human);
@@ -21,7 +21,7 @@ fn accepting_an_explicit_change_protects_an_unreviewed_entry() {
     assert_eq!(meta.field("role"), Some(json!("rival")));
     reopened.agent_upsert_entity(&claude(), input("character", Some("mara"), Some("Mary"), json!({}))).unwrap();
     assert_eq!(reopened.entity(&id).unwrap().meta().name, "Mara Hall");
-    assert_eq!(reopened.proposals().0.len(), 1);
+    assert_eq!(reopened.open_record_suggestions().0.len(), 1);
 }
 
 #[test]
@@ -262,18 +262,18 @@ fn human_and_confirmed_entities_get_proposals() {
     assert_eq!(outcome.paths(), std::slice::from_ref(&path));
     assert_eq!(file_text(&project, &id), before, "the record itself is untouched");
 
-    let p = project.proposal(&proposal).unwrap();
+    let p = project.open_record_suggestion(&proposal).unwrap();
     assert_eq!(p.author, "agent:claude");
     assert_eq!(p.task.as_deref(), Some("Codex pass"));
     assert_eq!(p.note, "She drives the plot from scene 3.");
     assert_eq!(p.target, Target::Entity(id.clone()));
     assert_eq!(p.path, "codex/characters/mara.md");
     assert_eq!(p.base, before);
-    assert_eq!(project.proposal_state(&p), RecordSuggestionState::Current);
+    assert_eq!(project.record_suggestion_state(&p), RecordSuggestionState::Current);
     assert!(p.proposed.contains("role: protagonist") && p.proposed.contains("provenance: human"), "{}", p.proposed);
     assert!(p.proposed.contains("Written by the writer."), "the prose is kept");
 
-    project.accept_proposal(&proposal).unwrap();
+    project.accept_record_suggestion(&proposal).unwrap();
     let meta = project.entity(&id).unwrap().meta();
     assert_eq!(meta.field("role"), Some(json!("protagonist")));
     assert_eq!(meta.provenance, Provenance::Human);
@@ -281,7 +281,7 @@ fn human_and_confirmed_entities_get_proposals() {
     project.set_entity_provenance(&id, Provenance::Confirmed).unwrap();
     let outcome = project.agent_upsert_entity(&claude(), input("character", Some("mara"), None, json!({ "role": "rival" })));
     let WriteOutcome::Proposed { proposal, .. } = outcome.unwrap() else { panic!() };
-    assert!(project.proposal(&proposal).unwrap().proposed.contains("provenance: confirmed"));
+    assert!(project.open_record_suggestion(&proposal).unwrap().proposed.contains("provenance: confirmed"));
 }
 
 #[test]
@@ -294,7 +294,7 @@ fn proposals_are_checked_and_no_op_writes_propose_nothing() {
     let mut same = input("character", Some("mara"), Some("Mara"), json!({ "role": "rival" }));
     same.prose = Some("Written by the writer.".into());
     assert_eq!(project.agent_upsert_entity(&claude(), same).unwrap(), WriteOutcome::Unchanged { id });
-    assert!(project.proposals().0.is_empty());
+    assert!(project.open_record_suggestions().0.is_empty());
 }
 
 #[test]
@@ -308,7 +308,7 @@ fn proposing_again_replaces_and_builds_on_the_earlier_proposal() {
     let second = project.agent_upsert_entity(&claude(), change(json!({ "summary": "A sailor." }))).unwrap();
     let WriteOutcome::Proposed { proposal: p2, .. } = second else { panic!() };
     assert_eq!(p1, p2, "one open proposal per record per agent");
-    let (all, _) = project.proposals();
+    let (all, _) = project.open_record_suggestions();
     assert_eq!(all.len(), 1);
     assert!(all[0].proposed.contains("role: rival") && all[0].proposed.contains("summary: A sailor."), "{}", all[0].proposed);
 
@@ -321,22 +321,62 @@ fn proposing_again_replaces_and_builds_on_the_earlier_proposal() {
     let theirs = project.agent_upsert_entity(&other, change(json!({ "role": "antagonist" }))).unwrap();
     let WriteOutcome::Proposed { proposal: p3, .. } = theirs else { panic!() };
     assert_ne!(p3, p1);
-    assert_eq!(project.proposal(&p3).unwrap().author, "agent:other-tool");
-    assert!(!project.proposal(&p3).unwrap().proposed.contains("summary"), "built on the file, not on claude's proposal");
+    assert_eq!(project.open_record_suggestion(&p3).unwrap().author, "agent:other-tool");
+    assert!(!project.open_record_suggestion(&p3).unwrap().proposed.contains("summary"), "built on the file, not on claude's proposal");
 
-    // Once the record changes, a new proposal starts from the file again.
+    // Once the record changes, a new suggestion starts from the file again.
     let meta = project.entity(&id).unwrap().meta().clone();
     project.save_entity(meta, "Rewritten.\n").unwrap();
+    let stale = project.open_record_suggestion(&p1).unwrap();
+    let same = project.agent_upsert_entity(&claude(), change(json!({ "role": null }))).unwrap();
+    assert_eq!(same, WriteOutcome::Unchanged { id: id.clone() });
+    assert_eq!(project.open_record_suggestion(&p1).unwrap(), stale, "no compatible edit to withdraw");
     project.agent_upsert_entity(&claude(), change(json!({ "role": "ally" }))).unwrap();
-    let p = project.proposal(&p1).unwrap();
+    let p = project.open_record_suggestion(&p1).unwrap();
     assert!(p.proposed.contains("role: ally") && !p.proposed.contains("summary"), "{}", p.proposed);
-    assert_eq!(project.proposal_state(&p), RecordSuggestionState::Current);
+    assert_eq!(project.record_suggestion_state(&p), RecordSuggestionState::Current);
 
     // Taking every change back withdraws it.
     let back = project.agent_upsert_entity(&claude(), change(json!({ "role": null }))).unwrap();
     assert_eq!(back, WriteOutcome::Unchanged { id });
-    assert!(project.proposal(&p1).is_err(), "withdrawn");
-    assert_eq!(project.proposals().0.len(), 1, "the other agent's stays");
+    assert!(project.open_record_suggestion(&p1).is_err(), "withdrawn");
+    assert_eq!(project.open_record_suggestions().0.len(), 1, "the other agent's stays");
+}
+
+#[test]
+fn refreshing_sources_then_reverting_an_entry_edit_keeps_explicit_review_independent() {
+    let (_dir, mut project) = project();
+    let id = human_entity(&mut project, "character", "Mara", json!({}));
+    let section = project.structure.sections[0].id.clone();
+    let source = project.append_document(&section, "Arrival").unwrap();
+    let hash = project.document_hash(&source).unwrap();
+    let change = |fields| input("character", Some("mara"), None, fields);
+    let mut request = change(json!({ "summary": "A sailor." }));
+    request.note = "Check her occupation.".into();
+    let (explicit, _) = project.agent_suggest_entry_change(&claude(), request, None).unwrap();
+    let original = project.open_record_suggestion(&explicit).unwrap();
+
+    let before = file_text(&project, &id);
+    let first = project.agent_upsert_entity(&claude(), change(json!({ "role": "ally" }))).unwrap();
+    let WriteOutcome::Proposed { proposal, .. } = first else { panic!() };
+    assert_ne!(proposal, explicit);
+    let mut refresh = change(json!({}));
+    refresh.sources.push(source.clone());
+    let outcome = project.agent_upsert_entity(&claude(), refresh).unwrap();
+    assert!(matches!(outcome, WriteOutcome::Proposed { proposal: ref next, .. } if next == &proposal));
+    let pending = project.open_record_suggestion(&proposal).unwrap();
+    assert!(pending.proposed.contains("role: ally") && pending.proposed.contains(&hash));
+    assert!(!pending.proposed.contains("A sailor."));
+    assert_eq!(file_text(&project, &id), before);
+
+    // Reverting the role leaves just the pending hash to write (docs/spec/agents.md#agent-017).
+    let back = project.agent_upsert_entity(&claude(), change(json!({ "role": null }))).unwrap();
+    assert!(matches!(back, WriteOutcome::Updated { .. }));
+    let meta = project.entity(&id).unwrap().meta();
+    assert_eq!(meta.source_hashes[&source], hash);
+    assert_eq!(meta.field("role"), None);
+    assert_eq!(project.record_suggestion(&proposal).unwrap().status, Decision::Rejected);
+    assert_eq!(project.open_record_suggestions().0, [original]);
 }
 
 #[test]

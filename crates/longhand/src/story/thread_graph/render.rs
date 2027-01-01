@@ -166,7 +166,7 @@ impl Render for ThreadGraph {
                 .on_mouse_up_out(MouseButton::Left, cx.listener(Self::release))
                 .on_scroll(cx.listener(Self::on_scroll))
                 .child(canvas)
-                .when(self.mode == ThreadMode::Manuscript, |el| el.children(self.scene_overlays(visible, c)))
+                .when(self.mode == ThreadMode::Manuscript, |el| el.children(self.document_overlays(visible, c)))
                 .children(nodes)
                 .children(self.drop_target(c))
                 .child(self.render_axis(&graph, scroll, visible, &ticks, c))

@@ -8,7 +8,7 @@ use longhand_core::annotation::Annotation;
 use longhand_core::format::Edit;
 use longhand_core::review::{Document, Target, TextSlot};
 use crate::workspace::Workspace;
-use super::SceneEditor;
+use super::ProseEditor;
 
 mod preview;
 
@@ -40,7 +40,7 @@ pub(crate) struct Change {
     pub reason: String,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(crate) fn suggesting(&self) -> bool {
         self.suggesting.is_some()
     }
@@ -118,7 +118,7 @@ impl SceneEditor {
             });
             return;
         }
-        let (range, text) = if self.formatted_scene() && event.composition.is_none() {
+        let (range, text) = if self.has_title_field() && event.composition.is_none() {
             let edit = longhand_core::format::prose::replace(&self.text, event.range.clone(), &event.text, None);
             (edit.range, edit.text)
         } else {
@@ -244,8 +244,8 @@ impl SceneEditor {
         }
     }
 
-    /// At an edge, a motion leaves the proposal. A delete extends the same
-    /// proposal by a source grapheme, including any concealed inline token.
+    /// At an edge, a motion leaves the suggestion. A delete extends the same
+    /// suggestion by a source grapheme, including any concealed inline token.
     fn draft_edge(&mut self, left: bool, delete: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(draft) = self.draft() else { return };
         let input = draft.input.read(cx);

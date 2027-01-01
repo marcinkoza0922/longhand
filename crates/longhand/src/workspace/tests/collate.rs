@@ -61,13 +61,13 @@ fn exclude_toggle_updates_word_counts_preserves_hints_and_undoes(cx: &mut TestAp
 fn visible_break_persists_and_supports_binder_undo(cx: &mut TestAppContext) {
     let (_dir, root, ws, cx) = setup_with_root(cx);
     let id = slug("untitled-scene");
-    ws.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Scene(id.clone()), cx));
+    ws.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Document(id.clone()), cx));
     cx.dispatch_action(crate::workspace::ToggleVisibleBreak);
     cx.run_until_parked();
-    assert!(Project::open(&root).unwrap().scene(&id).unwrap().meta().visible_break);
+    assert!(Project::open(&root).unwrap().document(&id).unwrap().meta().visible_break);
     cx.dispatch_action(UndoBinder);
     cx.run_until_parked();
-    assert!(!Project::open(&root).unwrap().scene(&id).unwrap().meta().visible_break);
+    assert!(!Project::open(&root).unwrap().document(&id).unwrap().meta().visible_break);
 }
 
 #[gpui::test]
@@ -78,7 +78,7 @@ fn item_settings_save_and_undo_document_changes_together(cx: &mut TestAppContext
     let id = slug("untitled-scene");
     ws.update_in(cx, |ws, window, cx| {
         ws.set_inspector_shown(true, window, cx);
-        ws.select_in_binder(&BinderRef::Scene(id.clone()), cx);
+        ws.select_in_binder(&BinderRef::Document(id.clone()), cx);
     });
     cx.run_until_parked();
     let before = Project::open(&root).unwrap();
@@ -152,7 +152,7 @@ fn inspector_item_fields_edit_folder_only(cx: &mut TestAppContext) {
     let folder = saved.structure.section(&slug("chapter-1")).unwrap();
     assert_eq!(folder.title, "The fog");
     assert_eq!(folder.opening, longhand_core::structure::Opening::Continue);
-    assert_eq!(saved.scene(&slug("untitled-scene")).unwrap().meta().title, longhand_core::scene::UNTITLED);
+    assert_eq!(saved.document(&slug("untitled-scene")).unwrap().meta().title, longhand_core::scene::UNTITLED);
     click(cx, "binder-row-scene:untitled-scene");
     click(cx, "binder-row-section:chapter-1");
     click(cx, "inspector-title");
@@ -254,8 +254,8 @@ fn collate_dialog_applies_ephemeral_overrides_without_editing_structure(cx: &mut
     let (_dir, root, ws, cx) = setup_with_root(cx);
     cx.simulate_resize(size(px(1400.), px(960.)));
     ws.update_in(cx, |ws, _, cx| {
-        let first = ws.project.structure.scenes().next().unwrap().clone();
-        ws.project.save_scene_prose(&first, "Opening prose.").unwrap();
+        let first = ws.project.structure.documents().next().unwrap().clone();
+        ws.project.save_document_prose(&first, "Opening prose.").unwrap();
         let ch2 = ws.project.new_folder("Second", None, None, None).unwrap();
         ws.project.new_document("Later", Some(&ch2), None, None, "Second prose.", |_| {}).unwrap();
         ws.structure_changed(cx);

@@ -14,9 +14,9 @@ fn novel(cx: &mut TestAppContext) -> Novel<'_> {
     book.workspace.update(book.cx, |ws, cx| {
         let p = &mut ws.project;
         let pov = p.create_entity(&slug("character"), "Mara").unwrap();
-        let mut meta = p.scene(&slug("untitled-scene")).unwrap().meta().clone();
+        let mut meta = p.document(&slug("untitled-scene")).unwrap().meta().clone();
         meta.pov = Some(pov);
-        p.set_scene_meta(meta).unwrap();
+        p.set_document_meta(meta).unwrap();
         let id = p.create_record::<Fact>("The secret").unwrap();
         let mut fact = p.record::<Fact>(&id).unwrap().clone();
         fact.states = vec![
@@ -40,7 +40,7 @@ fn novel(cx: &mut TestAppContext) -> Novel<'_> {
 
 fn answers(book: &mut Novel<'_>) -> Vec<Answer> {
     book.workspace.read_with(book.cx, |ws, cx| {
-        let Subject::Scene(info) = ws.inspector.read(cx).subject() else { panic!("scene inspector") };
+        let Subject::Document(info) = ws.inspector.read(cx).subject() else { panic!("scene inspector") };
         info.continuity.facts[0].states.iter().map(|s| s.answer).collect()
     })
 }
@@ -197,6 +197,6 @@ fn review_from_the_fact_handles_missing_history_and_deleted_scenes(cx: &mut Test
     book.workspace.read_with(book.cx, |ws, _| {
         let saved = ws.project.record::<Fact>(&fact).unwrap();
         assert_eq!(saved.source_hashes.len(), 1);
-        assert_eq!(saved.source_hashes[&slug("harbour")], ws.project.scene_hash(&slug("harbour")).unwrap());
+        assert_eq!(saved.source_hashes[&slug("harbour")], ws.project.document_hash(&slug("harbour")).unwrap());
     });
 }

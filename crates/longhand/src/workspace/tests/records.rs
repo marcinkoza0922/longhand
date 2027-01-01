@@ -325,14 +325,14 @@ fn mark_up_to_date_from_the_sheet(cx: &mut TestAppContext) {
         Some(Doc::Entity(sheet)) => sheet.clone(),
         _ => panic!("no entity sheet open"),
     });
-    assert_eq!(entity_sheet.read_with(cx, |s, _| s.stale_scenes().len()), 1);
+    assert_eq!(entity_sheet.read_with(cx, |s, _| s.stale_documents().len()), 1);
     entity_sheet.update(cx, |_, cx| cx.emit(crate::sheet::EntitySheetEvent::MarkUpToDate(slug("the-wedding"))));
     cx.run_until_parked();
-    let hash = workspace.read_with(cx, |ws, _| ws.project.scene_hash(&slug("untitled-scene")).unwrap());
+    let hash = workspace.read_with(cx, |ws, _| ws.project.document_hash(&slug("untitled-scene")).unwrap());
     let text = read(&root, WEDDING);
     assert!(text.contains(&format!("untitled-scene: {hash}")), "{text}");
     assert!(text.contains("provenance: agent"), "provenance stays: {text}");
-    assert!(entity_sheet.read_with(cx, |s, _| s.stale_scenes().is_empty()), "the header follows");
+    assert!(entity_sheet.read_with(cx, |s, _| s.stale_documents().is_empty()), "the header follows");
 }
 
 #[gpui::test]

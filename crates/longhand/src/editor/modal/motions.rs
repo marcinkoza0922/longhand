@@ -4,12 +4,12 @@
 use gpui_kit::*;
 use longhand_core::motion::{self, Motion};
 
-use super::super::SceneEditor;
+use super::super::ProseEditor;
 use super::{
     Flavor, Mode, Operator, Pending, char_at, char_class, char_len, flavor, is_space_at, is_word_motion, prev_char,
 };
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn on_motion(&mut self, motion: Motion, window: &mut Window, cx: &mut Context<Self>) {
         let count = self.modal.take_count();
         let (anchor, head) = self.selection_ends(cx);

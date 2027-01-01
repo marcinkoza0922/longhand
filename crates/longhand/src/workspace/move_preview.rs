@@ -119,7 +119,7 @@ impl Workspace {
         let levels = self.project.levels();
         self.project.manuscripts().next()?;
         let book = |order: &Structure| {
-            let section = if let BinderRef::Scene(id) = item {
+            let section = if let BinderRef::Document(id) = item {
                 &order.section_of(id)?.id
             } else if let BinderRef::Section(id) = item {
                 id
@@ -149,7 +149,7 @@ impl Workspace {
                 let state = format!("{who} · {} → {}", change.before.label(), change.after.label());
                 effects.push((Self::fact_statement(fact), state));
             }
-            rows.push((self.scene_label(&first.scene), effects));
+            rows.push((self.document_label(&first.scene), effects));
         }
         rows
     }

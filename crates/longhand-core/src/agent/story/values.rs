@@ -1,5 +1,5 @@
 //! Checking the values an agent gives for story records: references to
-//! entities, scenes, events and threads, times, and knowledge states, with
+//! entities, documents, events and threads, times, and knowledge states, with
 //! the help texts their messages carry.
 
 use serde_json::Value;
@@ -212,7 +212,7 @@ impl Project {
     fn ref_exists(&self, to: Ref, id: &Slug) -> bool {
         match to {
             Ref::Entity => self.entity(id).is_some(),
-            Ref::Scene => self.scene(id).is_some(),
+            Ref::Scene => self.document(id).is_some(),
             Ref::Event => self.record::<Event>(id).is_some(),
             Ref::Thread => self.record::<Thread>(id).is_some(),
         }
@@ -351,7 +351,7 @@ impl Project {
             "from" if value == "start" => records::Anchor::Start,
             "from" => return Err(format!("from takes only \"start\", not \"{value}\"; use at_scene, at_event or at_date")),
             "at_scene" => {
-                let id = Slug::new(&value).ok().filter(|id| self.scene(id).is_some());
+                let id = Slug::new(&value).ok().filter(|id| self.document(id).is_some());
                 records::Anchor::Scene(id.ok_or_else(|| {
                     format!("at_scene: there's no scene {value} (list_structure shows the scene ids)")
                 })?)

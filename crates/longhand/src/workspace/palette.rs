@@ -69,7 +69,7 @@ impl Workspace {
                 "workspace::OpenCorkboard" | "workspace::OpenOutline" => {
                     let scope = match self.pane.target() {
                         Some(BinderRef::Section(id)) => self.project.structure.section(id),
-                        Some(BinderRef::Scene(id)) => self.project.scene_parent(id),
+                        Some(BinderRef::Document(id)) => self.project.document_parent(id),
                         _ => None,
                     };
                     item.detail(scope.map_or_else(|| "Whole manuscript".to_owned(), |s| s.title.clone()))
@@ -153,15 +153,15 @@ impl Workspace {
                 (available, "on a placed card or outline row")
             }
             "manuscript_view::ToggleUnplaced" => (
-                matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) && !self.project.unplaced_scenes().is_empty(),
+                matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) && !self.project.unplaced_documents().is_empty(),
                 "at the manuscript root with unplaced documents",
             ),
-            // With no scene open it asks which.
+            // With no document open it asks which.
             "workspace::NewFinding" => {
                 (self.annotated_editor(cx).is_none() || self.has_passage(cx), "on some text in a scene")
             }
             "workspace::AddToFinding" => {
-                let open = self.project.findings().into_iter().any(|f| f.finding().status.is_open());
+                let open = self.project.issues().into_iter().any(|f| f.issue().status.is_open());
                 (open && (self.has_passage(cx) || self.prose_selection(window,cx).entry), "on some text in a scene, once an issue is open")
             }
             "workspace::Suggesting" => (
@@ -173,7 +173,7 @@ impl Workspace {
                 (editor.is_some_and(|e| e.read(cx).comment_for_reply(cx).is_some()), "on a comment in a scene")
             }
             "picker::Annotations" => (self.has_annotations(cx), "in a scene with comments or suggestions"),
-            "workspace::EditSceneSynopsis" | "workspace::EditSceneStatus" => (self.open_scene_id().is_some(), "in a scene"),
+            "workspace::EditSceneSynopsis" | "workspace::EditSceneStatus" => (self.open_document_id().is_some(), "in a scene"),
             "workspace::ShowDraftMarks" => (self.annotated_editor(cx).is_some(), "in a scene"),
             "scene_editor::ResolveComment" if self.issues().is_some() => (
                 self.issues().is_some_and(|view| view.read(cx).resolvable_comment().is_some()),
@@ -194,7 +194,7 @@ impl Workspace {
                 (self.can_scroll(cx), "in a document or Draft")
             }
             "workspace::NextScene" | "workspace::PreviousScene" => {
-                (self.open_scene_id().is_some() || self.pane.reading.is_some(), "in a scene")
+                (self.open_document_id().is_some() || self.pane.reading.is_some(), "in a scene")
             }
             "workspace::UndoBinder" => (!self.binder_undo.is_empty(), "after a binder change, split or merge"),
             "workspace::RenameItem" => (target().is_some_and(|item| self.can_be_renamed(&item)), "on a named binder item"),
@@ -209,14 +209,14 @@ impl Workspace {
             }
             "workspace::MoveItemUp" | "workspace::MoveItemDown" => {
                 let moves = self.can_step_planning(name == "workspace::MoveItemUp", window, cx)
-                    .unwrap_or_else(|| matches!(target(), Some(BinderRef::Scene(_) | BinderRef::Section(_))));
+                    .unwrap_or_else(|| matches!(target(), Some(BinderRef::Document(_) | BinderRef::Section(_))));
                 (moves, "on a scene or a section of the manuscript")
             }
             "workspace::MoveTo" => {
                 let item = target();
                 let moves = matches!(
                     item,
-                    Some(BinderRef::Scene(_) | BinderRef::Section(_) | BinderRef::Note(_) | BinderRef::NoteFolder(_))
+                    Some(BinderRef::Document(_) | BinderRef::Section(_) | BinderRef::Note(_) | BinderRef::NoteFolder(_))
                 );
                 (moves, "on a scene, a section or a note")
             }
@@ -263,13 +263,13 @@ impl Workspace {
             "workspace::DismissFinding"
             | "workspace::ResolveFinding"
             | "workspace::ReopenFinding"
-            | "workspace::DeleteFinding" => (self.finding_target(window, cx).is_some(), "on an issue"),
+            | "workspace::DeleteFinding" => (self.issue_target(window, cx).is_some(), "on an issue"),
             "workspace::NextFindingPassage" | "workspace::PreviousFindingPassage" => {
                 (!self.project.open_passages().is_empty(), "once an open issue is about some text")
             }
-            "workspace::FinishSceneReview" => (self.review_scene(cx).is_some(), "in a scene"),
+            "workspace::FinishSceneReview" => (self.review_document(cx).is_some(), "in a scene"),
             "workspace::ReopenSceneReview" => (
-                self.review_scene(cx).is_some_and(|scene| self.project.scene_review(&scene).is_some()),
+                self.review_document(cx).is_some_and(|scene| self.project.document_review(&scene).is_some()),
                 "in a reviewed scene",
             ),
             "workspace::NextSearchResult" | "workspace::PreviousSearchResult" => {
@@ -290,7 +290,7 @@ impl Workspace {
         (!has).then_some(needs)
     }
 
-    /// Whether a finding has a passage (a selection or word at the cursor).
+    /// Whether a selection or word at the cursor can supply an issue passage.
     fn has_passage(&self, cx: &App) -> bool {
         self.annotated_editor(cx).is_some_and(|editor| editor.read(cx).annotation_range(cx).is_some())
     }
@@ -304,7 +304,7 @@ impl Workspace {
         if let BinderRef::Calendar(id) = item {
             return self.project.calendar_text(id).is_some();
         }
-        matches!(item, BinderRef::Finding(_) | BinderRef::Research(_) | BinderRef::ResearchFolder(_))
+        matches!(item, BinderRef::Issue(_) | BinderRef::Research(_) | BinderRef::ResearchFolder(_))
             || self.can_be_renamed(item)
     }
 
@@ -312,7 +312,7 @@ impl Workspace {
     /// and a file or a place to delete, rather than one of its fixed rows.
     pub(super) fn can_be_renamed(&self, item: &BinderRef) -> bool {
         match item {
-            BinderRef::Scene(_)
+            BinderRef::Document(_)
             | BinderRef::Section(_)
             | BinderRef::Entity(_)
             | BinderRef::Event(_)
@@ -330,7 +330,7 @@ impl Workspace {
             | BinderRef::ResearchFolder(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History

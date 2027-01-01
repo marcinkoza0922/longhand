@@ -2,12 +2,12 @@
 
 use std::ops::Range;
 
-use super::{Annotation, Line, SceneAnnotations};
+use super::{Annotation, Line, DocumentAnnotations};
 
 /// Draft marks with their current prose ranges, for undo snapshots.
 pub type DraftSnapshot = Vec<(Annotation, Option<Range<usize>>)>;
 
-impl SceneAnnotations {
+impl DocumentAnnotations {
     /// Every TODO or provisional draft mark, with its range.
     pub fn draft_marks(&self) -> DraftSnapshot {
         self.iter()

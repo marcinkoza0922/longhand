@@ -36,10 +36,10 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     let mut meta = p.entity(&id).unwrap().meta().clone();
     meta.aliases = vec!["Cal".into()];
     p.save_entity(meta, "Mara Calder in the Codex.").unwrap();
-    p.save_scene_prose(&slug("untitled-scene"), OPEN).unwrap();
+    p.save_document_prose(&slug("untitled-scene"), OPEN).unwrap();
     let chapter = p.structure.sections[0].id.clone();
-    let closed = p.create_scene(&chapter, "Dock").unwrap();
-    p.save_scene_prose(&closed, CLOSED).unwrap();
+    let closed = p.append_document(&chapter, "Dock").unwrap();
+    p.save_document_prose(&closed, CLOSED).unwrap();
     let mut notes = p.annotations(&closed);
     let at = CLOSED.find("said").unwrap();
     notes.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(at..at + 4), CLOSED);
@@ -85,8 +85,8 @@ fn done_opens_review_and_subset_applies_in_one_checkpoint(cx: &mut TestAppContex
     let id = slug("mara-calder");
     let scene = slug("untitled-scene");
     let dock = slug("dock");
-    let prose = p.scene(&dock).unwrap().prose();
-    assert_eq!(p.scene(&scene).unwrap().prose(), OPEN.replacen("Calder", "Kader", 1));
+    let prose = p.document(&dock).unwrap().prose();
+    assert_eq!(p.document(&scene).unwrap().prose(), OPEN.replacen("Calder", "Kader", 1));
     assert_eq!(prose, CLOSED.replace("Calder", "Kader"));
     assert_eq!(p.entity(&id).unwrap().prose(), "Mara Calder in the Codex.");
     assert_eq!(p.mentions().entities_in(&scene), [(id.clone(), 2)]);
@@ -96,9 +96,9 @@ fn done_opens_review_and_subset_applies_in_one_checkpoint(cx: &mut TestAppContex
     assert_eq!(&prose[place.unwrap().clone()], "said");
     assert_eq!(notes.iter().find_map(|(a, _)| a.cut_text()), Some(CLOSED));
     assert_eq!(head_summary(&root), "Update mentions of “Mara Kader”: 2 in 2 scenes");
-    ws.update_in(cx, |ws, window, cx| ws.open_scene(scene.clone(), true, window, cx));
+    ws.update_in(cx, |ws, window, cx| ws.open_document(scene.clone(), true, window, cx));
     run(cx, "ctrl-z ctrl-s");
-    assert_eq!(Project::open(&root).unwrap().scene(&scene).unwrap().prose(), OPEN);
+    assert_eq!(Project::open(&root).unwrap().document(&scene).unwrap().prose(), OPEN);
 }
 
 #[gpui::test]
@@ -112,8 +112,8 @@ fn select_all_and_none_toggle_every_occurrence(cx: &mut TestAppContext) {
     run(cx, "a ctrl-enter");
     assert!(cx.debug_bounds("mention-preview").is_none());
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.scene(&slug("untitled-scene")).unwrap().prose(), OPEN.replace("Calder", "Kader"));
-    assert_eq!(p.scene(&slug("dock")).unwrap().prose(), CLOSED.replace("Calder", "Kader"));
+    assert_eq!(p.document(&slug("untitled-scene")).unwrap().prose(), OPEN.replace("Calder", "Kader"));
+    assert_eq!(p.document(&slug("dock")).unwrap().prose(), CLOSED.replace("Calder", "Kader"));
 }
 
 #[gpui::test]
@@ -122,17 +122,17 @@ fn stale_scene_blocks_entire_batch_then_review_again(cx: &mut TestAppContext) {
     rename_and_hit_done(&ws, cx);
     let mut outside = Project::open(&root).unwrap();
     let dock = slug("dock");
-    outside.save_scene_prose(&dock, "A different passage.").unwrap();
+    outside.save_document_prose(&dock, "A different passage.").unwrap();
     run(cx, "ctrl-enter");
     assert!(cx.debug_bounds("mentions-stale").is_some());
     let scene = slug("untitled-scene");
-    assert_eq!(Project::open(&root).unwrap().scene(&scene).unwrap().prose(), OPEN);
+    assert_eq!(Project::open(&root).unwrap().document(&scene).unwrap().prose(), OPEN);
     run(cx, "r");
     assert!(cx.debug_bounds("mention-preview").is_some());
     run(cx, "ctrl-enter");
     let saved = Project::open(&root).unwrap();
-    assert_eq!(saved.scene(&scene).unwrap().prose(), OPEN.replace("Calder", "Kader"));
-    assert_eq!(saved.scene(&dock).unwrap().prose(), "A different passage.");
+    assert_eq!(saved.document(&scene).unwrap().prose(), OPEN.replace("Calder", "Kader"));
+    assert_eq!(saved.document(&dock).unwrap().prose(), "A different passage.");
 }
 
 #[gpui::test]
@@ -144,7 +144,7 @@ fn find_in_project_opens_search_for_old_spelling(cx: &mut TestAppContext) {
         assert_eq!(ws.bottom_panel.read(cx).tab(), Tab::Search);
         assert_eq!(ws.search.panel.read(cx).query_text(cx), "Mara Calder");
     });
-    assert_eq!(Project::open(&root).unwrap().scene(&slug("untitled-scene")).unwrap().prose(), OPEN);
+    assert_eq!(Project::open(&root).unwrap().document(&slug("untitled-scene")).unwrap().prose(), OPEN);
 }
 
 #[gpui::test]
@@ -161,8 +161,8 @@ fn editing_an_alias_in_place_updates_occurrences_on_done(cx: &mut TestAppContext
     assert!(cx.debug_bounds("mention-preview").is_some());
     run(cx, "ctrl-enter");
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.scene(&slug("dock")).unwrap().prose(), "“*Mara Calder*!” said Kit.");
-    assert_eq!(p.scene(&slug("untitled-scene")).unwrap().prose(), OPEN);
+    assert_eq!(p.document(&slug("dock")).unwrap().prose(), "“*Mara Calder*!” said Kit.");
+    assert_eq!(p.document(&slug("untitled-scene")).unwrap().prose(), OPEN);
 }
 
 #[gpui::test]
@@ -179,8 +179,8 @@ fn the_other_panes_changed_match_invalidates_the_review(cx: &mut TestAppContext)
     run(cx, "ctrl-enter");
     assert!(cx.debug_bounds("mentions-stale").is_some());
     let p = Project::open(&root).unwrap();
-    assert_eq!(p.scene(&slug("dock")).unwrap().prose(), CLOSED);
-    assert_eq!(p.scene(&slug("untitled-scene")).unwrap().prose(), OPEN.replacen("Mara Calder", "She", 1));
+    assert_eq!(p.document(&slug("dock")).unwrap().prose(), CLOSED);
+    assert_eq!(p.document(&slug("untitled-scene")).unwrap().prose(), OPEN.replacen("Mara Calder", "She", 1));
 }
 
 #[gpui::test]
@@ -190,19 +190,19 @@ fn active_sequel_is_selected_and_unplaced_scenes_are_separate(cx: &mut TestAppCo
     let mut p = Project::create(dir.path(), "Harbour").unwrap();
     let id = p.create_entity(&slug("character"), "Mara Calder").unwrap();
     let first = slug("untitled-scene");
-    p.save_scene_prose(&first, OPEN).unwrap();
+    p.save_document_prose(&first, OPEN).unwrap();
     let chapter = p.structure.sections[0].id.clone();
-    let loose = p.create_scene(&chapter, "Loose").unwrap();
-    p.save_scene_prose(&loose, OPEN).unwrap();
-    p.place_scene(&loose, None).unwrap();
+    let loose = p.append_document(&chapter, "Loose").unwrap();
+    p.save_document_prose(&loose, OPEN).unwrap();
+    p.place_document(&loose, None).unwrap();
     p.convert_to_series("Harbour").unwrap();
     let second = p.create_section(&slug("manuscript"), "Open Water", None).unwrap();
     let chapter = p.create_section(&slug("chapter"), "Chapter 1", Some(&second)).unwrap();
-    let scene = p.create_scene(&chapter, "Departure").unwrap();
-    p.save_scene_prose(&scene, CLOSED).unwrap();
+    let scene = p.append_document(&chapter, "Departure").unwrap();
+    p.save_document_prose(&scene, CLOSED).unwrap();
     let (ws, cx) = open_with_root(cx, dir.path(), UiStateStore::none());
     ws.update_in(cx, |ws, window, cx| {
-        ws.open_scene(scene.clone(), true, window, cx);
+        ws.open_document(scene.clone(), true, window, cx);
         ws.open_entity(id, true, window, cx);
     });
     cx.run_until_parked();
@@ -211,9 +211,9 @@ fn active_sequel_is_selected_and_unplaced_scenes_are_separate(cx: &mut TestAppCo
     // Toggle Harbour on then toggle first scene off, leaving only Open Water selected.
     run(cx, "down space down space ctrl-enter");
     let p = Project::open(dir.path()).unwrap();
-    assert_eq!(p.scene(&scene).unwrap().prose(), CLOSED.replace("Calder", "Kader"));
-    assert_eq!(p.scene(&first).unwrap().prose(), OPEN);
-    assert_eq!(p.scene(&loose).unwrap().prose(), OPEN);
+    assert_eq!(p.document(&scene).unwrap().prose(), CLOSED.replace("Calder", "Kader"));
+    assert_eq!(p.document(&first).unwrap().prose(), OPEN);
+    assert_eq!(p.document(&loose).unwrap().prose(), OPEN);
 }
 
 #[gpui::test]
@@ -228,7 +228,7 @@ fn field_link_to_birthdate_updates_when_born_changes_on_done(cx: &mut TestAppCon
     p.save_entity(meta, "").unwrap();
     let scene = slug("untitled-scene");
     let prose = "Michael was born on April 10.";
-    p.save_scene_prose(&scene, prose).unwrap();
+    p.save_document_prose(&scene, prose).unwrap();
     let mut notes = p.annotations(&scene);
     let at = prose.find("April 10").unwrap();
     let mut link = Annotation::new(Kind::Link, AUTHOR_HUMAN);
@@ -260,7 +260,7 @@ fn field_link_to_birthdate_updates_when_born_changes_on_done(cx: &mut TestAppCon
     cx.run_until_parked();
     assert!(cx.debug_bounds("mention-preview").is_some(), "changing born opens review for linked date");
     run(cx, "ctrl-enter");
-    assert_eq!(Project::open(&root).unwrap().scene(&scene).unwrap().prose(), "Michael was born on June 3.");
+    assert_eq!(Project::open(&root).unwrap().document(&scene).unwrap().prose(), "Michael was born on June 3.");
 }
 
 #[gpui::test]
@@ -406,7 +406,7 @@ fn saving_from_leave_prompt_returns_entry_to_view_mode(cx: &mut TestAppContext) 
 
     // Navigate to another file not open in the other pane; prompt appears; click Save.
     let mara = BinderRef::Entity(slug("mara-calder"));
-    let scene = BinderRef::Scene(slug("dock"));
+    let scene = BinderRef::Document(slug("dock"));
     ws.update_in(cx, |ws, window, cx| ws.open_item(scene.clone(), true, window, cx));
     cx.run_until_parked();
     let save = cx.debug_bounds("leave-save").expect("Save button");

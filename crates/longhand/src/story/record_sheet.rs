@@ -246,7 +246,7 @@ impl RecordSheet {
     }
 
     /// The scenes changed since the record was written: `(id, title)`.
-    pub(crate) fn stale_scenes(&self) -> Vec<(Slug, String)> {
+    pub(crate) fn stale_documents(&self) -> Vec<(Slug, String)> {
         self.lookup.stale.iter().map(|(id, title, _)| (id.clone(), title.clone())).collect()
     }
 
@@ -258,7 +258,7 @@ impl RecordSheet {
     fn open(&mut self, target: Target, id: &Slug, cx: &mut Context<Self>) {
         let item = match target {
             Target::Entity => BinderRef::Entity(id.clone()),
-            Target::Scene => BinderRef::Scene(id.clone()),
+            Target::Scene => BinderRef::Document(id.clone()),
             Target::Event => BinderRef::Event(id.clone()),
             Target::Thread => BinderRef::Thread(id.clone()),
         };

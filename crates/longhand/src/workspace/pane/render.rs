@@ -96,7 +96,7 @@ impl Workspace {
         let leads = std::ptr::eq(pane, &self.pane);
         let handle = pane.focus.clone();
         let doc = pane.open.as_ref().map(|open| &open.doc);
-        let toolbar = if let Some(Doc::Scene(editor)) = doc {
+        let toolbar = if let Some(Doc::Document(editor)) = doc {
             Some(editor.clone())
         } else if let Some(Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view))) = doc {
             view.read(cx).toolbar_editor()
@@ -139,7 +139,7 @@ impl Workspace {
 
     fn pane_title(&self, pane: &Pane) -> String {
         match pane.target() {
-            Some(BinderRef::Scene(id)) => self.scene_label(id),
+            Some(BinderRef::Document(id)) => self.document_label(id),
             Some(BinderRef::Manuscript(view)) => view.label().to_owned(),
             Some(target) => self.title_of(target).unwrap_or_default(),
             None => "Manuscript".into(),

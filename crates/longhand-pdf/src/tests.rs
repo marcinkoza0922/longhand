@@ -2,7 +2,7 @@
 use longhand_core::Slug;
 use longhand_core::export::{Contact, ManuscriptFont, ManuscriptOptions, PageSize};
 use longhand_core::manuscript::{Block, Book, Chapter, Inline, Note, Scene};
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 use typst::layout::{Frame, FrameItem, Point};
 use typst_layout::PagedDocument;
 use uuid::Uuid;
@@ -40,7 +40,7 @@ fn prose(n: usize) -> Block {
 }
 
 fn scene(id: &str, blocks: Vec<Block>) -> Scene {
-    Scene { marker: None, id: Slug::new(id).unwrap(), title: id.to_owned(), status: SceneStatus::Draft, blocks, words: 1250 }
+    Scene { marker: None, id: Slug::new(id).unwrap(), title: id.to_owned(), status: DocumentStatus::Draft, blocks, words: 1250 }
 }
 
 /// Three chapters of several scenes, using every block and inline kind.

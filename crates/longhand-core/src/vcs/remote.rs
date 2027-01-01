@@ -114,7 +114,7 @@ impl PushError {
 
 /// Push the current branch to `origin`, setting it as the upstream. git
 /// runs with no terminal (stdin closed, `GIT_TERMINAL_PROMPT=0`), and ssh
-/// in batch mode (see [`ssh_command`]), so a missing credential, a key's
+/// in batch mode (see `ssh_command`), so a missing credential, a key's
 /// passphrase or an unknown host fails instead of waiting for input.
 pub fn push(root: &Path) -> std::result::Result<(), PushError> {
     if !git_available() {

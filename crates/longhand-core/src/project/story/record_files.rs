@@ -168,10 +168,10 @@ impl Project {
         self.put_record(record).map(|_| ())
     }
 
-    /// What refers to a record, a scene, an entity or a calendar, from
-    /// story records, scenes' `threads` and `time`, entities'
+    /// What refers to a record, a document, an entity or a calendar, from
+    /// story records, documents' `threads` and `time`, entities'
     /// `source_hashes` and dates, calendars' `epoch` and the manifest.
-    /// One entry per field of each thing that refers to it. (A scene's
+    /// One entry per field of each thing that refers to it. (A document's
     /// `pov` and entities' `ref` fields are [`Project::references_to`].)
     pub fn story_references_to(&self, target: &StoryTarget) -> Vec<StoryReference> {
         let id = target.id().clone();

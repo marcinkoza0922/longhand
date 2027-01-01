@@ -138,13 +138,13 @@ fn own_story_writes_are_not_changes() {
     // Sources alone on the writer's record: written in place.
     project.agent_upsert_record(&agent, input(RecordKind::Event, Some("the-wedding"), serde_json::json!({}))).unwrap();
     assert!(project.refresh().is_empty());
-    project.save_scene_prose(&scene, "Different now.").unwrap();
+    project.save_document_prose(&scene, "Different now.").unwrap();
     project.mark_up_to_date(&RecordRef::Event(wedding.clone())).unwrap();
     assert!(project.refresh().is_empty());
 
     // A change to the writer's record is a proposal: only that flag.
     let change = input(RecordKind::Event, Some("the-wedding"), serde_json::json!({ "title": "The marriage" }));
     project.agent_upsert_record(&agent, change).unwrap();
-    assert_eq!(project.refresh(), ExternalChanges { proposals: true, ..Default::default() });
+    assert_eq!(project.refresh(), ExternalChanges { record_suggestions: true, ..Default::default() });
     assert!(project.problems.is_empty(), "{:?}", project.problems);
 }

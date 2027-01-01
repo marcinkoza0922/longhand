@@ -1,5 +1,5 @@
 //! A story time as one line of text, for typing it in a form (the
-//! inspector's scene time, an event's sheet). `docs/design/ui/views/README.md`,
+//! inspector's document time, an event's sheet). `docs/design/ui/views/README.md`,
 //! "Times as text":
 //!
 //! - `1182-01-14T18:00`, `1182-01`, `1182`: `at`
@@ -8,11 +8,11 @@
 //!   `14 Thaw 1182 AC, 18:00`, `3 – 5 Thaw 1182`
 //! - `after the-wedding + 2d`, `before the-letter - 1d 6h`: relative, the
 //!   offset optional; `event:<id>` or `scene:<id>` says which, else it's a
-//!   scene if one has that id and an event if not
+//!   document if one has that id and an event if not
 //! - then optionally `in <calendar id>`, and a label in double quotes:
 //!   `1182-03 to 1182-05 in calder "spring of 1182"`
 //!
-//! [`format`] writes what [`parse`] reads back, so it says `event:` or
+//! [`format()`] writes what [`parse`] reads back, so it says `event:` or
 //! `scene:` where a bare id would be taken for the other.
 
 use longhand_core::Slug;
@@ -35,10 +35,10 @@ fn shapes(calendars: &Calendars) -> String {
     )
 }
 
-/// Read a time typed as text. `is_scene` says whether a bare id in
-/// `after`/`before` names a scene (else it names an event). Empty text is
+/// Read a time typed as text. `is_document` says whether a bare id in
+/// `after`/`before` names a document (else it names an event). Empty text is
 /// an error: the caller decides what no time means.
-pub fn parse(text: &str, calendars: &Calendars, is_scene: impl Fn(&str) -> bool) -> Result<TimeSpec, String> {
+pub fn parse(text: &str, calendars: &Calendars, is_document: impl Fn(&str) -> bool) -> Result<TimeSpec, String> {
     let (rest, label) = split_label(text)?;
     let mut words: Vec<&str> = rest.split_whitespace().collect();
     if words.is_empty() {
@@ -54,7 +54,7 @@ pub fn parse(text: &str, calendars: &Calendars, is_scene: impl Fn(&str) -> bool)
     match words[..] {
         [] => return Err(format!("A calendar needs a time before it. {}", shapes(calendars))),
         [way @ ("after" | "before"), ref rest @ ..] => {
-            let (relative, after) = parse_relative(way == "after", rest, &is_scene)?;
+            let (relative, after) = parse_relative(way == "after", rest, &is_document)?;
             if after {
                 spec.after = Some(relative);
             } else {
@@ -73,8 +73,8 @@ pub fn parse(text: &str, calendars: &Calendars, is_scene: impl Fn(&str) -> bool)
 }
 
 /// The text [`parse`] reads back as `spec` (unknown keys aside), with the
-/// same `is_scene`. An empty spec gives an empty string.
-pub fn format(spec: &TimeSpec, is_scene: impl Fn(&str) -> bool) -> String {
+/// same `is_document`. An empty spec gives an empty string.
+pub fn format(spec: &TimeSpec, is_document: impl Fn(&str) -> bool) -> String {
     let mut out = String::new();
     if let Some(at) = &spec.at {
         out.push_str(at.as_str());
@@ -84,8 +84,8 @@ pub fn format(spec: &TimeSpec, is_scene: impl Fn(&str) -> bool) -> String {
         (spec.after.as_ref().map(|r| ("after", '+', r))).or_else(|| spec.before.as_ref().map(|r| ("before", '-', r)))
     {
         let target = match (&relative.event, &relative.scene) {
-            (Some(id), _) if is_scene(id.as_str()) => format!("event:{id}"),
-            (None, Some(id)) if !is_scene(id.as_str()) => format!("scene:{id}"),
+            (Some(id), _) if is_document(id.as_str()) => format!("event:{id}"),
+            (None, Some(id)) if !is_document(id.as_str()) => format!("scene:{id}"),
             (Some(id), _) | (None, Some(id)) => id.to_string(),
             (None, None) => String::new(),
         };
@@ -155,7 +155,7 @@ fn read_written(words: &[&str], calendars: &Calendars, spec: &mut TimeSpec) -> R
 /// `<id> [+|- <offset>]` after `after` or `before`. Returns the relative
 /// time and whether it's `after`: a sign decides (`after x - 2d` is
 /// `before x 2d`).
-fn parse_relative(after: bool, words: &[&str], is_scene: &dyn Fn(&str) -> bool) -> Result<(Relative, bool), String> {
+fn parse_relative(after: bool, words: &[&str], is_document: &dyn Fn(&str) -> bool) -> Result<(Relative, bool), String> {
     let way = if after { "after" } else { "before" };
     let Some((target, rest)) = words.split_first() else {
         return Err(format!("{way} needs the event or scene it's relative to, such as {way} the-wedding + 2d."));
@@ -170,7 +170,7 @@ fn parse_relative(after: bool, words: &[&str], is_scene: &dyn Fn(&str) -> bool) 
         Some("event") => relative.event = Some(slug),
         Some("scene") => relative.scene = Some(slug),
         Some(other) => return Err(format!("\"{other}:\" isn't event: or scene:.")),
-        None if is_scene(id) => relative.scene = Some(slug),
+        None if is_document(id) => relative.scene = Some(slug),
         None => relative.event = Some(slug),
     }
     let mut after = after;
@@ -216,8 +216,8 @@ mod tests {
     }
 
     fn round_trip(text: &str) -> String {
-        let is_scene = |id: &str| id.starts_with("scene");
-        format(&parse(text, &calendars(), is_scene).unwrap(), is_scene)
+        let is_document = |id: &str| id.starts_with("scene");
+        format(&parse(text, &calendars(), is_document).unwrap(), is_document)
     }
 
     #[test]

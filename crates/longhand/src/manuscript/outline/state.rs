@@ -112,7 +112,7 @@ impl PlanningView for OutlineView {
             self.list.remeasure();
             self.reveal(&to, cx);
         } else {
-            cx.emit(StoryEvent::Open(crate::binder::BinderRef::Scene(to)));
+            cx.emit(StoryEvent::Open(crate::binder::BinderRef::Document(to)));
         }
     }
     fn choose(&mut self, choice: Choice, cx: &mut Context<Self>) {

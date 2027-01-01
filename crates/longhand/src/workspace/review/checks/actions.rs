@@ -156,7 +156,7 @@ impl Workspace {
                 }
             }
             let same = match doc {
-                Document::Scene(id) => open.scene_id() == Some(id),
+                Document::Scene(id) => open.document_id() == Some(id),
                 Document::Entry(id) => matches!(&open.doc, Doc::Entity(s) if s.read(cx).id() == id),
             };
             if same && let Some(editor) = open.prose(cx) {
@@ -255,7 +255,7 @@ impl Workspace {
                     return Err("Review the fix again.".into());
                 }
                 let target = match document {
-                    Document::Scene(id) => BinderRef::Scene(id.clone()),
+                    Document::Scene(id) => BinderRef::Document(id.clone()),
                     Document::Entry(id) => BinderRef::Entity(id.clone()),
                 };
                 self.open_item(target.clone(), true, window, cx);

@@ -22,7 +22,7 @@ fn research_links_open_in_a_fresh_copy() {
     let relations = related::Relations::read(root).unwrap();
     for row in relations.rows() {
         match row.kind {
-            related::Kind::Scene => assert!(project.scene(&row.owner).is_some()),
+            related::Kind::Scene => assert!(project.document(&row.owner).is_some()),
             related::Kind::Entry => assert!(project.entity(&row.owner).is_some()),
         }
         let path = index.record(row.item).unwrap().path.project_path();
@@ -73,7 +73,7 @@ fn check_manuscript(project: &Project) {
     assert_eq!(children(None), ["part-one", "part-two"]);
     assert_eq!(children(Some(&Slug::new("part-one").unwrap())), ["chapter-1", "the-night-boat"]);
     assert_eq!(children(Some(&Slug::new("part-two").unwrap())), ["the-admiralty", "the-return"]);
-    assert_eq!(tree.scenes().map(Slug::as_str).collect::<Vec<_>>(), [
+    assert_eq!(tree.documents().map(Slug::as_str).collect::<Vec<_>>(), [
         "untitled-scene", "the-lantern", "the-passenger-list", "the-crossing",
         "the-summer-house", "the-audience", "the-counterfoil", "the-letter",
     ]);
@@ -91,7 +91,7 @@ fn the_writers_copy_has_no_problems() {
     check_manuscript(&project);
     assert!(project.problems.is_empty(), "{:?}", project.problems);
     assert!(project.stale_records().is_empty(), "{:?}", project.stale_records());
-    for scene in project.structure.scenes() {
+    for scene in project.structure.documents() {
         assert_eq!(project.annotations(scene).orphans().count(), 0, "{scene}");
     }
     let arrival = Slug::new("untitled-scene").unwrap();
@@ -115,24 +115,24 @@ fn the_tools_copy_opens_cleanly() {
     let notes = project.annotations(&scene);
     let orphans: Vec<_> = notes.orphans().map(|a| a.id.as_str()).collect();
     assert_eq!(orphans, vec!["o5f312"]);
-    let prose = project.scene(&scene).unwrap().prose();
+    let prose = project.document(&scene).unwrap().prose();
     let no_link = notes.range("n4e877").unwrap();
     assert!(prose[no_link.start..].starts_with("Hale said"), "{no_link:?}");
-    assert!(project.structure.scenes().all(|id| project.annotations(id).iter().all(|(a, _)| {
+    assert!(project.structure.documents().all(|id| project.annotations(id).iter().all(|(a, _)| {
         !matches!(&a.kind, crate::annotation::Kind::Other(kind) if kind == "revision")
     })));
     // Proposals: an entity and a type, both still current.
-    let (proposals, problems) = project.proposals();
+    let (proposals, problems) = project.open_record_suggestions();
     assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(proposals.len(), 2);
     for proposal in &proposals {
-        assert_eq!(project.proposal_state(proposal), crate::record_suggestion::RecordSuggestionState::Current, "{}", proposal.id);
+        assert_eq!(project.record_suggestion_state(proposal), crate::record_suggestion::RecordSuggestionState::Current, "{}", proposal.id);
     }
     // Findings: every passage has its place, and one changed since.
-    let findings = project.findings();
-    assert_eq!((findings.len(), project.open_findings()), (4, 3));
+    let findings = project.issues();
+    assert_eq!((findings.len(), project.open_issues()), (4, 3));
     assert!(findings.iter().all(|f| f.passages().all(|(_, range)| range.is_some())), "{findings:?}");
-    let changed: Vec<_> = findings.iter().filter(|f| f.changed()).map(|f| f.finding().id.as_str()).collect();
+    let changed: Vec<_> = findings.iter().filter(|f| f.changed()).map(|f| f.issue().id.as_str()).collect();
     assert_eq!(changed, ["the-red-ink"]);
     // Story records: all loaded, in the sample's calendar, and only the
     // two whose hashes are deliberately wrong are stale.

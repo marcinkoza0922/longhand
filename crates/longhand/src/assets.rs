@@ -91,7 +91,7 @@ mod tests {
     #[test]
     fn every_finding_kinds_icon_is_bundled() {
         for kind in IssueKind::ALL {
-            let path = crate::story::colors::finding_icon(kind).path();
+            let path = crate::story::colors::issue_icon(kind).path();
             assert!(Assets.load(&path).unwrap().is_some(), "{kind:?}: no such icon ({path})");
         }
     }

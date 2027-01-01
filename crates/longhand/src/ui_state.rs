@@ -247,7 +247,7 @@ pub struct ExportPreset {
     pub contact: bool,
     pub page: crate::config::PageConfig,
     pub font: crate::config::FontConfig,
-    pub min_status: Option<longhand_core::scene::SceneStatus>,
+    pub min_status: Option<longhand_core::scene::DocumentStatus>,
     pub chapters: String,
     pub limit: String,
 }

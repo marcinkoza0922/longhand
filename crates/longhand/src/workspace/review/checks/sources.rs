@@ -1,7 +1,7 @@
 //! Capture live and saved sources and merge automatic checks into review rows.
 use super::super::feedback::{derived, finish};
 use super::*;
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 use crate::story::issues_view::{Group, Row};
 use longhand_core::{
     entity::FieldKind,
@@ -16,7 +16,7 @@ impl Workspace {
         &mut self,
         model: Model,
         positions: HashMap<Document, usize>,
-        live: &HashMap<Document, Entity<SceneEditor>>,
+        live: &HashMap<Document, Entity<ProseEditor>>,
         cx: &mut Context<Self>,
     ) {
         self.checks.base = model;
@@ -40,8 +40,8 @@ impl Workspace {
             };
             let Some(checker) = checker else { continue };
             let editor = live.get(&doc).map(|e| e.read(cx));
-            let text = editor.map(SceneEditor::text_str).or_else(|| match &doc {
-                Document::Scene(id) => self.project.scene(id).map(|s| s.prose()),
+            let text = editor.map(ProseEditor::text_str).or_else(|| match &doc {
+                Document::Scene(id) => self.project.document(id).map(|s| s.prose()),
                 Document::Entry(id) => self.project.entity(id).map(|e| e.prose()),
             });
             let Some(text) = text else { continue };
@@ -125,7 +125,7 @@ impl Workspace {
                             let mut row = self.check_row(key, slot, diagnostic);
                             row.has_languages = has_languages;
                             let live = self.panes().filter_map(|p| p.open.as_ref()).find_map(|open| match (&doc, &open.doc) {
-                                (Document::Scene(id), Doc::Scene(editor)) if open.scene_id() == Some(id) => Some(editor.read(cx).annotations()),
+                                (Document::Scene(id), Doc::Document(editor)) if open.document_id() == Some(id) => Some(editor.read(cx).annotations()),
                                 (Document::Entry(id), Doc::Entity(sheet)) if sheet.read(cx).id() == id => Some(sheet.read(cx).body().read(cx).annotations()),
                                 _ => None,
                             });

@@ -1,4 +1,4 @@
-//! Placing an anchor in prose read from disk ([`super::SceneAnnotations::attach`]).
+//! Placing an anchor in prose read from disk ([`super::DocumentAnnotations::attach`]).
 //!
 //! In order (`docs/design/file-formats/annotations.md`):
 //!
@@ -14,9 +14,9 @@
 //! Steps 2 and 3 only take a place they are *confident* of ([`confident`]):
 //! one where at least [`CONFIDENT_CONTEXT`] bytes of the prefix and suffix
 //! match, or all of one of them (an anchor at the start or end of the
-//! scene has little context), or where the quote is long enough to be
+//! document has little context), or where the quote is long enough to be
 //! telling on its own ([`TELLING_QUOTE`]). Otherwise a comment on "Mara"
-//! whose sentence was deleted would jump to the next "Mara" in the scene
+//! whose sentence was deleted would jump to the next "Mara" in the document
 //! instead of being listed as an orphan to place by hand.
 //!
 //! The fuzzy search is bounded. The quote is cut into `k + 1` chunks, where
@@ -25,7 +25,7 @@
 //! windows. Windows are ranked by how many chunks agree on them, and only
 //! the best few ([`MAX_WINDOWS`], plus the window at the hint) are aligned,
 //! each with an edit-distance table of `quote × window` cells. A few hundred
-//! annotations attach to an 8,000-word scene in milliseconds (see
+//! annotations attach to an 8,000-word document in milliseconds (see
 //! `examples/attach.rs`).
 
 use std::cell::OnceCell;
@@ -443,7 +443,7 @@ mod tests {
         let moved = "Mara sat down. Mara Voss came in. Nobody was waiting.";
         assert_eq!(locate(&Prose::new(moved), &a), Some(0..4));
         assert_eq!(found("Mara Voss came in. Then nobody was waiting. Mara sat down.", &a), Some("Mara"));
-        // Little of the context matches, but all of the suffix (the scene's end).
+        // Little of the context matches, but all of the suffix (the document's end).
         let end = Anchor::new(before, 44..52);
         assert_eq!(found("Mara Voss came in. Then Mara sat down.", &end), Some("sat down"));
         // Edited inside, a fuzzy match needs context too.

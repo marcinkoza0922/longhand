@@ -3,7 +3,7 @@
 
 use super::{Chapter, Inline};
 use crate::draft::Properties;
-use crate::scene::SceneMeta;
+use crate::scene::DocumentMeta;
 use crate::structure::Section;
 use crate::templates::{Heading, Kind, Template};
 use crate::{Project, Slug};
@@ -65,7 +65,7 @@ impl Project {
         if template.heading == Heading::Title && template.style.is_none() {
             return None;
         }
-        let pov = first.and_then(|id| self.scene(id)).and_then(|s| s.meta().pov.as_ref());
+        let pov = first.and_then(|id| self.document(id)).and_then(|s| s.meta().pov.as_ref());
         let text = template.heading_text(number, &section.title, self.pov_name(pov));
         let mut inlines = Vec::new();
         for (index, line) in text.trim().split('\n').enumerate() {
@@ -89,9 +89,9 @@ impl Project {
         &'a self,
         chapter: &'a Template,
         book: Option<&Slug>,
-        scene: &SceneMeta,
+        document: &DocumentMeta,
     ) -> Option<&'a str> {
-        let template = self.template(Kind::Scene, book, scene.template.as_ref());
+        let template = self.template(Kind::Scene, book, document.template.as_ref());
         template.marker.as_deref().or(chapter.marker.as_deref())
     }
 }

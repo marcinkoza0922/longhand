@@ -7,7 +7,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::language::DiagnosticKind;
 
-use super::super::SceneEditor;
+use super::super::ProseEditor;
 use super::super::annotations::glow_card;
 use super::super::links::Target;
 use super::{
@@ -18,7 +18,7 @@ use super::{
 /// Fixes shown on a card; the picker (`FixDiagnostic`) lists them all.
 const CARD_FIXES: usize = 4;
 
-impl SceneEditor {
+impl ProseEditor {
     /// The diagnostic a hover card can show at `offset` (see `links::Target`).
     pub(in crate::editor) fn diagnostic_target_at(&self, offset: usize) -> Option<Target> {
         let index = self.diagnostics.index_at(offset)?;

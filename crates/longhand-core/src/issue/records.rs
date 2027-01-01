@@ -1,10 +1,10 @@
-//! References to other records in a finding.
+//! References to other records in an issue.
 
 use crate::Slug;
 use crate::story::RecordRef;
 
 impl RecordRef {
-    /// Its binder id: `event:mara-arrives`, as a finding names it.
+    /// Its binder id: `event:mara-arrives`, as an issue names it.
     pub fn key(&self) -> String {
         let kind = match self {
             Self::Entity(_) => "entity",

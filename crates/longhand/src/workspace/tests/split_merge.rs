@@ -18,7 +18,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn scene(id: &str) -> BinderRef {
-    BinderRef::Scene(slug(id))
+    BinderRef::Document(slug(id))
 }
 
 fn novel(cx: &mut TestAppContext) -> Novel<'_> {
@@ -60,7 +60,7 @@ impl Novel<'_> {
             ws.in_other_pane(cx, |ws, cx| ws.save_now(cx));
         });
         self.cx.run_until_parked();
-        self.workspace.read_with(self.cx, |ws, _| ws.project.scene(&slug(id)).map(|s| s.prose().to_owned()))
+        self.workspace.read_with(self.cx, |ws, _| ws.project.document(&slug(id)).map(|s| s.prose().to_owned()))
     }
 
     fn notice(&mut self) -> String {

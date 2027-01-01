@@ -15,10 +15,10 @@ use crate::sheet::EntitySheet;
 use crate::story::record_sheet::Lookup;
 
 impl Workspace {
-    /// Choose the time of the scene in the inspector.
+    /// Choose the time of the document in the inspector.
     pub(super) fn choose_scene_time(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(id) = self.inspected_scene() else { return };
-        let Some(scene) = self.project.scene(&id) else { return };
+        let Some(id) = self.inspected_document() else { return };
+        let Some(scene) = self.project.document(&id) else { return };
         let time = self.pane.pending_meta.get(&id).unwrap_or(scene.meta()).time.clone();
         let init = self.date_panel_init(time, Some(TimeRef::Scene(id)));
         let inspector = self.inspector.clone();

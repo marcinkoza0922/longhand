@@ -100,7 +100,7 @@ impl ThreadGraph {
             .into_any_element()
     }
 
-    pub(super) fn scene_overlays(&self, visible: Rect, c: Colors) -> Vec<AnyElement> {
+    pub(super) fn document_overlays(&self, visible: Rect, c: Colors) -> Vec<AnyElement> {
         let mut out = Vec::new();
         let graph = &self.model.graph;
         for col in &self.model.columns {

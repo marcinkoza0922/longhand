@@ -6,7 +6,7 @@ use gpui_kit::*;
 use longhand_core::format::Edit;
 use longhand_core::motion::{self, Motion, Object};
 
-use super::super::SceneEditor;
+use super::super::ProseEditor;
 use super::{
     AroundDialogue, AroundLine, AroundLongWord, AroundParagraph, AroundScene, AroundSentence, AroundWord, Change,
     CollapseSelection, Count0, Count1, Count2, Count3, Count4, Count5, Count6, Count7, Count8, Count9, CurrentLine,
@@ -18,7 +18,7 @@ use super::{
     SelectAll, SelectLine, SelectMode, TillNext, TillPrev, Up, Yank, char_at, flavor, prev_char,
 };
 
-impl SceneEditor {
+impl ProseEditor {
     /// Runs before the text input sees a key that no binding took: outside
     /// insert mode, keys don't type, and a pending command takes its
     /// character.
@@ -88,7 +88,7 @@ impl SceneEditor {
     pub(in crate::editor) fn modal_actions(div: Div, cx: &mut Context<Self>) -> Div {
         macro_rules! on {
             ($div:expr, $( $action:ident => |$this:ident, $window:ident, $cx:ident| $body:expr ),* $(,)?) => {
-                $div $( .on_action(cx.listener(|$this: &mut SceneEditor, _: &$action, $window: &mut Window, $cx: &mut Context<SceneEditor>| {
+                $div $( .on_action(cx.listener(|$this: &mut ProseEditor, _: &$action, $window: &mut Window, $cx: &mut Context<ProseEditor>| {
                     { $body; }
                     $cx.notify();
                 })) )*

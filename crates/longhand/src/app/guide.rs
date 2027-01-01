@@ -7,10 +7,10 @@ use gpui_kit::*;
 
 use super::{LonghandApp, Screen};
 use crate::config::{Config, Preset};
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 use crate::keys::{format_stroke, format_strokes};
 
-fn editor<'a>(app: &LonghandApp, window: &Window, cx: &'a App) -> Option<&'a SceneEditor> {
+fn editor<'a>(app: &LonghandApp, window: &Window, cx: &'a App) -> Option<&'a ProseEditor> {
     let Screen::Workspace(workspace) = &app.screen else { return None };
     let editor = workspace.read(cx).prose_editor(cx)?.read(cx);
     (editor.is_focused(window, cx) && !editor.pending_keys().is_empty()).then_some(editor)
@@ -87,7 +87,7 @@ fn choices(bindings: impl IntoIterator<Item = KeyBinding>, skip: usize) -> Rows 
 
 // Operators and counts are editor state, outside GPUI's sequence matcher.
 // Resolve their continuations against the mode that will be drawn this frame.
-fn modal_choices(editor: &SceneEditor, window: &Window, cx: &App) -> Rows {
+fn modal_choices(editor: &ProseEditor, window: &Window, cx: &App) -> Rows {
     let context = editor.key_context(cx);
     if context.get("mode").is_some_and(|mode| mode == "pending") {
         return Rows::from([("…".into(), "Type a character".into())]);
@@ -116,7 +116,7 @@ pub(super) fn render(app: &LonghandApp, window: &Window, cx: &App) -> Option<imp
         return None;
     }
     let editor = editor(app, window, cx);
-    let mut title = editor.map(SceneEditor::pending_keys).unwrap_or_default();
+    let mut title = editor.map(ProseEditor::pending_keys).unwrap_or_default();
     let rows = if let Some(input) = sequence(window) {
         let strokes = input.iter().map(|k| (k.modifiers, k.key.as_str())).collect::<Vec<_>>();
         if !title.is_empty() {

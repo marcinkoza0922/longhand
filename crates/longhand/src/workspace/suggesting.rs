@@ -2,14 +2,14 @@
 
 use gpui_kit::*;
 use longhand_core::review::{Document, Target};
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 use crate::manuscript::ManuscriptDoc;
 use super::{Doc, Workspace};
 
 actions!(workspace, [Suggesting]);
 
 impl Workspace {
-    pub(super) fn suggesting_source(&self, cx: &App) -> Option<(Document, Entity<SceneEditor>)> {
+    pub(super) fn suggesting_source(&self, cx: &App) -> Option<(Document, Entity<ProseEditor>)> {
         if self.in_reading_mode() { return None; }
         if let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc) {
             let sheet = sheet.read(cx);
@@ -21,7 +21,7 @@ impl Workspace {
             let (id, _) = view.mounted_editors().find(|(_, mounted)| *mounted == &editor)?;
             return Some((Document::Scene(id.clone()), editor));
         }
-        self.annotated_scene(cx).map(|(id, editor)| (Document::Scene(id), editor))
+        self.annotated_document(cx).map(|(id, editor)| (Document::Scene(id), editor))
     }
 
     pub(super) fn on_suggesting(&mut self, _: &Suggesting, window: &mut Window, cx: &mut Context<Self>) {
@@ -36,7 +36,7 @@ impl Workspace {
         if let Document::Scene(id) = &doc
             && let Some(Doc::Manuscript(ManuscriptDoc::Reading(view))) = self.pane.open.as_ref().map(|open| &open.doc)
         {
-            view.update(cx, |view, cx| view.activate_scene(id, cx));
+            view.update(cx, |view, cx| view.activate_document(id, cx));
         }
         let session = (!editor.read(cx).suggesting()).then(|| (doc, cx.weak_entity()));
         editor.update(cx, |editor, cx| {
@@ -47,7 +47,7 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(crate) fn flush_typed(&mut self, editor: &Entity<SceneEditor>, finish: bool, cx: &mut Context<Self>) -> bool {
+    pub(crate) fn flush_typed(&mut self, editor: &Entity<ProseEditor>, finish: bool, cx: &mut Context<Self>) -> bool {
         let Some(change) = editor.read(cx).typed_change(finish, cx) else { return true };
         if let Some(saved) = &change.saved
             && saved.replacement.as_deref() == Some(&change.replacement) && saved.body == change.reason.trim()

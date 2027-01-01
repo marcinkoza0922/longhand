@@ -45,7 +45,7 @@ pub struct ArchiveOptions {
     pub include_linked: bool,
 }
 
-/// What [`write`] put in the archive.
+/// What [`write()`] put in the archive.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ArchiveSummary {
     pub files: usize,
@@ -229,7 +229,7 @@ fn zip_error(path: &Path, e: impl std::fmt::Display) -> Error {
 /// Unpack `archive` into `dest`, which must not exist or be empty.
 /// Refuses entries that would land outside it (`..`, absolute paths,
 /// links). If the archive holds no `.git`, starts a repository with the
-/// first commit "Unpacked from <file name>". Returns the project folder.
+/// first commit `Unpacked from <file name>`. Returns the project folder.
 ///
 /// An archive may come from anyone, so a history keeps only what git reads
 /// as data (objects, refs, the index, logs). Whatever could make git run

@@ -1,5 +1,5 @@
 //! Events as first-class Codex entries: projecting `event` Codex sheets
-//! (`codex/events/<id>.md` and event subtypes) into [`StoryStore::events`] and
+//! (`codex/events/<id>.md` and event subtypes) into [`super::StoryStore::events`] and
 //! writing [`Event`] edits back into entity frontmatter.
 
 use serde_json::Value;

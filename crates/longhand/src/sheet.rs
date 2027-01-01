@@ -23,8 +23,8 @@ use serde_json::{Map, Value};
 
 use crate::choice_select::ChoiceDelegate;
 use crate::codex::Cards;
-use crate::editor::{SceneEditor, SceneEditorEvent, ProseKind};
-use crate::inspector::StaleScene;
+use crate::editor::{ProseEditor, ProseEditorEvent, ProseKind};
+use crate::inspector::StaleDocument;
 
 mod appearance;
 mod card;
@@ -203,7 +203,7 @@ pub struct EntitySheet {
     hidden_keys: Vec<String>,
     /// Fields the type doesn't define, as `(label, text)`.
     others: Vec<(String, String)>,
-    body: Entity<SceneEditor>,
+    body: Entity<ProseEditor>,
     /// Single-document scroll container holding header, fields, and prose notes.
     scroll: ScrollHandle,
     /// When true, the next post-layout pass ensures the prose caret is visible
@@ -211,7 +211,7 @@ pub struct EntitySheet {
     scroll_to_caret: bool,
     scroll_visit: u64,
     /// The scenes that changed since the entity was derived from them.
-    stale: Vec<StaleScene>,
+    stale: Vec<StaleDocument>,
     /// In focus mode the header and the form are hidden, unless the writer
     /// went to the form (`FocusFields`) until they go back (`FocusProse`).
     form_open: bool,
@@ -242,12 +242,12 @@ impl EntitySheet {
         prose: &str,
         ty: Option<EntityType>,
         cards: Cards,
-        configure_body: impl FnOnce(&mut SceneEditor, &mut Context<SceneEditor>),
+        configure_body: impl FnOnce(&mut ProseEditor, &mut Context<ProseEditor>),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let body = cx.new(|cx| {
-            SceneEditor::new_with(prose, ProseKind::Formatted, window, cx, |editor, window, cx| {
+            ProseEditor::new_with(prose, ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_inline_document(true);
                 editor.set_placeholder("Write notes…", window, cx);
                 configure_body(editor, cx);
@@ -255,54 +255,54 @@ impl EntitySheet {
         });
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("Name").default_value(meta.name.clone()));
         let subscriptions = vec![
-            cx.subscribe(&body, |this, _, event: &SceneEditorEvent, cx| {
+            cx.subscribe(&body, |this, _, event: &ProseEditorEvent, cx| {
                 match event {
-                    SceneEditorEvent::Changed | SceneEditorEvent::SelectionChanged => {
+                    ProseEditorEvent::Changed | ProseEditorEvent::SelectionChanged => {
                         this.scroll_to_caret = true;
                         cx.notify();
                     }
-                    SceneEditorEvent::HeightChanged => {
+                    ProseEditorEvent::HeightChanged => {
                         cx.notify();
                     }
-                    SceneEditorEvent::Focused
-                    | SceneEditorEvent::TitleChanged(_)
-                    | SceneEditorEvent::OpenEntity { .. }
-                    | SceneEditorEvent::DiagnosticsChanged
-                    | SceneEditorEvent::AnnotationsChanged
-                    | SceneEditorEvent::Create(_)
-                    | SceneEditorEvent::AddAlias(..)
-                    | SceneEditorEvent::Review(_)
-                    | SceneEditorEvent::Finding(_)
-                    | SceneEditorEvent::AddToDictionary(_)
-                    | SceneEditorEvent::AddToLanguageLexicon(_)
-                    | SceneEditorEvent::IgnoreHere { .. }
-                    | SceneEditorEvent::IgnoreDiagnostic { .. }
-                    | SceneEditorEvent::BoundaryUp
-                    | SceneEditorEvent::BoundaryDown => {}
+                    ProseEditorEvent::Focused
+                    | ProseEditorEvent::TitleChanged(_)
+                    | ProseEditorEvent::OpenEntity { .. }
+                    | ProseEditorEvent::DiagnosticsChanged
+                    | ProseEditorEvent::AnnotationsChanged
+                    | ProseEditorEvent::Create(_)
+                    | ProseEditorEvent::AddAlias(..)
+                    | ProseEditorEvent::Review(_)
+                    | ProseEditorEvent::Issue(_)
+                    | ProseEditorEvent::AddToDictionary(_)
+                    | ProseEditorEvent::AddToLanguageLexicon(_)
+                    | ProseEditorEvent::IgnoreHere { .. }
+                    | ProseEditorEvent::IgnoreDiagnostic { .. }
+                    | ProseEditorEvent::BoundaryUp
+                    | ProseEditorEvent::BoundaryDown => {}
                 }
                 cx.emit(match event {
-                    SceneEditorEvent::Review(mark)=>EntitySheetEvent::ReviewMark(mark.clone()),
-                    SceneEditorEvent::Finding(request) => EntitySheetEvent::Finding(request.clone()),
-                    SceneEditorEvent::AnnotationsChanged => EntitySheetEvent::FeedbackChanged,
-                    SceneEditorEvent::TitleChanged(_)
-                    | SceneEditorEvent::Focused
-                    | SceneEditorEvent::HeightChanged
-                    | SceneEditorEvent::BoundaryUp
-                    | SceneEditorEvent::BoundaryDown => return,
-                    SceneEditorEvent::Changed => EntitySheetEvent::Changed,
-                    SceneEditorEvent::AddToDictionary(word) => EntitySheetEvent::AddToDictionary(word.clone()),
-                    SceneEditorEvent::AddToLanguageLexicon(word) => EntitySheetEvent::AddToLanguageLexicon(word.clone()),
-                    SceneEditorEvent::IgnoreHere { issue, quote, revision } => EntitySheetEvent::IgnoreHere {
+                    ProseEditorEvent::Review(mark)=>EntitySheetEvent::ReviewMark(mark.clone()),
+                    ProseEditorEvent::Issue(request) => EntitySheetEvent::Issue(request.clone()),
+                    ProseEditorEvent::AnnotationsChanged => EntitySheetEvent::FeedbackChanged,
+                    ProseEditorEvent::TitleChanged(_)
+                    | ProseEditorEvent::Focused
+                    | ProseEditorEvent::HeightChanged
+                    | ProseEditorEvent::BoundaryUp
+                    | ProseEditorEvent::BoundaryDown => return,
+                    ProseEditorEvent::Changed => EntitySheetEvent::Changed,
+                    ProseEditorEvent::AddToDictionary(word) => EntitySheetEvent::AddToDictionary(word.clone()),
+                    ProseEditorEvent::AddToLanguageLexicon(word) => EntitySheetEvent::AddToLanguageLexicon(word.clone()),
+                    ProseEditorEvent::IgnoreHere { issue, quote, revision } => EntitySheetEvent::IgnoreHere {
                         issue: issue.clone(), quote: quote.clone(), revision: revision.clone(),
                     },
-                    SceneEditorEvent::IgnoreDiagnostic { rule, text } => {
+                    ProseEditorEvent::IgnoreDiagnostic { rule, text } => {
                         EntitySheetEvent::IgnoreDiagnostic { rule: rule.clone(), text: text.clone() }
                     }
-                    SceneEditorEvent::Create(create) => EntitySheetEvent::Create(create.clone()),
-                    SceneEditorEvent::AddAlias(id, name) => EntitySheetEvent::AddAlias(id.clone(), name.clone()),
-                    SceneEditorEvent::DiagnosticsChanged => EntitySheetEvent::DiagnosticsChanged,
-                    SceneEditorEvent::SelectionChanged => EntitySheetEvent::SelectionChanged,
-                    SceneEditorEvent::OpenEntity { id, to_side } => {
+                    ProseEditorEvent::Create(create) => EntitySheetEvent::Create(create.clone()),
+                    ProseEditorEvent::AddAlias(id, name) => EntitySheetEvent::AddAlias(id.clone(), name.clone()),
+                    ProseEditorEvent::DiagnosticsChanged => EntitySheetEvent::DiagnosticsChanged,
+                    ProseEditorEvent::SelectionChanged => EntitySheetEvent::SelectionChanged,
+                    ProseEditorEvent::OpenEntity { id, to_side } => {
                         EntitySheetEvent::OpenEntity { id: id.clone(), to_side: *to_side }
                     }
                 })
@@ -387,7 +387,7 @@ impl EntitySheet {
     }
 
     /// The prose editor, for word counts, cursor and modal state.
-    pub fn body(&self) -> &Entity<SceneEditor> {
+    pub fn body(&self) -> &Entity<ProseEditor> {
         &self.body
     }
 
@@ -451,7 +451,7 @@ impl EntitySheet {
 
     /// Whether the entity is stale: the scenes that changed since it was
     /// derived from them (none if it isn't).
-    pub fn set_stale(&mut self, stale: Vec<StaleScene>, cx: &mut Context<Self>) {
+    pub fn set_stale(&mut self, stale: Vec<StaleDocument>, cx: &mut Context<Self>) {
         if self.stale != stale {
             self.stale = stale;
             cx.notify();
@@ -459,7 +459,7 @@ impl EntitySheet {
     }
 
     #[cfg(test)]
-    pub fn stale_scenes(&self) -> &[StaleScene] {
+    pub fn stale_documents(&self) -> &[StaleDocument] {
         &self.stale
     }
 

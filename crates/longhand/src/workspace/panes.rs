@@ -21,7 +21,7 @@ impl Workspace {
         self.open_manuscript(view, true, window, cx);
         if self.pane.target() != Some(&BinderRef::Manuscript(view)) { return; }
         if self.planning.filters.active() {
-            self.filter_scenes(Default::default(), cx);
+            self.filter_documents(Default::default(), cx);
         }
         match self.manuscript() {
             Some(ManuscriptDoc::Outline(outline)) => outline.update(cx, |outline, cx| outline.show_table(cx)),
@@ -45,7 +45,7 @@ impl Workspace {
     pub(super) fn on_focus_editor(&mut self, _: &FocusEditor, window: &mut Window, cx: &mut Context<Self>) {
         self.pane.places.visited();
         match self.pane.open.as_ref().map(|open| &open.doc) {
-            Some(Doc::Scene(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
+            Some(Doc::Document(editor)) => editor.update(cx, |editor, cx| editor.focus(window, cx)),
             Some(Doc::Entity(sheet)) => sheet.update(cx, |sheet, cx| sheet.focus(window, cx)),
             Some(Doc::Note(note)) => note.focus(window, cx),
             Some(Doc::Timeline(v)) => v.update(cx, |v, cx| v.focus(window, cx)),
@@ -79,8 +79,8 @@ impl Workspace {
         cx.notify();
     }
 
-    fn edit_scene_details(&mut self, status: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if self.open_scene_id().is_none() {
+    fn edit_document_details(&mut self, status: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.open_document_id().is_none() {
             return self.report("Open a scene first.".into(), cx);
         }
         self.set_inspector_shown(true, window, cx);
@@ -120,7 +120,7 @@ impl Workspace {
     /// What a pane shows.
     pub(super) fn render_doc(&self, open: Option<&OpenDoc>, cx: &mut Context<Self>) -> AnyElement {
         match open.map(|open| &open.doc) {
-            Some(Doc::Scene(editor)) => self.scene_with_reminder(editor, cx),
+            Some(Doc::Document(editor)) => self.scene_with_reminder(editor, cx),
             Some(Doc::Entity(sheet)) => sheet.clone().into_any_element(),
             Some(Doc::Note(note)) => {
                 if let Some(crate::binder::BinderRef::Note(path)) = open.map(|doc| &doc.target)
@@ -185,13 +185,13 @@ impl Render for Workspace {
             self.refresh_planning(cx);
         }
         for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
-            if let Doc::Scene(editor) = &open.doc
-                && let Some(id) = open.scene_id()
-                && let Some(scene) = self.project.scene(id)
+            if let Doc::Document(editor) = &open.doc
+                && let Some(id) = open.document_id()
+                && let Some(document) = self.project.document(id)
             {
-                let meta = self.pane.pending_meta.get(id).unwrap_or(scene.meta());
-                let chapter = self.project.scene_parent(id).map(|s| s.title.as_str());
-                editor.update(cx, |editor, cx| editor.sync_title(&meta.title, chapter, window, cx));
+                let meta = self.pane.pending_meta.get(id).unwrap_or(document.meta());
+                let parent_title = self.project.document_parent(id).map(|s| s.title.as_str());
+                editor.update(cx, |editor, cx| editor.sync_title(&meta.title, parent_title, window, cx));
             }
         }
         if self.inspector_shown() {
@@ -277,15 +277,15 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_toggle_empty_types))
             .on_action(cx.listener(Self::on_clear_binder_filter))
             .on_action(cx.listener(Self::on_open_item))
-            .on_action(cx.listener(Self::on_next_scene))
-            .on_action(cx.listener(Self::on_previous_scene))
+            .on_action(cx.listener(Self::on_next_document))
+            .on_action(cx.listener(Self::on_previous_document))
             .on_action(cx.listener(Self::on_commands))
-            .on_action(cx.listener(Self::on_pick_scene))
+            .on_action(cx.listener(Self::on_pick_document))
             .on_action(cx.listener(|ws, _: &super::OpenTable, w, cx| ws.plan_project(true, w, cx)))
             .on_action(cx.listener(|ws, _: &super::OpenProjectCards, w, cx| ws.plan_project(false, w, cx)))
             .on_action(cx.listener(Self::on_draft_marks))
-            .on_action(cx.listener(|ws, _: &super::EditSceneStatus, w, cx| ws.edit_scene_details(true, w, cx)))
-            .on_action(cx.listener(|ws, _: &super::EditSceneSynopsis, w, cx| ws.edit_scene_details(false, w, cx)))
+            .on_action(cx.listener(|ws, _: &super::EditSceneStatus, w, cx| ws.edit_document_details(true, w, cx)))
+            .on_action(cx.listener(|ws, _: &super::EditSceneSynopsis, w, cx| ws.edit_document_details(false, w, cx)))
             .on_action(cx.listener(Self::on_pick_note))
             .on_action(cx.listener(Self::on_pick_research))
             .on_action(cx.listener(Self::on_last_document))

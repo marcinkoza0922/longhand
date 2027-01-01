@@ -440,8 +440,8 @@ fn project_lexicon_feeds_checker_and_search_without_auto_linking() {
     project.save_entity(meta, "Spoken in the northern reach.").unwrap();
 
     let chapter = project.structure.sections.first().expect("default chapter").id.clone();
-    let scene = project.create_scene(&chapter, "One").unwrap();
-    project.save_scene_prose(&scene, "She spoke Aelish and held a qareth beside two qarethi.").unwrap();
+    let scene = project.append_document(&chapter, "One").unwrap();
+    project.save_document_prose(&scene, "She spoke Aelish and held a qareth beside two qarethi.").unwrap();
 
     // Checker accepts lexicon words and forms.
     let checker = project.language_checker();

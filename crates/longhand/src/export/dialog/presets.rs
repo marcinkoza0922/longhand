@@ -6,7 +6,7 @@ use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::*;
 use longhand_core::export::{Format, ManuscriptFont, PageSize};
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 use super::{ExportDialog, ExportEvent, PdfLayout, Trim, format_from_key};
 use crate::config::{ExportConfig, FontConfig, PageConfig};
@@ -105,7 +105,7 @@ impl ExportDialog {
         let config = config.as_ref().unwrap_or(&self.config);
         self.page = config.page();
         self.font = config.font();
-        let status = saved.map_or(self.include, |p| p.min_status).filter(|s| *s != SceneStatus::Idea);
+        let status = saved.map_or(self.include, |p| p.min_status).filter(|s| *s != DocumentStatus::Idea);
         self.filter.update(cx, |field, cx| field.set_selected_value(&status, window, cx));
         self.chapters.update(cx, |field, cx| field.set_value(saved.map_or("", |p| &p.chapters).to_owned(), window, cx));
         self.limit.update(cx, |field, cx| field.set_value(saved.map_or("", |p| &p.limit).to_owned(), window, cx));

@@ -22,7 +22,7 @@ fn leaving_focus_with_the_pointer_restores_both_panes_and_the_caret(cx: &mut Tes
     novel.cx.run_until_parked();
     novel.click("leave-focus-mode");
     assert_eq!(novel.panes(), before);
-    novel.workspace.read_with(novel.cx, |ws, cx| assert_eq!(ws.scene_editor().unwrap().read(cx).cursor(cx), 6));
+    novel.workspace.read_with(novel.cx, |ws, cx| assert_eq!(ws.document_editor().unwrap().read(cx).cursor(cx), 6));
 }
 
 #[gpui::test]
@@ -50,8 +50,8 @@ fn continuous_draft_pages_through_unmounted_paragraphs_and_reaches_the_last_scen
         let chapter = ws.project.structure.sections[0].id.clone();
         let mut last = None;
         for n in 1..=20 {
-            let id = ws.project.create_scene(&chapter, &format!("Scene {n}")).unwrap();
-            ws.project.save_scene_prose(&id, &"A paragraph.\n\n".repeat(40)).unwrap();
+            let id = ws.project.append_document(&chapter, &format!("Scene {n}")).unwrap();
+            ws.project.save_document_prose(&id, &"A paragraph.\n\n".repeat(40)).unwrap();
             last = Some(id);
         }
         last.unwrap()
@@ -62,7 +62,7 @@ fn continuous_draft_pages_through_unmounted_paragraphs_and_reaches_the_last_scen
     let screen = |novel: &mut super::Novel<'_>| novel.workspace.read_with(novel.cx, |ws, cx| {
         let Some(ManuscriptDoc::Reading(view)) = ws.manuscript() else { panic!("expected Draft") };
         let view = view.read(cx);
-        (view.screen(cx), view.top_scene().cloned())
+        (view.screen(cx), view.top_document().cloned())
     });
     let (before, _) = screen(&mut novel);
     click("nav-down", novel.cx);
@@ -84,7 +84,7 @@ fn resizing_remeasures_the_page_and_keeps_the_editing_position(cx: &mut TestAppC
     novel.keys("ctrl-v");
     select(&novel.workspace, 2..5, novel.cx);
     let screen = |novel: &mut super::Novel<'_>| novel.workspace.read_with(novel.cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
+        let editor = ws.document_editor().unwrap().read(cx);
         assert_eq!(editor.selection(cx), 2..5);
         editor.screen(cx)
     });
@@ -103,7 +103,7 @@ fn resizing_remeasures_the_page_and_keeps_the_editing_position(cx: &mut TestAppC
     assert!((bottom.top - bottom.end).abs() < 1.);
     novel.type_text("X");
     assert!(novel.workspace.read_with(novel.cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
+        let editor = ws.document_editor().unwrap().read(cx);
         editor.text(cx).starts_with("A Xe.") && editor.screen(cx).top < bottom.top
     }));
 }
@@ -118,7 +118,7 @@ fn document_buttons_reset_scroll_but_an_ordinary_open_resumes_it(cx: &mut TestAp
     novel.keys("ctrl-v");
     let click = super::super::toolbar::click;
     let position = |novel: &mut super::Novel<'_>| novel.workspace.read_with(novel.cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
+        let editor = ws.document_editor().unwrap().read(cx);
         (editor.scroll_y(cx), editor.selection(cx))
     });
     click("nav-bottom", novel.cx);
@@ -151,7 +151,7 @@ fn document_navigation_to_the_other_pane_preserves_the_source(cx: &mut TestAppCo
     novel.cx.run_until_parked();
     assert_eq!(novel.panes(), (Some(scene("untitled-scene")), Some(scene("harbour")), false));
     novel.workspace.read_with(novel.cx, |ws, cx| {
-        assert_eq!(ws.scene_editor().unwrap().read(cx).selection(cx), 0..0);
+        assert_eq!(ws.document_editor().unwrap().read(cx).selection(cx), 0..0);
         let source = ws.beside.as_ref().unwrap().open.as_ref().unwrap().prose(cx).unwrap();
         assert_eq!(source.read(cx).selection(cx), 2..5);
     });
@@ -177,7 +177,7 @@ fn tab_and_enter_activate_the_next_document_button(cx: &mut TestAppContext) {
     let mut novel = setup(cx);
     let third = novel.workspace.update(novel.cx, |ws, _| {
         let chapter = ws.project.structure.sections[0].id.clone();
-        ws.project.create_scene(&chapter, "Third").unwrap()
+        ws.project.append_document(&chapter, "Third").unwrap()
     });
     novel.go(scene("harbour"));
     novel.workspace.update_in(novel.cx, |ws, window, cx| {
@@ -189,7 +189,7 @@ fn tab_and_enter_activate_the_next_document_button(cx: &mut TestAppContext) {
     novel.keys("enter");
     novel.cx.simulate_event(gpui::KeyUpEvent { keystroke: gpui::Keystroke::parse("enter").unwrap() });
     novel.cx.run_until_parked();
-    assert_eq!(novel.panes().0, Some(crate::binder::BinderRef::Scene(third)));
+    assert_eq!(novel.panes().0, Some(crate::binder::BinderRef::Document(third)));
 }
 
 #[gpui::test]

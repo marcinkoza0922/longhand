@@ -1,4 +1,4 @@
-//! Drive proposals through MCP, then act as the writer through the project API.
+//! Submit suggestions through MCP, then act as the writer through the project API.
 
 use super::*;
 
@@ -12,7 +12,7 @@ const VIEW: &str =
 #[test]
 fn preview_and_task_are_read_only_until_review() {
     let mut h = Harness::new();
-    let path = h.server.project.scene_path(&slug("dockside"));
+    let path = h.server.project.document_path(&slug("dockside"));
     let before = fs::read(&path).unwrap();
     h.ok("begin_task", json!({"title":"Chart agency"}));
     assert!(h.err("preview_view", json!({"definition":VIEW})).contains("custom.agency"));
@@ -39,8 +39,8 @@ fn headless_layered_preview_of_existing_data_needs_no_proposals() {
     let definition = &catalogue["layered"];
     let r = h.ok("preview_view", json!({"definition":definition}));
     assert!(r.contains("dockside"));
-    let proposal = submit(&mut h, "propose_view", json!({"definition":definition,"reason":"Track the cast"}));
+    let suggestion = submit(&mut h, "propose_view", json!({"definition":definition,"reason":"Track the cast"}));
     assert!(!h.root.join("views/cast.toml").exists());
-    h.server.project.accept_proposal(&proposal).unwrap();
+    h.server.project.accept_record_suggestion(&suggestion).unwrap();
     assert!(h.root.join("views/cast.toml").exists());
 }

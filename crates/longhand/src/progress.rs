@@ -74,7 +74,7 @@ pub struct Data {
     pub stage: Stage,
     pub explicit: bool,
     pub planning: (usize, usize),
-    pub scene_words: usize,
+    pub document_words: usize,
     pub snapshot: Option<String>,
     pub can_snapshot: bool,
     pub books: Vec<(String, usize, Goals)>,
@@ -85,7 +85,7 @@ pub struct Data {
     /// first, marked `true`.
     pub sessions: Vec<(Session, bool)>,
     /// Scene titles, for the sessions' scenes.
-    pub scene_titles: HashMap<String, String>,
+    pub document_titles: HashMap<String, String>,
     /// Lines of `stats/sessions.jsonl` that couldn't be read, or why the
     /// file couldn't be.
     pub problems: Vec<String>,
@@ -124,12 +124,12 @@ impl Data {
             project.book_settings(Some(id)).is_some_and(|settings| settings.stage.is_some())
         });
         let mut planning = (0, 0);
-        let scene_words = book.map_or_else(|| project.manuscript_word_count(), |id| project.section_word_count(id));
+        let document_words = book.map_or_else(|| project.manuscript_word_count(), |id| project.section_word_count(id));
         for row in &revision.report.scenes {
-            if let Some(scene) = project.scene(&row.scene) {
+            if let Some(scene) = project.document(&row.scene) {
                 let meta = scene.meta();
                 planning.0 += usize::from(!meta.synopsis.trim().is_empty());
-                planning.1 += usize::from(matches!(meta.status, longhand_core::scene::SceneStatus::Idea | longhand_core::scene::SceneStatus::Outline));
+                planning.1 += usize::from(matches!(meta.status, longhand_core::scene::DocumentStatus::Idea | longhand_core::scene::DocumentStatus::Outline));
             }
         }
         let snapshot = (stage == Stage::Complete).then(|| {
@@ -143,8 +143,8 @@ impl Data {
             .map(|chapter| {
                 let goals: Vec<u64> = project
                     .structure
-                    .included_scenes_in(&chapter.id)
-                    .filter_map(|id| project.scene(id)?.meta().goal_words.map(u64::from))
+                    .included_documents_in(&chapter.id)
+                    .filter_map(|id| project.document(id)?.meta().goal_words.map(u64::from))
                     .collect();
                 ChapterRow {
                     id: chapter.id.clone(),
@@ -162,9 +162,9 @@ impl Data {
         }
         recent.sort_by_key(|(s, running)| std::cmp::Reverse((*running, s.start)));
         recent.truncate(RECENT_SESSIONS);
-        let scene_titles = project.scenes().map(|(id, s)| (id.to_string(), crate::scene_title::label(s))).collect();
+        let document_titles = project.documents().map(|(id, s)| (id.to_string(), crate::scene_title::label(s))).collect();
         let level = project.levels().chapter_level().clone();
-        Self { progress, settings, revision, stage, explicit, planning, scene_words, snapshot, can_snapshot: false, books, chapters, level, sessions: recent, scene_titles, problems, tz }
+        Self { progress, settings, revision, stage, explicit, planning, document_words, snapshot, can_snapshot: false, books, chapters, level, sessions: recent, document_titles, problems, tz }
     }
 }
 

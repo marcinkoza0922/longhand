@@ -1,7 +1,7 @@
 //! Presentation data shared by the Issues page and the source inspector.
 
 use crate::binder::BinderRef;
-use crate::inspector::StaleScene;
+use crate::inspector::StaleDocument;
 use longhand_core::record_suggestion::{RecordSuggestion, RecordSuggestionState};
 use longhand_core::{
     Slug,
@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct ProposalItem {
+pub struct RecordSuggestionItem {
     pub reviewed: Rc<RecordSuggestion>,
     pub record: String,
     pub kind: String,
@@ -36,7 +36,7 @@ pub struct StaleItem {
     pub name: String,
     pub kind: String,
     pub target: Option<BinderRef>,
-    pub scenes: Vec<StaleScene>,
+    pub scenes: Vec<StaleDocument>,
     pub hashes: Vec<(Slug, Option<String>, String)>,
 }
 
@@ -198,7 +198,7 @@ pub struct Row {
     pub labels: Vec<String>,
     pub issue: Option<IssueKind>,
     pub note: Option<Annotation>,
-    pub proposal: Option<ProposalItem>,
+    pub proposal: Option<RecordSuggestionItem>,
     pub diagnostic: Option<Diagnostic>,
     pub linked: Option<Rc<Row>>,
     pub has_languages: bool,

@@ -259,8 +259,8 @@ fn visible_break_survives_split_merge_and_overrides_a_temporary_join() {
     let ch = p.new_folder("One", None, None, None).unwrap();
     let prose = "First.\n\n- - -\n\nLast.";
     let first = p.new_document("First", Some(&ch), None, None, prose, |_| {}).unwrap();
-    let last = p.split_scene(&first, 9, "Last").unwrap();
-    assert!(p.scene(&last).unwrap().meta().visible_break);
+    let last = p.split_document(&first, 9, "Last").unwrap();
+    assert!(p.document(&last).unwrap().meta().visible_break);
     let middle = p.new_document("Cut", Some(&ch), Some(1), None, "Cut.", |_| {}).unwrap();
     let mut overrides = CollationOverrides::default();
     overrides.include.insert(middle, false);
@@ -274,8 +274,8 @@ fn visible_break_survives_split_merge_and_overrides_a_temporary_join() {
     assert_eq!(sample.scenes().last().unwrap().marker.as_deref(), Some("*"));
     let only = Sample::new(&p, Some(&last), &Selection::default()).unwrap();
     assert_eq!(only.scenes().next().unwrap().marker, None);
-    p.merge_scenes(&first, &last, false).unwrap();
-    let merged = p.scene(&first).unwrap().prose();
+    p.merge_documents(&first, &last, false).unwrap();
+    let merged = p.document(&first).unwrap().prose();
     assert_eq!(merged, prose);
     assert!(matches!(crate::manuscript::parse(merged).blocks.as_slice(), [_, Block::VisibleBreak, _]));
 }
@@ -317,12 +317,12 @@ fn reveal_belongs_to_the_split_document_and_survives_a_temporary_join() {
     let (dir, mut p) = empty_project();
     let chapter = p.new_folder("Chapter", None, None, Some(CollationHint::Chapter)).unwrap();
     let first = p.new_document("Setup", Some(&chapter), None, None, "Setup.\n\nAnswer.", |_| {}).unwrap();
-    let second = p.split_scene(&first, 8, "Reveal").unwrap();
+    let second = p.split_document(&first, 8, "Reveal").unwrap();
     let id = p.structure.section_of(&second).unwrap().id.clone();
-    let before = p.scene(&second).unwrap().to_text();
+    let before = p.document(&second).unwrap().to_text();
     p.set_navigation(&id, Opening::RevealAfterPageTurn, true).unwrap();
     let p = Project::open(dir.path()).unwrap();
-    assert_eq!(p.scene(&second).unwrap().to_text(), before);
+    assert_eq!(p.document(&second).unwrap().to_text(), before);
     assert_eq!(p.structure.section(&id).unwrap().opening, Opening::RevealAfterPageTurn);
     let mut overrides = CollationOverrides::default();
     overrides.designations.insert(id.clone(), CollationRole::Continue);

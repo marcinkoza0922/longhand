@@ -209,7 +209,7 @@ fn links_to_missing_entities_are_not_mentions_but_still_override() {
     assert_eq!(found_with(&l, text, &[link(0..4, "gone")]), vec![("Mara", "mara".into())]);
     assert_eq!(found_with(&l, text, &[link(0..4, "nameless")])[0], ("Mara", "nameless".into()));
     let mut index = MentionIndex::default();
-    index.update_scene(&l, &slug("s"), text, &[link(0..4, "gone")]);
+    index.update_document(&l, &slug("s"), text, &[link(0..4, "gone")]);
     assert_eq!(index.entities_in(&slug("s")), vec![(slug("mara"), 1)]);
 }
 
@@ -231,7 +231,7 @@ fn mention_index_counts_overrides() {
     let l = linker(&[("mara", "Mara", &[]), ("tobin", "Tobin", &[])]);
     let s = slug("s");
     let mut index = MentionIndex::default();
-    index.update_scene(&l, &s, "Mara met the boy. Mara left.", &[link(9..16, "tobin"), no_link(18..22)]);
+    index.update_document(&l, &s, "Mara met the boy. Mara left.", &[link(9..16, "tobin"), no_link(18..22)]);
     assert_eq!(index.entities_in(&s), vec![(slug("mara"), 1), (slug("tobin"), 1)]);
 }
 
@@ -240,16 +240,16 @@ fn mention_index_counts() {
     let l = linker(&[("mara", "Mara", &[]), ("tobin", "Tobin", &[])]);
     let (a, b) = (slug("a"), slug("b"));
     let mut index = MentionIndex::default();
-    index.update_scene(&l, &a, "Mara and Tobin. Mara again.", &[]);
-    index.update_scene(&l, &b, "Tobin alone.", &[]);
+    index.update_document(&l, &a, "Mara and Tobin. Mara again.", &[]);
+    index.update_document(&l, &b, "Tobin alone.", &[]);
     assert_eq!(index.entities_in(&a), vec![(slug("mara"), 2), (slug("tobin"), 1)]);
-    assert_eq!(index.scenes_mentioning(&slug("tobin")), vec![(a.clone(), 1), (b.clone(), 1)]);
+    assert_eq!(index.documents_mentioning(&slug("tobin")), vec![(a.clone(), 1), (b.clone(), 1)]);
 
-    index.update_scene(&l, &b, "Nobody here.", &[]);
+    index.update_document(&l, &b, "Nobody here.", &[]);
     assert!(index.entities_in(&b).is_empty());
     assert!(!index.by_scene.contains_key(&b), "scenes without mentions are dropped");
-    index.remove_scene(&a);
-    assert!(index.scenes_mentioning(&slug("mara")).is_empty());
+    index.remove_document(&a);
+    assert!(index.documents_mentioning(&slug("mara")).is_empty());
 }
 
 #[test]
@@ -302,6 +302,6 @@ fn composed_name_disambiguates_and_decomposes_into_first_and_last_fields() {
     assert_eq!(consolidate_adjacent_range(&mentions, text, 1), 0..2);
     assert_eq!(consolidate_adjacent_range(&mentions, text, 2), 2..3);
     let mut index = MentionIndex::default();
-    index.update_scene(&l, &slug("s"), text, &[]);
+    index.update_document(&l, &slug("s"), text, &[]);
     assert_eq!(index.entities_in(&slug("s")), vec![(m1, 2)]);
 }

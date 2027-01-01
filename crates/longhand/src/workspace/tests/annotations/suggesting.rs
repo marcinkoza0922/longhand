@@ -204,20 +204,20 @@ fn suggesting_is_local_to_the_editor(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = super::super::setup_with_root(cx);
     let id = workspace.update(cx, |ws, _| {
         let chapter = ws.project.chapters().next().unwrap().id.clone();
-        ws.project.create_scene(&chapter, "Harbour").unwrap()
+        ws.project.append_document(&chapter, "Harbour").unwrap()
     });
     cx.simulate_resize(gpui::size(gpui::px(1600.), gpui::px(900.)));
     cx.run_until_parked();
     cx.dispatch_action(Suggesting);
     cx.simulate_input("Proposed");
     cx.run_until_parked();
-    workspace.update_in(cx, |ws, window, cx| ws.open_to_side(crate::binder::BinderRef::Scene(id), window, cx));
+    workspace.update_in(cx, |ws, window, cx| ws.open_to_side(crate::binder::BinderRef::Document(id), window, cx));
     cx.run_until_parked();
     cx.simulate_input("Actual");
     run(cx, "ctrl-s");
     let project = Project::open(&root).unwrap();
-    assert_eq!(project.scene(&slug("harbour")).unwrap().prose(), "Actual");
-    assert!(project.scene(&slug("untitled-scene")).unwrap().prose().is_empty());
+    assert_eq!(project.document(&slug("harbour")).unwrap().prose(), "Actual");
+    assert!(project.document(&slug("untitled-scene")).unwrap().prose().is_empty());
     assert_eq!(project.annotations(&slug("untitled-scene")).iter().count(), 1);
 }
 
@@ -226,8 +226,8 @@ fn typing_in_continuous_draft_targets_only_the_active_scene(cx: &mut TestAppCont
     let (_dir, root, workspace, cx) = setup(cx);
     let chapter = workspace.read_with(cx, |ws, _| ws.project.chapters().next().unwrap().id.clone());
     let id = workspace.update(cx, |ws, _| {
-        let id = ws.project.create_scene(&chapter, "Harbour").unwrap();
-        ws.project.save_scene_prose(&id, "The harbour lights blinked in the fog.").unwrap();
+        let id = ws.project.append_document(&chapter, "Harbour").unwrap();
+        ws.project.save_document_prose(&id, "The harbour lights blinked in the fog.").unwrap();
         id
     });
     let path = root.join("manuscript/scenes/harbour.html");
@@ -241,7 +241,7 @@ fn typing_in_continuous_draft_targets_only_the_active_scene(cx: &mut TestAppCont
     // A selection left in another scene cannot supply this scene's passage.
     workspace.update(cx, |ws, cx| {
         let open = ws.pane.open.as_ref().unwrap();
-        let first = open.editor_for_scene(&slug("untitled-scene"), cx).unwrap();
+        let first = open.editor_for_document(&slug("untitled-scene"), cx).unwrap();
         first.update(cx, |editor, cx| editor.state().update(cx, |state, cx| state.set_selected_range(0..4, cx)));
     });
     select(&workspace, 6..6, cx);

@@ -1,4 +1,4 @@
-//! Modal editing in the scene editor: the Helix and Vim presets' normal,
+//! Modal editing in the prose editor: the Helix and Vim presets' normal,
 //! select and insert modes (`docs/design/ui/keymaps.md`).
 //!
 //! Keys are bound in the preset keymap files; this module implements the
@@ -29,7 +29,7 @@ use gpui_base::input::CursorShape;
 use gpui_kit::*;
 use longhand_core::motion::{Motion, Text};
 
-use super::{CONTEXT, SceneEditor, SceneEditorEvent};
+use super::{CONTEXT, ProseEditor, ProseEditorEvent};
 use crate::config::{Config, Preset};
 
 actions!(
@@ -173,7 +173,7 @@ impl Modal {
     }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     // ---- State ------------------------------------------------------------
 
     /// The key context: `SceneEditor`, and in a modal preset its mode
@@ -246,7 +246,7 @@ impl SceneEditor {
         typed
     }
 
-    /// The mode a newly opened scene starts in.
+    /// The mode a newly opened document starts in.
     pub(super) fn initial_mode(cx: &App) -> Mode {
         if flavor(cx).is_some() { Mode::Normal } else { Mode::Insert }
     }
@@ -255,7 +255,7 @@ impl SceneEditor {
         self.modal.mode = mode;
         self.modal.reset();
         self.sync_cursor_shape(cx);
-        cx.emit(SceneEditorEvent::SelectionChanged);
+        cx.emit(ProseEditorEvent::SelectionChanged);
         cx.notify();
     }
 

@@ -195,8 +195,8 @@ impl EntitySheet {
             {
                 return self.cards.calendars.format(&span, spec.calendar.as_ref());
             }
-            let is_scene = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
-            return crate::story::time_text::format(&spec, is_scene);
+            let is_document = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
+            return crate::story::time_text::format(&spec, is_document);
         }
         fields::scalar_text(val)
     }
