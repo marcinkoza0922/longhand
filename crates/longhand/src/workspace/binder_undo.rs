@@ -21,6 +21,7 @@ pub(super) struct Change {
 enum Undo {
     VisibleBreak(longhand_core::Slug),
     Files(Edit),
+    Split { edit: Edit, second: longhand_core::Slug, cursor: usize },
     Attachments { page: NotePath, owner: uuid::Uuid, before: Vec<uuid::Uuid>, after: Vec<uuid::Uuid> },
     NoteMove { from: NotePath, to: NotePath, expected: [u8; 32] },
 }
@@ -243,6 +244,28 @@ impl Workspace {
         self.push_change(Change { item, message: message.into(), undo: Undo::Files(edit) }, cx);
     }
 
+    pub(super) fn record_split(
+        &mut self, item: BinderRef, message: String, edit: Edit,
+        second: longhand_core::Slug, cursor: usize, cx: &mut Context<Self>,
+    ) {
+        let undo = Undo::Split { edit, second, cursor };
+        self.push_change(Change { item, message: message.into(), undo }, cx);
+    }
+
+    // docs/spec/editor.md#edit-021 — the input bubbles Undo when its own history runs out.
+    pub(super) fn on_prose_undo(
+        &mut self, _: &component::input::Undo, window: &mut Window, cx: &mut Context<Self>,
+    ) {
+        if let Some(Change { undo: Undo::Split { second, .. }, .. }) = self.binder_undo.last()
+            && let Some((id, editor)) = self.annotated_document(cx)
+            && id == *second && editor.read(cx).is_focused(window, cx)
+        {
+            self.on_undo_binder(&UndoBinder, window, cx);
+        } else {
+            cx.propagate();
+        }
+    }
+
     fn push_change(&mut self, change: Change, cx: &mut Context<Self>) {
         let message = change.message.clone();
         self.binder_undo.push(change);
@@ -262,7 +285,7 @@ impl Workspace {
         let Some(change) = self.binder_undo.pop() else { return };
         let result = match &change.undo {
             Undo::VisibleBreak(id) => self.toggle_visible_break(id),
-            Undo::Files(edit) => edit.restore(self.project.root()),
+            Undo::Files(edit) | Undo::Split { edit, .. } => edit.restore(self.project.root()),
             Undo::Attachments { page, owner, before, after } => self.project.restore_attachments(page, *owner, before, after),
             Undo::NoteMove { from, to, expected } => {
                 self.project.undo_note_move(to, from, expected).map(|()| self.note_moved(to, from, cx))
@@ -273,6 +296,20 @@ impl Workspace {
             return self.report(format!("Couldn't undo the binder change. {e}").into(), cx);
         }
         self.refresh_from_disk(window, cx);
+        if let Undo::Split { cursor, .. } = &change.undo
+            && let BinderRef::Document(id) = &change.item
+        {
+            if let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = self.manuscript().cloned()
+                && view.read(cx).contains_document(id)
+            {
+                self.mount_inline_editor(&view, id, Some(*cursor), window, cx);
+            } else {
+                self.open_document(id.clone(), true, window, cx);
+                if let Some((active, editor)) = self.annotated_document(cx) && active == *id {
+                    editor.update(cx, |editor, cx| editor.set_cursor(*cursor, window, cx));
+                }
+            }
+        }
         let mut selection = change.item;
         if let BinderRef::Document(scene) = &selection
             && self.manuscript().is_some_and(|doc| doc.is_corkboard_or_outline())
@@ -294,7 +331,7 @@ impl Workspace {
         let message = format!("Undid: {}", change.message);
         let commit = match &change.undo {
             Undo::NoteMove { from, to, .. } => longhand_core::vcs::history::move_message(&message, &to.to_project(), &from.to_project()),
-            Undo::VisibleBreak(_) | Undo::Files(_) | Undo::Attachments { .. } => message.clone(),
+            Undo::VisibleBreak(_) | Undo::Files(_) | Undo::Split { .. } | Undo::Attachments { .. } => message.clone(),
         };
         if self.commit_blocking(Some(commit), cx) {
             self.report_info(message.into(), None, cx);

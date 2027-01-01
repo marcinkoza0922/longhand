@@ -101,7 +101,7 @@ impl Workspace {
                         if let Err(e) = ws.project.assign_hints(&changes) { return ws.report_error(e, cx); }
                         ws.structure_changed(cx);
                         let item = BinderRef::Section(changes.first().expect("nonempty").0.clone());
-                        ws.record_drafting(item, revision, "Assigned collation hints".to_owned(), cx);
+                        ws.record_drafting(item, revision, "Assigned collation hints".to_owned(), None, cx);
                     }).ok();
                     false
                 })

@@ -131,7 +131,7 @@ container, never an inferred position between visible rows. See
 ### UI-008
 
 Binder undo MUST operate on the latest recorded binder change,
-independently of prose undo. It MUST stop on an unsaved conflict, failed
+independently of prose undo except for the [cursor split](editor.md#edit-021). It MUST stop on an unsaved conflict, failed
 preparation of history or a reused path that would overwrite new data. A
 failed restore MUST leave the change available to retry. A restored scene
 hidden by a binder filter MUST be revealable.

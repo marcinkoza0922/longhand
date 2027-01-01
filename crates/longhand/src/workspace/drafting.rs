@@ -13,6 +13,12 @@ use crate::manuscript::ManuscriptDoc;
 
 mod review;
 
+pub(super) struct DraftChange {
+    pub(super) before: String,
+    pub(super) message: String,
+    pub(super) split_at: Option<usize>,
+}
+
 actions!(workspace, [
     NewDraftPeer, DraftChoices, DraftScene, DraftChapter, DraftSection, DraftAct, DraftPart, DraftBook, DraftVolume,
     SplitInto, SplitIntoScenes, SplitIntoSections, RevealAfterTurn, AssignHints,
@@ -225,7 +231,8 @@ impl Workspace {
         } else {
             self.project.start_draft_peer(&id, hint)
         };
-        self.finish_drafting(id, before, message, result, window, cx);
+        let change = DraftChange { before, message, split_at: None };
+        self.finish_drafting(id, change, result, window, cx);
     }
 
     pub(super) fn draft_checkpoint(&mut self, cx: &mut Context<Self>) -> Option<String> {
@@ -247,8 +254,7 @@ impl Workspace {
     pub(super) fn finish_drafting(
         &mut self,
         id: Slug,
-        before: String,
-        message: String,
+        change: DraftChange,
         result: longhand_core::Result<Slug>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -277,15 +283,21 @@ impl Workspace {
             self.mount_inline_editor(&view, &new, Some(0), window, cx);
             self.mount_reading_editors(&view, window, cx);
         } else {
-            self.open_document(new, true, window, cx);
+            self.open_document(new.clone(), true, window, cx);
         }
-        self.record_drafting(BinderRef::Document(id), before, message, cx);
+        let DraftChange { before, message, split_at } = change;
+        self.record_drafting(BinderRef::Document(id), before, message, split_at.map(|cursor| (new, cursor)), cx);
     }
 
-    fn record_drafting(&mut self, item: BinderRef, before: String, message: String, cx: &mut Context<Self>) {
+    fn record_drafting(
+        &mut self, item: BinderRef, before: String, message: String, split: Option<(Slug, usize)>, cx: &mut Context<Self>,
+    ) {
         if self.commit_blocking(Some(message.clone()), cx) {
             match Edit::combination(self.project.root(), &before, None, None) {
-                Ok(edit) => self.record_combination(item, message, edit, cx),
+                Ok(edit) => match split {
+                    Some((new, cursor)) => self.record_split(item, message, edit, new, cursor, cx),
+                    None => self.record_combination(item, message, edit, cx),
+                },
                 Err(error) => self.report_error(error, cx),
             }
         }

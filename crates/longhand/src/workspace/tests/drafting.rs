@@ -177,8 +177,7 @@ fn split_at_the_inline_cursor_and_undo_the_whole_change(cx: &mut TestAppContext)
         assert_eq!(ws.project.document(&first()).unwrap().prose(), "One.");
         assert_eq!(ws.project.structure.documents().nth(1), Some(&new));
     });
-    novel.cx.dispatch_action(UndoBinder);
-    novel.cx.run_until_parked();
+    novel.keys("ctrl-z");
     assert_eq!(novel.order().len(), 3);
     novel.workspace.read_with(novel.cx, |ws, _| assert_eq!(ws.project.document(&first()).unwrap().prose(), "One. Two."));
 }

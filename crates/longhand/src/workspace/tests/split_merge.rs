@@ -103,6 +103,43 @@ fn splits_at_the_cursor_and_opens_the_rest(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn ctrl_z_undoes_typing_then_split(cx: &mut TestAppContext) {
+    let mut novel = novel(cx);
+    novel.open(scene("untitled-scene"));
+    novel.set_cursor(10);
+    novel.split();
+    novel.type_text("And ");
+    novel.keys("ctrl-z");
+    assert_eq!(novel.order().len(), 4);
+    novel.keys("ctrl-z");
+    assert_eq!(novel.order().len(), 3);
+    novel.workspace.read_with(novel.cx, |ws, cx| {
+        let (id, editor) = ws.annotated_document(cx).unwrap();
+        assert_eq!(id, slug("untitled-scene"));
+        assert_eq!(editor.read(cx).cursor(cx), 10);
+    });
+    assert_eq!(novel.prose("untitled-scene").as_deref(), Some(TEXT));
+}
+
+#[gpui::test]
+fn ctrl_z_only_reverses_a_split_in_the_second_scene(cx: &mut TestAppContext) {
+    let mut novel = novel(cx);
+    novel.open(scene("untitled-scene"));
+    novel.set_cursor(10);
+    novel.split();
+    novel.open(scene("harbour"));
+    novel.keys("ctrl-z");
+    assert_eq!(novel.order().len(), 4);
+    novel.open(scene("untitled-scene"));
+    novel.set_cursor(0);
+    novel.type_text("And ");
+    novel.open(scene("untitled-scene-2"));
+    novel.keys("ctrl-z");
+    assert_eq!(novel.order().len(), 4);
+    assert_eq!(novel.prose("untitled-scene").as_deref(), Some("And One ran."));
+}
+
+#[gpui::test]
 fn binder_undo_reunites_a_split_but_protects_subsequent_edits(cx: &mut TestAppContext) {
     let mut novel = novel(cx);
     novel.open(scene("untitled-scene"));

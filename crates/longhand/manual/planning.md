@@ -204,7 +204,7 @@ In a chapter or scene, click **Split** in the Draft header to move the text afte
 
 To keep a single chapter or scene, choose **Split into scenes** or **Split into sections**. **Split into…** lets you choose another child hint or Auto. If your whole manuscript is one document, clicking **Split** opens this choice directly. The original item becomes a folder with the same title, collation hint and opening. The first child keeps the original file. The second starts at the cursor. Choose **New scene** in a chapter document or **New section** in a scene to add a blank second child and keep the existing prose whole. From a Section, **New section** adds a sibling.
 
-Use **Undo Binder Change** to undo the whole operation before editing either file.
+In the second scene, press Ctrl+Z to undo the split and return to the split point. If you typed after splitting, undo those edits first. The split must still be the latest binder change.
 
 In **Edit** or the binder’s right-click menu, choose **Merge with previous file…** ({workspace::MergeWithPreviousFile}) or **Merge with next file…** ({workspace::MergeWithNextScene}). Both open the [same preview as dragging one document onto another](structure.md#combining-documents). Choose **Prepend** to put the neighbour’s text first or **Append** to put it last. The selected file keeps its title. Choose **Create folder** to keep the files separate.
 

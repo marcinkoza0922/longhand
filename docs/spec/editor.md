@@ -167,6 +167,8 @@ Neighbor merges MUST use adjacent scenes in one section or eligible sibling file
 
 ### EDIT-021
 
+In the second scene after a cursor split, prose Undo MUST exhaust newer text edits first. If the split is the latest binder change, the next Undo MUST reverse it through binder undo and return the caret to the original split point. This applies to standalone and inline Draft editors.
+
 Annotations and issue passages MUST follow their text. A crossing passage MUST stay trimmed to the first half. Each half MUST receive the footnotes it references. Merging MUST disambiguate colliding labels and annotation IDs and keep replies with their root. A current record based on the original scene MUST remain current after splitting. Moving prose MUST earn no writing credit. Binder undo MUST reverse the operation together and refuse to overwrite subsequent changes.
 
 ## Finding, replacing and checking
