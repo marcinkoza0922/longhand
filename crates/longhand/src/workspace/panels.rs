@@ -3,7 +3,7 @@
 //! in UI state; hiding them by button, key or drag; and the rails that stand
 //! in for the binder and the inspector while they're hidden.
 
-use gpui_kit::component::resizable::{ResizableState, h_resizable, resizable_panel, v_resizable};
+use gpui_kit::component::resizable::{ResizableState, resizable_panel, v_resizable};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -361,7 +361,7 @@ impl Workspace {
             inspector = inspector.child(self.panels.slide.content(Panel::Inspector, content, right, inspector_width, cx));
         }
         let this = cx.entity().downgrade();
-        let columns = h_resizable("workspace")
+        let columns = slide::columns(left + editor_width / 2., start, end)
             .with_state(&self.panels.columns)
             .child(binder)
             .child(resizable_panel().child(self.render_center(editor_width, window, cx)))
@@ -373,7 +373,7 @@ impl Workspace {
             .flex()
             .size_full()
             .when(has_rails && !show_binder, |this| this.child(self.render_rail(Side::Left, cx)))
-            .child(div().flex_1().min_w_0().h_full().child(columns))
+            .child(div().flex_1().min_w_0().h_full().bg(crate::theme::page_colors(cx).desk).child(columns))
             .children(self.panels.slide.exit(edge, show_binder))
             .children(self.panels.slide.exit(right, show_inspector))
             .when(has_rails && !show_inspector, |this| this.child(self.render_rail(Side::Right, cx)))

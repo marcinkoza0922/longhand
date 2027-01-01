@@ -5,6 +5,7 @@ mod color;
 mod editorial;
 mod font;
 mod motion;
+mod slide;
 pub(crate) use motion::ToolbarMotion;
 mod size;
 
@@ -153,6 +154,10 @@ impl ProseEditor {
         self.toolbar_motion.sample(window, cx);
         let settings = cx.try_global::<crate::menus::MenuToggles>().copied().unwrap_or_default().toolbars;
         self.toolbar_motion.prepare(settings);
+        let moving = self.toolbar_motion.slide.moving();
+        if self.toolbar_motion.slide_rows() && !self.inline {
+            self.prepare_zoom(cx);
+        }
         let bars = v_flex().relative().flex_none().w_full().bg(cx.theme().sidebar)
             .when(settings.hide_editorial && self.suggesting(), |bars| bars.child(self.suggesting_button(cx)));
         if settings.hide_formatting && settings.hide_editorial {
@@ -164,8 +169,10 @@ impl ProseEditor {
         let width = window.use_keyed_state("draft-toolbar-width", cx, |_, _| self.initial_toolbar_width);
         // A panel toggle already knows the width. Waiting for the measurement
         // would move the text down a row after the reflow anchor was consumed.
-        let hint = self.toolbar_width_hint.take();
-        let available = hint.unwrap_or(*width.read(cx)) / window.rem_size();
+        let hint = self.toolbar_width_hint.take().or_else(|| moving.then_some(self.initial_toolbar_width));
+        let destination = hint.unwrap_or(*width.read(cx));
+        let available = destination / window.rem_size();
+        let (start, end) = self.toolbar_motion.slide.edges;
         let editor = cx.weak_entity();
         let bars = bars.child(canvas(move |bounds, _, cx| {
             if *width.read(cx) != bounds.size.width {
@@ -179,15 +186,23 @@ impl ProseEditor {
                     });
                 });
             }
-        }, |_, (), _, _| ()).absolute().size_full())
+        }, |_, (), _, _| ()).absolute().size_full());
+        let rows = v_flex().relative().flex_none().w_full().bg(cx.theme().sidebar)
+            .when(moving, |rows| rows.left(start).w(destination + end - start).overflow_hidden())
             .when(!settings.hide_formatting, |bars| {
-                let content = (!self.suggesting()).then(|| self.formatting_toolbar(available, window, cx).into_any_element());
-                bars.children(self.toolbar_motion.formatting(content))
+                let content = (!self.suggesting()).then(|| self.formatting_toolbar(available, window, cx)
+                    .when(moving, |row| row.border_color(cx.theme().sidebar).relative().left(-start).w(destination))
+                    .into_any_element());
+                bars.children(self.toolbar_motion.formatting(content, cx))
             })
             .when(!settings.hide_editorial, |bars| {
-                bars.child(self.toolbar_motion.editorial(self.editorial_toolbar(available, cx)))
+                let visible = (destination + end - start) / window.rem_size();
+                let row = self.editorial_toolbar(available, cx).when(moving, |row| {
+                    row.border_color(cx.theme().sidebar).w(destination).left(window.rem_size() * (editorial::inset(visible) - editorial::inset(available)))
+                });
+                bars.child(self.toolbar_motion.editorial(row, cx))
             });
-        self.toolbar_motion.stack(bars, self.suggesting())
+        bars.child(self.toolbar_motion.stack(rows, self.suggesting()))
     }
 
     fn formatting_toolbar(&mut self, available: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
@@ -371,7 +386,7 @@ impl ProseEditor {
             Button::new("fmt-insert").small().ghost().icon(IconName::Plus)
                 .tooltip("Block quote, image, table, grid or scene break").accessibility_label("Insert"),
         ));
-        bar.child(styles).child(fonts).child(emphasis).child(colors).child(paragraphs).child(inserts)
+        bar.children(self.toolbar_motion.slide.groups([styles, fonts, emphasis, colors, paragraphs, inserts]))
     }
 }
 

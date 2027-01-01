@@ -104,7 +104,11 @@ impl Workspace {
             None
         };
         if let Some(editor) = toolbar {
-            editor.update(cx, |editor, _| editor.initial_toolbar_width = width);
+            let edges = self.pane_edges(side);
+            editor.update(cx, |editor, _| {
+                editor.initial_toolbar_width = width;
+                editor.toolbar_motion.set_edges(edges);
+            });
         }
         let content = self.render_doc(pane.open.as_ref(), cx);
         let content = self.reading_context(pane, content, window, cx);
@@ -206,6 +210,15 @@ impl Workspace {
             })
     }
 
+    fn pane_edges(&self, side: &str) -> (Pixels, Pixels) {
+        let (start, middle, end) = self.panels.header_edges;
+        match side {
+            "left" => (start, middle),
+            "right" => (middle, end),
+            _ => (start, end),
+        }
+    }
+
     fn render_pane_header(
         &self,
         pane: &Pane,
@@ -242,12 +255,7 @@ impl Workspace {
         let compact = width < if prose.is_some() { px(850.) } else { px(560.) };
         let icons_only = prose.is_some() && width < px(575.);
         let divider_color = theme.border;
-        let (start, middle, end) = self.panels.header_edges;
-        let (start, end) = match side {
-            "left" => (start, middle),
-            "right" => (middle, end),
-            _ => (start, end),
-        };
+        let (start, end) = self.pane_edges(side);
         let header = h_flex()
             .debug_selector(move || format!("pane-header-{side}"))
             .flex_none()

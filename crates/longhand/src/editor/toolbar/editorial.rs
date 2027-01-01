@@ -18,6 +18,12 @@ const SUGGEST: (&str, &dyn Action) = ("Suggest change…", &AddSuggestion);
 const REPORT: (&str, &dyn Action) = ("Report issue…", &NewFinding);
 const ADD: (&str, &dyn Action) = ("Add to issue…", &AddToFinding);
 
+// Center a fixed space so wrapping either mode leaves the mode button still.
+pub(super) fn inset(available: f32) -> f32 {
+    const EDITORIAL_WIDTH: f32 = 48.;
+    ((available - EDITORIAL_WIDTH) / 2.).max(0.25)
+}
+
 impl ProseEditor {
     pub(in crate::editor) fn feedback_menu(&self, prose: crate::editor::ProseSelection) -> Vec<(SharedString, Box<dyn Action>)> {
         let entry = self.suggesting_in_entry();
@@ -51,9 +57,6 @@ impl ProseEditor {
 
     pub(super) fn editorial_toolbar(&self, available: f32, cx: &Context<Self>) -> Div {
         let compact = available < super::NARROW;
-        // Center the space reserved for the controls so wrapping either mode
-        // leaves the mode button at the same horizontal position.
-        const EDITORIAL_WIDTH: f32 = 48.;
         let focus = self.state.read(cx).focus_handle(cx);
         let enabled = self.annotations.enabled() && !self.read_only;
         let prose = self.selected_prose(cx);
@@ -70,7 +73,7 @@ impl ProseEditor {
             .justify_start()
             .gap_1()
             .p_1()
-            .pl(rems(((available - EDITORIAL_WIDTH) / 2.).max(0.25)))
+            .pl(rems(inset(available)))
             .border_b_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().sidebar)

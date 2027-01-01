@@ -56,8 +56,10 @@ the clamped split width. Keep navigation, title and count together at the leadin
 edge and actions at the trailing edge. Clip the title to the space between
 them. In one pane, opening the inspector should leave the title's origin
 still. Move hit areas with controls and keep the header background filled.
-Choose compact controls once at the destination width. Leave prose layout
-and reading anchors alone.
+Choose compact controls once at the destination width. The formatting
+and editorial rows use the same sidebar sample. Keep the controls on
+each line together as they move and reveal any extra lines within the
+slide. Keep prose at its destination width and preserve the reading position.
 
 Extend [UI-018](../../spec/workspace.md#ui-018) and both sidebar captures.
 Check long titles, unsaved indicators, both split panes, reversal and a

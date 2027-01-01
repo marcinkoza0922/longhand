@@ -17,6 +17,58 @@ fn tick(cx: &mut VisualTestContext, ms: u64) {
     draw(cx);
 }
 
+// docs/spec/workspace.md#ui-021. Check the buttons themselves. A sliding
+// background can hide a jump straight to the destination on the first frame.
+#[gpui::test]
+fn toolbar_buttons_follow_both_sidebars(cx: &mut TestAppContext) {
+    let (_dir, _root, _workspace, cx) = setup(cx);
+    cx.simulate_resize(gpui::size(px(1800.), px(900.)));
+    keys(cx, "ctrl-alt-b");
+    tick(cx, 160);
+    enable(cx);
+    let positions = |cx: &mut VisualTestContext| {
+        ["pane-header-single", "fmt-bold", "editorial-comment"].map(|id| bounds(cx, id).center().x)
+    };
+    for (shortcut, direction) in [("ctrl-alt-b", 1.), ("ctrl-alt-i", -1.)] {
+        let start = positions(cx);
+        keys(cx, shortcut);
+        assert_eq!(positions(cx), start);
+        tick(cx, 40);
+        let middle = positions(cx);
+        keys(cx, shortcut);
+        assert_eq!(positions(cx), middle);
+        tick(cx, 160);
+        assert_eq!(positions(cx), start);
+        keys(cx, shortcut);
+        tick(cx, 160);
+        let end = positions(cx);
+        for i in 1..=2 {
+            let travel = (middle[i] - start[i]) * direction;
+            assert!(travel > px(0.) && travel < (end[i] - start[i]) * direction);
+            assert!((travel - (middle[0] - start[0]) * direction).abs() <= px(1.));
+        }
+    }
+}
+
+#[gpui::test]
+fn opening_inspector_reveals_wrapped_tools_during_the_slide(cx: &mut TestAppContext) {
+    let (_dir, _root, _workspace, cx) = setup(cx);
+    cx.simulate_resize(gpui::size(px(1180.), px(900.)));
+    enable(cx);
+    let positions = |cx: &mut VisualTestContext| {
+        (bounds(cx, "fmt-bold").left(), bounds(cx, "editorial-comment").top())
+    };
+    let start = positions(cx);
+    keys(cx, "ctrl-alt-i");
+    assert_eq!(positions(cx), start);
+    tick(cx, 40);
+    let middle = positions(cx);
+    tick(cx, 120);
+    let end = positions(cx);
+    assert!(start.0 > middle.0 && middle.0 > end.0, "{start:?} to {middle:?} to {end:?}");
+    assert!(start.1 < middle.1 && middle.1 < end.1, "{start:?} to {middle:?} to {end:?}");
+}
+
 #[gpui::test]
 fn inspector_reverses_from_the_rail_and_focus_finishes_the_reveal(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);

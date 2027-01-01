@@ -4,6 +4,7 @@
 use std::{cell::RefCell, ops::Range, rc::Rc, time::Duration};
 
 use gpui_base::{MotionStatus, Transition, TransitionState};
+use gpui_kit::component::resizable::{ResizablePanelGroup, h_resizable};
 use gpui_kit::{component::ActiveTheme as _, *};
 
 use super::{RAIL, Workspace};
@@ -60,6 +61,23 @@ struct Active {
 
 fn policy() -> Transition {
     Transition::new(Duration::from_millis(150))
+}
+
+/// During a reveal the destination divider would cut through the moving
+/// controls. Draw the line at the visible edge until the slide finishes.
+pub(super) fn columns(center: Pixels, start: Pixels, end: Pixels) -> ResizablePanelGroup {
+    let columns = h_resizable("workspace");
+    if start >= Pixels::ZERO && end <= Pixels::ZERO {
+        return columns;
+    }
+    columns.with_handle_appearance(Rc::new(move |_, _, cx| {
+        let color = cx.theme().border;
+        let line = canvas(|_, _, _| {}, move |mut bounds, (), window, _| {
+            bounds.origin.x += if bounds.left() < center { start } else { end };
+            window.paint_quad(fill(bounds, color));
+        });
+        Some(line.w(px(1.)).h_full().into_any_element())
+    }))
 }
 
 impl Workspace {
@@ -241,15 +259,15 @@ impl Slide {
             return content;
         }
         let offset = panel.offset(width - edge.unwrap_or(width));
-        div()
-            .size_full()
-            .bg(crate::theme::page_colors(cx).desk)
-            .child(SlidingPanel {
-                content,
-                offset,
-                drawing: self.drawing(panel).clone(),
-            })
-            .into_any_element()
+        // The desk is behind all columns. Painting it inside the inspector
+        // would cover the trailing toolbar buttons until the last frame.
+        let base = div().size_full();
+        let base = if panel == Panel::Bottom { base.bg(crate::theme::page_colors(cx).desk) } else { base };
+        base.child(SlidingPanel {
+            content,
+            offset,
+            drawing: self.drawing(panel).clone(),
+        }).into_any_element()
     }
 
     pub(super) fn exit(&self, edge: Option<Pixels>, shown: bool) -> Option<AnyElement> {
