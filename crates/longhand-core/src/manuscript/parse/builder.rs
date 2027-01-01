@@ -7,7 +7,7 @@ use std::ops::Range;
 
 use pulldown_cmark::{Event, Tag};
 
-use super::div_group::group_divs;
+use super::div_group::{ParsedBlock, group_divs};
 use super::divs::Div;
 use super::helpers::{
     breaks_to_spaces, for_each_note, heading_level, map_notes, push_text, strip_prefixes, trim, undefined_notes,
@@ -83,16 +83,16 @@ impl<'e> Builder<'_, 'e> {
     /// Read blocks up to the end of the enclosing element (left unread),
     /// in `range` of the source, `depth` block quotes deep.
     pub(super) fn blocks(&mut self, containers: &mut Vec<Container>, range: Range<usize>, depth: usize) -> Vec<Block> {
-        let mut items: Vec<(usize, Block)> = Vec::new();
+        let mut items = Vec::new();
         while let Some((event, r)) = self.peek() {
             let r = r.clone();
             if matches!(event, Event::End(_)) {
                 break;
             }
             self.pos += 1;
+            let mut raw_image_attrs = None;
             let block = match event {
                 Event::Start(Tag::Paragraph) => {
-                    let mut raw_image_attrs: Option<ImageAttrs> = None;
                     let content = self.inlines_with_image_attrs(containers, &mut raw_image_attrs);
                     self.pos += 1;
                     if content.is_empty() {
@@ -166,7 +166,7 @@ impl<'e> Builder<'_, 'e> {
             if !matches!(block, Block::Quote(_)) && let Some(ranges) = &mut self.ranges {
                 ranges.push(r.clone());
             }
-            items.push((r.start, block));
+            items.push((r.start, ParsedBlock::new(block, raw_image_attrs)));
         }
         group_divs(self.source, &self.divs, items, range, depth)
     }

@@ -77,6 +77,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "views"
+path = "fuzz_targets/views.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "structure"
 path = "fuzz_targets/structure.rs"
 test = false
@@ -114,6 +121,13 @@ bench = false
 [[bin]]
 name = "import_docx"
 path = "fuzz_targets/import_docx.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "import_odt"
+path = "fuzz_targets/import_odt.rs"
 test = false
 doc = false
 bench = false

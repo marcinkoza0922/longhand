@@ -319,6 +319,11 @@ fn render_unplaced(heading: &Heading, cx: &mut Context<OutlineView>) -> AnyEleme
 
 impl Render for OutlineView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.reflow.managed() && self.viewport != self.reflow.width {
+            self.viewport = self.reflow.width;
+            self.reveal_column();
+            self.list.remeasure();
+        }
         let error = self.edit_error.clone();
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),
@@ -330,6 +335,7 @@ impl Render for OutlineView {
         let any_collapsed = foldable.iter().any(|s| self.is_collapsed(s));
         let any_expanded = foldable.iter().any(|s| !self.is_collapsed(s));
         let header = controls::Header {
+            frame: self.reflow,
             unplaced: self.unplaced,
             width: self.viewport,
             has_columns: self.table,
@@ -397,7 +403,7 @@ impl Render for OutlineView {
             .when(self.editing.is_none() && self.dropdown.is_none(), |this| this.key_context(CONTEXT))
             .size_full()
             .relative()
-            .child(self.measure(cx))
+            .when(!self.reflow.managed(), |d| d.child(self.measure(cx)))
             .when(self.table, |d| d.child(track))
             .child(body);
         let theme = cx.theme();
@@ -405,7 +411,7 @@ impl Render for OutlineView {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(header.render(&self.manuscript, &self.focus, cx))
+            .child(self.reflow.bar(header.render(&self.manuscript, &self.focus, cx)))
             .children(sort)
             .children(error.map(|why| div().px_3().truncate().text_xs().text_color(cx.theme().danger).child(why)))
             .child(div().relative().flex_1().min_h_0().w_full().child(Self::actions(table, cx)).when(self.table, |d| {

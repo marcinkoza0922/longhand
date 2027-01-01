@@ -180,6 +180,7 @@ impl Colors {
 // ---- The view ---------------------------------------------------------------
 
 pub struct TimelineView {
+    pub(crate) reflow: crate::page::reflow::Reflow,
     width: Pixels,
     focus: FocusHandle,
     data: Rc<Data>,
@@ -198,6 +199,7 @@ impl TimelineView {
     pub fn new(project: &Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let _ = window;
         let mut view = Self {
+            reflow: Default::default(),
             width: px(0.),
             focus: cx.focus_handle(),
             data: Rc::new(Data::build(project)),

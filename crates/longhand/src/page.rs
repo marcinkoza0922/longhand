@@ -7,6 +7,7 @@
 
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
+pub(crate) mod reflow;
 
 /// Measure the actual pane, including when the view shares a split. Only
 /// schedule a new frame when the layout needs a different width.
@@ -15,14 +16,31 @@ pub(crate) fn measure_width<T: 'static, F: FnOnce(&mut T, Pixels) + 'static>(
     cx: &Context<T>,
     resize: F,
 ) -> impl IntoElement + use<T, F> {
+    measure_axis(previous, Axis::Horizontal, cx, resize)
+}
+
+pub(crate) fn measure_height<T: 'static, F: FnOnce(&mut T, Pixels) + 'static>(
+    previous: Pixels,
+    cx: &Context<T>,
+    resize: F,
+) -> impl IntoElement + use<T, F> {
+    measure_axis(previous, Axis::Vertical, cx, resize)
+}
+
+fn measure_axis<T: 'static, F: FnOnce(&mut T, Pixels) + 'static>(
+    previous: Pixels,
+    axis: Axis,
+    cx: &Context<T>,
+    resize: F,
+) -> impl IntoElement + use<T, F> {
     let view = cx.entity().downgrade();
     canvas(move |bounds, _, cx| {
-        let width = bounds.size.width;
-        if width != previous {
+        let extent = bounds.size.along(axis);
+        if extent != previous {
             cx.defer(move |cx| {
                 // The pane may have closed since layout.
                 view.update(cx, |this, cx| {
-                    resize(this, width);
+                    resize(this, extent);
                     cx.notify();
                 }).ok();
             });

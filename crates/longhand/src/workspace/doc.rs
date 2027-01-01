@@ -41,6 +41,28 @@ pub(super) enum Doc {
 }
 
 impl Doc {
+    /// Share the pane's destination with views that wrap controls, change
+    /// presentation, or lay out a fitted graph (docs/spec/workspace.md#ui-021).
+    pub(super) fn reflow(&self, frame: crate::page::reflow::Reflow, cx: &mut App) {
+        match self {
+            Self::Manuscript(ManuscriptDoc::Corkboard(view)) => view.update(cx, |v, _| v.reflow = frame),
+            Self::Manuscript(ManuscriptDoc::Outline(view)) => view.update(cx, |v, _| v.reflow = frame),
+            Self::Manuscript(ManuscriptDoc::Threads(view)) => view.update(cx, |v, _| v.reflow = frame),
+            Self::Issues(view) => view.update(cx, |v, _| v.reflow = frame),
+            Self::Knowledge(view) => view.update(cx, |v, _| v.reflow = frame),
+            Self::Timeline(view) => view.update(cx, |v, _| v.reflow = frame),
+            Self::Import(view) => view.update(cx, |v, _| v.reflow = frame),
+            Self::Calendar(view) => view.update(cx, |v, _| v.reflow = frame),
+            Self::Manual(view) => view.update(cx, |v, _| v.reflow = frame),
+            Self::History(view) => view.update(cx, |v, cx| {
+                v.set_width(frame.width, cx);
+                v.reflow = frame;
+            }),
+            Self::Document(_) | Self::Manuscript(ManuscriptDoc::Reading(_)) | Self::Entity(_)
+            | Self::Note(_) | Self::Record(_) | Self::Research(_) | Self::Progress(_) => {}
+        }
+    }
+
     /// The entity that draws it.
     pub(super) fn entity_id(&self) -> EntityId {
         match self {

@@ -256,7 +256,8 @@ fn literal(out: &mut String, text: &str) {
                 {
                     write!(out, "<sup data-note=\"{label}\">{label}</sup>").ok();
                     chars.nth(words.chars().count());
-                } else if suffix.starts_with("]{.smallcaps}")
+                } else if !words.is_empty()
+                    && suffix.starts_with("]{.smallcaps}")
                     && !words.contains(['\u{fffe}', '\u{ffff}'])
                     && !words.contains(char::is_control)
                 {

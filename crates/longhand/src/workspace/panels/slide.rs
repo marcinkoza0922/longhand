@@ -6,7 +6,9 @@ use std::{cell::RefCell, ops::Range, rc::Rc, time::Duration};
 use gpui_base::{MotionStatus, Transition, TransitionState};
 use gpui_kit::{component::ActiveTheme as _, *};
 
-use super::{RAIL, Workspace};
+use super::Workspace;
+
+mod sidebars;
 
 mod panes;
 pub(in crate::workspace) use panes::PaneMotion;
@@ -21,13 +23,6 @@ pub(in crate::workspace) enum Panel {
 }
 
 impl Panel {
-    fn rail(self) -> Pixels {
-        match self {
-            Self::Binder | Self::Inspector => RAIL,
-            Self::Bottom => px(0.),
-        }
-    }
-
     fn offset(self, distance: Pixels) -> Point<Pixels> {
         match self {
             Self::Binder => point(-distance, px(0.)),
@@ -43,11 +38,11 @@ pub(super) struct Slide {
     inspector: Drawing,
     bottom: Drawing,
     active: Option<Active>,
+    sides: Option<sidebars::Sidebars>,
     moving: Option<WeakEntity<crate::editor::ProseEditor>>,
 }
 
 struct Active {
-    panel: Panel,
     progress: TransitionState<f32>,
     width: Pixels,
     shown: bool,
@@ -63,6 +58,22 @@ fn policy() -> Transition {
 }
 
 impl Workspace {
+    /// During a live resize the drag owns these sizes until release,
+    /// when they become the new preferences.
+    pub(in crate::workspace) fn dragged_widths(&self, width: Pixels, cx: &App) -> (Pixels, Pixels) {
+        let columns = self.panels.columns.read(cx);
+        let panes = self.panels.panes.read(cx);
+        let width = match columns.sizes().as_slice() {
+            [_, center, _] if columns.is_resizing() => *center,
+            _ => width,
+        };
+        let left = match panes.sizes().as_slice() {
+            [left, _] if panes.is_resizing() => *left,
+            _ => self.left_width(width),
+        };
+        (width, left)
+    }
+
     pub(super) fn editor_geometry(&self, window: &Window, widths: [Pixels; 2]) -> (Pixels, Pixels) {
         let [left, right] = self.sidebars(window).map(|shown| if shown { px(0.) } else { self.rail_width() });
         let start = widths[0] + left;
@@ -115,17 +126,16 @@ impl Workspace {
             self.panels.slide.cancel();
             return;
         }
-        let width = match panel {
-            Panel::Binder => self.column_widths(window).0[0],
-            Panel::Inspector => self.column_widths(window).0[1],
-            Panel::Bottom => self.bottom_height(window).0,
-        };
+        if panel != Panel::Bottom {
+            self.start_sidebar(panel, shown, window, cx);
+            return;
+        }
+        let width = self.bottom_height(window).0;
         let slide = &mut self.panels.slide;
-        let mut active = slide.active.take().filter(|active| active.panel == panel).unwrap_or_else(|| {
+        let mut active = slide.active.take().unwrap_or_else(|| {
             let progress = TransitionState::default();
             progress.sample(if shown { 0. } else { 1. }, policy(), window, cx);
             Active {
-                panel,
                 progress,
                 width,
                 shown,
@@ -150,27 +160,14 @@ impl Workspace {
         slide.active = Some(active);
     }
 
-    pub(super) fn panel_edge(
+    pub(super) fn bottom_edge(
         &mut self,
-        panel: Panel,
-        editor_width: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Pixels> {
-        if self.panels.slide.active.as_ref().is_none_or(|active| active.panel != panel) {
-            return None;
-        }
-        let [left, right] = self.sidebars(window);
-        let [binder, inspector] = self.column_widths(window).0;
-        let (shown, width, focused) = match panel {
-            Panel::Binder => (left, binder, self.binder.focus_handle(cx).contains_focused(window, cx)
-                || self.binder_filter.focus_handle(cx).contains_focused(window, cx)),
-            Panel::Inspector => (right, inspector, self.inspector.read(cx).contains_focus(window, cx)),
-            Panel::Bottom => (self.show_bottom_panel, self.bottom_height(window).0,
-                self.bottom_panel.read(cx).focus_handle(cx).contains_focused(window, cx)),
-        };
+        let shown = self.show_bottom_panel;
+        let focused = self.bottom_panel.read(cx).focus_handle(cx).contains_focused(window, cx);
         let focus_mode = self.in_focus_mode();
-        let single_scene = self.beside.is_none() && self.document_editor().is_some();
         let slide = &mut self.panels.slide;
         let active = slide.active.as_mut()?;
         if cx.reduce_motion()
@@ -185,39 +182,24 @@ impl Workspace {
             || self.panels.rows.read(cx).is_resizing()
             || (shown && focused)
         {
-            slide.cancel();
+            slide.active = None;
             return None;
-        }
-        if shown {
-            active.width = width;
         }
         let sample = active
             .progress
             .sample(if shown { 1. } else { 0. }, policy(), window, cx);
         if sample.status != MotionStatus::Running {
-            slide.cancel();
+            slide.active = None;
             return None;
         }
-        let rail = panel.rail();
-        let edge = (rail + (active.width - rail) * sample.value).round();
-        // On a narrow page the departing sidebar would cover the words
-        // of every line. Keep the drawing on the desk, or settle immediately.
-        if panel != Panel::Bottom && !shown && single_scene {
-            let column = crate::editor::prose_column_width(false, window, cx);
-            let desk = ((editor_width - column) / 2. - crate::page::MIN_DESK).max(px(0.));
-            if desk == px(0.) {
-                slide.cancel();
-                return None;
-            }
-            return Some(edge.min(RAIL + desk * 2.));
-        }
-        Some(edge)
+        Some((active.width * sample.value).round())
     }
 }
 
 impl Slide {
     pub(super) fn cancel(&mut self) {
         self.active = None;
+        self.sides = None;
     }
 
     fn drawing(&self, panel: Panel) -> &Drawing {
@@ -241,15 +223,15 @@ impl Slide {
             return content;
         }
         let offset = panel.offset(width - edge.unwrap_or(width));
-        div()
-            .size_full()
-            .bg(crate::theme::page_colors(cx).desk)
-            .child(SlidingPanel {
-                content,
-                offset,
-                drawing: self.drawing(panel).clone(),
-            })
-            .into_any_element()
+        // The desk is behind all columns. Painting it inside the inspector
+        // would cover the trailing toolbar buttons until the last frame.
+        let base = div().size_full();
+        let base = if panel == Panel::Bottom { base.bg(crate::theme::page_colors(cx).desk) } else { base };
+        base.child(SlidingPanel {
+            content,
+            offset,
+            drawing: self.drawing(panel).clone(),
+        }).into_any_element()
     }
 
     pub(super) fn exit(&self, edge: Option<Pixels>, shown: bool) -> Option<AnyElement> {
@@ -259,23 +241,13 @@ impl Slide {
         let edge = edge?;
         let active = self.active.as_ref()?;
         let (paint, offset) = active.exit.clone()?;
-        let panel = active.panel;
-        let shift = panel.offset(active.width - edge) - offset;
+        let shift = Panel::Bottom.offset(active.width - edge) - offset;
         Some(
             canvas(
                 |_, _, _| {},
                 move |mut bounds, (), window, _| {
-                    match panel {
-                        Panel::Binder => bounds.size.width = edge,
-                        Panel::Inspector => {
-                            bounds.origin.x = bounds.right() - edge;
-                            bounds.size.width = edge;
-                        }
-                        Panel::Bottom => {
-                            bounds.origin.y = bounds.bottom() - edge;
-                            bounds.size.height = edge;
-                        }
-                    }
+                    bounds.origin.y = bounds.bottom() - edge;
+                    bounds.size.height = edge;
                     window.with_content_mask(Some(ContentMask { bounds }), |window| {
                         window.paint_previous(&paint, shift);
                     });
@@ -347,4 +319,10 @@ impl Element for SlidingPanel {
         });
         *self.drawing.borrow_mut() = Some((start..window.paint_marker(), self.offset));
     }
+}
+
+// The parent resizable panel has the final bounds. The viewport's actual
+// layout bounds drive scrolling, clipping and hit testing in the same frame.
+pub(in crate::workspace) fn viewport(content: AnyElement, start: Pixels, end: Pixels) -> Div {
+    div().absolute().top_0().bottom_0().left(start).right(-end).overflow_hidden().child(content)
 }

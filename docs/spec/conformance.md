@@ -28,7 +28,8 @@ cargo lint-rs
 | [HISTORY-027](history.md#history-027) | Interrupt an update, reopen and repeat with an intervening edit. | Recovery follows the journal and refuses to overwrite intervening work. |
 
 The [fuzz targets](../fuzzing.md) exercise additional properties such as
-round trips, text ranges and revision reversibility. The documentation lint
+round trips, text ranges and the preservation of a suggestion's original
+wording through edits. The documentation lint
 checks that a link reaches a file or heading. It cannot establish that an
 implementation satisfies a requirement.
 

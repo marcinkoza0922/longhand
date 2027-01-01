@@ -1,11 +1,11 @@
-//! Imports: `import_rtf`, `import_docx`, `import_markdown` (with the split
+//! Imports: `import_rtf`, `import_docx`, `import_odt`, `import_markdown` (with the split
 //! into chapters and scenes) and `import_scrivener`.
 
 use std::fs;
 use std::io::{Cursor, Write as _};
 
 use longhand_core::import::split::{self, ChapterRule, SourceDoc, SplitRules};
-use longhand_core::import::{ImportPlan, docx, rtf, scrivener};
+use longhand_core::import::{ImportPlan, docx, odt, rtf, scrivener};
 use longhand_core::{Slug, manuscript};
 use zip::write::SimpleFileOptions;
 
@@ -20,14 +20,26 @@ pub fn from_rtf(data: &[u8]) {
 /// Input: `document.xml`, `styles.xml`, `footnotes.xml` and `endnotes.xml`,
 /// separated; or a whole DOCX file.
 pub fn from_docx(data: &[u8]) {
-    let doc = if data.starts_with(b"PK") {
-        docx::read(data)
-    } else {
-        let Some(text) = Input::new(data).text() else { return };
-        docx::read(&package(text))
-    };
-    if let Ok(doc) = doc {
+    let names = ["word/document.xml", "word/styles.xml", "word/footnotes.xml", "word/endnotes.xml"];
+    if let Some(doc) = office(data, &names, docx::read) {
         split_up(&doc, &split::guess_rules(&doc));
+    }
+}
+
+const ODT_PARTS: &[&str] = &["content.xml", "styles.xml"];
+
+/// Input: `content.xml` and optional `styles.xml`, separated; or a whole ODT file.
+pub fn from_odt(data: &[u8]) {
+    if let Some(doc) = office(data, ODT_PARTS, odt::read) {
+        split_up(&doc, &split::guess_rules(&doc));
+    }
+}
+
+fn office(data: &[u8], names: &[&str], read: fn(&[u8]) -> longhand_core::Result<SourceDoc>) -> Option<SourceDoc> {
+    if data.starts_with(b"PK") {
+        read(data).ok()
+    } else {
+        read(&package(Input::new(data).text()?, names)).ok()
     }
 }
 
@@ -113,12 +125,24 @@ fn usable(plan: &ImportPlan) {
     }
 }
 
-fn package(parts: &str) -> Vec<u8> {
+fn package(parts: &str, names: &[&str]) -> Vec<u8> {
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-    for (name, xml) in ["document", "styles", "footnotes", "endnotes"].iter().zip(parts.split(SEPARATOR)) {
-        zip.start_file(format!("word/{name}.xml"), options).expect("writing to memory");
+    for (&name, xml) in names.iter().zip(parts.split(SEPARATOR)) {
+        zip.start_file(name, options).expect("writing to memory");
         zip.write_all(xml.as_bytes()).expect("writing to memory");
     }
     zip.finish().expect("writing to memory").into_inner()
+}
+
+#[test]
+fn odt_seeds_reach_the_splitter() {
+    for seed in crate::seeds::odt() {
+        let doc = office(&seed, ODT_PARTS, odt::read).expect("readable ODT seed");
+        if seed.starts_with(b"PK") {
+            continue;
+        }
+        assert!(!doc.blocks.is_empty());
+        assert_eq!(doc.footnotes["1"], "Why?");
+    }
 }

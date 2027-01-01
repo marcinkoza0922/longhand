@@ -17,6 +17,16 @@ fn retired_layout_declarations_leave_the_words_and_typography_intact() {
 }
 
 #[test]
+fn empty_and_unfinished_small_caps_stay_literal() {
+    let prose = "[]{.smallcaps} [next]{.smallcaps";
+    let saved = DocumentFile::new(DocumentMeta::new(Slug::new("a").unwrap(), "A"), prose).unwrap().to_text();
+    assert!(saved.contains(prose));
+    assert_eq!(read(&saved).prose(), prose);
+    let empty_span = r#"<body><p><span class="smallcaps"></span></p></body>"#;
+    assert!(DocumentFile::parse(Path::new("a.html"), empty_span, || unreachable!()).is_err());
+}
+
+#[test]
 fn round_trip_preserves_characters_and_styles() {
     for prose in [
         "::: centered\none\n\ntwo\n:::\n",

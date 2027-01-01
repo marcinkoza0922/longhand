@@ -98,7 +98,8 @@ impl Workspace {
         let message = if at.is_none() { "Reveal after page turn".to_owned() } else {
             format!("Split “{name}”: the rest is “{title}”")
         };
-        self.finish_drafting(id, before, message, result, window, cx);
+        let change = super::drafting::DraftChange { before, message, split_at: at };
+        self.finish_drafting(id, change, result, window, cx);
     }
 
     /// A title for what is split from the scene `title`: "Arrival 2", or the

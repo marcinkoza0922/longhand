@@ -82,7 +82,9 @@ identify agent commits and follow external changes to HEAD while open.
 **Whole project** shows files added, changed and deleted against the first
 parent. **This document** MUST support comparison with that parent or the
 current version. In a narrow pane the comparison MUST use the available
-width and provide a way back to the list.
+width and provide a way back to the list. History MUST use its own pane
+width in a split and retain the selected commit, scope and comparison
+when that width changes. See the [split test](../../crates/longhand/src/workspace/tests/panes/motion.rs).
 
 ### HISTORY-010
 

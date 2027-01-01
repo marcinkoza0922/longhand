@@ -10,7 +10,8 @@
 //! Keyboard: Tab moves through the rules and the buttons; Enter imports
 //! (a focused control gets it first), Ctrl+Enter imports from anywhere,
 //! Escape cancels (in the pattern field, it leaves the field). Up and Down
-//! scroll the result, Page Up and Page Down by a screen, Home and End to
+//! scroll the result (or the rules when they fill the pane), Page Up
+//! and Page Down by a screen, Home and End to
 //! the ends. Those bindings are the view's, so they'd win over a focused
 //! checkbox's or radio's own keys: their handlers pass the key on
 //! (`cx.propagate`) unless the view itself has focus, and Ctrl+Alt+F goes
@@ -33,6 +34,7 @@ use crate::workspace::format_count;
 
 mod batch;
 mod result;
+mod render;
 pub(crate) use batch::Source;
 use batch::{Batch, Split};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -112,6 +114,10 @@ pub struct ImportView {
     new_project: bool,
     levels: Levels,
     focus: FocusHandle,
+    pub(crate) reflow: crate::page::reflow::Reflow,
+    width: Pixels,
+    preview: bool,
+    rules_focus: FocusHandle,
     rules_scroll: ScrollHandle,
     scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
@@ -169,6 +175,10 @@ impl ImportView {
             new_project: levels.is_none(),
             levels: levels.unwrap_or_default(),
             focus: cx.focus_handle(),
+            reflow: Default::default(),
+            width: window.viewport_size().width,
+            preview: false,
+            rules_focus: cx.focus_handle(),
             rules_scroll: ScrollHandle::new(),
             scroll: ScrollHandle::new(),
             _subscriptions: vec![subscription],
@@ -267,6 +277,8 @@ impl ImportView {
 
     /// Focus a visible input without changing the selected split.
     fn on_focus_rules(&mut self, _: &FocusRules, window: &mut Window, cx: &mut Context<Self>) {
+        self.preview = false;
+        cx.notify();
         let input = if self.plan.flat { self.batch.title() } else { Some(&self.pattern) };
         if let Some(input) = input {
             input.update(cx, |input, cx| input.focus(window, cx));
@@ -277,56 +289,70 @@ impl ImportView {
         self.focus.focus(window, cx);
     }
 
-    fn scroll_by(&mut self, dy: f32, cx: &mut Context<Self>) {
-        let max = self.scroll.max_offset().y.as_f32();
-        let y = (self.scroll.offset().y.as_f32() - dy).clamp(-max, 0.);
-        self.scroll.set_offset(point(px(0.), px(y)));
+    fn compact(&self, window: &Window) -> bool {
+        self.width < px(RULES_WIDTH) + window.rem_size() * 18.
+    }
+
+    fn active_scroll(&self, window: &Window) -> &ScrollHandle {
+        if self.compact(window) && !self.preview { &self.rules_scroll } else { &self.scroll }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn scroll_positions(&self) -> (Pixels, Pixels) {
+        (self.rules_scroll.offset().y, self.scroll.offset().y)
+    }
+
+    fn scroll_by(&mut self, dy: f32, window: &Window, cx: &mut Context<Self>) {
+        let scroll = self.active_scroll(window);
+        let max = scroll.max_offset().y.as_f32();
+        let y = (scroll.offset().y.as_f32() - dy).clamp(-max, 0.);
+        scroll.set_offset(point(px(0.), px(y)));
         cx.notify();
     }
 
-    fn page(&self) -> f32 {
-        (self.scroll.bounds().size.height.as_f32() - LINE).max(LINE)
+    fn page(&self, window: &Window) -> f32 {
+        (self.active_scroll(window).bounds().size.height.as_f32() - LINE).max(LINE)
     }
 
     fn on_scroll_up(&mut self, _: &ScrollUp, window: &mut Window, cx: &mut Context<Self>) {
         if self.has_keys(window, cx) {
-            self.scroll_by(-LINE, cx);
+            self.scroll_by(-LINE, window, cx);
         }
     }
 
     fn on_scroll_down(&mut self, _: &ScrollDown, window: &mut Window, cx: &mut Context<Self>) {
         if self.has_keys(window, cx) {
-            self.scroll_by(LINE, cx);
+            self.scroll_by(LINE, window, cx);
         }
     }
 
     fn on_page_up(&mut self, _: &ScrollPageUp, window: &mut Window, cx: &mut Context<Self>) {
         if self.has_keys(window, cx) {
-            self.scroll_by(-self.page(), cx);
+            self.scroll_by(-self.page(window), window, cx);
         }
     }
 
     fn on_page_down(&mut self, _: &ScrollPageDown, window: &mut Window, cx: &mut Context<Self>) {
         if self.has_keys(window, cx) {
-            self.scroll_by(self.page(), cx);
+            self.scroll_by(self.page(window), window, cx);
         }
     }
 
     fn on_top(&mut self, _: &ScrollToTop, window: &mut Window, cx: &mut Context<Self>) {
         if self.has_keys(window, cx) {
-            self.scroll_by(f32::NEG_INFINITY, cx);
+            self.scroll_by(f32::NEG_INFINITY, window, cx);
         }
     }
 
     fn on_bottom(&mut self, _: &ScrollToBottom, window: &mut Window, cx: &mut Context<Self>) {
         if self.has_keys(window, cx) {
-            self.scroll_by(f32::INFINITY, cx);
+            self.scroll_by(f32::INFINITY, window, cx);
         }
     }
 
     // ---- Rendering ------------------------------------------------------
 
-    fn render_rules(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_rules(&self, compact: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         let (muted, border) = (theme.muted_foreground, theme.border);
         let note = |text: &'static str| div().text_xs().text_color(muted).child(text);
@@ -345,7 +371,7 @@ impl ImportView {
         let pattern = v_flex()
             .pl(px(26.))
             .gap_1()
-            .child(Input::new(&self.pattern).small())
+            .child(div().debug_selector(|| "import-pattern".into()).child(Input::new(&self.pattern).small()))
             .child(note("# stands for a number: “Chapter #” finds Chapter 12, Chapter XII and Chapter Twelve."));
         let heading_rule = if self.plan.flat {
             "A heading"
@@ -375,38 +401,6 @@ impl ImportView {
             .child(check("import-page-breaks", "A page break", self.scene_at_page_breaks, |this, on| {
                 this.scene_at_page_breaks = on
             }));
-        let scenes_count = self.plan.scene_count();
-        let import_label = match scenes_count {
-            _ if self.new_project => "Create project…".to_owned(),
-            _ if self.plan.flat => "Import".to_owned(),
-            0 => "Import".to_owned(),
-            1 => "Import 1 scene".to_owned(),
-            n => format!("Import {} scenes", format_count(n)),
-        };
-        let buttons = h_flex()
-            .gap_2()
-            .justify_end()
-            .child(
-                Button::new("import-cancel")
-                    .label("Cancel")
-                    .tooltip(crate::keys::tooltip("Close without importing", &Cancel, cx))
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportViewEvent::Cancel))),
-            )
-            .child(
-                Button::new("import-ok")
-                    .primary()
-                    .label(import_label)
-                    .disabled(!self.ready())
-                    .tooltip(match scenes_count {
-                        _ if !self.batch.valid() => "Remove unreadable files before importing".into(),
-                        0 => "There are no scenes to import yet".into(),
-                        _ if self.new_project => {
-                            crate::keys::tooltip("Choose a folder for the new project", &Import, cx)
-                        }
-                        _ => crate::keys::tooltip("Add the documents shown", &Import, cx),
-                    })
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(ImportViewEvent::Import))),
-            );
         let rules = v_flex()
             .gap_4()
             .when(!self.new_project, |v| v.child(self.file_controls(cx)))
@@ -420,16 +414,18 @@ impl ImportView {
                 "Chapter titles come from the line that starts them. A scene without a heading is called after its chapter."
             }));
         v_flex()
-            .w(px(RULES_WIDTH))
+            .track_focus(&self.rules_focus)
+            .when(compact, |d| d.w_full())
+            .when(!compact, |d| d.w(px(RULES_WIDTH)).border_r_1())
             .flex_none()
             .h_full()
             .p_4()
             .gap_4()
-            .border_r_1()
             .border_color(border)
             .child(
                 div()
                     .id("import-rules")
+                    .debug_selector(|| "import-rules".into())
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
@@ -437,12 +433,13 @@ impl ImportView {
                     .child(rules.pr_3())
                     .vertical_scrollbar(&self.rules_scroll),
             )
-            .child(buttons.flex_none().debug_selector(|| "import-buttons".into()))
+            .when(!compact, |d| d.child(self.buttons(cx)))
     }
 
     fn render_result(&self, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("import-result")
+            .debug_selector(|| "import-result".into())
             .flex_1()
             .min_w_0()
             .h_full()
@@ -456,31 +453,5 @@ impl ImportView {
 impl Focusable for ImportView {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
-    }
-}
-
-impl Render for ImportView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        tab_moves_focus(
-            h_flex()
-                .id("import-view")
-                .key_context(CONTEXT)
-                // A tab stop, so Tab goes from the view into the rules.
-                .track_focus(&self.focus.clone().tab_stop(true))
-                .size_full()
-                .on_action(cx.listener(Self::on_import))
-                .on_action(cx.listener(Self::on_confirm))
-                .on_action(cx.listener(Self::on_cancel))
-                .on_action(cx.listener(Self::on_focus_rules))
-                .on_action(cx.listener(Self::on_leave_field))
-                .on_action(cx.listener(Self::on_scroll_up))
-                .on_action(cx.listener(Self::on_scroll_down))
-                .on_action(cx.listener(Self::on_page_up))
-                .on_action(cx.listener(Self::on_page_down))
-                .on_action(cx.listener(Self::on_top))
-                .on_action(cx.listener(Self::on_bottom))
-                .child(self.render_rules(cx))
-                .child(self.render_result(cx)),
-        )
     }
 }

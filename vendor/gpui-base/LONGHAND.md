@@ -24,6 +24,11 @@ ruler and spacers, which needed inline tokens there and a few small hooks
 
 ## Changes
 
+- `ResizablePanel::controlled_size` uses a host-fitted size between drags.
+  `handle_offset` moves a divider and its grab band by the same distance
+  while the workspace slides a sidebar (`src/resizable/panel.rs` and
+  `src/resizable/resize_handle.rs`).
+
 - Added `set_readonly_preserving_history` so switching a Codex entry to
   View mode keeps Notes undo and redo available for the next edit.
 

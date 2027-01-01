@@ -167,6 +167,8 @@ Neighbor merges MUST use adjacent scenes in one section or eligible sibling file
 
 ### EDIT-021
 
+In the second scene after a cursor split, prose Undo MUST exhaust newer text edits first. If the split is the latest binder change, the next Undo MUST reverse it through binder undo and return the caret to the original split point. This applies to standalone and inline Draft editors.
+
 Annotations and issue passages MUST follow their text. A crossing passage MUST stay trimmed to the first half. Each half MUST receive the footnotes it references. Merging MUST disambiguate colliding labels and annotation IDs and keep replies with their root. A current record based on the original scene MUST remain current after splitting. Moving prose MUST earn no writing credit. Binder undo MUST reverse the operation together and refuse to overwrite subsequent changes.
 
 ## Finding, replacing and checking
@@ -192,6 +194,10 @@ Local English checking MUST respect manuscript language settings, project dictio
 ### EDIT-026
 
 Find MUST seed a nonblank single-line selection or, with an empty selection, the word at the cursor when available. Opening a result MUST navigate to its document and select the passage for prose hits. Enter from results MUST keep keyboard focus in Search. Escape MUST return to the editor.
+
+At the minimum bottom panel height, Search MUST keep the tab bar and a
+result row visible. Its options and fields MUST scroll independently of
+results and bring focused fields into view. See the [Search tests](../../crates/longhand/src/workspace/tests/search.rs).
 
 ## Evidence
 

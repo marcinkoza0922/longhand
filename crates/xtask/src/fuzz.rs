@@ -11,7 +11,7 @@ use std::collections::VecDeque;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::Mutex;
 use std::thread;
 
@@ -50,7 +50,11 @@ impl FuzzArgs {
                 "--jobs" => parsed.jobs = value()?.parse::<usize>()?.max(1),
                 "--max-len" => parsed.max_len = value()?.parse()?,
                 name => match longhand_fuzz::target(name) {
-                    Some(target) => parsed.targets.push(target.name),
+                    Some(target) => {
+                        if !parsed.targets.contains(&target.name) {
+                            parsed.targets.push(target.name);
+                        }
+                    }
                     None => return Err(format!("unknown target {name:?} (see --list)\n{USAGE}").into()),
                 },
             }
@@ -83,12 +87,7 @@ pub fn run(args: FuzzArgs) -> Result<()> {
                 loop {
                     let next = queue.lock().expect("no worker panics with the lock").pop_front();
                     let Some(name) = next else { break };
-                    let report = fuzz(&dirs, name, &args).and_then(|stats| {
-                        println!("{name}: {stats}");
-                        triage::failures(&dirs, name)
-                    });
-                    // As text: the error isn't `Send`.
-                    let report = report.map_err(|e| e.to_string());
+                    let report = run_target(&dirs, name, &args).unwrap_or_else(|e| vec![e.to_string()]);
                     reports.lock().expect("no worker panics with the lock").push((name, report));
                 }
             });
@@ -99,20 +98,50 @@ pub fn run(args: FuzzArgs) -> Result<()> {
     reports.sort_by_key(|(name, _)| *name);
     let mut found = 0;
     for (name, report) in reports {
-        match report {
-            Ok(failures) => {
-                for failure in &failures {
-                    println!("\n{name}: {failure}");
-                }
-                found += failures.len();
-            }
-            Err(e) => {
-                println!("\n{name}: {e}");
-                found += 1;
-            }
+        found += report.len();
+        for failure in report {
+            println!("\n{name}: {failure}");
         }
     }
     if found > 0 { Err(format!("{found} kinds of failure").into()) } else { Ok(()) }
+}
+
+fn run_target(dirs: &Dirs, name: &str, args: &FuzzArgs) -> Result<Vec<String>> {
+    let before = triage::inventory(dirs, name)?;
+    let stats = fuzz(dirs, name, args);
+    // A failed run can still have written useful crash inputs. Even a
+    // successful exit can hide timeouts in earlier child processes.
+    let preserve = match &stats {
+        Ok(line) => {
+            println!("{name}: {line}");
+            incidents(line)
+        }
+        Err(_) => true,
+    };
+    let replay = triage::failures(dirs, name, preserve.then_some(&before));
+    Ok(report(stats, replay))
+}
+
+fn incidents(line: &str) -> bool {
+    line.split_once("oom/timeout/crash:").is_some_and(|(_, counts)| {
+        counts.split_whitespace().next() != Some("0/0/0")
+    })
+}
+
+fn report(stats: Result<String>, replay: Result<Vec<triage::Failure>>) -> Vec<String> {
+    let mut issues = Vec::new();
+    match stats {
+        Err(e) => issues.push(e.to_string()),
+        Ok(line) if incidents(&line) && replay.as_ref().is_ok_and(Vec::is_empty) => {
+            issues.push(format!("libFuzzer reported failures but none reproduced:\n{line}"));
+        }
+        Ok(_) => {}
+    }
+    match replay {
+        Ok(failures) => issues.extend(failures.iter().map(ToString::to_string)),
+        Err(e) => issues.push(format!("replaying artifacts failed: {e}")),
+    }
+    issues
 }
 
 /// Where things are in `fuzz/`.
@@ -137,6 +166,19 @@ impl Dirs {
 
     fn binary(&self, target: &str) -> PathBuf {
         self.fuzz.join("target").join(TRIPLE).join("release").join(target)
+    }
+
+    fn command(&self, target: &str) -> Command {
+        let mut command = Command::new(self.binary(target));
+        // libFuzzer's -detect_leaks=0 doesn't disable ASan's process-exit
+        // leak check, which needs ptrace even when running in a sandbox.
+        let mut options = std::env::var_os("ASAN_OPTIONS").unwrap_or_default();
+        if !options.is_empty() {
+            options.push(":");
+        }
+        options.push("detect_leaks=0");
+        command.env("ASAN_OPTIONS", options).args(triage::limits(target)).stdin(Stdio::null()).stdout(Stdio::null());
+        command
     }
 }
 
@@ -193,7 +235,7 @@ fn fuzz(dirs: &Dirs, name: &str, args: &FuzzArgs) -> Result<String> {
     if args.seconds == 0 {
         return Ok("not run".to_owned());
     }
-    let mut command = Command::new(dirs.binary(name));
+    let mut command = dirs.command(name);
     command.arg(dirs.corpus(name));
     let regressions = workspace_root().join("crates/longhand-fuzz/regressions").join(name);
     if regressions.is_dir() {
@@ -202,11 +244,17 @@ fn fuzz(dirs: &Dirs, name: &str, args: &FuzzArgs) -> Result<String> {
     command.arg(format!("-artifact_prefix={}/", dirs.artifacts(name).display()));
     command.arg(format!("-dict={}", dirs.dictionary(name).display()));
     command.arg(format!("-max_total_time={}", args.seconds)).arg(format!("-max_len={}", args.max_len));
-    command.args(["-fork=1", "-ignore_crashes=1", "-ignore_timeouts=1", "-ignore_ooms=1"]).args(triage::limits(name));
-    let output = command.stdin(Stdio::null()).stdout(Stdio::null()).output()?;
-    let log = String::from_utf8_lossy(&output.stderr);
+    command.args(["-fork=1", "-ignore_crashes=1", "-ignore_timeouts=1", "-ignore_ooms=1"]);
+    let output = command.output()?;
+    run_status(output.status, &String::from_utf8_lossy(&output.stderr))
+}
+
+fn run_status(exit: ExitStatus, log: &str) -> Result<String> {
+    if !exit.success() {
+        return Err(format!("libFuzzer failed ({exit}):\n{}", tail(log, 20)).into());
+    }
     let status = log.lines().rfind(|l| l.starts_with('#') && l.contains("cov:"));
-    status.map(str::to_owned).ok_or_else(|| format!("libFuzzer didn't run:\n{}", tail(&log, 20)).into())
+    status.map(str::to_owned).ok_or_else(|| format!("libFuzzer didn't run:\n{}", tail(log, 20)).into())
 }
 
 /// The last `n` lines of `text`.
@@ -231,10 +279,31 @@ mod tests {
     #[test]
     fn arguments() {
         assert_eq!(parse(&[]).unwrap().targets.len(), TARGETS.len());
-        let args = parse(&["prose", "--seconds", "5", "--jobs", "0", "mcp"]).unwrap();
+        let args = parse(&["prose", "--seconds", "5", "--jobs", "0", "mcp", "prose"]).unwrap();
         assert_eq!((args.targets.as_slice(), args.seconds, args.jobs), (["prose", "mcp"].as_slice(), 5, 1));
         assert!(parse(&["nonsense"]).unwrap_err().to_string().contains("unknown target"));
         assert!(parse(&["--seconds"]).unwrap_err().to_string().contains("needs a number"));
+    }
+
+    #[test]
+    fn require_a_status_line_and_report_unreproduced_crashes() {
+        let ok = "#17460: cov: 2739 oom/timeout/crash: 0/0/0 time: 11s";
+        let crash = "#18100: cov: 2790 oom/timeout/crash: 0/0/1 time: 13s";
+        assert!(run_status(ExitStatus::default(), "INFO: exiting: 0").is_err());
+        let stats = run_status(ExitStatus::default(), ok);
+        assert!(report(stats, Ok(vec![])).is_empty());
+        let stats = run_status(ExitStatus::default(), &format!("{ok}\n{crash}\nINFO: exiting: 0"));
+        assert_eq!(report(stats, Ok(vec![])).len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_late_exit_failure_and_a_replay_error_are_both_reported() {
+        use std::os::unix::process::ExitStatusExt as _;
+        let stats = run_status(ExitStatus::from_raw(1 << 8), "#12: cov: 123\nfatal error");
+        let issues = report(stats, Err("missing input".into()));
+        assert!(issues[0].contains("fatal error"));
+        assert!(issues[1].contains("missing input"));
     }
 
     #[test]

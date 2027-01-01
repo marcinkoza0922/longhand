@@ -13,6 +13,20 @@ mod targets;
 
 pub use input::SEPARATOR;
 
+// Each libFuzzer binary links one function directly. Looking it up in
+// TARGETS would pull every other target and its coverage counters into it.
+pub use targets::{
+    annotations::run as annotations, editing::{motions, run as editing},
+    export::{packages as export_packages, pdf as export_pdf, roundtrip as export_markdown},
+    files::{diffs, run as files, views},
+    import::{
+        from_docx as import_docx, from_markdown as import_markdown, from_odt as import_odt,
+        from_rtf as import_rtf, from_scrivener as import_scrivener,
+    },
+    language::run as language, mcp::run as mcp, prose::run as prose, search::run as search,
+    story::run as story, structure::run as structure, themes::run as themes,
+};
+
 /// One thing to fuzz.
 pub struct Target {
     pub name: &'static str,
@@ -30,133 +44,147 @@ pub const TARGETS: &[Target] = &[
     Target {
         name: "prose",
         about: "Parsing a scene's Markdown; ranges the editor styles and conceals",
-        run: targets::prose::run,
+        run: prose,
         seeds: seeds::prose,
         words: seeds::MARKDOWN,
     },
     Target {
         name: "editing",
-        about: "Italic, bold, scene break and quote commands; autocorrect",
-        run: targets::editing::run,
+        about: "Formatted edits, scene and visible breaks, quote commands and autocorrect",
+        run: editing,
         seeds: seeds::editing,
         words: seeds::MARKDOWN,
     },
     Target {
         name: "motions",
         about: "Modal editing's motions and text objects",
-        run: targets::editing::motions,
-        seeds: seeds::editing,
+        run: motions,
+        seeds: seeds::motions,
         words: seeds::MARKDOWN,
     },
     Target {
         name: "annotations",
         about: "Comments and suggestions through edits, saving and reading back",
-        run: targets::annotations::run,
+        run: annotations,
         seeds: seeds::annotations,
         words: seeds::JSON,
     },
     Target {
         name: "search",
         about: "Find and replace; entity mentions",
-        run: targets::search::run,
+        run: search,
         seeds: seeds::search,
         words: seeds::REGEX,
     },
     Target {
         name: "files",
         about: "The project's files: what parses survives being saved",
-        run: targets::files::run,
+        run: files,
         seeds: seeds::files,
         words: seeds::FILES,
     },
     Target {
+        name: "views",
+        about: "Saved views keep their dataset queries, charts and layers",
+        run: views,
+        seeds: seeds::views,
+        words: seeds::VIEWS,
+    },
+    Target {
         name: "structure",
         about: "Parts and chapters moved, deleted and given other levels",
-        run: targets::structure::run,
+        run: structure,
         seeds: seeds::structure,
         words: seeds::FILES,
     },
     Target {
         name: "diffs",
         about: "Diffs of entities, records and texts",
-        run: targets::files::diffs,
+        run: diffs,
         seeds: seeds::diffs,
         words: seeds::FILES,
     },
     Target {
         name: "story",
         about: "Calendars, dates and offsets",
-        run: targets::story::run,
+        run: story,
         seeds: seeds::story,
         words: seeds::FILES,
     },
     Target {
         name: "themes",
         about: "Importing Helix, kitty, Ghostty and Longhand themes",
-        run: targets::themes::run,
+        run: themes,
         seeds: seeds::themes,
         words: seeds::FILES,
     },
     Target {
         name: "import_rtf",
         about: "RTF to Markdown",
-        run: targets::import::from_rtf,
+        run: import_rtf,
         seeds: seeds::rtf,
         words: seeds::RTF,
     },
     Target {
         name: "import_docx",
         about: "Reading a DOCX manuscript and splitting it",
-        run: targets::import::from_docx,
+        run: import_docx,
         seeds: seeds::docx,
         words: seeds::DOCX,
     },
     Target {
+        name: "import_odt",
+        about: "Reading an ODT manuscript and splitting it",
+        run: import_odt,
+        seeds: seeds::odt,
+        words: seeds::ODT,
+    },
+    Target {
         name: "import_markdown",
         about: "Reading a Markdown manuscript and splitting it",
-        run: targets::import::from_markdown,
+        run: import_markdown,
         seeds: seeds::manuscripts,
         words: seeds::MARKDOWN,
     },
     Target {
         name: "import_scrivener",
         about: "Planning a Scrivener import",
-        run: targets::import::from_scrivener,
+        run: import_scrivener,
         seeds: seeds::scrivener,
         words: seeds::DOCX,
     },
     Target {
         name: "export_markdown",
         about: "Markdown export reads back as the same text",
-        run: targets::export::roundtrip,
+        run: export_markdown,
         seeds: seeds::prose,
         words: seeds::MARKDOWN,
     },
     Target {
         name: "export_packages",
         about: "DOCX, ODT and EPUB exports are well-formed",
-        run: targets::export::packages,
+        run: export_packages,
         seeds: seeds::titled,
         words: seeds::MARKDOWN,
     },
     Target {
         name: "export_pdf",
         about: "The PDF export's Typst markup compiles",
-        run: targets::export::pdf,
+        run: export_pdf,
         seeds: seeds::titled,
         words: seeds::MARKDOWN,
     },
     Target {
         name: "language",
         about: "Spelling and grammar ranges are in the prose",
-        run: targets::language::run,
+        run: language,
         seeds: seeds::prose,
         words: seeds::MARKDOWN,
     },
     Target {
         name: "mcp",
         about: "An agent's messages to the MCP server",
-        run: targets::mcp::run,
+        run: mcp,
         seeds: seeds::mcp,
         words: seeds::MCP,
     },
@@ -164,12 +192,6 @@ pub const TARGETS: &[Target] = &[
 
 pub fn target(name: &str) -> Option<&'static Target> {
     TARGETS.iter().find(|t| t.name == name)
-}
-
-/// Run one target on one input: what each libFuzzer binary does.
-pub fn run(name: &str, data: &[u8]) {
-    let target = target(name).expect("fuzz/fuzz_targets/ and TARGETS name the same targets");
-    (target.run)(data);
 }
 
 #[cfg(test)]

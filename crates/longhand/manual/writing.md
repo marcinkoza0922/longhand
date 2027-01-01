@@ -346,6 +346,9 @@ In the results, `Up` and `Down` (`j` and `k` in Helix and Vim) move, and `Enter`
 
 Check **Replace** to show the second field and enable the replacement shortcuts. This clears **Research**. Select it again to include research pages. Type the replacement or leave the field empty to delete matches.
 
+If the bottom panel is short, scroll the options above the results to
+reach the replacement field. Tab brings the next control into view.
+
 **Replace** (`Enter` in that field, or {search::Replace}) replaces the selected match and selects the next. **Replace all** ({search::ReplaceAll}) shows how many matches will change. It skips documents in Suggesting. If the matches change while you’re deciding, review the refreshed results and choose **Replace all** again.
 
 - With `AB`, *Matching case* ({search::TogglePreserveCase}, on unless Match case is), the replacement follows the case of each match: replacing `harbour` with `port` makes `Harbour` into `Port` and `HARBOUR` into `PORT`.

@@ -56,6 +56,7 @@ pub enum EditorMode {
 
 pub struct CalendarEditor {
     id: Slug,
+    pub(crate) reflow: crate::page::reflow::Reflow,
     width: Pixels,
     mode: EditorMode,
     state: Entity<EditorState>,
@@ -112,6 +113,7 @@ impl CalendarEditor {
 
         let mut this = Self {
             id,
+            reflow: Default::default(),
             width: window.viewport_size().width,
             mode,
             state,
@@ -398,6 +400,9 @@ impl Focusable for CalendarEditor {
 
 impl Render for CalendarEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.reflow.managed() {
+            self.width = self.reflow.width;
+        }
         let stacked = self.width < window.rem_size() * (PANEL_WIDTH + FORM_WIDTH);
         let main = match self.mode {
             EditorMode::Visual => self.render_visual(cx).into_any_element(),
@@ -419,8 +424,8 @@ impl Render for CalendarEditor {
             .track_focus(&self.focus)
             .size_full()
             .on_action(cx.listener(Self::on_go_to_problem))
-            .child(crate::page::measure_width(self.width, cx, |this, width| this.width = width))
-            .child(self.render_header(stacked, cx))
+            .when(!self.reflow.managed(), |d| d.child(crate::page::measure_width(self.width, cx, |this, width| this.width = width)))
+            .child(self.reflow.bar(self.render_header(stacked, cx)))
             .child(
                 div().flex().when(stacked, |row| row.flex_col())
                     .flex_1()

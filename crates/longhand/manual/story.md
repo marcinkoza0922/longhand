@@ -251,6 +251,8 @@ Open an event from **Codex › Events**, the Timeline, or the Thread Graph; open
 fact from any Codex entry's **Facts** / **Knowledge** section or from the
 Knowledge Matrix; open a thread from the Thread Graph or inspector.
 
+Hover over a shortened file path below the title to see the full path.
+
 ### Event, fact and thread forms
 <!-- keywords: record sheets -->
 
@@ -435,6 +437,8 @@ in the story, as an icon and a word: unaware, suspects, knows, mistaken (believe
 otherwise) or forgot. A cell where the reader knows more than the character has
 a dashed outline: dramatic irony. Facts whose subjects have been removed stay
 visible marked **Unlinked**. A legend under the grid explains the marks.
+When space is short, choose **Show legend** to see the key and **Show
+history** to return to the selected cell’s details. Scroll there for more.
 
 ### Stepping through the story
 
@@ -552,6 +556,8 @@ first and last node (`g h` and `g l` in Helix, `0` and `$` in Vim).
 
 A click selects, a double click opens. Scroll with the wheel (Shift for
 sideways) or drag the background. When the graph extends past the right edge, drag the highlighted area in the miniature graph at the bottom.
+In a short pane, the miniature graph hides to make room for the selection.
+Scroll the details below the graph to read the full summary.
 
 ### To scale
 <!-- keywords: time gaps, proportional -->

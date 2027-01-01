@@ -15,6 +15,13 @@ const DEFAULT_WIDTH: f32 = 1000.;
 const PIXELS_PER_STEP: f32 = 50.;
 
 impl ThreadGraph {
+    /// Fit once. The gutter, hit targets and visible nodes still follow
+    /// the actual viewport during a slide (docs/spec/workspace.md#ui-021).
+    fn layout_width(&self) -> f32 {
+        let width = f32::from(self.viewport.get().size.width);
+        if width > 0. { (width - self.gutter_at(width)).max(1.) } else { DEFAULT_WIDTH }
+    }
+
     /// How the graph is spaced now: by order, or to scale at the zoom (or
     /// fitted to the view's width).
     pub(super) fn spacing(&self) -> Spacing {
@@ -23,14 +30,14 @@ impl ThreadGraph {
         }
         let spans = self.model.inputs.sorted_spans();
         let scale = self.scale.unwrap_or_else(|| {
-            let width = self.area_size().map_or(DEFAULT_WIDTH, |(w, _)| w);
+            let width = self.layout_width();
             axis::fit(&spans, width, PAD_X, NODE_W)
         });
         Spacing::Scale(axis::clamp(&spans, scale, PAD_X, NODE_W))
     }
 
     pub(super) fn layout_for_width(&mut self) {
-        let width = self.area_size().map_or(DEFAULT_WIDTH, |(w, _)| w);
+        let width = self.layout_width();
         match self.mode {
             ThreadMode::Manuscript => self.model.layout_scenes(&self.prefs, width, self.unit),
             ThreadMode::Events => self.model.relayout(self.spacing()),

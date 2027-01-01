@@ -102,16 +102,16 @@ pub(super) fn figure(fig: &Figure, render_blocks: impl Fn(&[Block]) -> String) -
                 out.push_str(" {placement=break}");
             }
             out.push('\n');
-            out.push_str(&format_side(verso, &render_blocks));
-            out.push_str("\n|||\n");
-            out.push_str(&format_side(recto, &render_blocks));
+            out.push_str(&format_side(verso, "left", &render_blocks));
+            out.push_str("\n\n");
+            out.push_str(&format_side(recto, "right", &render_blocks));
             out.push_str("\n:::");
             out
         }
     }
 }
 
-fn format_side(side: &SpreadSide, render_blocks: impl Fn(&[Block]) -> String) -> String {
+fn format_side(side: &SpreadSide, label: &str, render_blocks: impl Fn(&[Block]) -> String) -> String {
     match side {
         SpreadSide::Image(img) => {
             let mut out = format!("![{}]({})", escape_alt(&img.alt), img.path);
@@ -120,7 +120,8 @@ fn format_side(side: &SpreadSide, render_blocks: impl Fn(&[Block]) -> String) ->
             push_attr_block(&mut out, &attrs);
             out
         }
-        SpreadSide::Text(blocks) => render_blocks(blocks),
+        // One side can hold several blocks (docs/spec/interchange.md#io-018).
+        SpreadSide::Text(blocks) => format!("::: {label}\n{}\n:::", render_blocks(blocks)),
     }
 }
 

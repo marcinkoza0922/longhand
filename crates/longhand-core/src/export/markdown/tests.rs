@@ -320,6 +320,17 @@ fn bold_italic_beside_a_combining_accent_round_trips() {
 }
 
 #[test]
+fn touching_emphasis_keeps_the_same_words_bold_and_italic() {
+    for prose in ["*********a*****a*******a***", "*****a***a*a***a", "*[*a]{.a}", "*a***a*****a***", "a****a***{**{***"] {
+        let content = parse(prose);
+        let [Block::Paragraph(words)] = &content.blocks[..] else { panic!("{prose}") };
+        let expected = Block::Paragraph(simplified(words));
+        let markdown = write(&one_scene(content));
+        assert_eq!(parse(body(&markdown)).blocks[1..], [expected], "{prose:?} became {markdown:?}");
+    }
+}
+
+#[test]
 fn emphasis_in_its_own_kind_is_written_once() {
     let em = |content| Inline::Emphasis(content);
     let strong = |content| Inline::Strong(content);
@@ -347,6 +358,16 @@ fn a_line_break_with_nothing_after_it_is_dropped() {
     let content = vec![t("a"), Inline::LineBreak, t(" "), Inline::LineBreak];
     let markdown = write(&book(vec![chapter("one", "One", vec![scene("a", vec![Block::Paragraph(content)])])], Vec::new()));
     assert_eq!(body(&markdown), "\n# One\n\na\n");
+}
+
+#[test]
+fn paired_spreads_keep_both_sides_and_their_blocks() {
+    assert_round_trip(":::spread\na\n\na\n:::");
+    assert_round_trip(
+        "::: spread {placement=break}\n![Coast](media/west.png){fit=cover bleed=yes caption=West}\n\n\
+         ::: right\n### Map\n\nPort *Calder*.[^1]\n:::\n:::\n\n[^1]: The harbour.",
+    );
+    assert_round_trip("::: spread\n::: left\nOne\n\nTwo\n:::\n\n::: right\n![East](media/east.png){fit=cover}\n:::\n:::");
 }
 
 #[test]

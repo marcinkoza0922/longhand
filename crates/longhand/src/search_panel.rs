@@ -82,6 +82,8 @@ pub struct SearchPanel {
     /// where it was, to select the next match once the results come back.
     resume: Option<(usize, DocRef, search::Field, usize)>,
     results_focus: FocusHandle,
+    field_rows: [FocusHandle; 4],
+    fields_scroll: ScrollHandle,
     scroll: ScrollHandle,
     task: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -107,6 +109,8 @@ impl SearchPanel {
             }
         })];
         Self {
+            field_rows: Self::field_rows(window, cx),
+            fields_scroll: ScrollHandle::new(),
             query,
             replace,
             options,
@@ -226,6 +230,8 @@ impl SearchPanel {
     }
 
     pub fn focus_query(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.fields_scroll.scroll_to_item(0);
+        cx.notify();
         self.query.update(cx, |input, cx| {
             input.focus(window, cx);
             input.select_all(window, cx);
@@ -237,6 +243,8 @@ impl SearchPanel {
             self.show_replace = true;
             cx.notify();
         }
+        self.fields_scroll.scroll_to_item(2 + usize::from(self.entire_project));
+        cx.notify();
         self.replace.update(cx, |input, cx| {
             input.focus(window, cx);
             input.select_all(window, cx);
@@ -292,6 +300,7 @@ impl SearchPanel {
         }
         .min(len.saturating_sub(1));
         self.results = Rc::new(results);
+        self.scroll.scroll_to_item(self.row_of(self.selected));
         cx.notify();
     }
 

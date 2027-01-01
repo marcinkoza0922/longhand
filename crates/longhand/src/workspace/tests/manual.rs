@@ -190,3 +190,46 @@ fn manual_back_and_forward_buttons_work_while_binder_is_focused(cx: &mut TestApp
     cx.run_until_parked();
     assert_eq!(manual_at(&workspace, cx).as_deref(), Some("structure.md"));
 }
+
+// docs/spec/workspace.md#ui-017. A same-layout resize must not turn a
+// scroll within a section into a new jump to its heading.
+#[gpui::test]
+fn responsive_manual_preserves_the_page_and_section(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_resize(size(px(1800.), px(700.)));
+    cx.simulate_keystrokes("f1");
+    cx.run_until_parked();
+    let position = |cx: &mut VisualTestContext| workspace.read_with(cx, |ws, cx| {
+        let Doc::Manual(view) = &ws.pane.open.as_ref().unwrap().doc else { panic!("expected manual") };
+        view.read(cx).page_position()
+    });
+    cx.simulate_keystrokes("down down");
+    cx.run_until_parked();
+    let scrolled = position(cx);
+    assert!(scrolled.0 < px(0.));
+    assert_eq!(scrolled.1, None);
+    cx.simulate_resize(size(px(1700.), px(700.)));
+    cx.run_until_parked();
+    assert_eq!(position(cx), scrolled);
+    cx.simulate_keystrokes("ctrl-alt-b");
+    cx.run_until_parked();
+    assert_eq!(position(cx), scrolled);
+    cx.simulate_keystrokes("pagedown pagedown");
+    cx.run_until_parked();
+    let section = manual_at(&workspace, cx).unwrap();
+    assert!(section.contains('#'));
+    let passage = position(cx);
+    cx.simulate_resize(size(px(860.), px(700.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("manual-sidebar").is_some());
+    assert_eq!(manual_at(&workspace, cx).unwrap(), section);
+    assert_eq!(position(cx), passage);
+    for (width, wide) in [(680., false), (1600., true)] {
+        cx.simulate_resize(size(px(width), px(700.)));
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("manual-sidebar").is_some(), wide);
+        assert_eq!(manual_at(&workspace, cx).unwrap(), section);
+        assert_eq!(position(cx).1, None);
+    }
+}

@@ -48,6 +48,20 @@ impl Colors {
 }
 
 impl SearchPanel {
+    // Tab enters the row through any of its controls. Reveal it only on
+    // entry so the writer can still scroll away from a focused field.
+    pub(super) fn field_rows(window: &mut Window, cx: &mut Context<Self>) -> [FocusHandle; 4] {
+        let field_rows = std::array::from_fn(|_| cx.focus_handle());
+        for (ix, row) in field_rows.iter().enumerate() {
+            cx.on_focus_in(row, window, move |this, _, cx| {
+                let index = if ix == 3 && !this.entire_project { 2 } else { ix };
+                this.fields_scroll.scroll_to_item(index);
+                cx.notify();
+            }).detach();
+        }
+        field_rows
+    }
+
     fn option_button(
         &self,
         id: &'static str,
@@ -95,6 +109,7 @@ impl SearchPanel {
     }
 
     fn render_fields(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+        let [find, toggles, scope, replacement] = &self.field_rows;
         let Options { match_case, whole_word, regex, preserve_case } = self.options;
         let areas = [
             self.area_button(
@@ -133,14 +148,22 @@ impl SearchPanel {
             Some(_) => crate::keys::tooltip("Replace the selected match and go to the next", &Replace, cx),
         };
         v_flex()
-            .flex_none()
-            .px_2()
+            .id("search-fields")
+            .debug_selector(|| "search-fields".into())
+            .min_h_0()
+            .flex_shrink_1()
+            .overflow_y_scroll()
+            .track_scroll(&self.fields_scroll)
+            .pl_2()
+            .pr_3()
             .py_1()
             .gap_1()
             .border_b_1()
             .border_color(c.border)
             .child(
                 h_flex()
+                    .track_focus(find)
+                    .flex_none()
                     .gap_1()
                     .child(div().key_context(QUERY_CONTEXT).flex_1().min_w_0().child(Input::new(&self.query).small()))
                     .child(self.option_button(
@@ -170,6 +193,8 @@ impl SearchPanel {
             )
             .child(
                 h_flex()
+                    .track_focus(toggles)
+                    .flex_none()
                     .gap_3()
                     .items_center()
                     .child(
@@ -196,6 +221,8 @@ impl SearchPanel {
             .when(self.entire_project, |this| {
                 this.child(
                     h_flex()
+                        .track_focus(scope)
+                        .flex_none()
                         .gap_1()
                         .flex_wrap()
                         .items_center()
@@ -206,6 +233,8 @@ impl SearchPanel {
             .when(self.show_replace, |this| {
                 this.child(
                     h_flex()
+                        .track_focus(replacement)
+                        .flex_none()
                         .gap_1()
                         .child(
                             div()
@@ -259,8 +288,10 @@ impl SearchPanel {
                     .text_xs()
                     .text_color(if self.error.is_some() { c.danger } else { c.muted })
                     .debug_selector(|| "search-summary".into())
+                    .flex_none()
                     .child(self.summary(cx)),
             )
+            .vertical_scrollbar(&self.fields_scroll)
             .into_any_element()
     }
 
@@ -316,10 +347,11 @@ impl SearchPanel {
         }
         div()
             .id("search-results")
+            .debug_selector(|| "search-results".into())
             .key_context(RESULTS_CONTEXT)
             .track_focus(&self.results_focus)
             .flex_1()
-            .min_h_0()
+            .min_h(rems(2.))
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .pb_2()
@@ -380,8 +412,7 @@ impl Render for SearchPanel {
         let focused = self.results_focus.is_focused(window);
         let fields = self.render_fields(c, cx);
         let results = self.render_results(focused, c, cx);
-        v_flex()
-            .id("search-panel")
+        crate::sheet::tab_moves_focus(v_flex().id("search-panel"))
             .key_context(CONTEXT)
             .on_action(cx.listener(Self::on_select_next))
             .on_action(cx.listener(Self::on_select_previous))

@@ -260,6 +260,9 @@ pub struct ResizablePanel {
     fixed: bool,
     // longhand
     collapsible: Option<Collapsible>,
+    // longhand: the host can fit the resting layout while animating its divider.
+    controlled: bool,
+    handle_offset: Pixels,
 }
 
 impl ResizablePanel {
@@ -277,6 +280,8 @@ impl ResizablePanel {
             handle_appearance: None,
             fixed: false,
             collapsible: None,
+            controlled: false,
+            handle_offset: Pixels::ZERO,
         }
     }
 
@@ -289,6 +294,21 @@ impl ResizablePanel {
     /// Set the initial size of the panel.
     pub fn size(mut self, size: impl Into<Pixels>) -> Self {
         self.initial_size = Some(size.into());
+        self
+    }
+
+    /// longhand: place the leading divider and its grab band together while
+    /// leaving the panel's layout and the recorded drag preference alone.
+    pub fn handle_offset(mut self, offset: Pixels) -> Self {
+        self.handle_offset = offset;
+        self
+    }
+
+    /// longhand: the host computes a fitted size from its own preferences.
+    /// A live drag still owns the basis until the host's resize callback.
+    pub fn controlled_size(mut self, size: Pixels) -> Self {
+        self.controlled = true;
+        self.initial_size = Some(size);
         self
     }
 
@@ -403,6 +423,10 @@ impl RenderOnce for ResizablePanel {
             // the first frame of a resize already has its size. Not
             // `flex_none`, which also resets the basis set above.
             .when(fixed, |this| this.flex_grow_0().flex_shrink_0())
+            // longhand: a remembered basis may be for a different container.
+            .when(self.controlled && !state.read(cx).is_resizing(), |this| {
+                this.flex_none().flex_basis(self.initial_size.expect("controlled size"))
+            })
             // longhand
             .when_some(collapsed_size, |this, size| {
                 this.flex_grow_0()
@@ -434,6 +458,7 @@ impl RenderOnce for ResizablePanel {
                 let axis = self.axis;
                 this.child(
                     resize_handle(("resizable-handle", ix), self.axis)
+                        .offset(self.handle_offset) // longhand: move the hit area too
                         .when_some(self.handle_appearance.clone(), |handle, appearance| {
                             handle.with_appearance(appearance)
                         })

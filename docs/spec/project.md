@@ -92,6 +92,8 @@ Prose-only editing MUST preserve the YAML including comments. Editing details
 MUST preserve unknown metadata fields. A supported body or article without
 details MUST use the filename stem for its initial ID and title. Malformed
 or unsupported markup MUST produce a file problem.
+Empty or unfinished small caps syntax in the editor MUST survive saving
+as literal text. An empty small caps element is invalid in scene HTML.
 
 Newly written scenes MUST use the HTML doctype, `data-longhand-version="1"`
 on `head`, semantic body elements,
@@ -121,6 +123,7 @@ hold either kind. A document MUST be a leaf naming one scene in `scenes`.
 Moving a folder MUST carry its subtree, reject cycles and leave prose files
 at their existing paths. Applying a previewed move MUST reject a changed
 order in memory or on disk.
+Changing legacy levels MUST NOT turn a folder with children into a document.
 
 ### PROJECT-012
 

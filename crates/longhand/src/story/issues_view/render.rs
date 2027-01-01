@@ -165,10 +165,7 @@ impl IssuesView {
             .track_scroll(&self.detail_scroll)
             .children(self.row().map(|row| self.detail(row, cx)))
             .vertical_scrollbar(&self.detail_scroll);
-        if self.narrow {
-            if !self.showing_detail {
-                return self.list(cx);
-            }
+        if self.narrow && self.showing_detail {
             return v_flex()
                 .size_full()
                 .child(
@@ -184,21 +181,33 @@ impl IssuesView {
                 .into_any_element();
         }
         let wide = self.wide_preview();
+        let comparison = (!self.narrow).then(|| {
+            h_flex()
+                .flex_none()
+                .w(self.width - self.layout.list - px(1.))
+                .h_full()
+                .items_stretch()
+                .child(div().min_w_0().when(wide, |d| d.flex_none().w(self.layout.detail.unwrap_or_default()))
+                    .when(!wide, |d| d.flex_1()).child(detail))
+                .when(wide, |d| d.child(self.divider(true,cx))
+                    .child(div().flex_1().min_w_0().child(self.source_column(cx))))
+                .into_any_element()
+        });
         h_flex()
             .items_stretch()
             .size_full()
-            .child(div().flex_none().w(self.layout.list).child(self.list(cx)))
-            .child(self.divider(false,cx))
-            .child(div().min_w_0().when(wide, |d| d.flex_none().w(self.layout.detail.unwrap_or_default()))
-                .when(!wide, |d| d.flex_1()).child(detail))
-            .when(wide, |d| d.child(self.divider(true,cx))
-                .child(div().flex_1().min_w_0().child(self.source_column(cx))))
+            .child(div().flex_1().min_w_0().child(self.list(cx)))
+            .when(!self.narrow, |row| row.child(self.divider(false, cx)))
+            .child(self.reflow.column(crate::page::reflow::Side::Trailing, comparison))
             .into_any_element()
     }
 }
 
 impl Render for IssuesView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.reflow.managed() {
+            self.width = self.reflow.width;
+        }
         let wide = self.layout.detail.is_some();
         self.layout = self.preferences.layout(self.width, window.rem_size());
         if !wide && self.layout.detail.is_some() {
@@ -227,9 +236,9 @@ impl Render for IssuesView {
             .relative()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
-            .child(super::super::measure_width(self.width, cx, |this, width| {
+            .when(!self.reflow.managed(), |d| d.child(super::super::measure_width(self.width, cx, |this, width| {
                 this.width = width
-            }))
+            })))
             .capture_key_down(cx.listener(|this, event: &KeyDownEvent, w, cx| {
                 if this.dropdown_open(cx){return;} let key = event.keystroke.key.as_str();
                 let searching = this.search.focus_handle(cx).contains_focused(w, cx);
@@ -251,11 +260,13 @@ impl Render for IssuesView {
                 v_flex()
                     .flex_none()
                     .id("issues-controls").max_h(relative(0.5)).overflow_y_scroll()
+                    .child(self.reflow.bar(v_flex()
                     .px_3()
                     .py_2()
                     .gap_2()
                     .border_b_1()
                     .border_color(cx.theme().border)
+                    .when(self.reflow.moving(), |row| row.border_color(cx.theme().background))
                     .child(
                         h_flex()
                             .flex_wrap()
@@ -269,7 +280,7 @@ impl Render for IssuesView {
                                     .child(Input::new(&self.search).small().cleanable(true)),
                             )
                             .child(div().text_sm().text_color(cx.theme().muted_foreground).child(title))
-                            .child(self.order_field(cx))
+                            .child(self.reflow.group("move-order", self.order_field(cx)))
                     )
                     .child(self.filter_bar(compact,self.width<window.rem_size()*21.,cx))
                     .when_some(self.model.checking.as_ref(),|bar,status|{
@@ -295,7 +306,7 @@ impl Render for IssuesView {
                                         .on_click(cx.listener(|_, _, _, cx| cx.emit(Event::Retry))),
                                 ),
                         )
-                    }),
+                    }))),
             )
             .child(div().flex_1().min_h_0().child(self.content(cx)))
     }

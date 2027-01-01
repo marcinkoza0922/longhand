@@ -16,6 +16,7 @@ use longhand_core::scene::{DocumentFile, DocumentMeta};
 use longhand_core::story::calendar::Calendar;
 use longhand_core::story::records::{self, Event, Fact, StoryRecord, Thread};
 use longhand_core::structure::Structure;
+use longhand_core::views::View;
 use longhand_core::{Slug, diff, generated, stats};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -45,6 +46,30 @@ pub fn run(data: &[u8]) {
     }
 }
 
+/// Input: a saved view's TOML. Named sources inherit the same book and
+/// scope, including after a save (docs/spec/datasets.md#data-019).
+pub fn views(data: &[u8]) {
+    let Some(text) = Input::new(data).text() else { return };
+    let Ok(view) = View::parse(text) else { return };
+    let written = view.text().expect("a parsed view serializes");
+    // Pretty printing can move a borderline definition past the file size limit.
+    if written.len() > 256 * 1024 {
+        return;
+    }
+    let again = View::parse(&written).unwrap_or_else(|e| unreadable(&e, &written));
+    // A chart can parse with NaN bounds before preview rejects it. NaN != NaN.
+    assert_eq!(json(&view), json(&again), "view changed on saving:\n{written}");
+    assert_eq!(again.text().expect("a parsed view serializes"), written);
+    let active = slug();
+    let queries = again.queries(Some(&active));
+    assert_eq!(queries.len(), view.sources.len().max(1));
+    let current = view.query.scope == longhand_core::dataset::Scope::CurrentBook;
+    for q in queries.values() {
+        assert_eq!(q.scope, view.query.scope);
+        assert_eq!(q.book.as_ref(), view.query.book.as_ref().or(current.then_some(&active)));
+    }
+}
+
 /// Input: which kind of diff, then the old and the new text.
 pub fn diffs(data: &[u8]) {
     let mut input = Input::new(data);
@@ -56,10 +81,13 @@ pub fn diffs(data: &[u8]) {
         3 => diff::scene(old, new),
         _ => {
             let diff = diff::lines(old, new);
+            let old: Vec<_> = old.lines().collect();
+            let new: Vec<_> = new.lines().collect();
             for hunk in &diff.hunks {
                 for line in &hunk.lines {
-                    let in_old = line.old_number.is_none_or(|n| old.lines().nth(n - 1) == Some(line.text().as_str()));
-                    let in_new = line.new_number.is_none_or(|n| new.lines().nth(n - 1) == Some(line.text().as_str()));
+                    let text = line.text();
+                    let in_old = line.old_number.is_none_or(|n| old.get(n - 1).copied() == Some(text.as_str()));
+                    let in_new = line.new_number.is_none_or(|n| new.get(n - 1).copied() == Some(text.as_str()));
                     assert!(in_old && in_new, "{line:?} isn't the line it says it is");
                 }
             }

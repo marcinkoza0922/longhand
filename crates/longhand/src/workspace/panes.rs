@@ -273,6 +273,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_move_down))
             .on_action(cx.listener(Self::on_delete))
             .on_action(cx.listener(Self::on_undo_binder))
+            .on_action(cx.listener(Self::on_prose_undo))
             .on_action(cx.listener(Self::on_move_to))
             .on_action(cx.listener(Self::on_filter_binder))
             .on_action(cx.listener(Self::on_toggle_empty_types))

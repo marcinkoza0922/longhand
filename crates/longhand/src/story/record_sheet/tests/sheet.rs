@@ -193,3 +193,15 @@ fn single_line_inputs_never_clip_descenders_with_real_fonts() {
     })
     .unwrap();
 }
+
+#[gpui::test]
+fn responsive_metadata_keeps_the_path_and_provenance(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    let f = open(cx, BinderRef::Event(slug("the-wedding")));
+    f.cx.simulate_resize(size(px(320.), px(640.)));
+    f.cx.run_until_parked();
+    for id in ["record-file", "record-provenance"] {
+        let bounds = f.cx.debug_bounds(id).unwrap();
+        assert!(bounds.size.width > px(0.) && bounds.right() <= px(320.), "{bounds:?}");
+    }
+}

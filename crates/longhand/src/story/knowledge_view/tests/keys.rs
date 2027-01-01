@@ -167,3 +167,19 @@ fn opening_the_fact_and_the_character(cx: &mut TestAppContext) {
     );
 }
 
+
+#[gpui::test]
+fn responsive_matrix_reserves_the_selected_row(cx: &mut TestAppContext) {
+    use gpui::{px, size};
+    let (_fixture, cx) = setup(cx);
+    cx.simulate_resize(size(px(340.), px(244.)));
+    keys(cx, "down right");
+    let grid = cx.debug_bounds("knowledge-grid").unwrap();
+    let cell = cx.debug_bounds("knowledge-cell-1-1").unwrap();
+    assert!(grid.top() <= cell.top() && grid.bottom() >= cell.bottom(), "{cell:?} in {grid:?}");
+    let legend = cx.debug_bounds("knowledge-legend").unwrap().center();
+    cx.simulate_click(legend, gpui::Modifiers::none());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("knowledge-symbols").is_some());
+    assert_eq!(cx.debug_bounds("knowledge-grid").unwrap(), grid);
+}

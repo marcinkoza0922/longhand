@@ -23,12 +23,13 @@ pub fn roundtrip(data: &[u8]) {
     if content.blocks.iter().chain(content.notes.iter().flatten()).any(has_raw) {
         return;
     }
-    let markdown = export::markdown(&book(prose, TITLE));
-    let heading = format!("\n# {TITLE}\n");
-    let (_, body) = markdown.split_once(&heading).unwrap_or_default();
-    let again = manuscript::parse(body);
     let text = |c: &manuscript::SceneContent| (outline(&c.blocks), c.notes.iter().map(|n| outline(n)).collect::<Vec<_>>());
-    assert_eq!(text(&again), text(&content), "{prose:?} was exported as {body:?}");
+    let expected = text(&content);
+    let markdown = export::markdown(&book(content, prose, TITLE));
+    let heading = format!("\n# {TITLE}\n");
+    let (_, body) = markdown.split_once(&heading).expect("export includes the chapter heading");
+    let again = manuscript::parse(body);
+    assert_eq!(text(&again), expected, "{prose:?} was exported as {body:?}");
 }
 
 /// Input: the prose and, separated, a title (also the author's name) and
@@ -56,17 +57,16 @@ pub fn pdf(data: &[u8]) {
     } else {
         longhand_pdf::Layout::Book { trim: longhand_pdf::Trim::Digest }
     };
-    if let Err(e) = longhand_pdf::pdf(&book, &layout) {
-        let source = longhand_pdf::typst_source(&book, &layout);
-        assert!(e.is_empty(), "PDF export failed: {e}\n{source}");
-    }
+    longhand_pdf::pdf(&book, &layout)
+        .map_err(|e| format!("{e}\n{}", longhand_pdf::typst_source(&book, &layout)))
+        .expect("PDF export works");
 }
 
 fn titled(data: &[u8]) -> Option<Book> {
     let text = Input::new(data).text()?;
     let (prose, title) = text.split_once(SEPARATOR).unwrap_or((text, TITLE));
     let (title, part) = title.split_once(SEPARATOR).map_or((title, None), |(title, part)| (title, Some(part)));
-    let mut book = book(prose, title);
+    let mut book = book(manuscript::parse(prose), prose, title);
     book.divisions = part.map(|part| part_of(&book, part)).into_iter().collect();
     Some(book)
 }
@@ -83,8 +83,7 @@ fn manuscript_options(book: &Book) -> ManuscriptOptions {
 }
 
 /// A book of one scene, as `Book::from_project` would build it.
-fn book(prose: &str, title: &str) -> Book {
-    let content = manuscript::parse(prose);
+fn book(content: manuscript::SceneContent, prose: &str, title: &str) -> Book {
     let mut blocks = content.blocks;
     number_notes(&mut blocks);
     let notes = content.notes.into_iter().map(|mut blocks| {
@@ -208,7 +207,17 @@ fn outline(blocks: &[Block]) -> Vec<String> {
             Block::Heading { level, content } => line(&format!("h{level} "), content),
             Block::Quote(b) => nested("> ", b),
             Block::Centered(b) => nested("| ", b),
-            Block::Image(_) => Vec::new(),
+            Block::Image(manuscript::Figure::PairedSpread { verso, recto, .. }) => {
+                [("left ", verso), ("right ", recto)].into_iter().flat_map(|(label, side)| match side {
+                    manuscript::SpreadSide::Text(blocks) => nested(label, blocks),
+                    manuscript::SpreadSide::Image(_) => Vec::new(),
+                }).collect()
+            }
+            Block::Image(
+                manuscript::Figure::Block { .. }
+                | manuscript::Figure::Plate { .. }
+                | manuscript::Figure::PanoramicSpread { .. },
+            ) => Vec::new(),
             Block::VisibleBreak | Block::SceneBreak => vec!["***".to_owned()],
             Block::Raw(t) => vec![t.clone()],
         })
@@ -218,6 +227,7 @@ fn outline(blocks: &[Block]) -> Vec<String> {
 /// Every XML part of a zip package parses.
 fn well_formed(bytes: &[u8], what: &str) {
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("an export is a zip file");
+    let mut checked = false;
     for i in 0..zip.len() {
         let mut file = zip.by_index(i).expect("its entries can be read");
         let name = file.name().expect("its entry name is valid UTF-8").into_owned();
@@ -227,8 +237,10 @@ fn well_formed(bytes: &[u8], what: &str) {
         let mut xml = String::new();
         file.read_to_string(&mut xml).expect("XML parts are UTF-8");
         let options = roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() };
-        if let Err(e) = roxmltree::Document::parse_with_options(&xml, options) {
-            assert!(xml.is_empty(), "{what}: {name} isn't well-formed: {e}\n{xml}");
-        }
+        roxmltree::Document::parse_with_options(&xml, options)
+            .map_err(|e| format!("{what}: {name}: {e}\n{xml}"))
+            .expect("each XML part is well-formed");
+        checked = true;
     }
+    assert!(checked, "{what} contains no XML parts");
 }
