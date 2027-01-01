@@ -75,6 +75,7 @@ pub(in crate::export) fn sample_book() -> Book {
             },
         ],
         divisions: Vec::new(),
+        navigation: Default::default(),
         notes: vec![
             Note { chapter: 0, blocks: vec![para(vec![text("Low tide, "), Inline::Emphasis(vec![text("probably")])])] },
             Note { chapter: 0, blocks: vec![para(vec![text("A second note & more.")])] },

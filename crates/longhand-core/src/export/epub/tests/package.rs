@@ -6,6 +6,15 @@ use std::collections::HashSet;
 use super::*;
 
 #[test]
+fn visible_break_uses_a_fallback_with_blank_edition_spacing() {
+    let mut book = sample_book();
+    book.scene_break.clear();
+    book.chapters[0].scenes[0].blocks.insert(1, Block::VisibleBreak);
+    let pages = files(&write(&book, &options()).unwrap());
+    assert!(pages["OEBPS/chapter-1.xhtml"].contains("role=\"separator\">*</p>"));
+}
+
+#[test]
 fn mimetype_comes_first_stored_without_an_extra_field() {
     let bytes = write(&sample_book(), &options()).unwrap();
     // The local file header of the first entry, read raw (OCF 4.3).

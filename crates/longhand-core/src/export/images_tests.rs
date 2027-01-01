@@ -43,6 +43,7 @@ fn sample_image_book(include_asset: bool) -> Book {
         language: "en".into(),
         scene_break: "* * *".into(),
         divisions: vec![],
+        navigation: Default::default(),
         chapters: vec![Chapter {
             id: crate::Slug::new("one").unwrap(),
             title: "One".into(),

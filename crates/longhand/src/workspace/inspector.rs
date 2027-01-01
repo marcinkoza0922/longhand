@@ -47,7 +47,10 @@ impl Workspace {
         if self.aside {
             return false;
         }
-        let Some(meta) = self.inspector.update(cx, |inspector, _| inspector.accept_draft()) else { return false };
+        let Some(meta) = self.inspector.update(cx, |inspector, cx| {
+            inspector.accept_title(cx);
+            inspector.accept_draft()
+        }) else { return false };
         self.pane.pending_meta.insert(meta.id.clone(), meta);
         self.inspector_dirty = true;
         true
@@ -85,7 +88,7 @@ impl Workspace {
     pub(super) fn refresh_inspector(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // A new selection in a planning view can change the subject without
         // opening a different document.
-        if self.inspected_scene().as_ref() != self.inspector.read(cx).scene_meta().map(|m| &m.id)
+        if self.inspected() != self.inspector.read(cx).subject().item_ref()
             && self.accept_inspector_draft(cx)
         {
             self.schedule_save(window, cx);
@@ -109,8 +112,8 @@ impl Workspace {
                     .collect();
                 let inherited_author = self.project.inherited_author_for_section(&sec.id);
                 Subject::Section(SectionInfo {
+                    item: self.project.item_settings(&sec.id).map(Box::new),
                     id: sec.id.clone(),
-                    title: sec.title.clone(),
                     level: self.project.level_name(sec),
                     words: self.project.section_word_count(&sec.id),
                     synopsis: sec.synopsis.clone(),
@@ -207,10 +210,7 @@ impl Workspace {
             let found = linker.find_ambiguous_with(scene.prose(), &overrides);
             push_ambiguous(linker.ambiguous(), &found);
         }
-        let show_title = !matches!(
-            self.pane.open.as_ref().map(|open| (&open.target, &open.doc)),
-            Some((BinderRef::Scene(open), Doc::Scene(_))) if open == id
-        );
+        let item = self.project.document_settings(id).map(Box::new);
         let inherited_author = self.project.inherited_author_for_scene(id);
         let location_slug = Slug::new("location").ok();
         let mut locations: Vec<(Slug, String)> = self
@@ -222,7 +222,7 @@ impl Workspace {
         locations.sort_by_cached_key(|(_, name)| name.to_lowercase());
         Some(SceneInfo {
             meta,
-            show_title,
+            item,
             mentions: self.project.mentions().entities_in(id),
             ambiguous,
             time: story.time,
@@ -315,6 +315,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         match event {
+            InspectorEvent::ItemChanged { before, after } => {
+                if let Err(error) = self.apply_item_settings(before, after, cx) {
+                    self.report(error.into(), cx);
+                    self.inspector_dirty = true;
+                }
+            }
             InspectorEvent::OpenRelated(link) => self.open_material(link, window, cx),
             InspectorEvent::RemoveRelated(link) => self.remove_related(link, cx),
             InspectorEvent::SceneMetaChanged(meta) => {

@@ -42,6 +42,7 @@ pub enum CollationHint {
     Act,
     Chapter,
     Scene,
+    Section,
     Group,
     Dedication,
     Foreword,
@@ -59,13 +60,14 @@ pub enum CollationHint {
 }
 
 impl CollationHint {
-    pub const STRUCTURE: [Self; 7] = [
+    pub const STRUCTURE: [Self; 8] = [
         Self::Volume,
         Self::Book,
         Self::Part,
         Self::Act,
         Self::Chapter,
         Self::Scene,
+        Self::Section,
         Self::Group,
     ];
 
@@ -88,13 +90,14 @@ impl CollationHint {
         Self::Glossary,
     ];
 
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Volume,
         Self::Book,
         Self::Part,
         Self::Act,
         Self::Chapter,
         Self::Scene,
+        Self::Section,
         Self::Group,
         Self::Dedication,
         Self::Foreword,
@@ -119,6 +122,7 @@ impl CollationHint {
             Self::Act => "Act",
             Self::Chapter => "Chapter",
             Self::Scene => "Scene",
+            Self::Section => "Section",
             Self::Group => "Group",
             Self::Dedication => "Dedication",
             Self::Foreword => "Foreword",
@@ -141,6 +145,7 @@ impl CollationHint {
             Self::Volume | Self::Book | Self::Part | Self::Act => "Major division heading or divider page",
             Self::Chapter => "Numbered chapter opening",
             Self::Scene => "Scene within the current chapter",
+            Self::Section => "Divide within a scene without a heading or break",
             Self::Group => "Transparent folder — no heading printed",
             Self::Dedication | Self::Foreword | Self::Preface | Self::Introduction | Self::Prologue => {
                 "Unnumbered opening section"
@@ -158,7 +163,7 @@ impl CollationHint {
 
     pub const fn category(self) -> HintCategory {
         match self {
-            Self::Volume | Self::Book | Self::Part | Self::Act | Self::Chapter | Self::Scene | Self::Group => {
+            Self::Volume | Self::Book | Self::Part | Self::Act | Self::Chapter | Self::Scene | Self::Section | Self::Group => {
                 HintCategory::Structure
             }
             Self::Dedication | Self::Foreword | Self::Preface | Self::Introduction | Self::Prologue => {
@@ -218,6 +223,7 @@ impl CollationHint {
             "act" => Some(Self::Act),
             "chapter" => Some(Self::Chapter),
             "scene" => Some(Self::Scene),
+            "section" => Some(Self::Section),
             "group" => Some(Self::Group),
             "dedication" => Some(Self::Dedication),
             "foreword" => Some(Self::Foreword),
@@ -238,6 +244,8 @@ impl CollationHint {
 
     /// Map a legacy `[[manuscript.level]]` id onto its default collation hint.
     pub fn from_legacy_level(level: &Slug, levels: &Levels) -> Option<Self> {
+        // Older custom levels named "section" were never continuation hints.
+        let named = Self::from_slug(level.as_str()).filter(|hint| *hint != Self::Section);
         if matches!(level.as_str(), "folder" | "document") {
             return None;
         }
@@ -250,7 +258,7 @@ impl CollationHint {
             }
             if levels.is_leaf(level) {
                 return Some(if def.in_book {
-                    Self::from_slug(level.as_str()).unwrap_or(Self::Chapter)
+                    named.unwrap_or(Self::Chapter)
                 } else {
                     Self::Scene
                 });
@@ -258,9 +266,9 @@ impl CollationHint {
             if !def.in_book {
                 return Some(Self::Group);
             }
-            return Some(Self::from_slug(level.as_str()).unwrap_or(Self::Part));
+            return Some(named.unwrap_or(Self::Part));
         }
-        Self::from_slug(level.as_str())
+        named
     }
 }
 
@@ -280,6 +288,10 @@ impl Section {
 }
 
 impl Structure {
+    pub fn has_format_17(&self) -> bool {
+        self.sections.iter().any(|s| s.hint == Some(CollationHint::Section))
+    }
+
     /// Whether any section uses Format 11 features (`excluded` or `hint`).
     pub fn has_format_11(&self) -> bool {
         self.sections.iter().any(|s| s.excluded || s.hint.is_some())

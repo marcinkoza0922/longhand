@@ -108,6 +108,7 @@ fn book(prose: &str, title: &str) -> Book {
         language: "en-US".to_owned(),
         scene_break: "* * *".to_owned(),
         divisions: Vec::new(),
+        navigation: Default::default(),
         notes: notes.collect(),
         assets: std::collections::BTreeMap::new(),
         missing_assets: Vec::new(),
@@ -143,7 +144,7 @@ fn number_notes(blocks: &mut [Block]) {
                 | manuscript::Figure::Plate { .. }
                 | manuscript::Figure::PanoramicSpread { .. },
             )
-            | Block::SceneBreak
+            | Block::VisibleBreak | Block::SceneBreak
             | Block::Raw(_) => {}
         }
     }
@@ -165,7 +166,7 @@ fn has_raw(block: &Block) -> bool {
             | manuscript::Figure::Plate { .. }
             | manuscript::Figure::PanoramicSpread { .. },
         )
-        | Block::SceneBreak => false,
+        | Block::VisibleBreak | Block::SceneBreak => false,
     }
 }
 
@@ -208,7 +209,7 @@ fn outline(blocks: &[Block]) -> Vec<String> {
             Block::Quote(b) => nested("> ", b),
             Block::Centered(b) => nested("| ", b),
             Block::Image(_) => Vec::new(),
-            Block::SceneBreak => vec!["***".to_owned()],
+            Block::VisibleBreak | Block::SceneBreak => vec!["***".to_owned()],
             Block::Raw(t) => vec![t.clone()],
         })
         .collect()

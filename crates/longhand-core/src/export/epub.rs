@@ -50,10 +50,12 @@ const CONTAINER_XML: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>
 const STYLE_CSS: &str = "\
 body { margin: 0 4%; }
 h1 { font-size: 1.6em; font-weight: normal; text-align: center; margin: 3em 0 2em; page-break-before: always; }
+.page-start { page-break-before: always; break-before: page; }
+.continuous h1 { page-break-before: auto; break-before: auto; }
 h2, h3, h4, h5, h6 { font-size: 1.1em; text-align: center; margin: 1.5em 0 1em; }
 p { margin: 0; text-indent: 1.5em; text-align: justify; }
 h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, blockquote + p { text-indent: 0; }
-p.break { text-indent: 0; text-align: center; margin: 1em 0; }
+p.break { text-indent: 0; text-align: center; margin: 1em 0; break-after: avoid; page-break-after: avoid; }
 blockquote { margin: 1em 2em; }
 div.centered { margin: 1em 0; }
 section.notes { margin-top: 2em; padding-top: 0.5em; border-top: 1px solid; font-size: 0.9em; }
@@ -291,7 +293,7 @@ fn package_document(book: &Book, modified: jiff::Timestamp, cover: Option<&Cover
         item(&mut opf, "cover", COVER_FILE, "application/xhtml+xml", None);
     }
     item(&mut opf, "title-page", TITLE_FILE, "application/xhtml+xml", None);
-    let entries = entries(book);
+    let entries = entries(book, false);
     for entry in &entries {
         item(&mut opf, &entry.id, &entry.href, "application/xhtml+xml", None);
     }
@@ -328,22 +330,25 @@ struct Entry {
 
 /// The book's parts and chapters in reading order, the chapters nested in
 /// the parts.
-fn entries(book: &Book) -> Vec<Entry> {
-    let (mut divisions, mut chapters) = (0, 0);
-    (book.contents().into_iter())
-        .map(|(depth, item)| match item {
+fn entries(book: &Book, navigation: bool) -> Vec<Entry> {
+    let mut divisions = book.divisions.iter().enumerate();
+    let mut chapters = book.chapters.iter().enumerate();
+    let items = if navigation { book.navigation_contents() } else { book.contents() };
+    items.into_iter()
+        .filter_map(|(depth, item)| {
+            Some(match item {
             Item::Division(division) => {
-                let (index, title) = (divisions, division.title.trim());
-                divisions += 1;
-                let title = if title.is_empty() { format!("Part {divisions}") } else { title.to_owned() };
-                Entry { depth, id: format!("part-{divisions}"), href: division_file(index), title }
+                let (index, _) = divisions.find(|(_, d)| std::ptr::eq(*d, division))?;
+                let title = division.title.trim();
+                let title = if title.is_empty() { format!("Part {}", index + 1) } else { title.to_owned() };
+                Entry { depth, id: format!("part-{}", index + 1), href: division_file(index), title }
             }
-            Item::Chapter(_) => {
-                let index = chapters;
-                chapters += 1;
+            Item::Chapter(chapter) => {
+                let (index, _) = chapters.find(|(_, c)| std::ptr::eq(*c, chapter))?;
                 let title = chapter_title(book, index);
-                Entry { depth, id: format!("chapter-{chapters}"), href: chapter_file(index), title }
+                Entry { depth, id: format!("chapter-{}", index + 1), href: chapter_file(index), title }
             }
+            })
         })
         .collect()
 }
@@ -351,7 +356,7 @@ fn entries(book: &Book) -> Vec<Entry> {
 /// The contents: every part and chapter, or the title page if there are
 /// none (a navigation list can't be empty).
 fn toc_entries(book: &Book) -> Vec<Entry> {
-    let entries = entries(book);
+    let entries = entries(book, true);
     if entries.is_empty() {
         return vec![Entry { depth: 0, id: "title-page".into(), href: TITLE_FILE.into(), title: title_of(book) }];
     }
@@ -381,7 +386,7 @@ fn nav_document(book: &Book, has_cover: bool) -> String {
     }
     writeln!(body, "<li><a epub:type=\"titlepage\" href=\"{TITLE_FILE}\">Title page</a></li>").ok();
     writeln!(body, "<li><a epub:type=\"toc\" href=\"{NAV_FILE}#toc\">Contents</a></li>").ok();
-    if let Some(first) = toc.first().filter(|_| !book.chapters.is_empty()) {
+    if let Some(first) = entries(book, false).first() {
         writeln!(body, "<li><a epub:type=\"bodymatter\" href=\"{}\">Start of content</a></li>", first.href).ok();
     }
     body.push_str("</ol>\n</nav>\n");

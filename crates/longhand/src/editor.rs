@@ -76,6 +76,7 @@ actions!(
         ToggleItalic,
         ToggleBold,
         InsertSceneBreak,
+        ToggleVisibleBreak,
         InsertImage,
         InsertTable,
         InsertGrid,
@@ -223,6 +224,7 @@ pub struct SceneEditor {
     /// top formatting toolbar (e.g. an entity sheet), skip drawing them here.
     embedded: bool,
     sheet_offset: Pixels,
+    pub(crate) initial_toolbar_width: Pixels,
     toolbar_width_hint: Option<Pixels>,
     /// When stacked inline inside a parent combined view:
     /// auto-sizes to its wrapped content height so the outer page scrolls.
@@ -379,6 +381,7 @@ impl SceneEditor {
             diagnostics: diagnostics::DiagnosticLayer::default(),
             embedded: false,
             sheet_offset: px(0.),
+            initial_toolbar_width: Pixels::ZERO,
             toolbar_width_hint: None,
             inline: false,
             bounded_inline: false,

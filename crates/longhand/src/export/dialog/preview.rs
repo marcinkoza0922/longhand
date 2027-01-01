@@ -153,6 +153,14 @@ impl ExportDialog {
             if !exclusions.is_empty() {
                 column = column.child(note(exclusions.join(" · ")));
             }
+            if request.format == Format::Epub {
+                for (id, opening) in sample.book.navigation.openings() {
+                    if matches!(opening, longhand_core::structure::Opening::Recto
+                        | longhand_core::structure::Opening::RevealAfterPageTurn) {
+                        column = column.child(note(format!("“{id}” starts on a new page. EPUB readers control which side it opens on.")));
+                    }
+                }
+            }
             if sample.stopped {
                 let status = if sample.chapters.last().is_some_and(|c| c.partial) {
                     "Word limit reached · Partial final chapter"

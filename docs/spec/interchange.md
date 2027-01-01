@@ -53,6 +53,7 @@ Auto MUST resolve structure using the following rules. A document scoped as the 
 | Chapter | Numbered opening |
 | Special section such as Prologue | Unnumbered opening. Plate suppresses the title. |
 | Scene | Join the open chapter or an untitled run |
+| Section | Document continues preceding prose like Continue. Folder is transparent like Group, including for automatic depth and height. |
 | Continue | Join the previous scene in that run or chapter without a separator when possible |
 | Unhinted within a chapter or special section | Folder becomes a group, document becomes a scene |
 | Other unhinted document or innermost folder | Chapter |
@@ -67,6 +68,33 @@ For a series' **Whole manuscript**, Export MUST preview and write the selected *
 ### IO-012
 
 Reading mode MUST save both panes, refresh and compile the chosen book with default selection. It MUST omit empty and excluded scenes, allow selection and copying without editing, support paging, scrolling, contents and footnote return, and restore the previous workspace on exit. Position and display choices MUST be local per book. A disk refresh MUST attempt to resume the updated text and report compilation failure.
+
+### IO-029
+
+After selection, each explicit opening MUST apply to the first surviving
+heading or text in its subtree. The nearest explicit choice wins at a
+shared boundary. Joined scenes MUST retain interior openings and source
+IDs. Print editions MUST allow continuous flow, start a fresh page or
+advance to recto as requested, reusing eligible empty pages. Reveal after
+page turn MUST start on a later physical spread than the preceding text
+in facing editions and on a fresh page in single-page editions. Preview
+MUST check physical placement after pagination. EPUB MUST request a page
+break for New page, Recto and Reveal after page turn and explain in preview
+that the reader controls parity. Reading mode MUST flow continuously.
+
+Generated print contents, bookmarks and EPUB navigation MUST omit hidden
+entries and promote visible descendants. The full reading order, headings
+and link targets MUST remain available. See the
+[collation tests](../../crates/longhand-core/src/collation/tests.rs).
+
+### IO-030
+
+An explicit visible break MUST override Continue, including temporary
+joins, after filtering. The first included scene MUST omit its incoming
+break. A generated heading may serve as the transition. Reading mode
+MUST show an ornament. Editions MUST use the separator or a visible
+asterisk when blank. Standard manuscripts MUST use a centered `#`.
+Paged output MUST keep the mark with the following prose.
 
 ## Selection and delivery
 

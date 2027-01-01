@@ -54,7 +54,7 @@ fn scene(id: &str, title: &str) -> SceneInfo {
     meta.extra.insert("mood".into(), serde_json::json!("grim"));
     SceneInfo {
         meta,
-        show_title: true,
+        item: None,
         mentions: vec![(slug("mara-voss"), 3), (slug("brass-key"), 1)],
         ambiguous: vec![("Hale".into(), vec![slug("tom-hale"), slug("hale-and-sons")], 2)],
         time: TimeShown::Undated,

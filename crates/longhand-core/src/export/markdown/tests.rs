@@ -29,6 +29,7 @@ fn book(chapters: Vec<Chapter>, notes: Vec<Note>) -> Book {
         language: "en-GB".into(),
         scene_break: "* * *".into(),
         divisions: Vec::new(),
+        navigation: Default::default(),
         chapters,
         notes,
         assets: std::collections::BTreeMap::new(),
@@ -168,7 +169,9 @@ fn scene_breaks_in_other_forms() {
         let markdown = write(&book);
         assert!(markdown.ends_with(&format!("A.\n\n{written}\n\nB.\n")), "{markdown}");
         let blocks = parse(body(&markdown)).blocks;
-        if scene_break != "❦" {
+        if scene_break == "- - -" {
+            assert_eq!(blocks[2], Block::VisibleBreak);
+        } else if scene_break != "❦" {
             assert_eq!(blocks[2], Block::SceneBreak, "{scene_break:?}");
         }
     }

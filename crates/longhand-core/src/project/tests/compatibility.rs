@@ -265,7 +265,7 @@ fn refused(root: &Path, diagnostic: &str) {
 fn reject_version_and_manuscript_mismatches_before_initialization() {
     for (source, version, diagnostic) in [
         (4, 3, "format 3"),
-        (4, 17, "format 17"),
+        (4, crate::manifest::FORMAT_VERSION + 1, "this project uses format"),
         (4, 5, "needs at least one manuscript level"),
         (5, 4, "a manuscript role requires project format 5"),
     ] {

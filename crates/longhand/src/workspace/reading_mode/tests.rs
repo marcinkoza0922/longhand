@@ -93,8 +93,12 @@ fn scene_delimiters_jump_targets_and_clamped_single_scene_selections() {
     let ch = p.structure.sections[0].id.clone();
     let next = p.create_scene(&ch, "Second Scene").unwrap();
     p.save_scene_prose(&next, "More.").unwrap();
-    let sample = Sample::new(&p, None, &Selection::default()).unwrap();
+    let mut meta = p.scene(&next).unwrap().meta().clone();
+    meta.visible_break = true;
+    p.set_scene_meta(meta).unwrap();
+    let sample = Sample::for_reading(&p, None).unwrap();
     let content = Content::compile(&p, &sample);
+    assert_eq!(content.rows.iter().filter(|row| row.text == "⁂").count(), 1);
 
     // Every included scene has a visible delimiter row and a Jump to entry.
     assert!(content.rows.iter().any(|r| r.delimiter.as_ref().is_some_and(|(s, _)| s == &scene)));

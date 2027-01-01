@@ -8,7 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::{Colors, Inspector, InspectorEvent, Subject, field};
+use super::{Colors, Inspector, InspectorEvent, Subject, field_with_tooltip};
 use crate::binder::BinderRef;
 use crate::create::What;
 use crate::picker::{Picked, Picker, PickerItem};
@@ -16,7 +16,7 @@ use crate::picker::{Picked, Picker, PickerItem};
 #[derive(Clone)]
 pub struct SectionInfo {
     pub id: Slug,
-    pub title: String,
+    pub item: Option<Box<longhand_core::project::ItemSettings>>,
     pub level: String,
     pub words: usize,
     pub synopsis: String,
@@ -141,6 +141,12 @@ impl Inspector {
                 this.child(div().text_xs().text_color(c.muted).child(format!("Inherited · {}", inherited.join(", "))))
             },
         );
-        field("Threads", control, None, c)
+        field_with_tooltip(
+            "Threads",
+            Some("Add a thread here to track a plotline in every scene in this folder and its subfolders."),
+            control,
+            None,
+            c,
+        )
     }
 }

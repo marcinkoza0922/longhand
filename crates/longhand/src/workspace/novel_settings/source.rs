@@ -47,6 +47,7 @@ impl NovelSource {
         let id = self.books.read(cx).selected_value()?.as_ref()?;
         let field = match key {
             "manuscript.stage" => "stage",
+            "manuscript.numbering_scope" => "numbering_scope",
             "export.byline" => "byline",
             "export.cover" => "cover",
             "goals.words" | "goals.deadline" | "goals.daily" | "goals.session" => key,
@@ -109,7 +110,7 @@ impl SettingsSource for NovelSource {
         for setting in registry::settings(Scope::Novel) {
             if let Some(key) = self.override_key(setting.key, cx) {
                 let value = file::get(&table, &key).cloned();
-                if setting.key == "manuscript.stage" && value.is_none() {
+                if matches!(setting.key, "manuscript.stage" | "manuscript.numbering_scope") && value.is_none() {
                     continue;
                 }
                 file::set(&mut table, setting.key, value);
@@ -163,11 +164,14 @@ impl SettingsSource for NovelSource {
     }
 
     fn inherited(&self, key: &str, cx: &App) -> Option<String> {
-        if key == "manuscript.stage" {
+        if matches!(key, "manuscript.stage" | "manuscript.numbering_scope") {
             let ws = self.workspace.upgrade()?;
             let project = &ws.read(cx).project;
             let book = self.books.read(cx).selected_value()?.as_ref()?;
-            if project.book_settings(Some(book)).is_none_or(|b| b.stage.is_none()) {
+            let explicit = project.book_settings(Some(book)).is_some_and(|b| {
+                if key == "manuscript.stage" { b.stage.is_some() } else { b.numbering_scope.is_some() }
+            });
+            if !explicit {
                 return Some("Inherited from project defaults".into());
             }
             return None;

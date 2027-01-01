@@ -65,6 +65,18 @@ fn geometry_puts_chapters_a_third_down() {
 }
 
 #[test]
+fn visible_break_uses_standard_hash_or_draft_fallback() {
+    let mut book = sample_book();
+    book.scene_break.clear();
+    book.chapters[0].scenes[0].blocks.insert(1, Block::VisibleBreak);
+    for (draft, expected) in [(false, "#"), (true, "*")] {
+        assert!(body(&book, draft).iter().any(|p| {
+            p.role == Role::SceneBreak && matches!(p.content, Content::Text(text) if text == expected)
+        }));
+    }
+}
+
+#[test]
 fn body_flattens_chapters_scenes_and_blocks() {
     let book = sample_book();
     let body = body(&book, false);

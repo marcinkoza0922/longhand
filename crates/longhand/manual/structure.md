@@ -118,8 +118,13 @@ The binder is an ordered tree of **folders** and **documents** to any depth,
 with no schema enforcement. Drag any folder or document anywhere in the tree
 (even placing an Act-hinted folder inside another Act-hinted folder).
 
-**Exclude from draft.** Right-click any folder or document and choose
-**Exclude from draft** ({workspace::ToggleExcluded}) to set it aside without
+Right-click a folder or document and choose **Item settings…**
+({workspace::EditItemSettings}). Edit the title, collation hint, opening,
+contents visibility and draft inclusion together. **Save** applies them
+in one step. **Cancel** discards them. For a quick rename, click the selected
+title again or use **Rename…** ({workspace::RenameItem}).
+
+**Include in draft.** Clear this box to set an item aside without
 deleting it. Excluded items appear muted in the binder and stay out of
 chapter, book, project and Progress totals, Story continuity and the default
 collation. You can still edit them and follow their Codex links. The editor
@@ -128,15 +133,26 @@ Exclusion is inherited by a folder’s descendants and stored independently
 of hints, so dragging a
 chapter into an excluded `Set Aside` folder preserves its hint.
 
-**Collation hints.** Right-click any folder or document and choose
-**Collation hint…** ({workspace::SetHint}) to give the collator a hint
+**Collation hints.** Set **Collation hint** in **Item settings** or the
+inspector to give the collator a hint
 (or clear it back to **Auto**). Hints never block binder edits.
+
+The binder numbers repeated hints in order, including empty and excluded
+items. A lone prologue reads **Prologue**. Add another and you’ll see
+**Prologue 1** and **Prologue 2**. Moving items updates the numbers.
+These labels are for planning. Collation numbers the assembled book separately.
+
+In **Manuscript settings › Manuscript**, choose **Numbering scope**.
+**Whole manuscript** continues chapter numbers across acts. **Direct parent**
+starts a new count inside each folder, including organizing folders.
+Each book can override the project default.
 
 | Category | Hints | Default effect when collating |
 |---|---|---|
 | **Structure** | **Volume**, **Book**, **Part**, **Act** | Major division heading or divider page |
 | | **Chapter** | Numbered chapter opening |
 | | **Scene** | Prose unit separated by a scene break |
+| | **Section** | A divide within a scene. A document continues the preceding prose without a heading or scene break. A folder groups items like **Group**. |
 | | **Group** | Transparent organizing folder — no heading printed |
 | **Front matter** | **Dedication**, **Foreword**, **Preface**, **Introduction**, **Prologue** | Unnumbered opening section |
 | **Body** | **Interlude** | Unnumbered special section within the body |
@@ -182,7 +198,7 @@ You can also drag existing manuscripts into it. To see all works together,
 click the **Manuscript** tab again while it’s selected.
 
 If your volumes already have their own folders, you can hint each with
-**Collation hint… › Book** (or **Volume**) and choose its folder in
+**Item settings…** and set **Collation hint** to **Book** (or **Volume**). Choose its folder in
 **File › Collate…** when assembling a draft.
 
 Each manuscript has its own title, chapter numbering, export, cover and
@@ -250,7 +266,8 @@ Press **Ctrl+Z** in the binder or choose **Undo** in the status bar to reverse t
 Right-click a row for its commands. The menu leaves your current page in place. **Open in right pane** or **Open in left pane** opens the item [in the other pane](getting-started.md#two-documents-side-by-side). Each folder offers only the **New** commands for the roles or entry type it can contain, along with **Rename…**, **Move to…**, **Edit … schema…** and **Delete…**.
 
 - **Manuscript** offers **New document…**, **New folder…**, **Collate…**, and links to **Corkboard**, **Outline**, **Threads** and **Draft**.
-- A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with previous file…** and **Merge with next file…** (on documents) and **Delete…**.
+- A folder or placed document offers **Rename…**, **Item settings…**, **Move to…** and **Delete…**. Documents also offer **Convert to folder**, **Make break visible** or **Use edition break**, **Merge with previous file…** and **Merge with next file…**.
+- Right-click a scene and choose **Make break visible** to show a separator before it even with **Continue**. A heading can mark the change. The first scene in a selection skips the break. Choose **Use edition break** to restore the default.
 - **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** (and **Delete…** on subtypes; **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Issues** below the scrolling tree.
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).
@@ -284,7 +301,7 @@ The inspector shows the details of what is open. It stays open or closed as you 
 
 **For a scene**, three tabs keep the panel tidy ({inspector::PreviousTab} and {inspector::NextTab} switch between them, and Longhand remembers your active tab):
 
-- **Details** shows the scene's **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has) and **Synopsis** (plus **Title** when inspecting a scene from Corkboard, Outline or Timeline; in the scene editor the title is editable directly on the page), followed by **Location**, **Author**, **Time** and **Threads**. Press `Enter`, choose **Save** or leave Time or Author to apply a valid value. `Escape` cancels the edit. If the value is invalid when you leave, Longhand keeps the previous one.
+- **Details** starts with **Title** and **Collation hint**, followed by **Status**, **POV** (choose from the Codex, [make a character](keyboard.md#making-what-isnt-listed), or open the one it has), **Synopsis**, **Location**, **Author**, **Time** and **Threads**. For a placed document, **Opening**, **Show in contents** and **Include in draft** follow. Press `Enter`, choose **Save** or leave Title, Time or Author to apply a valid value. `Escape` cancels edits to Time or Author. If the value is invalid when you leave, Longhand keeps the previous one.
   - **Time** is written as text, such as `14 March 1182` or `after the-wedding + 2d`, or [chosen in a panel](story.md#choosing-a-date) with the button beside it. The date it means is shown under the field; see [Times](story.md#times).
   - **Location** links a Codex **Location** entry (or subtype), or creates one on the fly.
   - **Author** overrides the author for this scene; leave blank to inherit from the enclosing folder, manuscript byline, or project author.
@@ -298,7 +315,7 @@ The inspector shows the details of what is open. It stays open or closed as you 
   - Select an item to see its discussion and actions. An issue with several passages appears once. Under **Unplaced**, select the replacement text in the editor and choose **Place at selection**.
   - **Spelling**, **Grammar** and **Resolved** start folded. Open a heading to see its items. For feedback across scenes, open [Issues](story.md#issues).
 
-**For a section (act, part or chapter):** its level, rolled-up word count, editable **Synopsis**, **Author** override, and threads.
+**For a folder:** edit **Title** and **Collation hint** above its level, rolled-up word count, **Synopsis**, **Author** and **Threads**. Set **Opening**, **Show in contents** and **Include in draft** below them.
 
 **For a Codex entry:** choose **Review** for feedback on the entry or its fields. **Details** shows whether it is stale, the scenes that mention it, in reading order (**Mentioned in**), and what refers to it (**Referenced by**). Long lists show a filter box and **Show all** toggles so major characters stay easy to scan.
 

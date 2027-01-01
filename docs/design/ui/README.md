@@ -60,9 +60,11 @@ bottom panel closed, and Clean page on.
 
 ## The scene's form
 
-Status, POV and Synopsis are always shown (plus Title when inspecting a
-scene from a planning or story view; in the scene editor the title is edited
-directly on the page). Details also shows Location, Author, Time and Threads.
+Title and Collation hint come first. Scene details show Status, POV, Synopsis,
+Location, Author, Time and Threads. Folder details show the level, word
+count, Synopsis, Author and Threads. Opening, Show in contents and Include
+in draft follow the metadata. The binder's Item settings dialog applies these
+five settings together. The inspector applies one change at a time.
 
 - Time validates while typing. Enter, Save and leaving the
   field apply a valid value to the scene being edited. Background saves

@@ -123,7 +123,7 @@ pub(super) fn write(book: &Book, options: &ManuscriptOptions) -> Result<Vec<u8>>
                         }
                         Block::Heading { .. }
                         | Block::Quote(_)
-                        | Block::SceneBreak
+                        | Block::VisibleBreak | Block::SceneBreak
                         | Block::Image(_)
                         | Block::Raw(_) => {}
                     }
@@ -357,6 +357,9 @@ impl Writer<'_> {
             Role::Raw => style::RAW,
         };
         let mut p = Paragraph::new().style(style);
+        if para.role == Role::SceneBreak {
+            p = p.keep_next(true);
+        }
         if quoted {
             // Footnotes' paragraphs have no first-line indent.
             let first_line = if para.role == Role::Body && !in_note { INDENT } else { 0 };

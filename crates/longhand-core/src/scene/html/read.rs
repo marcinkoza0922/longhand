@@ -132,7 +132,7 @@ fn block(node: Node<'_, '_>, out: &mut String) -> Parsed<()> {
         "hr" if !node.has_children() => {
             check(node, &["data-break"])?;
             let marker = node.attribute("data-break").unwrap_or("***");
-            if !matches!(marker, "***" | "---" | "* * *" | "#") {
+            if !matches!(marker, "***" | "---" | "* * *" | "- - -" | "#") {
                 return Err("invalid scene break".into());
             }
             out.push_str(marker);

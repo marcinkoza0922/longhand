@@ -50,6 +50,7 @@ leave every item unhinted.
 | **Structure** | `volume`, `book`, `part`, `act` | Major division heading / divider page |
 | | `chapter` | Numbered chapter opening; descendant prose joins this chapter |
 | | `scene` | Prose unit within the current chapter (separated by a scene break) |
+| | `section` | A document continues the previous scene without a break. A folder is transparent to depth and height like Group. |
 | | `group` | Transparent organizational folder — prints no heading |
 | **Front matter** | `dedication`, `foreword`, `preface`, `introduction`, `prologue` | Unnumbered opening section |
 | **Body special** | `interlude` | Unnumbered special section within the body |

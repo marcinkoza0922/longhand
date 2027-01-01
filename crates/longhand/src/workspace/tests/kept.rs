@@ -50,6 +50,28 @@ fn go(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestContext
     workspace.read_with(cx, |ws, _| assert_eq!(ws.pane.open.as_ref().map(|open| &open.target), Some(&item)));
 }
 
+// docs/spec/workspace.md#ui-021. A settled screenshot misses the first frame.
+#[gpui::test]
+fn switching_scenes_keeps_both_toolbars_in_place(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_resize(gpui::size(gpui::px(1800.), gpui::px(900.)));
+    cx.run_until_parked();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let controls = |cx: &mut VisualTestContext| {
+        ["fmt-bold", "editorial-comment"].map(|id| cx.debug_bounds(id).unwrap())
+    };
+    let expected = controls(cx);
+    for id in ["harbour", "untitled-scene"] {
+        cx.update(|window, cx| {
+            workspace.update(cx, |ws, cx| ws.open_item(scene(id), true, window, cx));
+            window.draw(cx).clear(cx);
+        });
+        assert_eq!(controls(cx), expected, "first frame of {id}");
+        cx.run_until_parked();
+        assert_eq!(controls(cx), expected);
+    }
+}
+
 /// The open document's prose, and what is selected in it.
 fn prose(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> (String, std::ops::Range<usize>) {
     workspace.read_with(cx, |ws, cx| {

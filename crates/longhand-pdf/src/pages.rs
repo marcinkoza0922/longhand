@@ -44,6 +44,8 @@ pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>, 
         })
         .collect();
     let mut chapters = vec![];
+    let mut setups = BTreeMap::new();
+    let mut warnings = Vec::new();
     let mut paired_starts: BTreeMap<String, usize> = BTreeMap::new();
     let mut paired_mids: BTreeMap<String, usize> = BTreeMap::new();
     let mut paired_ends: BTreeMap<String, usize> = BTreeMap::new();
@@ -54,6 +56,19 @@ pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>, 
         let index = pos.page.get() - 1;
         let Some(info) = pages.get_mut(index) else { continue };
         match label.resolve().as_str() {
+            "lh-setup" => {
+                if let Some(id) = metadata_str(&item) {
+                    setups.insert(id, pos.page.get());
+                }
+            }
+            "lh-reveal" => {
+                if let Some(id) = metadata_str(&item)
+                    && let Some(setup) = setups.get(&id)
+                    && pos.page.get() / 2 <= setup / 2
+                {
+                    warnings.push(format!("“{id}” opens on the same spread as the preceding text. Check its opening and image placement."));
+                }
+            }
             "lh-opening" => chapters.push(index),
             "lh-head" => info.header = true,
             "lh-folio" => info.folio = document.pages().get(index).map(|p| p.number),
@@ -75,7 +90,6 @@ pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>, 
             _ => {}
         }
     }
-    let mut warnings = Vec::new();
     for (id, start) in &paired_starts {
         let mid = paired_mids.get(id).copied();
         let end = paired_ends.get(id).copied();

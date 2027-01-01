@@ -48,6 +48,9 @@ pub fn should_include_narrator(characters: impl IntoIterator<Item = (impl AsRef<
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SceneMeta {
+    /// Require a visible separator before this scene when there is preceding prose.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub visible_break: bool,
     pub id: Slug,
     pub title: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -88,6 +91,7 @@ impl SceneMeta {
             location: None,
             author: None,
             status: SceneStatus::default(),
+            visible_break: false,
             synopsis: String::new(),
             threads: Vec::new(),
             goal_words: None,

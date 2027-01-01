@@ -135,6 +135,20 @@ pub fn insert_scene_break(text: &str, cursor: usize) -> Edit {
     Edit { range: before..after, text: replacement, selection: end..end }
 }
 
+/// Change only the rule under the caret, leaving the surrounding prose intact.
+pub fn toggle_visible_break(text: &str, cursor: usize) -> Option<Edit> {
+    let rule = markdown::spans(text).into_iter().find(|span| {
+        span.kind == SpanKind::SceneBreak && span.range.start <= cursor && cursor <= span.range.end
+    })?;
+    let marker = if text.get(rule.range.clone())? == markdown::VISIBLE_BREAK {
+        "***"
+    } else {
+        markdown::VISIBLE_BREAK
+    };
+    let end = rule.range.start + marker.len();
+    Some(Edit { range: rule.range, text: marker.into(), selection: end..end })
+}
+
 /// Toggle whole touched paragraphs, preserving their existing paragraph properties.
 /// A selection ending at the next paragraph's start leaves that paragraph alone.
 pub fn toggle_quote(text: &str, selection: Range<usize>) -> Edit {

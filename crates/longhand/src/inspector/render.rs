@@ -287,7 +287,9 @@ impl Render for Inspector {
                 let count = self.review.open_count();
                 for tab in [super::InspectorTab::Details, super::InspectorTab::Review] {
                     let button = crate::choice_button::tab(tab.key(), tab.label(), self.tab == tab, cx)
-                        .when(tab == super::InspectorTab::Review && count > 0, |b| b.child(count.to_string()))
+                        .when(tab == super::InspectorTab::Review && count > 0, |b| {
+                            b.child(super::tabs::review_count_label(count, cx))
+                        })
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.switch_tab(tab, cx);
                             this.focus.focus(window, cx);
@@ -298,7 +300,7 @@ impl Render for Inspector {
             }
             Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => {
                 let label = match &subject {
-                    Subject::Section(info) => info.level.as_str(),
+                    Subject::Section(_) => "Details",
                     Subject::Entity(_) => "Entry",
                     Subject::Record(info) => info.kind,
                     Subject::Finding(_) => "Issue",
@@ -319,16 +321,12 @@ impl Render for Inspector {
                     v_flex()
                         .gap_2()
                         .px_1()
+                        .child(self.item_header(c))
                         .child(
-                            v_flex()
-                                .gap_0p5()
-                                .child(div().font_semibold().child(info.title.clone()))
-                                .child(
                                     div()
                                         .text_xs()
                                         .text_color(c.muted)
                                         .child(format!("{} · {}", info.level, crate::manuscript::cards::words(info.words))),
-                                ),
                         )
                         .child(field(
                             "Synopsis",
@@ -347,6 +345,7 @@ impl Render for Inspector {
                             c,
                         ))
                         .child(self.render_section_threads_field(info, c, cx))
+                        .children(self.item_footer(c, cx))
                         .into_any_element(),
                 ];
                 section_stack(blocks, c)
@@ -401,18 +400,7 @@ pub(super) fn field_with_tooltip(
         .text_xs()
         .text_color(c.muted)
         .child(label)
-        .children(tooltip.map(|tip| {
-            div()
-                .id(SharedString::from(format!("field-tip-{label}")))
-                .debug_selector(move || format!("field-tip-{label}"))
-                .flex_none()
-                .flex()
-                .items_center()
-                .text_color(c.muted)
-                .hover(|s| s.text_color(c.fg))
-                .tooltip(crate::keys::tip(tip))
-                .child(Icon::new(IconName::Info).xsmall())
-        }));
+        .children(tooltip.map(|tip| field_tip(label, tip, c)));
     v_flex()
         .gap_0p5()
         .child(label_row)
@@ -425,6 +413,19 @@ pub(super) fn field_with_tooltip(
                 .child(Icon::new(IconName::CircleAlert).xsmall())
                 .child(div().flex_1().min_w_0().child(text))
         }))
+}
+
+pub(super) fn field_tip(label: &'static str, tip: &'static str, c: Colors) -> impl IntoElement {
+    div()
+        .id(SharedString::from(format!("field-tip-{label}")))
+        .debug_selector(move || format!("field-tip-{label}"))
+        .flex_none()
+        .flex()
+        .items_center()
+        .text_color(c.muted)
+        .hover(|s| s.text_color(c.fg))
+        .tooltip(crate::keys::tip(tip))
+        .child(Icon::new(IconName::Info).xsmall())
 }
 
 pub(super) fn empty_note(text: &'static str, c: Colors) -> AnyElement {

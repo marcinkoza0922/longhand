@@ -9,8 +9,8 @@ use super::super::{
     DeleteItem, DismissFinding, EditEntityType, EditStructure, MakeFolder, ManageSchemas,
     MergeWithNextScene, MergeWithPreviousFile, MoveNote, MoveTo, MoveToCodex, MoveToGroup, MoveToNotes, NewCalendar, NewEvent, NewFinding,
     OpenCollate, OpenCorkboard, OpenIssues, OpenItem, OpenKnowledge, OpenOutline, OpenReading, OpenThreads,
-    OpenTimeline, OpenToSide, RenameItem, ReopenFinding, ResolveFinding, SetHint, SetNoteTemplate, ToggleEmptyTypes,
-    ToggleExcluded, TrackCodexFact, Workspace,
+    OpenTimeline, OpenToSide, RenameItem, ReopenFinding, ResolveFinding, EditItemSettings, SetNoteTemplate, ToggleEmptyTypes,
+    TrackCodexFact, Workspace,
 };
 use super::adding::{Addition, in_codex, in_entity_type, in_manuscript, in_notes};
 use crate::binder::{self, BinderRef};
@@ -25,7 +25,8 @@ struct RowContext {
     consolidate: Option<longhand_core::Result<()>>,
     schema: String,
     placed: bool,
-    excluded: bool,
+    document: bool,
+    visible_break: bool,
     codex_type_name: Option<String>,
     is_event_type: bool,
     calendar_renamable: bool,
@@ -51,17 +52,8 @@ impl RowMenu {
                 .and_then(|item| ws.schema_for(item))
                 .map(|(_, name)| format!("Edit {} fields…", name.to_lowercase()))
                 .unwrap_or_else(|| "Edit fields…".into());
-            let (placed, excluded) = match &parsed {
-                Some(BinderRef::Section(id)) => (
-                    true,
-                    ws.project.structure.section(id).is_some_and(|s| s.excluded),
-                ),
-                Some(BinderRef::Scene(id)) => match ws.project.structure.section_of(id) {
-                    Some(sec) => (true, sec.excluded),
-                    None => (false, false),
-                },
-                _ => (false, false),
-            };
+            let placed = matches!(&parsed, Some(BinderRef::Scene(id)) if ws.project.structure.section_of(id).is_some());
+            let document = matches!(&parsed, Some(BinderRef::Scene(id)) if ws.project.document_settings(id).is_some());
             let (codex_type_name, is_event_type) = match &parsed {
                 Some(BinderRef::EntityType(id)) => {
                     (ws.project.entity_type(id).map(|t| t.name.clone()), ws.project.is_event_type(id))
@@ -76,7 +68,9 @@ impl RowMenu {
                 consolidate: parsed.as_ref().and_then(|item| ws.consolidation(item)),
                 schema,
                 placed,
-                excluded,
+                document,
+                visible_break: matches!(&parsed, Some(BinderRef::Scene(id))
+                    if ws.project.scene(id).is_some_and(|s| s.meta().visible_break)),
                 codex_type_name,
                 is_event_type,
                 calendar_renamable,
@@ -87,7 +81,8 @@ impl RowMenu {
             consolidate: None,
             schema: "Edit fields…".into(),
             placed: false,
-            excluded: false,
+            document: false,
+            visible_break: false,
             codex_type_name: None,
             is_event_type: false,
             calendar_renamable: false,
@@ -141,7 +136,6 @@ fn row_menu(
         true => menu.menu(split, Box::new(OpenToSide)).separator(),
         false => menu,
     };
-    let exclude_label = if ctx.excluded { "Include in draft" } else { "Exclude from draft" };
     let menu = match ctx.consolidate {
         Some(Ok(())) => menu.menu("Consolidate folder…", Box::new(super::combine::ConsolidateFolder)).separator(),
         Some(Err(error)) => {
@@ -160,10 +154,12 @@ fn row_menu(
             .separator()
             .menu("Remove from project…", Box::new(DeleteItem)),
         Some(BinderRef::Scene(_)) => {
-            let menu = menu.menu("Rename…", Box::new(RenameItem)).menu("Move to…", Box::new(MoveTo));
+            let menu = menu.menu("Rename…", Box::new(RenameItem));
+            let menu = if ctx.document { menu.menu("Item settings…", Box::new(EditItemSettings)) } else { menu };
+            let menu = menu.menu("Move to…", Box::new(MoveTo));
             let menu = if ctx.placed {
-                menu.menu(exclude_label, Box::new(ToggleExcluded))
-                    .menu("Collation hint…", Box::new(SetHint))
+                let label = if ctx.visible_break { "Use edition break" } else { "Make break visible" };
+                menu.menu(label, Box::new(crate::workspace::ToggleVisibleBreak))
                     .menu("Convert to folder", Box::new(MakeFolder))
             } else {
                 menu
@@ -175,10 +171,8 @@ fn row_menu(
         }
         Some(BinderRef::Section(_)) => add_items(menu, &in_manuscript())
             .separator()
-            .menu(exclude_label, Box::new(ToggleExcluded))
-            .menu("Collation hint…", Box::new(SetHint))
-            .separator()
             .menu("Rename…", Box::new(RenameItem))
+            .menu("Item settings…", Box::new(EditItemSettings))
             .menu("Move to…", Box::new(MoveTo))
             .separator()
             .menu("Delete…", Box::new(DeleteItem)),

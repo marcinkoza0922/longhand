@@ -1,33 +1,25 @@
-//! The word count and manuscript controls in a pane title bar.
+//! Manuscript controls in a pane title bar.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex};
+use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::{Pane, Workspace};
-use crate::manuscript::{ManuscriptDoc, cards::words};
+use crate::manuscript::ManuscriptDoc;
 use crate::workspace::{Doc, reading_mode::ReadingMode};
 
 impl Workspace {
     pub(super) fn prose_header(
         &self,
         pane: &Pane,
-        side: &'static str,
         width: Pixels,
         cx: &mut Context<Self>,
     ) -> Option<Div> {
-        let (count, child) = match &pane.open.as_ref()?.doc {
-            Doc::Scene(editor) => {
-                let count = editor.read(cx).words();
-                (count, None)
-            }
-            Doc::Manuscript(ManuscriptDoc::Reading(view)) => {
-                let count = view.read(cx).words();
-                let child = view.read(cx).header_child();
-                (count, child)
-            }
+        let child = match &pane.open.as_ref()?.doc {
+            Doc::Scene(_) => None,
+            Doc::Manuscript(ManuscriptDoc::Reading(view)) => view.read(cx).header_child(),
             Doc::Entity(_)
             | Doc::Note(_)
             | Doc::Research(_)
@@ -46,23 +38,10 @@ impl Workspace {
                 return None;
             }
         };
-        let theme = cx.theme();
-        let show_count = cx
-            .try_global::<crate::config::Config>()
-            .is_none_or(|config| config.editor.pane_word_count);
         Some(
             h_flex()
                 .flex_none()
                 .gap_1()
-                .when(show_count, |row| {
-                    row.child(
-                        div()
-                            .debug_selector(move || format!("pane-words-{side}"))
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(words(count)),
-                    )
-                })
                 .when_some(child, |row, (level, name)| {
                     let label = format!("New {name}");
                     row.child(

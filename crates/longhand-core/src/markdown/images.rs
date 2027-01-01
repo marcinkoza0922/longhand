@@ -329,7 +329,7 @@ fn format_text_blocks(blocks: &[Block]) -> String {
             Block::Centered(inner) => {
                 parts.push(format!("::: centered\n{}\n:::", format_text_blocks(inner)));
             }
-            Block::SceneBreak => parts.push("***".to_owned()),
+            Block::VisibleBreak | Block::SceneBreak => parts.push("***".to_owned()),
             Block::Raw(t) => parts.push(t.clone()),
             Block::Image(fig) => parts.push(format_figure(fig)),
         }

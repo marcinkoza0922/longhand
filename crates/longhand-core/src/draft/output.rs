@@ -83,7 +83,7 @@ pub fn prepare(blocks: &mut [Block], styles: &Styles, highlights: bool) {
                 | crate::manuscript::Figure::Plate { .. }
                 | crate::manuscript::Figure::PanoramicSpread { .. },
             )
-            | Block::SceneBreak
+            | Block::VisibleBreak | Block::SceneBreak
             | Block::Raw(_) => {}
         }
     }

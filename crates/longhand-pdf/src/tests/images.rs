@@ -45,6 +45,7 @@ fn book_with_blocks(blocks: Vec<Block>, assets: Vec<BookAsset>) -> Book {
         language: "en".into(),
         scene_break: "* * *".into(),
         divisions: vec![],
+        navigation: Default::default(),
         chapters: vec![Chapter {
             id: longhand_core::Slug::new("one").unwrap(),
             title: "One".into(),

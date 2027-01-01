@@ -290,7 +290,8 @@ pub(super) fn body_with_images(book: &Book, draft: bool, include_images: bool) -
                 let text = if draft { scene.marker.as_deref().unwrap_or(&book.scene_break) } else { SCENE_BREAK };
                 out.push(Para { role: Role::SceneBreak, depth: 0, content: Content::Text(text) });
             }
-            flow(&mut out, &scene.blocks, 0, false, include_images);
+            let visible = if draft { crate::manuscript::visible_separator(&book.scene_break) } else { SCENE_BREAK };
+            flow(&mut out, &scene.blocks, 0, false, include_images, visible);
         }
     }
     out.push(Para { role: Role::End, depth: 0, content: Content::Text(END) });
@@ -300,7 +301,7 @@ pub(super) fn body_with_images(book: &Book, draft: bool, include_images: bool) -
 /// A footnote's paragraphs.
 pub(super) fn note(blocks: &[Block]) -> Vec<Para<'_>> {
     let mut out = Vec::new();
-    flow(&mut out, blocks, 0, false, false);
+    flow(&mut out, blocks, 0, false, false, SCENE_BREAK);
     out
 }
 
@@ -309,7 +310,7 @@ fn scene_break(depth: usize) -> Para<'static> {
 }
 
 /// Flatten `blocks`, `depth` quotes deep, centered or not.
-fn flow<'a>(out: &mut Vec<Para<'a>>, blocks: &'a [Block], depth: usize, centered: bool, include_images: bool) {
+fn flow<'a>(out: &mut Vec<Para<'a>>, blocks: &'a [Block], depth: usize, centered: bool, include_images: bool, visible: &'a str) {
     for block in blocks {
         match block {
             Block::Paragraph(content) => {
@@ -319,9 +320,10 @@ fn flow<'a>(out: &mut Vec<Para<'a>>, blocks: &'a [Block], depth: usize, centered
             Block::Heading { level, content } => {
                 out.push(Para { role: Role::Heading(*level), depth, content: Content::Inlines(content) })
             }
-            Block::Quote(blocks) => flow(out, blocks, depth + 1, centered, include_images),
+            Block::Quote(blocks) => flow(out, blocks, depth + 1, centered, include_images, visible),
             Block::SceneBreak => out.push(scene_break(depth)),
-            Block::Centered(blocks) => flow(out, blocks, depth, true, include_images),
+            Block::VisibleBreak => out.push(Para { role: Role::SceneBreak, depth, content: Content::Text(visible) }),
+            Block::Centered(blocks) => flow(out, blocks, depth, true, include_images, visible),
             Block::Image(fig) => {
                 if include_images {
                     out.push(Para { role: Role::Figure, depth, content: Content::Figure(fig) });
@@ -345,7 +347,7 @@ fn flow<'a>(out: &mut Vec<Para<'a>>, blocks: &'a [Block], depth: usize, centered
                             out.push(Para { role: Role::Centered, depth, content: Content::OwnedText(text) });
                             for side in [verso, recto] {
                                 if let SpreadSide::Text(inner) = side {
-                                    flow(out, inner, depth, centered, false);
+                                    flow(out, inner, depth, centered, false, visible);
                                 }
                             }
                         }

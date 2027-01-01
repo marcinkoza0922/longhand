@@ -130,6 +130,15 @@ legacy level. A missing hint on an ordinary folder or document allows
 automatic inference. Older containers holding scenes directly MUST be
 normalized in memory when their levels define a direct nonprinting leaf.
 
+The binder MUST number repeated resolved hints in tree order, counting
+folders and documents together, including empty and excluded items.
+Each hint has its own count. A singleton has no number. The manuscript
+setting `numbering_scope` defaults to `whole_manuscript`. Each explicit
+book may override it. With `direct_parent` each immediate parent has
+its own count, including the shared root for top-level items. Numbers
+are derived and independent of filters and collation choices.
+See [numbering tests](../../crates/longhand-core/src/structure/numbering.rs).
+
 ### PROJECT-013
 
 A placed document belongs to the active draft exactly when
@@ -163,6 +172,18 @@ append MUST retain the target’s ID and retarget references. Consolidating a
 folder MUST require readable direct documents without subfolders and keep the
 first scene’s ID under the folder title.
 
+### PROJECT-023
+
+Folders and documents MUST persist `opening` and `show_in_contents` in
+the structure. Missing fields mean edition default and visible. Copies
+inherit both choices. Splitting keeps the opening on the original.
+Merging keeps the opening of the first text in the result.
+Reveal after page turn MUST persist as `opening = "reveal_after_page_turn"`
+on the binder item. Changing an opening MUST leave scene HTML untouched.
+
+Scene metadata MUST persist `visible_break` with the following scene.
+Missing or false uses the edition default. Copies inherit the choice.
+
 ## Works sharing a project
 
 ### PROJECT-017
@@ -195,7 +216,7 @@ byline and project author.
 ### PROJECT-020
 
 New projects MUST start at format 13. The reader MUST accept
-formats 4 through 16 subject to validation and reject others. Format 4
+formats 4 through 17 subject to validation and reject others. Format 4
 excludes manuscript levels with the manuscript role and format 5 requires one.
 Opening alone MUST NOT raise the format.
 
@@ -213,6 +234,7 @@ reader can encounter.
 | 11, 12 | Exclusions and hints, then images and Plate |
 | 13 | Issues, suggestions, entry feedback and original suggestion text |
 | 14, 15, 16 | Item identities and attachments, transcripts, then related items |
+| 17 | Section collation hint |
 
 ### PROJECT-022
 

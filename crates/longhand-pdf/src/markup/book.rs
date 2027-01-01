@@ -94,13 +94,17 @@ impl Writer<'_> {
         self.matter(&e.front);
         let mut first_chapter = true;
         for (ch_idx, (_, item)) in self.book.contents().into_iter().enumerate() {
-            let opening_plate = if e.recto && let Item::Chapter(chapter) = item {
+            use longhand_core::structure::Opening;
+            let id = match item { Item::Division(d) => &d.id, Item::Chapter(c) => &c.id };
+            let opening = self.book.navigation.heading(id);
+            let recto = opening == Opening::Recto || opening == Opening::Edition && e.recto;
+            let opening_plate = if recto && let Item::Chapter(chapter) = item {
                 chapter.written_scenes().next().and_then(|s| s.blocks.first()).and_then(|b| match b {
                     Block::Image(Figure::Plate { image, facing_opening: true, .. }) => Some(image),
                     Block::Paragraph(_)
                     | Block::Heading { .. }
                     | Block::Quote(_)
-                    | Block::SceneBreak
+                    | Block::VisibleBreak | Block::SceneBreak
                     | Block::Centered(_)
                     | Block::Image(_)
                     | Block::Raw(_) => None,
@@ -111,7 +115,14 @@ impl Writer<'_> {
             if let Some(plate) = opening_plate {
                 self.emit_facing_opening_plate(plate);
             }
-            self.line(if e.recto { "\n#pagebreak(to: \"odd\", weak: true)" } else { "\n#pagebreak(weak: true)" });
+            if opening == Opening::RevealAfterPageTurn {
+                self.reveal(self.book.navigation.heading_source(id).unwrap_or(id));
+            } else if opening != Opening::Continue {
+                self.line(if recto { "\n#pagebreak(to: \"odd\", weak: true)" } else { "\n#pagebreak(weak: true)" });
+            }
+            if !self.book.navigation.visible(id) {
+                self.line("#set heading(outlined: false, bookmarked: false)");
+            }
             if (ch_idx == 0 && e.restart == Restart::Body)
                 || (first_chapter && matches!(item, Item::Chapter(_)) && e.restart == Restart::Chapter)
             {
@@ -126,6 +137,9 @@ impl Writer<'_> {
                 }
             }
             self.line("\n#metadata(none) <lh-end>");
+            if !self.book.navigation.visible(id) {
+                self.line("#set heading(outlined: true, bookmarked: true)");
+            }
         }
         self.matter(&e.back);
     }
@@ -164,12 +178,12 @@ impl Writer<'_> {
                     "#align(center + horizon, stack(spacing: 2em, text(size: 22pt, lh-title), text(size: 13pt, smallcaps(lh-byline))))"
                 ),
                 Matter::Contents => {
-                    let labels: String = self.book.contents().iter().map(|(_, item)| {
+                    let labels: String = self.book.navigation_contents().iter().map(|(depth, item)| {
                         let name = match item {
                             Item::Division(d) => d.title.as_str(),
                             Item::Chapter(c) => c.navigation(),
                         };
-                        format!("{},", lit(name))
+                        format!("({depth}, {}),", lit(name))
                     }).collect();
                     self.line(&format!("#lh-contents(({labels}))"));
                 }

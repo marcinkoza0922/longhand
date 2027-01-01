@@ -38,6 +38,7 @@ mod finding;
 mod form;
 mod render;
 mod groups;
+pub(crate) mod item;
 mod review;
 mod section_threads;
 mod story;
@@ -77,9 +78,7 @@ pub enum Subject {
 #[derive(Clone)]
 pub struct SceneInfo {
     pub meta: SceneMeta,
-    /// Show an editable Title field in the inspector (omitted when the scene
-    /// editor itself is open, since its title is already editable on the page).
-    pub show_title: bool,
+    pub item: Option<Box<longhand_core::project::ItemSettings>>,
     /// Entities mentioned in the scene's prose (as saved), most mentioned first.
     pub mentions: Vec<(Slug, usize)>,
     /// Names in the prose that more than one entity uses: the name, the
@@ -144,6 +143,7 @@ pub enum InspectorEvent {
     ShowInIssues(longhand_core::review::ReviewKey),
     /// The writer edited the scene's metadata in the inspector.
     SceneMetaChanged(SceneMeta),
+    ItemChanged { before: Box<longhand_core::project::ItemSettings>, after: Box<longhand_core::project::ItemSettings> },
     /// The writer edited a section's synopsis in the inspector.
     SectionSynopsisChanged { section: Slug, synopsis: String },
     /// The writer edited a section's author override in the inspector.
@@ -239,6 +239,7 @@ pub struct Inspector {
     cards: Cards,
     focus: FocusHandle,
     title: Entity<InputState>,
+    item: item::Fields,
     status: Entity<SelectState<Vec<StatusItem>>>,
     pov: Entity<SelectState<ChoiceDelegate<Slug>>>,
     pov_delegate: ChoiceDelegate<Slug>,
@@ -279,6 +280,7 @@ impl Inspector {
         cx: &mut Context<Self>,
     ) -> Self {
         let title = cx.new(|cx| InputState::new(window, cx).placeholder("Title"));
+        let item = item::Fields::inspector(window, cx);
         let status = cx.new(|cx| SelectState::new(STATUSES.map(StatusItem).to_vec(), None, window, cx));
         let pov_delegate = editing::pov_delegate(&cards, None);
         let pov = cx.new(|cx| SelectState::new(pov_delegate.clone(), None, window, cx).searchable(true));
@@ -322,6 +324,7 @@ impl Inspector {
             cards,
             focus: cx.focus_handle(),
             title,
+            item,
             status,
             pov,
             pov_delegate,
@@ -347,6 +350,7 @@ impl Inspector {
 
     pub fn set_subject(&mut self, subject: Subject, cards: Cards, window: &mut Window, cx: &mut Context<Self>) {
         let same = self.subject.same_identity(&subject);
+        self.sync_item(&subject, same, window, cx);
         self.cards = cards;
         if let Subject::Scene(info) = &subject {
             self.load_scene(&info.meta, &info.locations, &info.inherited_author, !same, window, cx);
@@ -389,17 +393,14 @@ impl Inspector {
     /// or the first interactive row/section header on other tabs and subjects.
     pub fn focus(&self, window: &mut Window, cx: &mut Context<Self>) {
         match &self.subject {
-            Subject::Scene(info) if self.tab == InspectorTab::Details => {
-                if info.show_title {
-                    self.title.update(cx, |input, cx| input.focus(window, cx));
-                } else {
-                    self.status.focus_handle(cx).focus(window, cx);
-                }
+            Subject::Section(_) => self.title.update(cx, |input, cx| input.focus(window, cx)),
+            Subject::Scene(_) if self.tab == InspectorTab::Details => {
+                self.title.update(cx, |input, cx| input.focus(window, cx));
             }
             Subject::Scene(_) | Subject::Entity(_) if self.tab==InspectorTab::Review=>{
                 self.review.first_handle().unwrap_or(&self.focus).focus(window,cx);
             }
-            Subject::Scene(_) | Subject::Section(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
+            Subject::Scene(_) | Subject::Entity(_) | Subject::Record(_) | Subject::Finding(_) => {
                 if self.next_stop > 0
                     && let Some(first) = self.stops.first()
                 {

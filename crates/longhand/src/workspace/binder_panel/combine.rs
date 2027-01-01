@@ -124,6 +124,9 @@ impl Workspace {
         let mut conflict = None;
         let text = match &files {
             Files::Documents(ids, _) => {
+                if ids.iter().any(|id| project.structure.section_of(id).is_some_and(|s| !s.opening.is_default())) {
+                    details.push("Only the opening of the first file will apply. Any opening inside the merged text will be lost.".into());
+                }
                 for id in ids {
                     if let Some(scene) = project.scene(id) && !statuses.contains(&scene.meta().status) {
                         statuses.push(scene.meta().status);

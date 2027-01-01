@@ -142,7 +142,7 @@ pub(super) fn collect_block_paths(blocks: &[super::Block], paths: &mut BTreeSet<
                     }
                 }
             },
-            super::Block::SceneBreak | super::Block::Raw(_) => {}
+            super::Block::VisibleBreak | super::Block::SceneBreak | super::Block::Raw(_) => {}
         }
     }
 }

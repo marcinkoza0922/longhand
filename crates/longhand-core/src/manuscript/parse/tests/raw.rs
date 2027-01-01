@@ -178,7 +178,7 @@ fn the_sample_scenes_parse_and_show_the_dialect() {
                     found.push("centered");
                     walk(b, found);
                 }
-                Block::SceneBreak => found.push("scene break"),
+                Block::VisibleBreak | Block::SceneBreak => found.push("scene break"),
                 Block::Image(_) => found.push("image"),
                 Block::Raw(raw) => panic!("raw {raw:?}"),
             }

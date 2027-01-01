@@ -8,6 +8,7 @@ and [risks](risks.md).
 
 ## Parts
 
+- [Drafting and collation](drafting-collation.md) plans binder numbering, opening hints and reader-facing formatting.
 - [Project layout](project-layout.md): the project folder, ids and references, and what lives outside it.
 - [Sections](sections/README.md): the Manuscript and its levels, the Codex (the story bible, renamed), and Notes (milestones 15 to 17).
 - [File formats](file-formats/README.md): scenes, entity sheets, story records, annotations and provenance.

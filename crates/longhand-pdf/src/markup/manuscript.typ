@@ -32,7 +32,7 @@
   set par(first-line-indent: 0pt)
   align(center, body)
 })
-#let lh-break(mark) = lh-centered(mark)
+#let lh-break(mark) = block(sticky: true, width: 100%, lh-centered(mark))
 #let lh-quote(body) = pad(x: 0.5in, body)
 #let lh-heading(level, body) = lh-centered(if level <= 2 { strong(body) } else { emph(body) })
 #let lh-raw(body) = block(width: 100%, {

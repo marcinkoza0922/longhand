@@ -20,6 +20,10 @@ actions!(
         ToggleExcluded,
         /// Set or clear an optional collation hint on the selected folder or document.
         SetHint,
+        EditItemSettings,
+        SetOpening,
+        ToggleContents,
+        ToggleVisibleBreak,
         /// Open the Collate workspace to assemble and preview the draft before exporting.
         OpenCollate,
         MakeFolder,

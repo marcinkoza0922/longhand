@@ -37,6 +37,8 @@ fn combined_parent_view_edits_multiple_children_and_saves_each_file(cx: &mut Tes
     let first = project.structure.scenes().next().unwrap().clone();
     project.save_scene_prose(&first, "First draft.").unwrap();
     let second = project.create_scene_with(&ch1, 1, "Second", "Second draft.", |_| {}).unwrap();
+    let outside = project.create_section(&slug("chapter"), "Outside", None).unwrap();
+    project.create_scene_with(&outside, 0, "Elsewhere", "Outside.", |_| {}).unwrap();
     let ch2 = project.create_section(&slug("chapter"), "Empty Chapter", None).unwrap();
     // Make ch2 genuinely empty so we also exercise the empty-parent CTA.
     for id in project.structure.scenes_in(&ch2).cloned().collect::<Vec<_>>() {
@@ -72,8 +74,10 @@ fn combined_parent_view_edits_multiple_children_and_saves_each_file(cx: &mut Tes
     // Live word count reflects both unsaved inline edits immediately.
     ws.read_with(cx, |ws, cx| {
         let counts = ws.word_counts(cx);
+        assert_eq!(counts.scene, Some(3));
         assert_eq!(counts.by_item.get("section:chapter-1"), Some(&6));
-        assert_eq!(counts.manuscript, 6);
+        assert_eq!(counts.manuscript, 7);
+        assert_eq!(counts.shown, 6);
     });
 
     // Autosave writes each child's changes back to its own file.
@@ -164,8 +168,10 @@ fn binder_context_menus_scope_new_items_and_omit_change_id(cx: &mut TestAppConte
     right_click_row(cx, "binder-row-section:part-1");
     assert!(cx.debug_bounds("menu-item-New document…").is_some());
     assert!(cx.debug_bounds("menu-item-New folder…").is_some());
-    assert!(cx.debug_bounds("menu-item-Exclude from draft").is_some());
-    assert!(cx.debug_bounds("menu-item-Collation hint…").is_some());
+    assert!(cx.debug_bounds("menu-item-Item settings…").is_some());
+    assert!(cx.debug_bounds("menu-item-Exclude from draft").is_none());
+    assert!(cx.debug_bounds("menu-item-Collation hint…").is_none());
+    assert!(cx.debug_bounds("menu-item-Opening…").is_none());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());
     assert!(cx.debug_bounds("menu-item-Move up").is_none());
     assert!(cx.debug_bounds("menu-item-Move down").is_none());
@@ -181,6 +187,7 @@ fn binder_context_menus_scope_new_items_and_omit_change_id(cx: &mut TestAppConte
 
     // Scene row: lean menu without Change ID, Move up/down, or template clutter.
     right_click_row(cx, "binder-row-scene:untitled-scene");
+    assert!(cx.debug_bounds("menu-item-Item settings…").is_some());
     assert!(cx.debug_bounds("menu-item-Rename…").is_some());
     assert!(cx.debug_bounds("menu-item-Delete…").is_some());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());

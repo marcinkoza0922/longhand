@@ -259,6 +259,21 @@ fn choosing_a_cover_copies_only_external_files_and_keeps_comments(cx: &mut TestA
 }
 
 #[gpui::test]
+fn numbering_scope_is_undoable(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    let view = open(&ws, cx);
+    let key = "manuscript.numbering_scope";
+    assert_eq!(view.read_with(cx, |view, cx| view.value(setting(key), cx)), Some("whole_manuscript".into()));
+    write(&view, key, Some("direct_parent".into()), cx);
+    assert!(manifest_text(&root).contains("numbering_scope = \"direct_parent\""));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    cx.dispatch_action(crate::workspace::binder_undo::UndoBinder);
+    cx.run_until_parked();
+    assert!(!manifest_text(&root).contains("numbering_scope"));
+}
+
+#[gpui::test]
 fn stage_round_trips_and_conflicts_keep_the_external_value(cx: &mut TestAppContext) {
     use longhand_core::levels::Stage;
     let (_dir, root, ws, cx) = setup_with_root(cx);

@@ -61,12 +61,12 @@
 #let lh-contents(names) = {
   align(center, text(size: 17pt, "Contents"))
   v(1.5em)
-  context for (i, h) in query(heading).enumerate() {
+  context for (i, h) in query(heading).filter(h => h.outlined).enumerate() {
     let loc = h.location()
     let title = names.at(i, default: "")
     block(width: 100%, breakable: false, link(loc,
       grid(columns: (1fr, auto), gutter: 1em,
-        pad(left: (h.level - 1) * 1em, title),
+        pad(left: title.at(0) * 1em, title.at(1)),
         str(counter(page).at(loc).first()))))
   }
 }
@@ -77,7 +77,7 @@
   grid(columns: (auto, 1fr), column-gutter: 0.25em,
     text(size: 3em, top-edge: "cap-height", initial), body)
 }
-#let lh-break(mark) = block(width: 100%, above: 1.1em, below: 1.1em, align(center, mark))
+#let lh-break(mark) = block(sticky: true, width: 100%, above: 1.1em, below: 1.1em, align(center, mark))
 #let lh-quote(body) = block(above: 1em, below: 1em, pad(x: 1.5em, body))
 #let lh-centered(body) = block(width: 100%, above: 1em, below: 1em, {
   set par(first-line-indent: 0pt, justify: false)

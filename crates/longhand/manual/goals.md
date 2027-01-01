@@ -8,13 +8,11 @@ sessions so you can see how the book is coming along.
 ## Word counts
 <!-- keywords: statistics, total words, character count -->
 
-The status bar at the bottom of the window always shows:
-
-- **Selection**: the words selected, while there is a selection.
-- **Scene**: the open scene's words, as you type.
-- **Chapter**: the words in the open scene's chapter, under the name of your novel's
-  [lowest level](structure.md#levels).
-- **Manuscript** counts every chapter. In a series, a scene’s count follows its book. Progress shows the total for the whole project.
+The bottom-left count follows what you open. A scene shows its own words.
+A folder counts all included scenes inside it, including those in subfolders.
+Editing a scene inline updates the folder total as you type. Select text to
+see the selection count alongside it. Hover for the breakdown and click to
+open Progress.
 
 The binder shows the count of each scene, chapter and part beside its title.
 When you [exclude a document or folder](structure.md#levels), chapter,

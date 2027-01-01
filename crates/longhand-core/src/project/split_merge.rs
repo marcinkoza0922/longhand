@@ -51,6 +51,7 @@ impl Project {
         let findings = self.placed_in(&[id]);
 
         let fill = |meta: &mut SceneMeta| {
+            meta.visible_break = first.visible_break || second.visible_break;
             meta.status = status;
             meta.pov = pov;
             meta.location = location;
@@ -130,7 +131,12 @@ impl Project {
         let mut scene = self.scene(first).ok_or_else(|| no_scene(first))?.clone();
         let other = self.scene(second).ok_or_else(|| no_scene(second))?;
         let (left, right) = if prepend { (other.prose(), scene.prose()) } else { (scene.prose(), other.prose()) };
-        let joined = compose::join(left, right, scene_break);
+        let incoming = if prepend { scene.meta() } else { other.meta() };
+        let joined = if incoming.visible_break {
+            compose::join_with_marker(left, right, Some(crate::markdown::VISIBLE_BREAK))
+        } else {
+            compose::join(left, right, scene_break)
+        };
         let target = usize::from(prepend);
         let source = 1 - target;
         let mut meta = self.combined_meta(&[first.clone(), second.clone()])?;
@@ -138,6 +144,7 @@ impl Project {
             meta.status = status;
         }
         if prepend {
+            meta.visible_break = other.meta().visible_break;
             meta.synopsis = merged_meta(other.meta(), scene.meta()).synopsis;
         }
         scene.set_meta(meta)?;
@@ -171,6 +178,13 @@ impl Project {
         let findings = self.placed_in(&[first, second]);
 
         self.write_scene(first, scene)?;
+        if prepend
+            && let Some(source) = self.structure.section_of(second)
+            && let Some(target) = self.structure.section_of(first)
+            && source.id != target.id
+        {
+            self.set_navigation(&target.id.clone(), source.opening, target.show_in_contents)?;
+        }
         self.set_annotations(first, notes)?;
         for mut finding in findings {
             let here = [(target, first), (source, second)].map(|(source, scene)| (source, passages_in(&finding, scene)));

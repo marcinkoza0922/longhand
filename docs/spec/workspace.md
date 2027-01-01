@@ -57,6 +57,32 @@ The binder MUST provide Manuscript, Codex and Notes tabs, filtering
 across tabs, and a separate Issues destination. Opening a row's context menu
 MUST leave the current page in place. A menu action MUST target that row.
 
+The binder MUST show numbered hints alongside titles and status labels
+and recalculate on structural changes. Manuscript settings MUST offer
+**Numbering scope** with **Whole manuscript** and **Direct parent**.
+Changes MUST refresh the binder immediately and support binder undo.
+
+The row menu for a folder or placed document MUST offer **Item settings…**
+with **Title**, **Collation hint**, **Opening**, **Show in contents** and
+**Include in draft**. **Save** MUST apply the changes together as one binder
+undo step. **Cancel** MUST leave the item untouched. A failed save MUST
+retain the edits for correction and avoid partial changes. A folder requires
+a title. A blank document title restores the unnamed scene.
+
+The inspector MUST offer the same settings for the inspected folder or
+document. **Title** and **Collation hint** MUST come first, followed by the
+existing metadata, then **Opening** and the two toggles. The inspector MUST
+show an info icon with a tooltip beside **Collation hint**, **Threads**,
+**Opening**, **Show in contents** and **Include in draft**. Inspector changes
+MUST refresh the binder and open views and support binder undo. **Opening**
+MUST offer **Use edition default**, **Continue**, **New page**, **Recto**
+and **Reveal after page turn**. Unrelated changes MUST preserve legacy roles.
+Quick rename and the individual palette commands MUST remain available.
+The merge preview MUST warn about losing interior openings.
+Placed scenes MUST offer **Make break visible** or **Use edition break**
+with binder undo.
+See the [binder tests](../../crates/longhand/src/workspace/tests/collate.rs).
+
 ### UI-014
 
 An explicit folder toggle SHOULD turn the chevron and reveal or cover the
@@ -242,7 +268,9 @@ and [section motion tests](../../crates/longhand/src/workspace/tests/panes/relat
 ### UI-021
 
 Pane headers SHOULD follow the sliding sidebar edges, including the divider
-position calculated from the current split and minimum pane widths. Switching
+position calculated from the current split and minimum pane widths. When
+switching documents, formatting and editorial controls MUST use the pane's
+width from the first frame. Switching
 between Editing and Suggesting SHOULD reveal or cover formatting tools over
 100 ms. The toolbar stack SHOULD move directly between its measured heights
 even when the editorial controls wrap. The compact Notes controls SHOULD
@@ -250,7 +278,8 @@ fade in both directions.
 The new mode and its commands MUST take effect immediately. Reduced motion
 MUST settle both changes immediately.
 
-See the [pane tests](../../crates/longhand/src/workspace/tests/panes/motion.rs)
+See the [document switching tests](../../crates/longhand/src/workspace/tests/kept.rs),
+[pane tests](../../crates/longhand/src/workspace/tests/panes/motion.rs)
 and [Suggesting tests](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs).
 
 ## Design history

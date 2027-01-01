@@ -55,9 +55,26 @@ impl Stage {
     }
 }
 
+/// How far a binder hint's numbering runs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NumberingScope {
+    #[default]
+    WholeManuscript,
+    DirectParent,
+}
+
+impl NumberingScope {
+    fn is_default(&self) -> bool {
+        *self == Self::WholeManuscript
+    }
+}
+
 /// `[manuscript]` in `longhand.toml`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct ManuscriptSettings {
+    #[serde(skip_serializing_if = "NumberingScope::is_default")]
+    pub numbering_scope: NumberingScope,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stage: Option<Stage>,
     #[serde(rename = "level", skip_serializing_if = "is_default_levels")]
@@ -83,6 +100,7 @@ pub struct ManuscriptSettings {
 #[derive(Deserialize)]
 #[serde(default)]
 struct RawManuscriptSettings {
+    numbering_scope: NumberingScope,
     stage: Option<Stage>,
     #[serde(rename = "level")]
     levels: Vec<Level>,
@@ -99,6 +117,7 @@ impl Default for RawManuscriptSettings {
         Self {
             levels: Vec::new(),
             stage: None,
+            numbering_scope: NumberingScope::default(),
             level_tree: false,
             style: crate::manifest::StyleSettings::default(),
             agent: crate::manifest::AgentSettings::default(),
@@ -131,6 +150,7 @@ impl<'de> Deserialize<'de> for ManuscriptSettings {
             level_tree,
             style: raw.style,
             stage: raw.stage,
+            numbering_scope: raw.numbering_scope,
             agent: raw.agent,
             books: raw.books,
             extra: raw.extra,
@@ -142,6 +162,8 @@ impl<'de> Deserialize<'de> for ManuscriptSettings {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct BookSettings {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub numbering_scope: Option<NumberingScope>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stage: Option<Stage>,
     #[serde(skip_serializing_if = "crate::templates::Offers::is_empty")]

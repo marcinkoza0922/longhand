@@ -3,6 +3,8 @@
 
 #[cfg(test)]
 mod tests;
+mod settings;
+pub use settings::ItemSettings;
 
 use super::no_scene;
 use crate::scene::SceneMeta;
@@ -181,6 +183,17 @@ impl Project {
             return Ok(());
         }
         section.excluded = excluded;
+        self.apply_move(&self.structure.clone(), next)
+    }
+
+    pub fn set_navigation(&mut self, id: &Slug, opening: crate::structure::Opening, show: bool) -> Result<()> {
+        let mut next = self.structure.clone();
+        let section = next.section_mut(id).ok_or_else(|| no_section(id))?;
+        if section.opening == opening && section.show_in_contents == show {
+            return Ok(());
+        }
+        section.opening = opening;
+        section.show_in_contents = show;
         self.apply_move(&self.structure.clone(), next)
     }
 

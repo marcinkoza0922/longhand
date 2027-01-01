@@ -91,8 +91,9 @@ fn from_css<'a>(key: &str, value: &'a str) -> Option<&'a str> {
     }
 }
 
-pub(super) fn parse(node: roxmltree::Node<'_, '_>, paragraph: bool) -> Result<Properties, String> {
+fn parse(node: roxmltree::Node<'_, '_>, paragraph: bool) -> Result<(Properties, bool), String> {
     let mut p = Properties::default();
+    let mut retired = std::collections::BTreeSet::new();
     if let Some(class) = node.attribute("class")
         && !class.strip_prefix("lh-").is_some_and(|id| p.set("style", id))
     {
@@ -103,6 +104,13 @@ pub(super) fn parse(node: roxmltree::Node<'_, '_>, paragraph: bool) -> Result<Pr
         let property = property.trim();
         let value = value.trim();
         let (key, value) = match property {
+            // Read scene files from the paragraph layout prototype. The
+            // binder owns openings now, so these never enter draft text.
+            "--lh-keep" | "--lh-shape" | "--lh-reveal" if paragraph => {
+                let valid = if property == "--lh-keep" { matches!(value, "next" | "end") } else { value == "yes" };
+                if valid && retired.insert(property) { continue; }
+                return Err(format!("invalid or repeated CSS property {property}"));
+            }
             "--lh-underline" | "--lh-strike" => {
                 let key = property.trim_start_matches("--lh-");
                 let switch = match value {
@@ -125,7 +133,7 @@ pub(super) fn parse(node: roxmltree::Node<'_, '_>, paragraph: bool) -> Result<Pr
     if node.attribute("style").is_some_and(|s| s.trim().is_empty()) || p.is_empty() && !paragraph {
         return Err("empty formatting".into());
     }
-    Ok(p)
+    Ok((p, !retired.is_empty()))
 }
 
 pub(crate) fn stylesheet(custom: &Styles) -> String {
@@ -163,7 +171,10 @@ pub(crate) fn stylesheet(custom: &Styles) -> String {
 
 /// Reorder only the validated properties, requiring each key exactly once.
 pub(super) fn marker(node: roxmltree::Node<'_, '_>, paragraph: bool) -> Result<String, String> {
-    let props = parse(node, paragraph)?;
+    let (props, retired) = parse(node, paragraph)?;
+    if retired {
+        return Ok(if props.is_empty() { String::new() } else { props.attrs(true) });
+    }
     if props.is_empty() && !node.has_attribute("data-lh-order") {
         return Ok(String::new());
     }

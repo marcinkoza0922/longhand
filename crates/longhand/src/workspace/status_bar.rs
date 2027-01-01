@@ -162,7 +162,13 @@ impl Workspace {
                 book.title.clone()
             };
         }
+        // docs/spec/progress.md#progress-002 — inline focus does not change the open folder.
+        let shown = match self.pane.target() {
+            Some(BinderRef::Section(id)) => section_words(id).unwrap_or_default(),
+            _ => open_scene_words.unwrap_or(manuscript),
+        };
         WordCounts {
+            shown,
             selection: self.prose_editor(cx).map_or(0, |editor| editor.read(cx).selection_words()),
             scene: open_scene_words,
             chapter: open_scene
@@ -408,7 +414,7 @@ impl Workspace {
         } else {
             format!("{} — {open_tip}", tip_parts.join(" · ")).into()
         };
-        let shown = counts.scene.unwrap_or(counts.manuscript);
+        let shown = counts.shown;
         let unit = if shown == 1 { "word" } else { "words" };
         let label = if counts.selection > 0 {
             format!("{} selected · {} {unit}", format_count(counts.selection), format_count(shown))
@@ -448,6 +454,7 @@ pub(crate) fn format_reading_time(words: usize) -> String {
 }
 
 pub(super) struct WordCounts {
+    pub(super) shown: usize,
     pub(super) selection: usize,
     pub(super) scene: Option<usize>,
     /// What the open scene's section is called, and its words.

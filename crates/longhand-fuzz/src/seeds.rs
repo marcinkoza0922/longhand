@@ -174,6 +174,7 @@ pub fn docx() -> Seeds {
         language: "en-US".into(),
         scene_break: "#".into(),
         divisions: Vec::new(),
+        navigation: Default::default(),
         chapters: Vec::new(),
         notes: Vec::new(),
         assets: std::collections::BTreeMap::new(),

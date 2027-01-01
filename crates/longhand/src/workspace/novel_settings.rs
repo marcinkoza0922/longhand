@@ -253,9 +253,9 @@ impl Workspace {
     pub(super) fn write_novel_setting(&mut self, key: &str, value: Option<&toml::Value>, cx: &mut Context<Self>) -> Result<(), String> {
         let path = self.project.root().join(MANIFEST_FILE);
         let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        if key.ends_with(".stage") {
+        if let Some((path, "stage" | "numbering_scope")) = key.rsplit_once('.') {
             let disk: Manifest = toml::from_str(&text).map_err(|error| error.to_string())?;
-            let book = key.strip_prefix("manuscript.books.").and_then(|s| s.strip_suffix(".stage"));
+            let book = path.strip_prefix("manuscript.books.");
             if let Some(id) = book && !self.project.manuscripts().any(|b| b.id.as_str() == id) {
                 return Err("Choose a manuscript that still exists.".into());
             }
@@ -264,7 +264,16 @@ impl Workspace {
             }
         }
         let text = file::set_key(&text, key, value).map_err(|e| format!("{MANIFEST_FILE}: {e}"))?;
+        let undo = key.ends_with(".numbering_scope").then(|| {
+            longhand_core::vcs::binder::Edit::rewriting(self.root(), MANIFEST_FILE.to_owned())
+        }).transpose().map_err(|e| e.to_string())?;
         self.project.write_manifest_text(&text).map_err(|e| e.to_string())?;
+        if let Some(mut edit) = undo {
+            match edit.rewritten(self.root()) {
+                Ok(()) => self.record_combination(crate::binder::MANUSCRIPT, "Changed numbering scope".into(), edit, cx),
+                Err(error) => self.report_error(error, cx),
+            }
+        }
         self.novel_setting_changed(key, cx);
         self.schedule_commit(cx);
         Ok(())
@@ -281,6 +290,9 @@ impl Workspace {
             "language" => self.language_changed(cx),
             "goals" => self.refresh_progress(cx),
             "manuscript" => {
+                if key.ends_with(".numbering_scope") {
+                    self.refresh_binder(cx);
+                }
                 self.refresh_progress(cx);
                 if key.ends_with(".stage") {
                     self.review_changed(cx);

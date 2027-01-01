@@ -142,7 +142,7 @@ fn plain_excerpt(blocks: &[Block]) -> String {
             }
             Block::Quote(inner) | Block::Centered(inner) => parts.push(plain_excerpt(inner)),
             Block::Raw(t) => parts.push(t.clone()),
-            Block::SceneBreak => parts.push("⁂".to_owned()),
+            Block::VisibleBreak | Block::SceneBreak => parts.push("⁂".to_owned()),
             Block::Image(_) => parts.push("[Image]".to_owned()),
         }
     }

@@ -252,22 +252,31 @@ impl Writer<'_> {
                 self.line(&format!("\n#lh-break({})", lit(if mark.is_empty() { "\u{a0}" } else { mark })));
             }
             if self.drop_cap && sc_idx == 0 && let [Block::Paragraph(first), rest @ ..] = scene.blocks.as_slice()
+                && self.book.navigation.block(&scene.id, 0).is_default()
                 && self.initial(first) {
-                self.chapter_blocks(ch_idx, sc_idx, rest, 1, false);
+                self.chapter_blocks(ch_idx, sc_idx, &scene.id, rest, 1, false);
             } else {
                 let skip_first = skip_first_plate && !skipped && sc_idx == 0;
                 if skip_first {
                     skipped = true;
                 }
-                self.chapter_blocks(ch_idx, sc_idx, &scene.blocks, 0, skip_first);
+                self.chapter_blocks(ch_idx, sc_idx, &scene.id, &scene.blocks, 0, skip_first);
             }
         }
     }
 
-    fn chapter_blocks(&mut self, ch_idx: usize, sc_idx: usize, blocks: &[Block], start_idx: usize, skip_first: bool) {
+    fn chapter_blocks(&mut self, ch_idx: usize, sc_idx: usize, id: &longhand_core::Slug, blocks: &[Block], start_idx: usize, skip_first: bool) {
         let emit_markers = self.float_plan.probe;
         for (offset, block) in blocks.iter().enumerate() {
             let b_idx = start_idx + offset;
+            match self.book.navigation.block(id, b_idx) {
+                longhand_core::structure::Opening::NewPage => self.line("\n#pagebreak(weak: true)"),
+                longhand_core::structure::Opening::Recto => self.line("\n#pagebreak(to: \"odd\", weak: true)"),
+                longhand_core::structure::Opening::RevealAfterPageTurn => {
+                    self.reveal(self.book.navigation.block_source(id, b_idx).unwrap_or(id));
+                }
+                longhand_core::structure::Opening::Edition | longhand_core::structure::Opening::Continue => {}
+            }
             if skip_first && offset == 0 {
                 continue;
             }
@@ -294,6 +303,18 @@ impl Writer<'_> {
                     self.out.push('\n');
                 }
             }
+        }
+    }
+
+    // docs/spec/interchange.md#io-029. Physical versos start new spreads,
+    // even when the edition restarts its printed page numbers.
+    fn reveal(&mut self, id: &longhand_core::Slug) {
+        if self.geo.facing {
+            self.line(&format!("\n#metadata({}) <lh-setup>", lit(id.as_str())));
+            self.line("#pagebreak(to: \"even\", weak: true)");
+            self.line(&format!("#metadata({}) <lh-reveal>", lit(id.as_str())));
+        } else {
+            self.line("\n#pagebreak(weak: true)");
         }
     }
 
@@ -339,8 +360,14 @@ impl Writer<'_> {
                 self.blocks(blocks);
                 self.out.push(']');
             }
-            Block::SceneBreak => {
-                let mark = if self.manuscript { lit("#") } else { lit(&self.book.scene_break) };
+            Block::VisibleBreak | Block::SceneBreak => {
+                let mark = if self.manuscript {
+                    lit("#")
+                } else if matches!(block, Block::VisibleBreak) {
+                    lit(longhand_core::manuscript::visible_separator(&self.book.scene_break))
+                } else {
+                    lit(&self.book.scene_break)
+                };
                 self.out.push_str(&format!("#lh-break({mark})"));
             }
             Block::Image(fig) => self.figure(fig),
@@ -454,7 +481,7 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
                     placement: *placement,
                 })
             }
-            other @ (Block::Image(_) | Block::SceneBreak | Block::Raw(_)) => other.clone(),
+            other @ (Block::Image(_) | Block::VisibleBreak | Block::SceneBreak | Block::Raw(_)) => other.clone(),
         })
         .collect()
 }

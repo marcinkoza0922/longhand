@@ -16,6 +16,63 @@ fn export(p: &Project, manuscript: Option<&Slug>) -> Book {
 }
 
 #[test]
+fn settings_roll_back_document_title_on_structure_failure() {
+    use crate::structure::{CollationHint, Opening, STRUCTURE_FILE};
+    use crate::test_support::{Effect, Op, Plan};
+    let (_dir, mut p) = project();
+    let scene = p.create_document(Scene, "Original", None, None, "Prose", |_| {}).unwrap();
+    let id = p.structure.section_of(&scene).unwrap().id.clone();
+    let before = p.item_settings(&id).unwrap();
+    let mut after = before.clone();
+    after.title = "Revised".into();
+    after.hint = Some(CollationHint::Section);
+    after.opening = Opening::Recto;
+    after.excluded = true;
+    let fault = Plan::new(p.root(), STRUCTURE_FILE, vec![(Op::Rename, 1, Effect::Fail)]);
+    assert!(p.set_item_settings(&before, &after).is_err());
+    drop(fault);
+    assert_eq!(p.item_settings(&id).unwrap(), before);
+    assert_eq!(Project::open(p.root()).unwrap().item_settings(&id).unwrap(), before);
+    p.set_item_settings(&before, &after).unwrap();
+    let saved = Project::open(p.root()).unwrap();
+    assert_eq!(saved.scene(&scene).unwrap().prose(), "Prose");
+    assert_eq!(saved.scene(&scene).unwrap().meta().title, "Revised");
+    assert_eq!(saved.structure.section(&id).unwrap().title, "Revised");
+    assert_eq!(saved.structure.section(&id).unwrap().hint, after.hint);
+    assert!(p.set_item_settings(&before, &after).is_err());
+}
+
+#[test]
+fn changing_opening_preserves_a_legacy_role() {
+    let (_dir, mut p) = project();
+    let folder = p.create_folder(Chapter, "Chapter", None).unwrap();
+    let before = p.item_settings(&folder).unwrap();
+    assert_eq!(before.auto_hint, Some(crate::structure::CollationHint::Chapter));
+    let mut after = before.clone();
+    after.opening = crate::structure::Opening::NewPage;
+    p.set_item_settings(&before, &after).unwrap();
+    let saved = Project::open(p.root()).unwrap();
+    assert_eq!(saved.structure.section(&folder).unwrap().role, Some(Chapter));
+}
+
+#[test]
+fn a_scene_inside_a_shared_legacy_section_cannot_edit_its_parent() {
+    let (_dir, mut p) = project();
+    let folder = p.create_folder(Chapter, "Chapter", None).unwrap();
+    let first = p.create_scene(&folder, "First").unwrap();
+    let second = p.create_scene(&folder, "Second").unwrap();
+    let owner = p.structure.section_of(&first).unwrap().id.clone();
+    if owner != folder {
+        // Older layouts can store both scenes directly under a container.
+        p.structure.sections.retain(|section| !section.scenes.contains(&first) && !section.scenes.contains(&second));
+        p.structure.section_mut(&folder).unwrap().scenes = vec![first.clone(), second.clone()];
+    }
+    assert!(p.document_settings(&first).is_none());
+    assert!(p.document_settings(&second).is_none());
+    assert_eq!(p.item_settings(&folder).unwrap().document, None);
+}
+
+#[test]
 fn the_first_sequel_preserves_the_novel_and_shares_the_codex() {
     let (_dir, p) = project();
     let mut p = crate::project::older_format(p);
@@ -272,5 +329,9 @@ fn a_document_chapter_becomes_a_folder_without_moving_the_prose_file() {
     let p = Project::open(p.root()).unwrap();
     assert_eq!(std::fs::read(path).unwrap(), before);
     assert_eq!(p.chapter_place(&doc).unwrap().section.id, id);
-    assert_eq!(export(&p, None).chapters[1].scenes.len(), 2);
+    // The empty starter chapter contributes no pages (docs/spec/interchange.md#io-029).
+    let book = export(&p, None);
+    assert_eq!(book.chapters.len(), 1);
+    assert_eq!(book.chapters[0].id, id);
+    assert_eq!(book.chapters[0].scenes.len(), 2);
 }

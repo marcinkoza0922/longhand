@@ -204,6 +204,31 @@ fn export_uses_the_selected_book_only_when_collate_has_no_folder_scope() {
 }
 
 #[test]
+fn section_continues_prose_and_keeps_the_reveal_at_its_source() {
+    use crate::structure::Opening;
+    let (dir, mut p) = empty_project();
+    let chapter = p.new_folder("Arrival", None, None, None).unwrap();
+    let first = p.new_document("Before", Some(&chapter), None, None, "The door opened.", |_| {}).unwrap();
+    let folder = p.new_folder("Reveal", Some(&chapter), None, Some(CollationHint::Section)).unwrap();
+    let second = p.new_document("After", Some(&folder), None, Some(CollationHint::Section), "Nobody.", |_| {}).unwrap();
+    p.set_navigation(&second, Opening::RevealAfterPageTurn, true).unwrap();
+    let p = Project::open(dir.path()).unwrap();
+    assert_eq!(p.manifest.format, crate::manifest::SECTION_FORMAT);
+    assert_eq!(p.numbered_hints()[&folder], "Section 1");
+    assert_eq!(p.numbered_hints()[&second], "Section 2");
+    let plan = CollationPlan::default_for(&p, None);
+    assert_eq!(plan.chapters.len(), 1);
+    assert_eq!(plan.chapters[0].id, chapter);
+    assert!(plan.chapters[0].divisions.is_empty());
+    assert!(plan.chapters[0].scenes[1].continue_prev);
+    let book = crate::manuscript::Book::from_collation(&p, &plan, &BookOptions::default(), false).unwrap();
+    assert_eq!(book.chapters[0].scenes.len(), 1);
+    assert_eq!(book.chapters[0].scenes[0].blocks.len(), 2);
+    assert_eq!(book.navigation.block(&first, 1), Opening::RevealAfterPageTurn);
+    assert_eq!(book.navigation.block_source(&first, 1), Some(&second));
+}
+
+#[test]
 fn ephemeral_overrides_and_continue_joins_do_not_mutate_structure() {
     let (_dir, mut p) = empty_project();
     let ch = p.new_folder("One", None, None, None).unwrap();
@@ -225,6 +250,86 @@ fn ephemeral_overrides_and_continue_joins_do_not_mutate_structure() {
     assert_eq!(book.chapters[0].scenes.len(), 1);
     assert_eq!(book.chapters[0].scenes[0].blocks.len(), 2);
     assert_eq!(p.structure, before);
+}
+
+#[test]
+fn visible_break_survives_split_merge_and_overrides_a_temporary_join() {
+    use crate::manuscript::{Block, sample::{Sample, Selection}};
+    let (_dir, mut p) = empty_project();
+    let ch = p.new_folder("One", None, None, None).unwrap();
+    let prose = "First.\n\n- - -\n\nLast.";
+    let first = p.new_document("First", Some(&ch), None, None, prose, |_| {}).unwrap();
+    let last = p.split_scene(&first, 9, "Last").unwrap();
+    assert!(p.scene(&last).unwrap().meta().visible_break);
+    let middle = p.new_document("Cut", Some(&ch), Some(1), None, "Cut.", |_| {}).unwrap();
+    let mut overrides = CollationOverrides::default();
+    overrides.include.insert(middle, false);
+    overrides.designations.insert(last.clone(), CollationRole::Continue);
+    p.manifest.export.scene_break = Some(String::new());
+    let plan = CollationPlan::build(&p, &overrides);
+    let sample = Sample::from_collation_with_styles(
+        &p, &plan, &Selection::default(), &crate::draft::effective_styles(&p.manifest.styles),
+    ).unwrap();
+    assert_eq!(sample.book.chapters[0].scenes.len(), 2);
+    assert_eq!(sample.scenes().last().unwrap().marker.as_deref(), Some("*"));
+    let only = Sample::new(&p, Some(&last), &Selection::default()).unwrap();
+    assert_eq!(only.scenes().next().unwrap().marker, None);
+    p.merge_scenes(&first, &last, false).unwrap();
+    let merged = p.scene(&first).unwrap().prose();
+    assert_eq!(merged, prose);
+    assert!(matches!(crate::manuscript::parse(merged).blocks.as_slice(), [_, Block::VisibleBreak, _]));
+}
+
+#[test]
+fn sample_resolves_openings_and_promotes_visible_children() {
+    use crate::structure::Opening;
+    use crate::manuscript::sample::{Sample, Selection};
+    let (dir, mut p) = empty_project();
+    let part = p.new_folder("Part", None, None, Some(CollationHint::Part)).unwrap();
+    let first = p.new_document("First", Some(&part), None, None, "First.", |_| {}).unwrap();
+    let second = p.new_folder("Second", Some(&part), None, Some(CollationHint::Chapter)).unwrap();
+    let a = p.new_document("A", Some(&second), None, None, "A.", |_| {}).unwrap();
+    let b = p.new_document("B", Some(&second), None, None, "B.", |_| {}).unwrap();
+    p.set_navigation(&part, Opening::Recto, false).unwrap();
+    p.set_navigation(&second, Opening::Continue, true).unwrap();
+    p.set_navigation(&b, Opening::NewPage, true).unwrap();
+    let p = Project::open(dir.path()).unwrap();
+    let selection = Selection { chapters: "2".into(), ..Default::default() };
+    let sample = Sample::new(&p, None, &selection).unwrap();
+    let book = sample.book;
+    assert_eq!(book.navigation.heading(&part), Opening::Recto);
+    assert_eq!(book.navigation.heading(&second), Opening::Continue);
+    assert_eq!(book.navigation.block(&b, 0), Opening::NewPage);
+    assert_eq!(book.navigation_contents().len(), 1);
+    assert_eq!(book.navigation_contents()[0].0, 0);
+    assert_eq!(book.contents().len(), 2);
+    assert!(p.structure.section(&first).unwrap().show_in_contents);
+    let mut overrides = CollationOverrides::default();
+    overrides.designations.insert(b.clone(), CollationRole::Continue);
+    let plan = CollationPlan::build(&p, &overrides);
+    let book = crate::manuscript::Book::from_collation(&p, &plan, &BookOptions::default(), false).unwrap();
+    assert_eq!(book.navigation.block(&a, 1), Opening::NewPage);
+}
+
+#[test]
+fn reveal_belongs_to_the_split_document_and_survives_a_temporary_join() {
+    use crate::structure::Opening;
+    let (dir, mut p) = empty_project();
+    let chapter = p.new_folder("Chapter", None, None, Some(CollationHint::Chapter)).unwrap();
+    let first = p.new_document("Setup", Some(&chapter), None, None, "Setup.\n\nAnswer.", |_| {}).unwrap();
+    let second = p.split_scene(&first, 8, "Reveal").unwrap();
+    let id = p.structure.section_of(&second).unwrap().id.clone();
+    let before = p.scene(&second).unwrap().to_text();
+    p.set_navigation(&id, Opening::RevealAfterPageTurn, true).unwrap();
+    let p = Project::open(dir.path()).unwrap();
+    assert_eq!(p.scene(&second).unwrap().to_text(), before);
+    assert_eq!(p.structure.section(&id).unwrap().opening, Opening::RevealAfterPageTurn);
+    let mut overrides = CollationOverrides::default();
+    overrides.designations.insert(id.clone(), CollationRole::Continue);
+    let plan = CollationPlan::build(&p, &overrides);
+    let book = crate::manuscript::Book::from_collation(&p, &plan, &BookOptions::default(), false).unwrap();
+    assert_eq!(book.navigation.block(&first, 1), Opening::RevealAfterPageTurn, "{:?}", book.navigation);
+    assert_eq!(book.navigation.block_source(&first, 1), Some(&id));
 }
 
 #[test]

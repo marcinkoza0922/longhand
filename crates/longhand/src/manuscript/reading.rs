@@ -52,7 +52,6 @@ struct Scene {
     title: SharedString,
     prose: String,
     words: usize,
-    excluded: bool,
     blocks: Rc<Vec<Block>>,
     /// Subtle title/break shown above this child (omitted when its own section
     /// heading already printed its title, e.g. `Story` in `Anthology › Story`).
@@ -70,7 +69,6 @@ pub struct ReadingView {
     highlighter: Entity<bool>,
     /// The section read; the whole manuscript if none.
     section: Option<Slug>,
-    words: usize,
     scenes: Vec<Scene>,
     /// Heading rows that precede no scene (e.g. an empty parent section).
     trailing_headings: Vec<(SharedString, usize, Option<longhand_core::draft::Properties>)>,
@@ -98,7 +96,6 @@ impl ReadingView {
             highlighter: Self::new_highlighter(cx),
             focus: cx.focus_handle(),
             section,
-            words: 0,
             scenes: Vec::new(),
             trailing_headings: Vec::new(),
             new_child: None,
@@ -261,8 +258,7 @@ impl ReadingView {
         let mut written = false;
         let mut active = self.section.as_ref().and_then(|id| structure.ancestors(id)
             .into_iter().rev().find(|s| s.is_chapter(levels))).map(|s| (0, s));
-        let mask = structure.excluded_mask();
-        for ((section, depth), excluded) in read.into_iter().zip(mask.into_iter().skip(range.start)) {
+        for (section, depth) in read {
             if active.is_some_and(|(d, _)| d >= depth) {
                 active = None;
                 written = false;
@@ -321,7 +317,6 @@ impl ReadingView {
                     title,
                     prose,
                     words,
-                    excluded,
                     blocks,
                     show_title: !leaf_prints_heading,
                     marker,
@@ -333,7 +328,6 @@ impl ReadingView {
             }
         }
         self.trailing_headings = pending_headings;
-        self.recompute_words();
         self.rebuild_rows();
         if self.list.item_count() != self.rows.len() {
             self.list.reset(self.rows.len());

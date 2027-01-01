@@ -53,6 +53,8 @@ fn read(text: &str) -> Structure {
                 role: None,
                 excluded: false,
                 hint: None,
+                opening: Default::default(),
+                show_in_contents: true,
                 template: None, author: None,
                 level: slug(level_of(id)),
                 id: slug(id),

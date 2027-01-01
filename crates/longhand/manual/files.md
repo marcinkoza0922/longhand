@@ -10,7 +10,7 @@ New projects use **format 13**. Issues live in `issues/` and suggestions in
 `suggestions/`. A text suggestion keeps the original passage alongside
 its current position, so you can check a change even after editing the scene.
 
-Longhand opens formats 4 through 16. Opening a project or changing your
+Longhand opens formats 4 through 17. Opening a project or changing your
 screen font leaves the format alone. Saving an issue, suggestion or text
 suggestion upgrades an older project to format 13.
 
@@ -26,7 +26,8 @@ format 7 adds [templates](structure.md#templates) and format 8 added
 planning fields. Format 9 stores events and facts under `codex/events/`
 and `codex/facts/`. Format 10 added roles for documents and folders.
 Format 11 adds [collation hints](structure.md#levels) and exclusions.
-Format 12 adds manuscript images.
+Format 12 adds manuscript images. Assigning the **Section** collation hint
+upgrades the project to format 17.
 
 If an older development project contains `findings/` or `proposals/`,
 close it and convert a copy from the Longhand source checkout.

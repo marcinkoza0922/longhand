@@ -98,6 +98,16 @@ impl Sample {
         Self::from_collation_with_styles(project, &plan, selection, styles)
     }
 
+    /// Reading mode needs one block list per source for selection and footnotes.
+    pub fn for_reading(project: &Project, manuscript: Option<&Slug>) -> Result<Self> {
+        let mut plan = crate::collation::CollationPlan::default_for(project, manuscript);
+        for scene in plan.chapters.iter_mut().flat_map(|chapter| &mut chapter.scenes) {
+            scene.continue_prev = false;
+        }
+        let styles = crate::draft::effective_styles(&project.manifest.styles);
+        Self::from_collation_with_styles(project, &plan, &Selection::default(), &styles)
+    }
+
     /// Build a reader sample from an explicit [`crate::collation::CollationPlan`].
     pub fn from_collation_with_styles(
         project: &Project,
@@ -290,7 +300,7 @@ impl Cut {
             true
         });
         if self.stopped {
-            while matches!(blocks.last(), Some(Block::SceneBreak)) {
+            while matches!(blocks.last(), Some(Block::VisibleBreak | Block::SceneBreak)) {
                 blocks.pop();
             }
         }
@@ -313,7 +323,7 @@ pub(super) fn paragraphs(blocks: &[Block], ranges: &[Range<usize>], offsets: &[(
                 | Block::Paragraph(_)
                 | Block::Image(_)
                 | Block::Raw(_)
-                | Block::SceneBreak => emit(block),
+                | Block::VisibleBreak | Block::SceneBreak => emit(block),
             }
         }
     }
@@ -349,7 +359,7 @@ fn paragraph(block: &Block, source: Range<usize>) -> Paragraph {
     match block {
         Block::Paragraph(items) | Block::Heading { content: items, .. } => append(items, &mut p),
         Block::Raw(text) => p.text.clone_from(text),
-        Block::SceneBreak | Block::Quote(_) | Block::Centered(_) | Block::Image(_) => {}
+        Block::VisibleBreak | Block::SceneBreak | Block::Quote(_) | Block::Centered(_) | Block::Image(_) => {}
     }
     p
 }

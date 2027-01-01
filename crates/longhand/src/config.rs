@@ -181,8 +181,6 @@ impl Default for ProseConfig {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct EditorConfig {
-    /// Show the live word count beside the title in prose panes.
-    pub pane_word_count: bool,
     /// Keep the cursor's row in the middle of the editor.
     pub typewriter: bool,
     /// Curly quotes, dashes and ellipses as you type.
@@ -193,7 +191,7 @@ pub struct EditorConfig {
 
 impl Default for EditorConfig {
     fn default() -> Self {
-        Self { pane_word_count: true, typewriter: false, autocorrect: true, caret_blink: CaretBlink::Blink }
+        Self { typewriter: false, autocorrect: true, caret_blink: CaretBlink::Blink }
     }
 }
 
@@ -333,9 +331,10 @@ pub fn load(dir: Option<&Path>) -> (Config, Option<String>) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Config::default(), None),
         Err(e) => return (Config::default(), Some(format!("{}: {e}", path.display()))),
     };
-    // Retire the old editor preference in memory only, keeping the file and
+    // Retire old editor preferences in memory only, keeping the file and
     // strict unknown-key validation for every other setting.
     let text = longhand_core::manifest::set_key(&text, "editor.view", None).unwrap_or(text);
+    let text = longhand_core::manifest::set_key(&text, "editor.pane_word_count", None).unwrap_or(text);
     match toml::from_str(&text) {
         Ok(config) => (config, None),
         Err(e) => (Config::default(), Some(format!("{}: {e}", path.display()))),
@@ -390,10 +389,10 @@ mod tests {
     }
 
     #[test]
-    fn retired_editor_view_keeps_other_settings() {
+    fn retired_editor_settings_keeps_other_settings() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
-        let text = "[editor]\nview = 'source'\ntypewriter = true\n";
+        let text = "[editor]\nview = 'source'\npane_word_count = false\ntypewriter = true\n";
         std::fs::write(&path, text).unwrap();
         let (config, problem) = load(Some(dir.path()));
         assert_eq!(problem, None);
