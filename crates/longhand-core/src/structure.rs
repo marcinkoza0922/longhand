@@ -104,6 +104,7 @@ pub enum Opening {
     Continue,
     NewPage,
     Recto,
+    RevealAfterPageTurn,
 }
 
 impl Opening {
@@ -115,6 +116,7 @@ impl Opening {
             Self::Continue => "Continue",
             Self::NewPage => "New page",
             Self::Recto => "Recto",
+            Self::RevealAfterPageTurn => "Reveal after page turn",
         }
     }
 }

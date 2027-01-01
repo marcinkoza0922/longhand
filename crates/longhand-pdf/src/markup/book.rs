@@ -91,7 +91,6 @@ impl Writer<'_> {
             self.line(&format!("#let lh-{name} = {text}"));
         }
         self.line(include_str!("book.typ"));
-        self.relationships(trim_w - e.inside - e.gutter - e.outside, trim_h - e.top - e.bottom);
         self.matter(&e.front);
         let mut first_chapter = true;
         for (ch_idx, (_, item)) in self.book.contents().into_iter().enumerate() {
@@ -116,7 +115,9 @@ impl Writer<'_> {
             if let Some(plate) = opening_plate {
                 self.emit_facing_opening_plate(plate);
             }
-            if opening != Opening::Continue {
+            if opening == Opening::RevealAfterPageTurn {
+                self.reveal(self.book.navigation.heading_source(id).unwrap_or(id));
+            } else if opening != Opening::Continue {
                 self.line(if recto { "\n#pagebreak(to: \"odd\", weak: true)" } else { "\n#pagebreak(weak: true)" });
             }
             if !self.book.navigation.visible(id) {

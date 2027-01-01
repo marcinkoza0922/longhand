@@ -82,18 +82,21 @@ fn opening_picker_and_contents_toggle_support_undo(cx: &mut TestAppContext) {
     });
     cx.dispatch_action(crate::workspace::SetOpening);
     cx.run_until_parked();
-    cx.simulate_input("Recto");
+    cx.simulate_input("Reveal after page turn");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     cx.dispatch_action(crate::workspace::ToggleContents);
     cx.run_until_parked();
     let saved = Project::open(&root).unwrap();
     let section = saved.structure.section(&id).unwrap();
-    assert_eq!(section.opening, Opening::Recto);
+    assert_eq!(section.opening, Opening::RevealAfterPageTurn);
     assert!(!section.show_in_contents);
     cx.dispatch_action(UndoBinder);
     cx.run_until_parked();
     assert!(Project::open(&root).unwrap().structure.section(&id).unwrap().show_in_contents);
+    cx.dispatch_action(UndoBinder);
+    cx.run_until_parked();
+    assert_eq!(Project::open(&root).unwrap().structure.section(&id).unwrap().opening, Opening::Edition);
 }
 
 #[gpui::test]

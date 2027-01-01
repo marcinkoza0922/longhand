@@ -84,38 +84,18 @@ it when splitting consumes the break and restore it when merging.
 Test Reading mode, print, manuscript export and EPUB with a break at
 the page edge, an excluded neighbor and a temporary join.
 
-## 4. Preserve relationships inside prose
+## 4. Reveal after page turn
 
-The paragraph menu stores layout in the draft prefix. A group links
-each paragraph to its successor with `keep=next` and ends with
-`keep=end`. Shape and reveal use independent switches. Print uses
-physical page parity and measures groups against the edition's body.
-Standard manuscript layout omits the choices. Draft manuscript files
-and EPUB request page breaks. Markdown retains the draft instructions.
+Store page layout choices on binder items. The writer splits a document
+at the reveal and chooses **Opening… → Reveal after page turn** on the
+new document. The opening travels with the item through moves, copies
+and temporary joins. Use the first surviving heading or text as in
+stage 2. Check the physical spread after pagination, including images
+and inserted blanks. EPUB requests a page break and explains the limit.
 
-Extend the existing draft representation in `longhand-core/src/draft/`
-and scene HTML round trip. Prototype block controls on selected paragraphs.
-Reuse hard breaks and existing spread handling. Keep the controls visible
-when editing the affected blocks. Define clipboard, undo, cut, split and
-merge behavior before adding export support.
-
-- **Keep together** groups consecutive blocks. Move the group to the
-  next page if it fits there. For oversized groups allow internal breaks
-  and report the exception. Test an epigraph and attribution, a signed
-  letter and a poem longer than one page.
-- **Preserve shape** retains authored line endings, leading indentation
-  and meaningful spaces. Measure against the available width. Flag
-  overflow in preview and allow wrapping as a fallback. Test narrow
-  pages, mixed emphasis and editable whitespace after reopening.
-- **Reveal after page turn** marks a boundary before a block or item.
-  Place the reveal on a later spread than the last setup line. Check
-  actual facing pages after pagination, including images and inserted
-  blanks. Report incompatible opening or spread constraints. In
-  reflowable editions request a break and explain the limitation.
-
-Keep structural markers out of word counts and preserve anchors across
-edits. Test HTML persistence, projection, clipboard and each supported
-export. Show unsupported intent in export preview by item and reason.
+The paragraph prototype for Keep together, Preserve shape and Reveal
+after page turn was retired. Any future grouping or shape controls
+need a binder design that keeps layout metadata outside the prose.
 
 ## Delivery checks
 

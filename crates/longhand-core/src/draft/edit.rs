@@ -15,7 +15,7 @@ pub fn paragraph_prefix(text: &str, at: usize) -> &str {
 }
 
 pub fn split_markers(text: &str, at: usize) -> (String, String) {
-    let mut open = continuation(text, at);
+    let mut open = paragraph_prefix(text, at).to_owned();
     let mut close = String::new();
     let mut pairs: Vec<_> = spans(text).into_iter().filter(|s| !s.paragraph).map(|s| s.markers()).collect();
     for s in markdown::spans(text) {
@@ -36,16 +36,6 @@ pub fn split_markers(text: &str, at: usize) -> (String, String) {
         }
     }
     (open, close)
-}
-
-pub(crate) fn continuation(text: &str, at: usize) -> String {
-    let prefix = paragraph_prefix(text, at);
-    spans(prefix).first().map_or_else(String::new, |s| {
-        if !s.props.on("reveal") { return prefix.to_owned(); }
-        let mut props = s.props.clone();
-        props.remove("reveal");
-        props.prefix()
-    })
 }
 
 #[derive(Debug, Clone)]
@@ -169,7 +159,6 @@ pub fn sample_runs<'a>(
 
 #[derive(Clone)]
 pub enum Change {
-    Layout(&'static str, bool),
     Character(Properties),
     Paragraph(Properties),
     Both(Properties, Properties),
@@ -218,11 +207,10 @@ pub fn plan(text: &str, selection: Range<usize>, change: &Change) -> Plan {
     if selection.is_empty() && !paragraphs.iter().any(|p| p.start <= selection.start && selection.start <= p.end) {
         paragraphs.push(selection.clone());
     }
-    let mut touched = paragraphs.into_iter().filter(|p| {
-        p.start <= selection.end && p.end >= selection.start && (selection.is_empty() || p.start != selection.end)
-    }).peekable();
-    let mut first = true;
-    while let Some(p) = touched.next() {
+    for p in paragraphs {
+        if p.start > selection.end || p.end < selection.start || (!selection.is_empty() && p.start == selection.end) {
+            continue;
+        }
         let source = text.get(p.clone()).unwrap_or_default();
         if crate::cells::block(source).is_some() || note_prefix(source).is_some() || matches!(source, "***" | "---" | "* * *" | "#") {
             continue;
@@ -234,22 +222,8 @@ pub fn plan(text: &str, selection: Range<usize>, change: &Change) -> Plan {
                 inherit(&mut props, definition);
                 props.overlay(add);
             }
-            // docs/spec/editor.md#edit-034. A reveal belongs to one incoming boundary.
-            Change::Layout(key, enabled) => {
-                if *key == "reveal" && !first { break; }
-                first = false;
-                props.remove(key);
-                if *enabled {
-                    let value = match *key {
-                        "keep" if touched.peek().is_some() => "next",
-                        "keep" => "end",
-                        _ => "yes",
-                    };
-                    props.set(key, value);
-                }
-            }
-            Change::Body => props.0.retain(|k, _| matches!(k.as_str(), "keep" | "shape" | "reveal")),
-            Change::Clear => props.0.retain(|k, _| matches!(k.as_str(), "style" | "keep" | "shape" | "reveal")),
+            Change::Body => props = Properties::default(),
+            Change::Clear => props.0.retain(|k, _| k == "style"),
             Change::Character(_) | Change::Create { .. } => continue,
         }
         let range = prefix.map_or(p.start..p.start, |s| s.outer.clone());
@@ -381,7 +355,7 @@ fn rewrite(
                     match change {
                         Change::Character(add) | Change::Both(add, _) => props.overlay(add),
                         Change::Clear => props.0.retain(|k, _| k == "style"),
-                        Change::Layout(..) | Change::Body | Change::Paragraph(_) | Change::Create { .. } => {}
+                        Change::Body | Change::Paragraph(_) | Change::Create { .. } => {}
                     }
                 }
                 if !props.is_empty() {

@@ -8,9 +8,6 @@
 
 mod book;
 mod images;
-mod notes;
-mod relationships;
-use notes::strip_notes;
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -68,7 +65,6 @@ pub(super) fn render_with_plan(book: &Book, layout: &Layout, float_plan: &FloatP
         missing_assets: BTreeSet::new(),
         warnings: Vec::new(),
         drop_cap: false,
-        shaped: false,
         geo: PageGeometry::default(),
         edition_name: "Book".to_owned(),
         paired_count: 0,
@@ -148,7 +144,6 @@ struct Writer<'a> {
     missing_assets: BTreeSet<String>,
     warnings: Vec<String>,
     drop_cap: bool,
-    shaped: bool,
     geo: PageGeometry,
     edition_name: String,
     paired_count: usize,
@@ -199,7 +194,6 @@ impl Writer<'_> {
         // A third of the way down the page, less the top margin.
         self.line(&format!("#let lh-sink = {:.2}in", height / 3.0 - 1.0));
         self.out.push_str(MANUSCRIPT_PREAMBLE);
-        self.relationships(if options.page == PageSize::Letter { 6.5 } else { 210. / 25.4 - 2. }, height - 2.);
 
         // The cover: contact block top left, word count top right, title
         // and byline centered halfway down. No header.
@@ -258,7 +252,7 @@ impl Writer<'_> {
                 self.line(&format!("\n#lh-break({})", lit(if mark.is_empty() { "\u{a0}" } else { mark })));
             }
             if self.drop_cap && sc_idx == 0 && let [Block::Paragraph(first), rest @ ..] = scene.blocks.as_slice()
-                && !relationships::marked(first)
+                && self.book.navigation.block(&scene.id, 0).is_default()
                 && self.initial(first) {
                 self.chapter_blocks(ch_idx, sc_idx, &scene.id, rest, 1, false);
             } else {
@@ -273,25 +267,15 @@ impl Writer<'_> {
 
     fn chapter_blocks(&mut self, ch_idx: usize, sc_idx: usize, id: &longhand_core::Slug, blocks: &[Block], start_idx: usize, skip_first: bool) {
         let emit_markers = self.float_plan.probe;
-        let mut group = false;
         for (offset, block) in blocks.iter().enumerate() {
             let b_idx = start_idx + offset;
-            let opening = self.book.navigation.block(id, b_idx);
-            let props = relationships::properties(block).filter(|_| !self.manuscript);
-            let reveal = props.is_some_and(|p| p.on("reveal"));
-            let keep = props.and_then(|p| p.get("keep"));
-            if group && (keep.is_none() || reveal || opening != longhand_core::structure::Opening::Edition) {
-                self.line("]");
-                group = false;
-            }
-            if reveal {
-                self.reveal(id, b_idx, opening);
-            } else {
-                match opening {
-                    longhand_core::structure::Opening::NewPage => self.line("\n#pagebreak(weak: true)"),
-                    longhand_core::structure::Opening::Recto => self.line("\n#pagebreak(to: \"odd\", weak: true)"),
-                    longhand_core::structure::Opening::Edition | longhand_core::structure::Opening::Continue => {}
+            match self.book.navigation.block(id, b_idx) {
+                longhand_core::structure::Opening::NewPage => self.line("\n#pagebreak(weak: true)"),
+                longhand_core::structure::Opening::Recto => self.line("\n#pagebreak(to: \"odd\", weak: true)"),
+                longhand_core::structure::Opening::RevealAfterPageTurn => {
+                    self.reveal(self.book.navigation.block_source(id, b_idx).unwrap_or(id));
                 }
+                longhand_core::structure::Opening::Edition | longhand_core::structure::Opening::Continue => {}
             }
             if skip_first && offset == 0 {
                 continue;
@@ -307,16 +291,8 @@ impl Writer<'_> {
                 }
             }
             self.out.push('\n');
-            if !group && keep.is_some() {
-                self.line(&format!("#lh-keep({})[", lit(&format!("{id} · {}", b_idx + 1))));
-                group = true;
-            }
             self.block(block);
             self.out.push('\n');
-            if group && keep != Some("next") {
-                self.line("]");
-                group = false;
-            }
             if emit_markers {
                 self.line(&format!("#metadata({}) <lh-block-end>", lit(&format!("b:{ch_idx}:{sc_idx}:{b_idx}"))));
             }
@@ -328,7 +304,18 @@ impl Writer<'_> {
                 }
             }
         }
-        if group { self.line("]"); }
+    }
+
+    // docs/spec/interchange.md#io-029. Physical versos start new spreads,
+    // even when the edition restarts its printed page numbers.
+    fn reveal(&mut self, id: &longhand_core::Slug) {
+        if self.geo.facing {
+            self.line(&format!("\n#metadata({}) <lh-setup>", lit(id.as_str())));
+            self.line("#pagebreak(to: \"even\", weak: true)");
+            self.line(&format!("#metadata({}) <lh-reveal>", lit(id.as_str())));
+        } else {
+            self.line("\n#pagebreak(weak: true)");
+        }
     }
 
     fn blocks(&mut self, blocks: &[Block]) {
@@ -345,7 +332,7 @@ impl Writer<'_> {
             // the edition's justification, indentation and line spacing.
             Block::Paragraph(content) if !self.manuscript
                 && let Some(p) = longhand_core::draft::output::paragraph(content)
-                && longhand_core::draft::PARAGRAPH.iter().any(|key| p.get(key).is_some() && !matches!(*key, "keep" | "reveal")) => {
+                && longhand_core::draft::PARAGRAPH.iter().any(|key| p.get(key).is_some()) => {
                 let pt = |k| p.number(k).unwrap_or(0.);
                 self.out.push_str(&format!("#block(width: 100%, above: {}pt, below: {}pt, inset: (left: {}pt, right: {}pt))[",
                     pt("above"), pt("below"), pt("left"), pt("right")));
@@ -354,15 +341,7 @@ impl Writer<'_> {
                 self.line(&format!("#set par(justify: {}, first-line-indent: (amount: {}pt, all: true), hanging-indent: {}pt)",
                     align=="justify", pt("first").max(0.), (-pt("first")).max(0.)));
                 if let Some(n) = p.number("line") { self.line(&format!("#set par(leading: {}em)",n-0.7)); }
-                if p.on("shape") {
-                    self.shaped = true;
-                    self.line(&format!("#lh-shape({}pt)[", pt("left") + pt("right")));
-                }
                 self.inlines(content);
-                if self.shaped {
-                    self.out.push(']');
-                    self.shaped = false;
-                }
                 self.out.push(']');
             }
             Block::Paragraph(content) => self.inlines(content),
@@ -410,12 +389,7 @@ impl Writer<'_> {
             match inline {
                 Inline::Image(img) => self.inline_image(img),
                 Inline::Text(text) | Inline::Raw(text) => {
-                    if self.shaped {
-                        // Preserve each space but allow a narrow edition to wrap.
-                        self.out.push_str(&format!("#{};", lit(&text.replace('\t', "    ").replace(' ', "\u{a0}\u{200b}"))));
-                    } else {
-                        self.out.push_str(&format!("#{};", lit(text)));
-                    }
+                    self.out.push_str(&format!("#{};", lit(text)));
                 }
                 Inline::Emphasis(c) => self.wrap("emph", c),
                 Inline::Strong(c) => self.wrap("strong", c),
@@ -470,6 +444,47 @@ impl Writer<'_> {
     }
 }
 
+/// `blocks` with note references turned into their text (`[^n]`).
+fn strip_notes(blocks: &[Block]) -> Vec<Block> {
+    fn inlines(content: &[Inline]) -> Vec<Inline> {
+        content
+            .iter()
+            .map(|inline| match inline {
+                Inline::Note(n) => Inline::Text(format!("[^{n}]")),
+                Inline::Emphasis(c) => Inline::Emphasis(inlines(c)),
+                Inline::Strong(c) => Inline::Strong(inlines(c)),
+                Inline::Styled(b,p,c) => Inline::Styled(*b,p.clone(),inlines(c)),
+                Inline::SmallCaps(c) => Inline::SmallCaps(inlines(c)),
+                other @ (Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_)) => other.clone(),
+            })
+            .collect()
+    }
+    blocks
+        .iter()
+        .map(|block| match block {
+            Block::Paragraph(c) => Block::Paragraph(inlines(c)),
+            Block::Heading { level, content } => Block::Heading { level: *level, content: inlines(content) },
+            Block::Quote(b) => Block::Quote(strip_notes(b)),
+            Block::Centered(b) => Block::Centered(strip_notes(b)),
+            Block::Image(Figure::PairedSpread { verso, recto, placement }) => {
+                let side = |s: &longhand_core::manuscript::SpreadSide| match s {
+                    longhand_core::manuscript::SpreadSide::Image(i) => {
+                        longhand_core::manuscript::SpreadSide::Image(i.clone())
+                    }
+                    longhand_core::manuscript::SpreadSide::Text(b) => {
+                        longhand_core::manuscript::SpreadSide::Text(strip_notes(b))
+                    }
+                };
+                Block::Image(Figure::PairedSpread {
+                    verso: side(verso),
+                    recto: side(recto),
+                    placement: *placement,
+                })
+            }
+            other @ (Block::Image(_) | Block::VisibleBreak | Block::SceneBreak | Block::Raw(_)) => other.clone(),
+        })
+        .collect()
+}
 
 /// The manuscript layout's styles and helpers, after `set page` and
 /// `lh-running`, `lh-sink`.

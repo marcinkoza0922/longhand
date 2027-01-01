@@ -32,8 +32,16 @@ impl Navigation {
         self.headings.get(id).map_or_default(|(_, opening)| *opening)
     }
 
+    pub fn heading_source(&self, id: &Slug) -> Option<&Slug> {
+        self.headings.get(id).map(|(source, _)| source)
+    }
+
     pub fn block(&self, id: &Slug, offset: usize) -> Opening {
         self.blocks.get(id).and_then(|blocks| blocks.get(&offset)).map_or_default(|(_, opening)| *opening)
+    }
+
+    pub fn block_source(&self, id: &Slug, offset: usize) -> Option<&Slug> {
+        self.blocks.get(id)?.get(&offset).map(|(source, _)| source)
     }
 
     pub fn openings(&self) -> impl Iterator<Item = &(Slug, Opening)> {

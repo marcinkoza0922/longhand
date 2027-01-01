@@ -11,6 +11,12 @@ fn read(text: &str) -> SceneFile {
 }
 
 #[test]
+fn retired_layout_declarations_leave_the_words_and_typography_intact() {
+    let file = read(r#"<article><p style="--lh-keep:next;--lh-reveal:yes;">First.</p><p style="font-weight:bold;--lh-shape:yes;">  Second.</p></article>"#);
+    assert_eq!(file.prose(), "First.\n\n[]{.para bold=yes}  Second.");
+}
+
+#[test]
 fn round_trip_preserves_characters_and_styles() {
     for prose in [
         "::: centered\none\n\ntwo\n:::\n",

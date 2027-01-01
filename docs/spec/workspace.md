@@ -63,7 +63,7 @@ and recalculate on structural changes. Manuscript settings MUST offer
 Changes MUST refresh the binder immediately and support binder undo.
 
 The row menu MUST offer **Opening…** with **Use edition default**,
-**Continue**, **New page** and **Recto**, and a contents visibility
+**Continue**, **New page**, **Recto** and **Reveal after page turn**, and a contents visibility
 toggle. Cancel MUST leave the item untouched. Both changes MUST support
 binder undo. The merge preview MUST warn about losing interior openings.
 Placed scenes MUST offer **Make break visible** or **Use edition break**

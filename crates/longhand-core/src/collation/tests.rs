@@ -287,6 +287,27 @@ fn sample_resolves_openings_and_promotes_visible_children() {
 }
 
 #[test]
+fn reveal_belongs_to_the_split_document_and_survives_a_temporary_join() {
+    use crate::structure::Opening;
+    let (dir, mut p) = empty_project();
+    let chapter = p.new_folder("Chapter", None, None, Some(CollationHint::Chapter)).unwrap();
+    let first = p.new_document("Setup", Some(&chapter), None, None, "Setup.\n\nAnswer.", |_| {}).unwrap();
+    let second = p.split_scene(&first, 8, "Reveal").unwrap();
+    let id = p.structure.section_of(&second).unwrap().id.clone();
+    let before = p.scene(&second).unwrap().to_text();
+    p.set_navigation(&id, Opening::RevealAfterPageTurn, true).unwrap();
+    let p = Project::open(dir.path()).unwrap();
+    assert_eq!(p.scene(&second).unwrap().to_text(), before);
+    assert_eq!(p.structure.section(&id).unwrap().opening, Opening::RevealAfterPageTurn);
+    let mut overrides = CollationOverrides::default();
+    overrides.designations.insert(id.clone(), CollationRole::Continue);
+    let plan = CollationPlan::build(&p, &overrides);
+    let book = crate::manuscript::Book::from_collation(&p, &plan, &BookOptions::default(), false).unwrap();
+    assert_eq!(book.navigation.block(&first, 1), Opening::RevealAfterPageTurn, "{:?}", book.navigation);
+    assert_eq!(book.navigation.block_source(&first, 1), Some(&id));
+}
+
+#[test]
 fn group_hint_is_transparent() {
     let (_dir, mut p) = empty_project();
     let seq = p.new_folder("Heist Sequence", None, None, Some(CollationHint::Group)).unwrap();

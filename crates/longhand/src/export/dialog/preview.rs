@@ -153,27 +153,10 @@ impl ExportDialog {
             if !exclusions.is_empty() {
                 column = column.child(note(exclusions.join(" · ")));
             }
-            for chapter in &sample.book.chapters {
-                for scene in chapter.written_scenes() {
-                    for (index, block) in scene.blocks.iter().enumerate() {
-                        let longhand_core::manuscript::Block::Paragraph(items) = block else { continue };
-                        let Some(p) = longhand_core::draft::output::paragraph(items) else { continue };
-                        let reason = if request.standard() && (p.get("keep").is_some() || p.on("reveal") || p.on("shape")) {
-                            "Standard manuscript layout omits paragraph layout choices."
-                        } else if request.format == Format::Markdown && (p.get("keep").is_some() || p.on("reveal") || p.on("shape")) {
-                            "Markdown keeps the instructions. Page layout depends on the reader."
-                        } else if request.format != Format::Pdf && p.on("reveal") {
-                            "Reveal after page turn requests a page break. The reader controls facing pages."
-                        } else {
-                            continue;
-                        };
-                        column = column.child(note(format!("{} · Paragraph {} · {reason}", scene.id, index + 1)));
-                    }
-                }
-            }
             if request.format == Format::Epub {
                 for (id, opening) in sample.book.navigation.openings() {
-                    if *opening == longhand_core::structure::Opening::Recto {
+                    if matches!(opening, longhand_core::structure::Opening::Recto
+                        | longhand_core::structure::Opening::RevealAfterPageTurn) {
                         column = column.child(note(format!("“{id}” starts on a new page. EPUB readers control which side it opens on.")));
                     }
                 }

@@ -25,7 +25,9 @@ impl Workspace {
     pub(in crate::workspace) fn on_set_opening(&mut self, _: &SetOpening, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.target_section(cx) else { return };
         let Some(section) = self.project.structure.section(&id) else { return };
-        let mut choices = [Opening::Edition, Opening::Continue, Opening::NewPage, Opening::Recto];
+        let mut choices = [
+            Opening::Edition, Opening::Continue, Opening::NewPage, Opening::Recto, Opening::RevealAfterPageTurn,
+        ];
         choices.sort_by_key(|choice| *choice != section.opening);
         let options = choices.iter().map(|choice| {
             let item = PickerItem::new(choice.label());

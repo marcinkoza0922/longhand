@@ -74,8 +74,11 @@ After selection, each explicit opening MUST apply to the first surviving
 heading or text in its subtree. The nearest explicit choice wins at a
 shared boundary. Joined scenes MUST retain interior openings and source
 IDs. Print editions MUST allow continuous flow, start a fresh page or
-advance to recto as requested, reusing eligible empty pages. EPUB MUST
-request a page break for New page and Recto and the preview MUST explain
+advance to recto as requested, reusing eligible empty pages. Reveal after
+page turn MUST start on a later physical spread than the preceding text
+in facing editions and on a fresh page in single-page editions. Preview
+MUST check physical placement after pagination. EPUB MUST request a page
+break for New page, Recto and Reveal after page turn and explain in preview
 that the reader controls parity. Reading mode MUST flow continuously.
 
 Generated print contents, bookmarks and EPUB navigation MUST omit hidden
@@ -173,16 +176,6 @@ A `.longhand.zip` MUST include current project files including ignored or oversi
 ### IO-027
 
 Include linked research files MUST be independent of history. When enabled, packaging MUST resolve live grants, reject occupied destinations and package each linked original as local under its existing ID without changing the source project. Omitted references MUST be reported. Device grants MUST stay local.
-
-### IO-030
-
-Print MUST keep a marked group together when it fits on a fresh page
-and allow oversized groups to flow with a warning. Preserve shape MUST
-retain line endings and spaces and warn when lines exceed the available
-width. Reveal after page turn MUST advance to a later spread in facing
-editions and a fresh page otherwise. EPUB and draft DOCX and ODT MUST
-request a page break for a reveal. Markdown MUST retain paragraph
-instructions. Preview MUST describe limitations for the selected output.
 
 ### IO-028
 

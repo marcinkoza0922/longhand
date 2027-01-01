@@ -102,7 +102,6 @@ pub(super) fn mapped(source: &str, mut cut: Option<&mut super::sample::Cut>) -> 
         source: &blanked,
         events: &events,
         pos: 0,
-        shaped: false,
         divs,
         spans,
         labels: Vec::new(),

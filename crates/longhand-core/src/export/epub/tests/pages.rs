@@ -25,6 +25,21 @@ fn hidden_chapters_stay_in_the_spine_and_keep_their_page_breaks() {
 }
 
 #[test]
+fn reveal_at_a_document_boundary_requests_a_page_break() {
+    use crate::structure::{CollationHint, Opening};
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = crate::Project::create(dir.path(), "Navigation").unwrap();
+    let chapter = p.new_folder("Chapter", None, None, Some(CollationHint::Chapter)).unwrap();
+    p.new_document("Setup", Some(&chapter), None, None, "Question.", |_| {}).unwrap();
+    let id = p.new_document("Reveal", Some(&chapter), None, None, "Answer.", |_| {}).unwrap();
+    p.set_navigation(&id, Opening::RevealAfterPageTurn, true).unwrap();
+    let book = Book::from_project(&p, None, &Default::default()).unwrap();
+    let files = files(&write(&book, &options()).unwrap());
+    let page = files.values().find(|text| text.contains("Answer.")).unwrap();
+    assert!(page.contains("<div class=\"page-start\"></div>\n<p>Answer.</p>"), "{page}");
+}
+
+#[test]
 fn navigation_lists_the_chapters() {
     let files = files(&write(&sample_book(), &options()).unwrap());
     let doc = parse(&files["OEBPS/nav.xhtml"]);

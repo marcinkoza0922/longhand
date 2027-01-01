@@ -12,6 +12,43 @@ fn in_a_part() -> Book {
 }
 
 #[test]
+fn binder_reveal_starts_a_later_spread_after_either_setup_parity() {
+    use longhand_core::structure::Opening;
+    use longhand_core::project::edition::{Edition, Matter};
+    let dir = tempfile::tempdir().unwrap();
+    let mut p = longhand_core::Project::create(dir.path(), "Pagination").unwrap();
+    let folder = p.new_folder("Chapter", None, None, Some(longhand_core::structure::CollationHint::Chapter)).unwrap();
+    let first = p.new_document("Setup", Some(&folder), None, None, "Setup line.", |_| {}).unwrap();
+    let second = p.new_document("Reveal", Some(&folder), None, None, "Answer line.", |_| {}).unwrap();
+    p.set_navigation(&second, Opening::RevealAfterPageTurn, true).unwrap();
+    let book = Book::from_project(&p, None, &Default::default()).unwrap();
+    assert_eq!(book.navigation.block(&second, 0), Opening::RevealAfterPageTurn);
+    assert_eq!(p.scene(&first).unwrap().prose(), "Setup line.");
+    assert_eq!(p.scene(&second).unwrap().prose(), "Answer line.");
+    for count in [0, 1] {
+        for facing in [true, false] {
+            let edition = Edition { facing, recto: false, front: vec![Matter::Blank; count], ..Default::default() };
+            let layout = Layout::Edition(Box::new(edition));
+            let proof = preview(&book, &layout).unwrap();
+            let page = |word: &str| (0..proof.count()).find(|i| page_text(&proof.document, *i).contains(word)).unwrap();
+            let setup = page("Setup line");
+            let reveal = page("Answer line");
+            let expected = if facing && setup % 2 == 1 { setup + 2 } else { setup + 1 };
+            assert_eq!(reveal, expected, "setup {setup}, facing {facing}");
+            assert!(proof.warnings.is_empty(), "{:?}", proof.warnings);
+        }
+    }
+    // A full-page image forces a break before the reveal. The next
+    // eligible verso should be reused rather than adding a blank spread.
+    p.save_scene_prose(&first, "Setup line.\n\n![Map](media/map.png){.plate}").unwrap();
+    let book = Book::from_project(&p, None, &Default::default()).unwrap();
+    let doc = compile(&book, &book_layout()).unwrap();
+    let page = |word: &str| (0..doc.pages().len()).find(|i| page_text(&doc, *i).contains(word)).unwrap();
+    let map = page("Map");
+    assert_eq!(page("Answer line"), if map % 2 == 1 { map + 2 } else { map + 1 });
+}
+
+#[test]
 fn explicit_pages_follow_front_matter_and_reuse_an_eligible_recto() {
     use longhand_core::structure::Opening;
     use longhand_core::project::edition::{Edition, Matter};

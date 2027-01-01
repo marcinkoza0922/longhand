@@ -178,6 +178,8 @@ Folders and documents MUST persist `opening` and `show_in_contents` in
 the structure. Missing fields mean edition default and visible. Copies
 inherit both choices. Splitting keeps the opening on the original.
 Merging keeps the opening of the first text in the result.
+Reveal after page turn MUST persist as `opening = "reveal_after_page_turn"`
+on the binder item. Changing an opening MUST leave scene HTML untouched.
 
 Scene metadata MUST persist `visible_break` with the following scene.
 Missing or false uses the edition default. Copies inherit the choice.

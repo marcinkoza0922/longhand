@@ -125,15 +125,6 @@ fn formatting(p: &crate::draft::Properties, para: bool) -> String {
         write!(props, r#" {key}="{value}""#).ok();
     };
     if para {
-        if p.get("keep").is_some() {
-            add("fo:keep-together", "always");
-        }
-        if p.get("keep") == Some("next") {
-            add("fo:keep-with-next", "always");
-        }
-        if p.on("reveal") {
-            add("fo:break-before", "page");
-        }
         for (key, attr) in [
             ("left", "fo:margin-left"),
             ("right", "fo:margin-right"),

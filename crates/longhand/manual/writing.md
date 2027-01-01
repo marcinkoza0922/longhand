@@ -208,18 +208,6 @@ and keep your character choices.
   toolbar and drag over the words. Press `Escape` to stop. [Highlights](annotations.md#highlights)
   appear in scenes and Draft.
 - The spacing dropdown beside alignment offers common line spacings.
-  It also highlights paragraphs with layout choices. Select paragraphs
-  and choose **Keep together** to keep them on one page when they fit.
-  **Preserve shape** keeps line endings, indentation and spaces. Long
-  lines can wrap. **Reveal after page turn** starts the first selected
-  paragraph on a later spread in a facing-page edition. Choose a
-  checked option again to remove it.
-
-  Standard manuscript layout omits these choices. Draft Word and
-  OpenDocument files and EPUB request page breaks for reveals.
-  The reader controls which pages face each other. Markdown carries
-  the instructions with the paragraph. Check export preview for layout
-  limitations.
   Choose **Indents…** for left, right and first-line indents, or
   **Paragraph spacing…** for space above and below. These are in points.
   A negative first-line indent gives a hanging indent. **Line spacing…**

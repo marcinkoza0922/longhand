@@ -120,7 +120,8 @@ pub(super) fn chapter_page(
 
     let class = match chapter.map(|c| book.navigation.heading(&c.id)) {
         Some(crate::structure::Opening::Continue) => "chapter continuous",
-        Some(crate::structure::Opening::NewPage | crate::structure::Opening::Recto) => "chapter page-start",
+        Some(crate::structure::Opening::NewPage | crate::structure::Opening::Recto
+            | crate::structure::Opening::RevealAfterPageTurn) => "chapter page-start",
         Some(crate::structure::Opening::Edition) | None => "chapter",
     };
     writeln!(writer.out, "<section epub:type=\"chapter\" class=\"{class}\">").ok();
@@ -138,7 +139,8 @@ pub(super) fn chapter_page(
         first = false;
         for (offset, block) in scene.blocks.iter().enumerate() {
             if matches!(book.navigation.block(&scene.id, offset),
-                crate::structure::Opening::NewPage | crate::structure::Opening::Recto) {
+                crate::structure::Opening::NewPage | crate::structure::Opening::Recto
+                    | crate::structure::Opening::RevealAfterPageTurn) {
                 writer.out.push_str("<div class=\"page-start\"></div>\n");
             }
             writer.block(block, false);
