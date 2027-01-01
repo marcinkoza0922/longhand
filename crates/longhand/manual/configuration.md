@@ -74,7 +74,6 @@ See [Prose typography](appearance.md#prose-typography).
 
 | Key | Default | Meaning | In Settings |
 |---|---|---|---|
-| `pane_word_count` | `true` | Show the live word count beside the title in scenes and Draft. | Settings › Editor › Word count in pane header |
 | `typewriter` | `false` | Typewriter scrolling: keep the cursor's line in the middle of the editor. **Toggle typewriter scrolling** sets it. | Settings › Editor › Typewriter scrolling |
 | `autocorrect` | `true` | Typographic autocorrect: curly quotes, `—` for `--`, `…` for `...` as you type. | Settings › Editor › Autocorrect |
 | `caret_blink` | `"blink"` | How the text cursor blinks: `"blink"`, `"slow"` or `"steady"`. | Settings › Editor › Caret blink |

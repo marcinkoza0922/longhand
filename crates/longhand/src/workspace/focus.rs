@@ -110,7 +110,7 @@ impl Workspace {
         }
         let (label, met) = match self.goal_status(cx) {
             Some((label, _, met)) => (label, met),
-            None => (format!("{} words", format_count(counts.scene.unwrap_or(counts.manuscript))), false),
+            None => (format!("{} words", format_count(counts.shown)), false),
         };
         let theme = cx.theme();
         let color = if met { theme.success } else { theme.muted_foreground };

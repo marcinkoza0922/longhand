@@ -204,7 +204,7 @@ impl Workspace {
         navigation: Option<Div>,
         cx: &mut Context<Self>,
     ) -> Div {
-        let prose = self.prose_header(pane, side, width, cx);
+        let prose = self.prose_header(pane, width, cx);
         let prose_header = prose.is_some();
         let theme = cx.theme();
         let (color, line, danger, bg) = (

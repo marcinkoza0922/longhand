@@ -192,9 +192,8 @@ control headings and scene breaks. Empty files stay editable.
   history, annotations and inspector details. `Up` on the first line or
   `Down` on the last steps into the neighbouring child.
 - Double-clicking a scene title opens it standalone; `Enter` opens the top
-  scene. Arrows and `Space` scroll; `[` and `]` go from scene to scene. The
-  pane header shows the live word count beside the title in scenes and
-  Draft. Writers can hide it in Settings › Editor. Narrow panes collapse the view switcher
+  scene. Arrows and `Space` scroll, and `[` and `]` go from scene to scene.
+  The status bar shows the open scene or folder total. Narrow panes collapse the view switcher
   and show **New scene** as **+**.
 - Folder pages open [side by side](../side-by-side.md) and appear in Go to recent….
 - Empty folders offer to create their first child. A chapter's Draft header

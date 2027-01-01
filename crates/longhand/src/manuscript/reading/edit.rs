@@ -137,7 +137,6 @@ impl ReadingView {
             scene.words = words;
             scene._subs = vec![view_sub, ws_sub];
         }
-        self.recompute_words();
         self.rebuild_rows_keeping_scroll();
         if let Some(offset) = focus_at {
             self.selection = Some(Selection::Editing(scene_id.clone()));
@@ -209,7 +208,6 @@ impl ReadingView {
                     scene.dirty = true;
                     scene.words = words;
                 }
-                self.recompute_words();
                 cx.emit(StoryEvent::Changed);
                 cx.notify();
             }
@@ -287,17 +285,9 @@ impl ReadingView {
         });
     }
 
-    pub(crate) fn words(&self) -> usize {
-        self.words
-    }
-
     pub(crate) fn header_child(&self) -> Option<(Slug, String)> {
         self.section.as_ref()?;
         self.new_child.clone()
-    }
-
-    pub(super) fn recompute_words(&mut self) {
-        self.words = self.scenes.iter().filter(|s| !s.excluded).map(|s| s.words).sum();
     }
 
     pub(super) fn row_of_editor(&self, scene: usize) -> Option<usize> {

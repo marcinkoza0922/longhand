@@ -11,6 +11,10 @@ For example, `A twenty-one-gun salute — 21 guns` counts as five words.
 
 ### PROGRESS-002
 
+The bottom-left count MUST show the open file’s words or the open folder’s
+recursive draft total, even when editing a child inline. The pane header
+MUST omit the count.
+
 The status bar MUST incorporate live prose from the active
 scene or combined Draft into selection, scene, containing section and overall
 counts where applicable. An open scene in a series MUST use its own
