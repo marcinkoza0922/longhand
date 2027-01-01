@@ -12,11 +12,11 @@ a document or a folder. Apply that principle throughout Draft. A hint
 describes the item's role in the book. A folder lets the author divide
 the item as the writing grows.
 
-Use one split button in the Draft header, replacing the old folder-only
-**New scene** action. Give the two halves separate accessible names.
+Use adjacent **New** and **Split** buttons in the Draft header. Give each
+action and its arrow separate accessible names.
 The label follows the document the header identifies, including when the
 author moves between inline editors. Show the action in a tooltip when
-only the plus and arrow fit.
+only the icons and arrows fit.
 
 | Writing in | Main action | Result |
 |---|---|---|
@@ -26,8 +26,10 @@ only the plus and arrow fit.
 | A Prologue beside chapters | New chapter | A chapter after the prologue |
 | A document with no clear pattern | New document | An unhinted peer |
 
-`Ctrl+Enter` in manuscript prose invokes the main action. The arrow and
-`Ctrl+K N` open the choices. Keep `Ctrl+Shift+Enter` for an inline
+`Ctrl+Enter` in manuscript prose invokes the main **New** action. Each
+arrow opens its own choices. The context menu offers both submenus,
+**Edit** offers **Split**, and `Ctrl+K N` opens both groups together.
+Keep `Ctrl+Shift+Enter` for an inline
 scene break. Preserve the binder and picker meanings of `Ctrl+Enter`.
 Keep these actions reachable in Focus mode and through the palette.
 
@@ -101,7 +103,9 @@ Generalize subdivision to any document. For a Chapter offer Scenes and
 Sections. Allow a different child hint or no hint. At the end, creating
 a child keeps the original prose whole and adds a blank second child.
 Inside a Section, another Section belongs beside it. Avoid adding another
-folder on every split. Keep the text-on-both-sides rule for an actual cut.
+folder on every split. Disable **Split** unless the active editor has
+an empty selection and prose on both sides. Offer **Reveal after page turn**
+under **Split** for a cut and under **New** at the end.
 
 Reuse [conversion](../../../crates/longhand-core/src/project/items.rs)
 and [prose composition](../../../crates/longhand-core/src/project/split_merge.rs).

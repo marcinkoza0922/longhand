@@ -120,19 +120,22 @@ fn key(prose: &str, label: &Range<usize>) -> String {
     prose.get(label.clone()).unwrap_or_default().to_lowercase()
 }
 
+fn definition(prose: &str, range: &Range<usize>) -> Option<Definition> {
+    let text = prose.get(range.clone())?;
+    let (open, close) = text.find("[^").zip(text.find(']'))?;
+    let label = range.start + open + 2..range.start + close;
+    (!label.is_empty()).then(|| Definition { range: range.start..range.start + text.trim_end().len(), label })
+}
+
 impl Footnotes {
     fn of(prose: &str) -> Self {
         let mut out = Self::default();
         for (event, range) in Parser::new_ext(prose, Options::ENABLE_FOOTNOTES).into_offset_iter() {
-            let Some(text) = prose.get(range.clone()) else { continue };
-            // Both start with `[^label]`.
-            let label =
-                text.find("[^").zip(text.find(']')).map(|(open, close)| range.start + open + 2..range.start + close);
-            let Some(label) = label.filter(|label| label.start < label.end) else { continue };
+            let Some(note) = definition(prose, &range) else { continue };
             if let Event::Start(Tag::FootnoteDefinition(_)) = event {
-                out.definitions.push(Definition { range: range.start..range.start + text.trim_end().len(), label });
+                out.definitions.push(note);
             } else if let Event::FootnoteReference(_) = event {
-                out.references.push(label);
+                out.references.push(note.label);
             }
         }
         out
@@ -176,18 +179,49 @@ fn trimmed(prose: &str, mut range: Range<usize>, breaks: &[Range<usize>]) -> Ran
     }
 }
 
+pub(super) struct Side {
+    range: Range<usize>,
+    texts: Vec<Range<usize>>,
+    visible_break: bool,
+}
+
+/// The same cut determines menu availability and the actual split. A
+/// definition alone isn't prose, even when the cursor is inside it.
+pub(super) fn split_ranges(prose: &str, at: usize, spans: &[markdown::Span]) -> Option<[Side; 2]> {
+    prose.get(..at)?;
+    let breaks: Vec<_> = spans.iter().filter(|s| s.kind == SpanKind::SceneBreak).map(|s| s.range.clone()).collect();
+    let definitions: Vec<_> = spans.iter().filter(|s| s.kind == SpanKind::FootnoteDef)
+        .filter_map(|s| definition(prose, &s.range).map(|note| note.range)).collect();
+    // A footnote or a scene break the cursor is in stays whole.
+    let whole = definitions.iter().chain(&breaks);
+    let at = whole.into_iter().find(|r| r.start < at && at < r.end).map_or(at, |r| r.start);
+    let side = |range: Range<usize>, first: bool| {
+        let near: Vec<_> = breaks.iter()
+            .filter(|b| if first { blank(prose, b.end..range.end) } else { blank(prose, range.start..b.start) })
+            .cloned().collect();
+        let visible_break = near.iter().any(|b| prose.get(b.clone()) == Some(markdown::VISIBLE_BREAK));
+        let mut from = range.start;
+        let ends = definitions.iter().filter(|d| range.contains(&d.start))
+            .map(|d| (d.start, d.end)).chain([(range.end, range.end)]);
+        let mut texts = Vec::new();
+        for (end, next) in ends {
+            let text = trimmed(prose, from..end, &near);
+            if !text.is_empty() {
+                texts.push(text);
+            }
+            from = next;
+        }
+        (!texts.is_empty()).then_some(Side { range, texts, visible_break })
+    };
+    Some([side(0..at, true)?, side(at..prose.len(), false)?])
+}
+
 /// Split a document at `at`, trimming whitespace and scene breaks there.
 /// Both parts keep any shared footnotes. Return `None` if either part
 /// would have no text.
 pub(crate) fn split(prose: &str, at: usize) -> Option<(Composed, Composed)> {
-    prose.get(..at)?;
+    let sides = split_ranges(prose, at, &markdown::spans(prose))?;
     let notes = Footnotes::of(prose);
-    let breaks: Vec<Range<usize>> =
-        markdown::spans(prose).into_iter().filter(|s| s.kind == SpanKind::SceneBreak).map(|s| s.range).collect();
-    // A footnote or a scene break the cursor is in stays whole.
-    let whole = notes.definitions.iter().map(|d| &d.range).chain(&breaks);
-    let at = whole.into_iter().find(|r| r.start < at && at < r.end).map_or(at, |r| r.start);
-    let sides = [0..at, at..prose.len()];
     let referring = |label: &str, side: &Range<usize>| {
         notes.references.iter().any(|r| {
             let in_definition = notes.definitions.iter().any(|d| d.range.start <= r.start && r.end <= d.range.end);
@@ -195,40 +229,18 @@ pub(crate) fn split(prose: &str, at: usize) -> Option<(Composed, Composed)> {
         })
     };
     let ends_with_newline = prose.ends_with('\n');
-    let mut parts = sides.iter().enumerate().map(|(ix, side)| {
-        let other = sides.get(1 - ix)?;
-        let mut part = Composed::default();
-        // The text between the definitions, then the definitions.
-        let mut from = side.start;
-        let inside: Vec<&Definition> = notes.definitions.iter().filter(|d| side.contains(&d.range.start)).collect();
-        let ends = inside.iter().map(|d| (d.range.start, d.range.end)).chain([(side.end, side.end)]);
-        let mut texts = Vec::new();
-        for (end, next) in ends {
-            texts.push(from..end);
-            from = next;
-        }
-        for text in texts {
-            // Keep a scene break that opens the original document.
-            let near: Vec<Range<usize>> = breaks
-                .iter()
-                .filter(|b| if ix == 0 { blank(prose, b.end..side.end) } else { blank(prose, side.start..b.start) })
-                .cloned()
-                .collect();
-            let text = trimmed(prose, text, &near);
-            if near.iter().any(|b| prose.get(b.clone()) == Some(markdown::VISIBLE_BREAK)) {
-                part.visible_break = true;
-            }
-            if !text.is_empty() {
-                part.paragraph();
-                let (open, close) = crate::draft::edit::split_markers(prose, at);
-                if ix == 1 && text.start >= at && part.text.is_empty() { part.push(&open); }
-                let last = text.end <= at && prose.get(text.end..at).is_some_and(|s| s.trim().is_empty());
-                part.take(0, prose, text, &[]);
-                if ix == 0 && last { part.push(&close); }
-            }
-        }
-        if part.text.is_empty() {
-            return None;
+    let [left, right] = sides;
+    let at = left.range.end;
+    let (open, close) = crate::draft::edit::split_markers(prose, at);
+    let compose = |source: &Side, other: &Range<usize>, first: bool| {
+        let side = &source.range;
+        let mut part = Composed { visible_break: source.visible_break, ..Default::default() };
+        for text in &source.texts {
+            part.paragraph();
+            if !first && part.text.is_empty() { part.push(&open); }
+            let last = text.end <= at && prose.get(text.end..at).is_some_and(|s| s.trim().is_empty());
+            part.take(0, prose, text.clone(), &[]);
+            if first && last { part.push(&close); }
         }
         for definition in &notes.definitions {
             let label = key(prose, &definition.label);
@@ -241,9 +253,9 @@ pub(crate) fn split(prose: &str, at: usize) -> Option<(Composed, Composed)> {
         if ends_with_newline {
             part.push("\n");
         }
-        Some(part)
-    });
-    Some((parts.next()??, parts.next()??))
+        part
+    };
+    Some((compose(&left, &right.range, true), compose(&right, &left.range, false)))
 }
 
 /// Whether `range` holds nothing but blank space and scene breaks.

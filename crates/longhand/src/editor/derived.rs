@@ -94,6 +94,7 @@ impl ProseEditor {
     pub(super) fn state_notified(&mut self, cx: &mut Context<Self>) {
         let prev_empty = self.selection.is_empty();
         let prev_words = self.selection_words;
+        let before = self.draft_position(&self.selection);
         if self.update_selection(cx) {
             self.hide_card(cx);
             self.modal_selection_changed(cx);
@@ -101,7 +102,9 @@ impl ProseEditor {
             self.autocorrect_selection_changed();
             self.typewriter_selection_changed(cx);
             // Inline editors rely on the parent viewport to follow even an empty caret.
-            if self.inline || self.selection_words != prev_words || self.selection.is_empty() != prev_empty {
+            if self.inline || self.selection_words != prev_words || self.selection.is_empty() != prev_empty
+                || before != self.draft_position(&self.selection)
+            {
                 cx.emit(ProseEditorEvent::SelectionChanged);
             }
         }

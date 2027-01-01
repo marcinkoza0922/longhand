@@ -199,9 +199,10 @@ impl Workspace {
         let parent_title = self.project.document_parent(&id).map(|s| s.title.clone());
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         let has_languages = self.language_field().is_some();
+        let workspace = cx.weak_entity();
         let editor = cx.new(|cx| {
             ProseEditor::new_with(document.prose(), crate::editor::ProseKind::Formatted, window, cx, |editor, window, cx| {
-                editor.drafting = true;
+                editor.drafting = Some((workspace, cx.entity_id()));
                 editor.share_palette(self.palette.clone(), cx);
                 editor.set_styles(&styles, cx);
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);
@@ -245,7 +246,10 @@ impl Workspace {
                     }
                     let started = this.scene_prose_changed(cx);
                     let words_changed = this.shown_document_words.get() != Some(editor.read(cx).words());
-                    this.schedule_save_prose(started || words_changed, window, cx);
+                    // A second edit can change the cut without changing the word count.
+                    let split_changed = cx.try_global::<crate::menus::MenuToggles>()
+                        .is_some_and(|menus| menus.split.enabled != this.split_place(cx).is_some());
+                    this.schedule_save_prose(started || words_changed || split_changed, window, cx);
                 }
                 ProseEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 ProseEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),

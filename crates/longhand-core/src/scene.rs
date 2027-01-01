@@ -15,7 +15,12 @@ pub(crate) mod compose;
 /// A document can split at `at` if there is text on both sides after
 /// accounting for footnotes and scene breaks.
 pub fn can_split(prose: &str, at: usize) -> bool {
-    compose::split(prose, at).is_some()
+    can_split_with_spans(prose, at, &crate::markdown::spans(prose))
+}
+
+/// Check a live cursor using the document's already parsed Markdown.
+pub fn can_split_with_spans(prose: &str, at: usize, spans: &[crate::markdown::Span]) -> bool {
+    compose::split_ranges(prose, at, spans).is_some()
 }
 
 pub const SCENES_DIR: &str = "manuscript/scenes";

@@ -304,7 +304,7 @@ Every command, with its key in your keymap.
 | **Rename…** | {workspace::RenameItem} |
 | **Change ID…** | {workspace::ChangeItemId} |
 | **Move to…** | {workspace::MoveTo} |
-| **Split file at cursor** | {workspace::SplitScene} |
+| **Split** | {workspace::SplitScene} |
 | **Merge with previous file…** | {workspace::MergeWithPreviousFile} |
 | **Merge with next file…** | {workspace::MergeWithNextScene} |
 | **Combine folder into one file…** | {workspace::ConsolidateFolder} |

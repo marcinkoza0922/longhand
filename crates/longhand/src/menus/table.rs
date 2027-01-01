@@ -44,6 +44,8 @@ pub enum Item {
     },
     /// Open Recent's projects, most recent first.
     RecentProjects,
+    /// The split choices depend on the current editor and cursor.
+    Split,
 }
 
 /// A command that needs a project.
@@ -138,7 +140,7 @@ pub const MENUS: &[Menu] = &[
             },
             cmd("Send Selection to Notes", "workspace::SendSelectionToNotes"),
             SEP,
-            cmd("Split File at Cursor", "workspace::SplitScene"),
+            Item::Split,
             cmd("Merge with Previous File…", "workspace::MergeWithPreviousFile"),
             cmd("Merge with Next File…", "workspace::MergeWithNextScene"),
             cmd("Move Selection to Cuts", "workspace::MoveToCuts"),

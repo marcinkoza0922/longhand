@@ -165,7 +165,7 @@ pub struct Links {
     pub exclude: Option<longhand_core::Slug>,
 }
 pub struct ProseEditor {
-    pub(crate) drafting: bool,
+    pub(crate) drafting: Option<(WeakEntity<crate::workspace::Workspace>, EntityId)>,
     state: Entity<EditorState>,
     suggesting: Option<suggesting::Mode>,
     /// The one collection `restyle` fills: Markdown, links, annotations and
@@ -340,7 +340,7 @@ impl ProseEditor {
             }),
         ];
         let mut this = Self {
-            drafting: false,
+            drafting: None,
             state,
             suggesting: None,
             decorations,

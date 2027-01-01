@@ -117,14 +117,16 @@ Split file at cursor MUST require prose on both sides, consume a boundary scene 
 
 ### EDIT-029
 
-The Draft header MUST offer a split button for the displayed document
-in a single file or combined Draft. The primary action and Ctrl+Enter in
-manuscript prose MUST create an empty peer directly after that document.
+The Draft header MUST offer adjacent **New** and **Split** buttons for
+the displayed document in a single file or combined Draft. The primary
+**New** action and Ctrl+Enter in manuscript prose MUST create an empty
+peer directly after that document.
 Use its structural hint, then the local majority. An unhinted document
 inside a Chapter or Scene without votes defaults to Scene or Section
 respectively. Otherwise offer **New document**. The action MUST take
-template defaults without prompting. The arrow and Ctrl+K N MUST offer
-contextual creation and splitting choices. Ctrl+Shift+Enter MUST remain
+template defaults without prompting. The arrows and manuscript context
+submenus MUST offer the same contextual choices for each action. Ctrl+K N
+MUST offer both groups together. Ctrl+Shift+Enter MUST remain
 an inline scene break.
 
 An ancestor shortcut MUST insert after the entire matching subtree within
@@ -136,17 +138,27 @@ possible.
 
 ### EDIT-030
 
-**Split file at cursor** MUST use the active editor and create a peer.
+**Split** and any assigned shortcut MUST use the active editor and create a peer
+when the document can have a sibling. For a manuscript stored as one
+document, the header MUST open **Split into…** and the menus MUST offer
+subdivision and **Reveal after page turn** without a peer action.
+The first choice MUST name the result, such as **Split into two chapters**.
+The header, manuscript context menu and **Edit** menu MUST offer the
+same split choices and disable **Split** without a valid cut in the
+target document. A selection or a boundary without prose on both sides
+MUST disable splitting while leaving creation available in editable prose.
 **Split into…** MUST let the writer choose a child hint or Auto. Subdivision
 MUST retain the original binder ID, title, hint, opening, contents flag
 and exclusion on the folder. The first child MUST retain the original
 document ID. Starting a new child without a cut MUST leave the prose
 whole. A new Section beside a Section MUST stay at the same level.
 **Reveal after page turn** MUST create a second Section with that opening
-at the cursor or append a blank Section at the end. The action MUST save
+at the cursor or append a blank Section at the end. Offer it under
+**Split** for a valid cut and under **New** at the end. The action MUST save
 both panes and support one binder undo step.
 
-See [drafting actions](../../crates/longhand/src/workspace/drafting.rs)
+See [drafting actions](../../crates/longhand/src/workspace/drafting.rs),
+[desktop tests](../../crates/longhand/src/workspace/tests/drafting.rs)
 and [subdivision tests](../../crates/longhand-core/src/project/drafting/tests.rs).
 
 ### EDIT-020

@@ -5,9 +5,10 @@ and pasting, the comments and marks on the moved text were orphaned.
 
 ## Split file
 
-**Split file at cursor** moves the text after the cursor into a new scene, right after this one in its
-section (an unplaced scene's stays unplaced). In the Edit menu and the
-editor's context menu; no key, as it is rare.
+**Split** moves the text after the cursor into a new scene, right after
+this one in its section. An unplaced scene stays unplaced. The original
+**Split file at cursor** command is now the primary action in the
+[Draft header and Split menus](../improvements/drafting-actions.md).
 
 - The new scene has the status and the POV, and the first one's title with
   the next free number: "Arrival 2". It opens, with the cursor at its start.

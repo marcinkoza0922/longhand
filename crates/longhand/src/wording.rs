@@ -69,6 +69,7 @@ fn the_menus_use_the_settled_words() {
                     out.push((*label).to_owned());
                     labels(items, out);
                 }
+                Item::Split => out.push("Split".to_owned()),
                 Item::Separator | Item::RecentProjects => {}
             }
         }

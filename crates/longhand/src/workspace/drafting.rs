@@ -22,19 +22,86 @@ pub(crate) fn label(hint: Option<Hint>) -> String {
     format!("New {}", hint.map_or("document", Hint::name).to_lowercase())
 }
 
-pub(in crate::workspace) fn starts_group(action: &dyn Action, can_cut: bool) -> bool {
-    matches!(action.name(), "workspace::SplitScene" | "workspace::AssignHints")
-        || (!can_cut && action.name() == "workspace::RevealAfterTurn")
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DraftPosition {
+    Unavailable,
+    New,
+    End,
+    Cut,
 }
 
-pub(crate) fn choices(
-    project: &Project,
-    id: &Slug,
-    can_cut: bool,
-    can_reveal: bool,
-) -> Vec<(SharedString, Box<dyn Action>)> {
+type Choices = Vec<(SharedString, Box<dyn Action>)>;
+
+pub(crate) struct DraftChoicesMenu {
+    pub new: Choices,
+    pub split: SplitMenu,
+    pub assign_hints: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SplitMenu {
+    pub hint: Option<Hint>,
+    pub enabled: bool,
+    pub peer: bool,
+}
+
+impl SplitMenu {
+    pub(super) fn for_document(project: &Project, id: &Slug, position: DraftPosition) -> Self {
+        Self {
+            hint: project.split_hint(id),
+            enabled: position == DraftPosition::Cut && project.document(id).is_some(),
+            peer: can_split_peer(project, id),
+        }
+    }
+
+    pub(crate) fn label(self) -> String {
+        if !self.peer {
+            return "Split into…".to_owned();
+        }
+        self.hint.filter(|hint| Hint::STRUCTURE.contains(hint)).map_or_else(|| "Split file at cursor".to_owned(), |hint| {
+            format!("Split into two {}s", hint.name().to_lowercase())
+        })
+    }
+
+    pub(crate) fn choices(self) -> Choices {
+        if !self.enabled {
+            return Vec::new();
+        }
+        let mut menu: Choices = Vec::new();
+        if self.peer {
+            menu.push((self.label().into(), Box::new(SplitScene)));
+            if self.hint == Some(Hint::Chapter) {
+                menu.push(("Split into scenes".into(), Box::new(SplitIntoScenes)));
+            }
+            if matches!(self.hint, Some(Hint::Chapter | Hint::Scene)) {
+                menu.push(("Split into sections".into(), Box::new(SplitIntoSections)));
+            }
+        }
+        menu.push(("Split into…".into(), Box::new(SplitInto)));
+        menu.push(("Reveal after page turn".into(), Box::new(RevealAfterTurn)));
+        menu
+    }
+
+    pub(crate) fn menu(self) -> Menu {
+        Menu::new("Split").items(menu_items(self.choices())).disabled(!self.enabled)
+    }
+}
+
+pub(super) fn can_split_peer(project: &Project, id: &Slug) -> bool {
+    // A manuscript stored as one document has no valid sibling. Older
+    // grouped files and unplaced scenes still support the legacy split.
+    project.document(id).is_some() && !project.structure.section_of(id).is_some_and(|item| {
+        item.is_file(project.levels()) && item.scenes.len() == 1 && item.is_manuscript(project.levels())
+    })
+}
+
+fn menu_items(choices: Choices) -> impl Iterator<Item = MenuItem> {
+    choices.into_iter().map(|(name, action)| MenuItem::Action { name, action, os_action: None, checked: false, disabled: false })
+}
+
+fn choices(project: &Project, id: &Slug, position: DraftPosition) -> DraftChoicesMenu {
     let current = project.drafting_hint(id);
-    let mut menu: Vec<(SharedString, Box<dyn Action>)> = vec![(label(current).into(), Box::new(NewDraftPeer))];
+    let mut menu: Choices = vec![(label(current).into(), Box::new(NewDraftPeer))];
     let levels = project.drafting_levels(id);
     let has = |hint| match &levels {
         Ok(path) => path.contains(&hint),
@@ -65,27 +132,35 @@ pub(crate) fn choices(
     if current != Some(Hint::Volume) && has(Hint::Volume) {
         menu.push(("New volume".into(), Box::new(DraftVolume)));
     }
-    if can_cut {
-        let split = if current == Some(Hint::Scene) { "Split into two scenes" } else { "Split file at cursor" };
-        menu.push((split.into(), Box::new(SplitScene)));
-        if current == Some(Hint::Chapter) {
-            menu.push(("Split into scenes".into(), Box::new(SplitIntoScenes)));
-        }
-        if matches!(current, Some(Hint::Chapter | Hint::Scene)) {
-            menu.push(("Split into sections".into(), Box::new(SplitIntoSections)));
-        }
-        menu.push(("Split into…".into(), Box::new(SplitInto)));
-    }
-    if can_reveal {
+    if position == DraftPosition::End {
         menu.push(("Reveal after page turn".into(), Box::new(RevealAfterTurn)));
     }
-    if project.structure.section_of(id).is_some_and(|s| s.effective_hint(project.levels()).is_none()) {
-        menu.push(("Assign collation hints…".into(), Box::new(AssignHints)));
+    let split = SplitMenu::for_document(project, id, position);
+    let assign_hints = project.structure.section_of(id).is_some_and(|s| s.effective_hint(project.levels()).is_none());
+    DraftChoicesMenu { new: menu, split, assign_hints }
+}
+
+impl DraftChoicesMenu {
+    pub(crate) fn context_menu(self) -> Menu {
+        let new = Menu::new("New").items(menu_items(self.new));
+        let mut items = vec![MenuItem::submenu(new), MenuItem::submenu(self.split.menu())];
+        if self.assign_hints {
+            items.push(MenuItem::action("Assign collation hints…", AssignHints));
+        }
+        Menu::new("").items(items)
     }
-    menu
 }
 
 impl Workspace {
+    pub(super) fn split_menu(&self, cx: &App) -> SplitMenu {
+        if self.in_reading_mode() {
+            return SplitMenu::default();
+        }
+        self.split_place(cx).map_or_else(SplitMenu::default, |(id, _)| {
+            SplitMenu::for_document(&self.project, &id, DraftPosition::Cut)
+        })
+    }
+
     pub(super) fn draft_target(&self, cx: &App) -> Option<Slug> {
         if let Some(id) = self.open_document_id() {
             return Some(id.clone());
@@ -94,25 +169,30 @@ impl Workspace {
         view.read(cx).top_document().cloned()
     }
 
-    pub(super) fn draft_choices(&self, id: &Slug, cx: &App) -> Vec<(SharedString, Box<dyn Action>)> {
-        let editor = self.annotated_document(cx).filter(|(active, _)| active == id).map(|(_, editor)| editor);
-        let can_cut = self.split_place(cx).is_some_and(|(active, _)| active == *id);
-        let end = editor.is_some_and(|e| e.read(cx).can_draft() && e.read(cx).selection(cx).is_empty()
-            && e.read(cx).cursor(cx) == e.read(cx).text_str().len());
-        choices(&self.project, id, can_cut, end || can_cut)
+    pub(super) fn draft_choices(&self, id: &Slug, cx: &App) -> DraftChoicesMenu {
+        let position = self.annotated_document(cx).filter(|(active, _)| active == id)
+            .map_or(DraftPosition::New, |(_, editor)| editor.read(cx).draft_position(&editor.read(cx).selection(cx)));
+        choices(&self.project, id, position)
+    }
+
+    pub(crate) fn context_draft_choices(
+        &self, editor: EntityId, position: DraftPosition, cx: &App,
+    ) -> Option<DraftChoicesMenu> {
+        let (id, active) = self.annotated_document(cx)?;
+        (active.entity_id() == editor).then(|| choices(&self.project, &id, position))
     }
 
     fn show_draft_choices(&mut self, _: &DraftChoices, window: &mut Window, cx: &mut Context<Self>) {
         let Some((id, editor)) = self.annotated_document(cx) else { return };
         if !editor.read(cx).can_draft() { return; }
         let position = editor.read(cx).caret_bounds(cx).map_or_else(|| window.mouse_position(), |b| b.bottom_left());
-        let mut menu = NativeMenu::new();
-        let can_cut = self.split_place(cx).is_some();
-        for (label, action) in self.draft_choices(&id, cx) {
-            if starts_group(action.as_ref(), can_cut) {
-                menu = menu.separator();
-            }
-            menu = menu.menu(label, action);
+        let choices = self.draft_choices(&id, cx);
+        let mut menu = choices.new.into_iter().fold(NativeMenu::new(), |menu, (label, action)| menu.menu(label, action));
+        if choices.split.enabled {
+            menu = choices.split.choices().into_iter().fold(menu.separator(), |menu, (label, action)| menu.menu(label, action));
+        }
+        if choices.assign_hints {
+            menu = menu.separator().menu("Assign collation hints…", Box::new(AssignHints));
         }
         menu.show(position, window, cx);
     }

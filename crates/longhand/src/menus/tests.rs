@@ -22,7 +22,7 @@ fn commands(items: &'static [Item], out: &mut Vec<&'static str>) {
         match item {
             Item::Command { command, .. } | Item::Preset { command, .. } => out.push(command),
             Item::Submenu { items, .. } => commands(items, out),
-            Item::Separator | Item::RecentProjects => {}
+            Item::Separator | Item::RecentProjects | Item::Split => {}
         }
     }
 }

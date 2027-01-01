@@ -141,6 +141,7 @@ pub struct MenuToggles {
     pub folder_combination: bool,
     pub merge_previous: bool,
     pub merge_next: bool,
+    pub split: crate::workspace::drafting::SplitMenu,
 }
 
 impl Global for MenuToggles {}
@@ -205,6 +206,12 @@ fn items(items: &[Item], options: Options, cx: &App) -> Vec<MenuItem> {
                 out.extend(command_item(label, command, preset == Some(*p), cx));
             }
             Item::RecentProjects => out.extend(recent_items(cx)),
+            Item::Split => {
+                if options.project {
+                    let split = cx.try_global::<MenuToggles>().map_or_default(|t| t.split);
+                    out.push(MenuItem::submenu(split.menu()));
+                }
+            }
         }
     }
     tidy_separators(out)

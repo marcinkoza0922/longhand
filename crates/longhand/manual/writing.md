@@ -5,7 +5,7 @@ Write on the formatted page of a manuscript **document**. Each document is an HT
 ## Manuscript documents
 <!-- keywords: metadata, properties, document -->
 
-Choose **Go to manuscript item…** ({picker::Scenes}) or select an item in the [binder](structure.md#the-binder). While writing, press {workspace::NewDraftPeer} to start the next document or {workspace::DraftChoices} to choose where to add or split it. To choose a folder and hint yourself, use **New document…**. Use **New scene…** ({workspace::NewScene}) to create a document with the **Scene** collation hint. To divide a document, put the cursor where the second file should begin and choose [**Split file at cursor**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
+Choose **Go to manuscript item…** ({picker::Scenes}) or select an item in the [binder](structure.md#the-binder). While writing, press {workspace::NewDraftPeer} to start the next document or {workspace::DraftChoices} to choose where to add or split it. To choose a folder and hint yourself, use **New document…**. Use **New scene…** ({workspace::NewScene}) to create a document with the **Scene** collation hint. To divide a document, put the cursor where the second file should begin and open [**Split**](planning.md#splitting-and-merging-scenes) in the **Edit** menu and choose the first action.
 
 The folder and document title scroll with the page. Click the title to edit
 it and press Enter to return to the prose. The title is optional. If you leave
@@ -268,7 +268,7 @@ Right-click in the text, or press the `Menu` key or {scene_editor::ShowContextMe
 - **Add comment…** on the selection or the word;
 - In the Codex section, **Add “name” to Codex…** and **Another name for…** on the selection or a word that isn't linked (see [From a name in your prose](codex.md#from-a-name-in-your-prose)), **Link to entry…**, **Don't link here**, **Go to entry** and **Open entry to the side** on a name (see [Link overrides](annotations.md#link-overrides)). Feedback commands (**Suggest change…**, **Report issue…**, **Add to issue…**) are in **More** on the editorial toolbar and in the **Story** menu.
 - **Cut** and **Copy** when there is a selection, and **Paste**;
-- [**Split file at cursor**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
+- [**Split**](planning.md#splitting-and-merging-scenes), with text before and after the cursor.
 
 Only what applies is listed: a Codex entry's prose takes no comments, and a word that isn't a name offers no **Go to entry**. Each item shows its key.
 

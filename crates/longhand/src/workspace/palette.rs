@@ -229,7 +229,11 @@ impl Workspace {
                 );
                 (moves, "on a scene, a section or a note")
             }
-            "workspace::SplitScene" | "workspace::SplitInto" => {
+            "workspace::SplitScene" => {
+                let menu = self.split_menu(cx);
+                (menu.enabled && menu.peer, "in a document that can have a sibling, with text before and after the cursor")
+            }
+            "workspace::SplitInto" => {
                 (self.split_place(cx).is_some(), SPLIT_NEEDS)
             }
             "workspace::DraftChoices" => (self.annotated_editor(cx).is_some_and(|e| e.read(cx).can_draft()), "in manuscript prose"),
@@ -242,7 +246,9 @@ impl Workspace {
             | "workspace::SplitIntoScenes" | "workspace::SplitIntoSections"
             | "workspace::DraftAct" | "workspace::DraftPart" | "workspace::DraftSection" | "workspace::RevealAfterTurn" => {
                 let available = self.annotated_document(cx).is_some_and(|(id, editor)| {
-                    editor.read(cx).can_draft() && self.draft_choices(&id, cx).iter().any(|(_, action)| action.name() == name)
+                    let choices = self.draft_choices(&id, cx);
+                    editor.read(cx).can_draft() && choices.new.iter().chain(&choices.split.choices())
+                        .any(|(_, action)| action.name() == name)
                 });
                 (available, "where this action fits the current document and its collation hints")
             }

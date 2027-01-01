@@ -1,7 +1,8 @@
 //! Split the open file or preview a combination with a neighbouring file.
 
 use gpui_kit::*;
-use longhand_core::{Slug, scene::can_split};
+use longhand_core::Slug;
+use super::drafting::DraftPosition;
 use longhand_core::project::drafting::Split;
 
 use super::Workspace;
@@ -27,11 +28,9 @@ impl Workspace {
     /// The open scene and the cursor in it, if it can be split there.
     pub(in crate::workspace) fn split_place(&self, cx: &App) -> Option<(Slug, usize)> {
         let (id, editor) = self.annotated_document(cx)?;
-        if !editor.read(cx).selection(cx).is_empty() || !editor.read(cx).can_draft() {
-            return None;
-        }
-        let (text, at) = (editor.read(cx).text(cx), editor.read(cx).cursor(cx));
-        can_split(&text, at).then_some((id, at))
+        let editor = editor.read(cx);
+        (editor.draft_position(&editor.selection(cx)) == DraftPosition::Cut && self.project.document(&id).is_some())
+            .then(|| (id, editor.cursor(cx)))
     }
 
     pub(super) fn merge_pair(&self, previous: bool, cx: &App) -> Option<(BinderRef, BinderRef)> {
@@ -83,12 +82,15 @@ impl Workspace {
         let place = self.split_place(cx).map(|(id, at)| (id, Some(at))).or_else(|| {
             if !matches!(mode, Split::Reveal) { return None; }
             let (id, editor) = self.annotated_document(cx)?;
-            (editor.read(cx).can_draft() && editor.read(cx).selection(cx).is_empty()
-                && editor.read(cx).cursor(cx) == editor.read(cx).text_str().len()).then_some((id, None))
+            let editor = editor.read(cx);
+            (editor.draft_position(&editor.selection(cx)) == DraftPosition::End).then_some((id, None))
         });
         let Some((id, at)) = place else {
             return self.report(format!("Split file works {SPLIT_NEEDS}.").into(), cx);
         };
+        if matches!(mode, Split::Peer) && !super::drafting::can_split_peer(&self.project, &id) {
+            return self.report("Choose Split into… to divide this manuscript into documents.".into(), cx);
+        }
         let name = self.document_title(&id);
         let Some(before) = self.draft_checkpoint(cx) else { return };
         let title = self.next_title(&name);

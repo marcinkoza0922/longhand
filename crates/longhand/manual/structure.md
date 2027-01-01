@@ -15,7 +15,7 @@ Organize your manuscript in the binder on the left. A **document** is a file you
 | Change its ID | **Change ID…** ({workspace::ChangeItemId}) |
 | Move it earlier or later | **Move item up** ({workspace::MoveItemUp}) and **Move item down** ({workspace::MoveItemDown}) |
 | Move a document or folder | Choose **Move to…** ({workspace::MoveTo}) and select a destination. The item goes at the end. |
-| Split or merge documents | **Split file at cursor** ({workspace::SplitScene}) and **Merge with previous file…** or **Merge with next file…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
+| Split or merge documents | **Split** ({workspace::SplitScene}) and **Merge with previous file…** or **Merge with next file…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
 | Delete a folder or document | **Delete…** ({workspace::DeleteItem}) |
 
 Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, and documents and folders can be [dragged](#dragging).

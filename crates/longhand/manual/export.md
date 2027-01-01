@@ -158,8 +158,9 @@ a fresh page and **Recto** starts on the next available right-hand page.
 has to turn the page to see the reveal. In a single-page edition it
 starts on a fresh page. To reveal something halfway through a document,
 place the cursor before the reveal and choose **Reveal after page turn**
-from the arrow beside the **+** in Draft. The new Section starts at the
-reveal. At the end of the document, the same command opens a blank Section.
+from the arrow beside **Split** in Draft. The new Section starts at the
+reveal. At the end of the document, use the arrow beside **New** to
+open a blank Section with that opening.
 **Use edition default** restores the edition's choice. An opening applies
 to the first heading or text that survives the selection. If several
 choices meet there, the closest one wins. EPUB readers control page sides,

@@ -33,7 +33,7 @@ fn hints() -> Vec<Choice> {
 }
 
 impl Workspace {
-    pub(super) fn choose_split(&mut self, _: &SplitInto, window: &mut Window, cx: &mut Context<Self>) {
+    pub(in crate::workspace) fn choose_split(&mut self, _: &SplitInto, window: &mut Window, cx: &mut Context<Self>) {
         let Some(place) = self.split_place(cx) else { return };
         let choices = hints();
         let items = choices.iter().map(|choice| PickerItem::new(choice.title())).collect();

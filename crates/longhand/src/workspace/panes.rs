@@ -111,6 +111,7 @@ impl Workspace {
             folder_combination: self.folder_combination(cx),
             merge_previous: self.merge_pair(true, cx).is_some(),
             merge_next: self.merge_pair(false, cx).is_some(),
+            split: self.split_menu(cx),
         };
         if cx.try_global::<crate::menus::MenuToggles>() != Some(&toggles) {
             cx.set_global(toggles);

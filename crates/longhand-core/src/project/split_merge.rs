@@ -54,6 +54,11 @@ impl Project {
         })
     }
 
+    /// A peer keeps the document's own hint, including special sections.
+    pub fn split_hint(&self, id: &Slug) -> Option<Hint> {
+        self.structure.section_of(id)?.effective_hint(self.levels()).or_else(|| self.drafting_hint(id))
+    }
+
     fn place_split(
         &mut self,
         id: &Slug,
@@ -70,7 +75,7 @@ impl Project {
         if self.read_structure_on_disk()? != self.structure {
             return Err(Error::ChangedOnDisk(self.root().join(crate::structure::STRUCTURE_FILE)));
         }
-        let hint = item.effective_hint(self.levels()).or_else(|| self.drafting_hint(id));
+        let hint = self.split_hint(id);
         let child = match mode {
             Split::Peer => None,
             Split::Children(hint) => Some(hint),
