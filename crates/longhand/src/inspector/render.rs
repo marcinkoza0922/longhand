@@ -287,7 +287,9 @@ impl Render for Inspector {
                 let count = self.review.open_count();
                 for tab in [super::InspectorTab::Details, super::InspectorTab::Review] {
                     let button = crate::choice_button::tab(tab.key(), tab.label(), self.tab == tab, cx)
-                        .when(tab == super::InspectorTab::Review && count > 0, |b| b.child(count.to_string()))
+                        .when(tab == super::InspectorTab::Review && count > 0, |b| {
+                            b.child(super::tabs::review_count_label(count, cx))
+                        })
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.switch_tab(tab, cx);
                             this.focus.focus(window, cx);

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use gpui_kit::component::{StyledExt as _, h_flex};
+use gpui_kit::component::{ActiveTheme as _, StyledExt as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::story::continuity::Answer;
@@ -278,7 +278,7 @@ impl Inspector {
                 .px_0p5()
                 .tooltip(tip)
                 .when(count > 0, |s| {
-                    s.child(div().flex_none().font_normal().text_color(c.muted).child(count.to_string()))
+                    s.child(review_count_label(count, cx))
                 })
                 .when_some(alert_color, |s, color| {
                     s.child(div().flex_none().size(px(6.)).rounded_full().bg(color))
@@ -293,4 +293,8 @@ impl Inspector {
 
         super::render::header(c, cx).child(tabs).into_any_element()
     }
+}
+
+pub(super) fn review_count_label(count: usize, cx: &App) -> Div {
+    div().flex_none().font_normal().text_color(cx.theme().primary).child(count.to_string())
 }
