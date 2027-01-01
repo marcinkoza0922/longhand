@@ -115,6 +115,40 @@ and retain the first text’s incoming choice.
 
 Split file at cursor MUST require prose on both sides, consume a boundary scene break and open the remainder under the next available numbered title. Split and merge MUST checkpoint before rearranging prose and follow the [project identity and placement rules](project.md#order-and-membership). Writing the destination text MUST precede removing it from the source.
 
+### EDIT-029
+
+The Draft header MUST offer a split button for the displayed document
+in a single file or combined Draft. The primary action and Ctrl+Enter in
+manuscript prose MUST create an empty peer directly after that document.
+Use its structural hint, then the local majority. An unhinted document
+inside a Chapter or Scene without votes defaults to Scene or Section
+respectively. Otherwise offer **New document**. The action MUST take
+template defaults without prompting. The arrow and Ctrl+K N MUST offer
+contextual creation and splitting choices. Ctrl+Shift+Enter MUST remain
+an inline scene break.
+
+An ancestor shortcut MUST insert after the entire matching subtree within
+the same manuscript. A repeated or inverted path MUST identify the
+conflicting items and direct the writer to their collation hints. A new
+division or chapter folder MUST contain writable prose. Focus MUST move
+to the new text in the same pane, inline within the current Draft when
+possible.
+
+### EDIT-030
+
+**Split file at cursor** MUST use the active editor and create a peer.
+**Split into…** MUST let the writer choose a child hint or Auto. Subdivision
+MUST retain the original binder ID, title, hint, opening, contents flag
+and exclusion on the folder. The first child MUST retain the original
+document ID. Starting a new child without a cut MUST leave the prose
+whole. A new Section beside a Section MUST stay at the same level.
+**Reveal after page turn** MUST create a second Section with that opening
+at the cursor or append a blank Section at the end. The action MUST save
+both panes and support one binder undo step.
+
+See [drafting actions](../../crates/longhand/src/workspace/drafting.rs)
+and [subdivision tests](../../crates/longhand-core/src/project/drafting/tests.rs).
+
 ### EDIT-020
 
 Neighbor merges MUST use adjacent scenes in one section or eligible sibling files without headings. The preview MUST offer Prepend, Append or Create folder. Prepend and Append MUST keep the selected file's identity and title and join at a paragraph boundary. Different statuses require a choice. Synopses follow prose order, goals add and threads unite. Create folder MUST keep both files separate.

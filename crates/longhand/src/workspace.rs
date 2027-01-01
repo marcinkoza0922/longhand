@@ -462,6 +462,7 @@ mod items;
 mod series;
 mod settings;
 mod split_merge;
+pub(crate) mod drafting;
 mod snapshots;
 mod startup;
 mod status_bar;

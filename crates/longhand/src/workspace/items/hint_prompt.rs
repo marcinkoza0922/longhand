@@ -2,7 +2,6 @@
 //! smartly preselecting the majority hint among sibling items at that level.
 
 use std::cell::Cell;
-use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -86,35 +85,8 @@ impl SelectItem for HintItem {
     }
 }
 
-/// If strictly more than half of the direct sibling items of the same kind
-/// (file vs folder) under `parent` carry the same collation hint, return it.
-pub(super) fn smart_hint(ws: &Workspace, parent: Option<&Slug>, file: bool) -> Option<CollationHint> {
-    let levels = ws.project.levels();
-    let order = &ws.project.structure;
-    let mut total = 0usize;
-    let mut counts: HashMap<CollationHint, usize> = HashMap::new();
-    for ix in order.direct_children(parent) {
-        let Some(sec) = order.sections.get(ix) else { continue };
-        if sec.is_file(levels) != file {
-            continue;
-        }
-        total += 1;
-        if let Some(hint) = sec.hint {
-            *counts.entry(hint).or_insert(0) += 1;
-        }
-    }
-    if total == 0 {
-        return None;
-    }
-    counts
-        .into_iter()
-        .max_by_key(|(_, count)| *count)
-        .filter(|(_, count)| count * 2 > total)
-        .map(|(hint, _)| hint)
-}
-
 impl Workspace {
-    /// Prompt for a title and an optional collation hint (preselected via [`smart_hint`]).
+    /// Prompt for a title and an optional collation hint.
     pub(super) fn prompt_with_hint(
         &mut self,
         file: bool,
@@ -136,7 +108,7 @@ impl Workspace {
         let items = folders(self);
         let selected = items.iter().position(|f| f.id == parent).map(component::IndexPath::new);
         let destination = cx.new(|cx| SelectState::new(items, selected, window, cx).searchable(true));
-        let initial_hint = smart_hint(self, parent.as_ref(), file);
+        let initial_hint = self.project.smart_hint(parent.as_ref());
         let input = cx.new(|cx| InputState::new(window, cx));
         input.update(cx, |s, cx| s.select_all(window, cx));
         let choices: Vec<HintItem> = std::iter::once(None)
@@ -159,7 +131,7 @@ impl Workspace {
                 if let SelectEvent::Confirm(Some(parent)) = event
                     && !manual_hint.get()
                 {
-                    let hint = smart_hint(ws, parent.as_ref(), file);
+                    let hint = ws.project.smart_hint(parent.as_ref());
                     hints.update(cx, |select, cx| select.set_selected_value(&hint, window, cx));
                 }
             },

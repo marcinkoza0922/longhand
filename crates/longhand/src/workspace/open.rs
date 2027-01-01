@@ -201,6 +201,7 @@ impl Workspace {
         let has_languages = self.language_field().is_some();
         let editor = cx.new(|cx| {
             ProseEditor::new_with(document.prose(), crate::editor::ProseKind::Formatted, window, cx, |editor, window, cx| {
+                editor.drafting = true;
                 editor.share_palette(self.palette.clone(), cx);
                 editor.set_styles(&styles, cx);
                 editor.set_project_root(Some(self.project.root().to_owned()), cx);

@@ -79,6 +79,18 @@ impl ReadingView {
         }
     }
 
+    /// Prefer the active editor to the document at the top of the page.
+    pub fn top_document(&self) -> Option<&Slug> {
+        if let Some(active) = self.active_document()
+            && self.documents.iter().any(|s| &s.id == active)
+        {
+            return Some(active);
+        }
+        let top = self.list.logical_scroll_top().item_ix;
+        let ix = self.rows.iter().skip(top).find_map(Row::document)?;
+        self.documents.get(ix).map(|document| &document.id)
+    }
+
     /// The document ID of the currently active inline editor, if any.
     pub fn active_document(&self) -> Option<&Slug> {
         match self.selection.as_ref()? {
@@ -288,6 +300,10 @@ impl ReadingView {
     pub(crate) fn header_child(&self) -> Option<(Slug, String)> {
         self.section.as_ref()?;
         self.new_child.clone()
+    }
+
+    pub(crate) fn contains_document(&self, id: &Slug) -> bool {
+        self.documents.iter().any(|document| &document.id == id)
     }
 
     pub(super) fn row_of_editor(&self, document: usize) -> Option<usize> {

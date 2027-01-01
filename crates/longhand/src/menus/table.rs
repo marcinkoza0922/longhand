@@ -346,6 +346,7 @@ pub const MENUS: &[Menu] = &[
                 items: &[
                     cmd("Exclude / Include in Draft", "workspace::ToggleExcluded"),
                     cmd("Collation Hint…", "workspace::SetHint"),
+                    cmd("Assign Collation Hints…", "workspace::AssignHints"),
                     cmd("Convert to Folder", "workspace::MakeFolder"),
                     cmd("Combine Folder into One File…", "workspace::ConsolidateFolder"),
                     SEP,

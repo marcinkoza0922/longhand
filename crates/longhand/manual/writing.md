@@ -5,7 +5,7 @@ Write on the formatted page of a manuscript **document**. Each document is an HT
 ## Manuscript documents
 <!-- keywords: metadata, properties, document -->
 
-Choose **Go to manuscript item…** ({picker::Scenes}) or select an item in the [binder](structure.md#the-binder). To start a file, choose **New document…**. Use **New scene…** ({workspace::NewScene}) to create a document with the **Scene** collation hint. To divide a document, put the cursor where the second file should begin and choose [**Split file at cursor**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
+Choose **Go to manuscript item…** ({picker::Scenes}) or select an item in the [binder](structure.md#the-binder). While writing, press {workspace::NewDraftPeer} to start the next document or {workspace::DraftChoices} to choose where to add or split it. To choose a folder and hint yourself, use **New document…**. Use **New scene…** ({workspace::NewScene}) to create a document with the **Scene** collation hint. To divide a document, put the cursor where the second file should begin and choose [**Split file at cursor**](planning.md#splitting-and-merging-scenes) from the **Edit** menu.
 
 The folder and document title scroll with the page. Click the title to edit
 it and press Enter to return to the prose. The title is optional. If you leave

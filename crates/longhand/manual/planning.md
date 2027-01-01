@@ -164,7 +164,9 @@ The pane header shows the current scene and its enclosing chapters, parts or boo
 
 The status bar shows the live word count for the open folder, including its subfolders. Open a scene on its own to see just its word count.
 
-Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Choose **New scene** in a chapter header (or press {workspace::NewScene}) to add a scene with the chapter’s title. If the header shows **New scene…**, choose a template first. In a narrow pane, click **+**.
+Click a paragraph to edit it. Each scene keeps its own file, comments and undo history, and saves automatically. Move up from the first line or down from the last line to step into the adjacent scene. Double-click a scene title to open it on its own. Press {workspace::NewDraftPeer} or click **+** in the Draft header to start the next document. The action follows the document you’re editing. **New chapter** starts another single-file chapter, **New scene** starts another scene, and **New section** starts another section. A prologue beside chapters suggests **New chapter**. If no pattern is clear, use **New document**. The new file comes immediately after the current one. You can keep typing in the same Draft.
+
+Use the arrow beside **+** or press {workspace::DraftChoices} for more choices. For example, choose **New chapter** from a scene to start a chapter after the whole current chapter. A new chapter folder opens with its first document ready to write in. These actions use template defaults. For a choice of templates, use the binder or planning commands.
 
 | To | Press |
 |---|---|
@@ -198,7 +200,11 @@ Reading mode includes written, placed scenes and respects collation exclusions. 
 ## Splitting and merging scenes
 <!-- keywords: divide a scene, cut in two, join scenes, combine scenes, break up a long scene -->
 
-**Split file at cursor** ({workspace::SplitScene}) makes two scenes of one: the text after the cursor becomes a new scene, right after this one in the chapter. It is in the **Edit** menu and the editor's right-click menu. The new scene has the same status and point of view, and the same title with a number, such as "Arrival 2", so rename it when you know what it is. If there is a scene break at the cursor, it goes.
+**Split file at cursor** ({workspace::SplitScene}) moves the text after the cursor into a sibling file. In a scene, the Draft menu calls this **Split into two scenes**. The second file keeps the status and point of view and gets a numbered title such as “Arrival 2”. A scene break at the cursor becomes the boundary between the files.
+
+To keep a single chapter or scene, choose **Split into scenes** or **Split into sections**. **Split into…** lets you choose another child hint or Auto. The original item becomes a folder with the same title, collation hint and opening. The first child keeps the original file. The second starts at the cursor. Choose **New scene** in a chapter document or **New section** in a scene to add a blank second child and keep the existing prose whole. From a Section, **New section** adds a sibling.
+
+Use **Undo Binder Change** to undo the whole operation before editing either file.
 
 In **Edit** or the binder’s right-click menu, choose **Merge with previous file…** ({workspace::MergeWithPreviousFile}) or **Merge with next file…** ({workspace::MergeWithNextScene}). Both open the [same preview as dragging one document onto another](structure.md#combining-documents). Choose **Prepend** to put the neighbour’s text first or **Append** to put it last. The selected file keeps its title. Choose **Create folder** to keep the files separate.
 

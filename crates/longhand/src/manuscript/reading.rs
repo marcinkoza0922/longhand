@@ -138,18 +138,6 @@ impl ReadingView {
         self.section = Some(section);
     }
 
-    /// Prefer the active editor to the document at the top of the page.
-    pub fn top_document(&self) -> Option<&Slug> {
-        if let Some(active) = self.active_document()
-            && self.documents.iter().any(|s| &s.id == active)
-        {
-            return Some(active);
-        }
-        let top = self.list.logical_scroll_top().item_ix;
-        let ix = self.rows.iter().skip(top).find_map(Row::document)?;
-        self.documents.get(ix).map(|document| &document.id)
-    }
-
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
         let top = self.list.logical_scroll_top();
         // A refresh must not unmount the last copy of unsaved prose (docs/spec/persistence.md#save-019).
@@ -256,9 +244,23 @@ impl ReadingView {
         self.new_child = child;
         let mut pending_headings = Vec::new();
         let mut written = false;
+        let mut started_scenes = std::collections::HashSet::new();
+        let mut scene_folders = std::collections::HashMap::new();
+        let mut scene = self.section.as_ref().and_then(|id| structure.ancestors(id)
+            .into_iter().rev().find(|s| s.effective_hint(levels) == Some(longhand_core::structure::CollationHint::Scene)));
         let mut active = self.section.as_ref().and_then(|id| structure.ancestors(id)
             .into_iter().rev().find(|s| s.is_chapter(levels))).map(|s| (0, s));
         for (section, depth) in read {
+            let hint = section.effective_hint(levels);
+            if depth > outermost || self.section.is_none() {
+                scene = section.parent.as_ref().and_then(|id| scene_folders.get(id).copied());
+            }
+            if hint == Some(longhand_core::structure::CollationHint::Scene) && !section.is_file(levels) {
+                scene = Some(section);
+            }
+            if let Some(folder) = scene {
+                scene_folders.insert(&section.id, folder);
+            }
             if active.is_some_and(|(d, _)| d >= depth) {
                 active = None;
                 written = false;
@@ -302,7 +304,10 @@ impl ReadingView {
                         (document.prose().to_owned(), project.document_word_count(id), blocks, None, false, Vec::new())
                     }
                 };
-                let marker = (written && !blocks.is_empty() && !leaf_prints_heading).then(|| {
+                let first = !blocks.is_empty() && scene.is_some_and(|s| started_scenes.insert(&s.id));
+                let continued = hint == Some(longhand_core::structure::CollationHint::Section) && !first;
+                let marker = (written && !blocks.is_empty() && !leaf_prints_heading
+                    && (!continued || document.meta().visible_break)).then(|| {
                     project
                         .scene_marker(template, book, document.meta())
                         .unwrap_or_else(|| project.project_marker())

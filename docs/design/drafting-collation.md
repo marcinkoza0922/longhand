@@ -4,6 +4,9 @@ Implementation plan. Ship each stage with its own requirements, tests and
 manual changes. The writer chooses what the reader should experience.
 The edition chooses how to achieve it.
 
+[Creating and splitting while writing](improvements/drafting-actions.md)
+extends these choices to the caret, including a reveal within a scene.
+
 ## 1. Number the binder (implemented)
 
 Add **Numbering scope** to manuscript settings. Persist it with the
@@ -84,7 +87,7 @@ it when splitting consumes the break and restore it when merging.
 Test Reading mode, print, manuscript export and EPUB with a break at
 the page edge, an excluded neighbor and a temporary join.
 
-## 4. Reveal after page turn
+## 4. Reveal after page turn (implemented)
 
 Store page layout choices on binder items. The writer splits a document
 at the reveal and chooses **Opening… → Reveal after page turn** on the

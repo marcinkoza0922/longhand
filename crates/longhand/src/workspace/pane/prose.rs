@@ -1,7 +1,7 @@
 //! Manuscript controls in a pane title bar.
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::button::{Button, ButtonVariants as _, DropdownButton};
 use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -38,6 +38,41 @@ impl Workspace {
                 return None;
             }
         };
+        let id = pane.open.as_ref()?.document_id().or_else(|| {
+            let Doc::Manuscript(ManuscriptDoc::Reading(view)) = &pane.open.as_ref()?.doc else { return None };
+            view.read(cx).top_document()
+        });
+        if let Some(id) = id {
+            let label = crate::workspace::drafting::label(self.project.drafting_hint(id));
+            let button = Button::new("reading-header-new")
+                .debug_selector(|| "reading-header-new".into())
+                .icon(IconName::Plus)
+                .accessibility_label(label.clone())
+                .tooltip(crate::keys::tooltip(&label, &crate::workspace::drafting::NewDraftPeer, cx))
+                .when(width >= px(430.), |button| button.label(label))
+                .on_click(cx.listener(|ws, _, window, cx| ws.new_draft_peer(window, cx)));
+            let workspace = cx.weak_entity();
+            let id = id.clone();
+            return Some(h_flex().flex_none().child(
+                DropdownButton::new("draft-actions")
+                    .outline().xsmall()
+                    .button(button)
+                    .menu_accessibility_label("New and split options")
+                    .dropdown_menu(move |mut menu, _, cx| {
+                        if let Some(ws) = workspace.upgrade() {
+                            let ws = ws.read(cx);
+                            let can_cut = ws.split_place(cx).is_some();
+                            for (label, action) in ws.draft_choices(&id, cx) {
+                                if crate::workspace::drafting::starts_group(action.as_ref(), can_cut) {
+                                    menu = menu.separator();
+                                }
+                                menu = menu.menu(label, action);
+                            }
+                        }
+                        menu
+                    })
+            ));
+        }
         Some(
             h_flex()
                 .flex_none()

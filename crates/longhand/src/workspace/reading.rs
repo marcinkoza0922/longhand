@@ -67,6 +67,7 @@ impl Workspace {
         let editor = cx.new(|cx| {
             ProseEditor::new_with(document.prose(), ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_inline(true);
+                editor.drafting = true;
                 editor.set_placeholder("Write…", window, cx);
                 editor.share_palette(self.palette.clone(), cx);
                 editor.set_styles(&styles, cx);

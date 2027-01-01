@@ -296,7 +296,9 @@ Every command, with its key in your keymap.
 | **Reminder** | {workspace::NextTime} |
 | **Scene cuts…** | {workspace::ShowCuts} |
 | **New chapter…** | {workspace::NewSection} |
-| **New section…** | {workspace::NewSectionOfLevel} |
+| **New division…** | {workspace::NewSectionOfLevel} |
+| Start the next document in Draft | {workspace::NewDraftPeer} |
+| Show new and split options at the cursor | {workspace::DraftChoices} |
 | **New entry…** | {workspace::NewEntity} |
 | **Approve agent item** | {workspace::MarkConfirmed} |
 | **Rename…** | {workspace::RenameItem} |

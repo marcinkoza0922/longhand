@@ -47,6 +47,10 @@ pub struct ApplyFix {
 type Group = Vec<(SharedString, Box<dyn Action>)>;
 
 impl ProseEditor {
+    pub(crate) fn can_draft(&self) -> bool {
+        self.drafting && !self.read_only && !self.suggesting()
+    }
+
     /// The menu's groups, in order; separators go between the ones that
     /// aren't empty.
     pub(super) fn context_menu_groups(&self, cx: &App) -> Vec<Group> {
@@ -155,7 +159,12 @@ impl ProseEditor {
             document.push(("Reminder…".into(), Box::new(crate::workspace::NextTime)));
         }
         // Only manuscript documents use this editor’s annotation layer.
-        if annotations && !prose.scene && can_split(&self.text, at) {
+        if self.can_draft() {
+            document.push(("New and split options…".into(), Box::new(crate::workspace::drafting::DraftChoices)));
+            if selection.is_empty() && can_split(&self.text, at) {
+                document.push(("Split file at cursor".into(), Box::new(SplitScene)));
+            }
+        } else if annotations && !prose.scene && can_split(&self.text, at) {
             document.push(("Split file at cursor".into(), Box::new(SplitScene)));
         }
         let mut groups = vec![fixes];

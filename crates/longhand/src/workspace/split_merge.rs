@@ -2,7 +2,7 @@
 
 use gpui_kit::*;
 use longhand_core::{Slug, scene::can_split};
-use longhand_core::vcs::{binder::Edit, history};
+use longhand_core::project::drafting::Split;
 
 use super::Workspace;
 use crate::binder::BinderRef;
@@ -20,14 +20,16 @@ actions!(
 );
 
 /// What splitting needs, as an ending to "It works …".
-pub(super) const SPLIT_NEEDS: &str = "in a scene, with text before and after the cursor";
+pub(super) const SPLIT_NEEDS: &str = "in a document, with text before and after the cursor";
 pub(super) const MERGE_NEEDS: &str = "on a file with a neighbouring file in the same folder";
 
 impl Workspace {
     /// The open scene and the cursor in it, if it can be split there.
-    pub(super) fn split_place(&self, cx: &App) -> Option<(Slug, usize)> {
-        let id = self.open_document_id()?.clone();
-        let editor = self.prose_editor(cx)?;
+    pub(in crate::workspace) fn split_place(&self, cx: &App) -> Option<(Slug, usize)> {
+        let (id, editor) = self.annotated_document(cx)?;
+        if !editor.read(cx).selection(cx).is_empty() || !editor.read(cx).can_draft() {
+            return None;
+        }
         let (text, at) = (editor.read(cx).text(cx), editor.read(cx).cursor(cx));
         can_split(&text, at).then_some((id, at))
     }
@@ -74,52 +76,27 @@ impl Workspace {
     }
 
     fn on_split_document(&mut self, _: &SplitScene, window: &mut Window, cx: &mut Context<Self>) {
-        let Some((id, at)) = self.split_place(cx) else {
+        self.split_drafting(Split::Peer, window, cx);
+    }
+
+    pub(super) fn split_drafting(&mut self, mode: Split, window: &mut Window, cx: &mut Context<Self>) {
+        let place = self.split_place(cx).map(|(id, at)| (id, Some(at))).or_else(|| {
+            if !matches!(mode, Split::Reveal) { return None; }
+            let (id, editor) = self.annotated_document(cx)?;
+            (editor.read(cx).can_draft() && editor.read(cx).selection(cx).is_empty()
+                && editor.read(cx).cursor(cx) == editor.read(cx).text_str().len()).then_some((id, None))
+        });
+        let Some((id, at)) = place else {
             return self.report(format!("Split file works {SPLIT_NEEDS}.").into(), cx);
         };
         let name = self.document_title(&id);
-        if !self.commit_before_rearranging(&[&id], &format!("“{name}” wasn't split"), cx) {
-            return;
-        }
+        let Some(before) = self.draft_checkpoint(cx) else { return };
         let title = self.next_title(&name);
-        let Some(before) = history::head_id(self.project.root()) else {
-            return self.report("Save a revision in History before splitting a file.".into(), cx);
+        let result = self.project.split_draft(&id, at, &title, mode);
+        let message = if at.is_none() { "Reveal after page turn".to_owned() } else {
+            format!("Split “{name}”: the rest is “{title}”")
         };
-        self.leave_place(cx);
-        let split = self.project.split_document(&id, at, &title);
-        // The editor has the text as it was, which mustn't be saved again.
-        self.close_open(cx);
-        self.structure_changed(cx);
-        match split {
-            Ok(new) => {
-                self.open_document(new, true, window, cx);
-                let message = format!("Split “{name}”: the rest is “{title}”");
-                if self.commit_blocking(Some(message.clone()), cx) {
-                    match Edit::combination(self.project.root(), &before, None, None) {
-                        Ok(edit) => self.record_combination(BinderRef::Document(id), message, edit, cx),
-                        Err(error) => self.report_error(error, cx),
-                    }
-                }
-            }
-            Err(e) => {
-                self.open_document(id, true, window, cx);
-                self.report_error(e, cx);
-            }
-        }
-    }
-
-    /// Save `scenes` and commit the project as it is, before their text is
-    /// moved about. `false`, saying so (`not_done`), if one has edits that
-    /// can't be saved or the commit fails.
-    fn commit_before_rearranging(&mut self, scenes: &[&Slug], not_done: &str, cx: &mut Context<Self>) -> bool {
-        for scene in scenes {
-            if !self.save_to_delete(&BinderRef::Document((*scene).clone()), cx) {
-                let name = self.document_title(scene);
-                self.report(format!("{not_done}: “{name}” has edits that can't be saved.").into(), cx);
-                return false;
-            }
-        }
-        self.commit_first(not_done, cx)
+        self.finish_drafting(id, before, message, result, window, cx);
     }
 
     /// A title for what is split from the scene `title`: "Arrival 2", or the

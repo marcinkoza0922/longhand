@@ -157,11 +157,12 @@ overwrite subsequent changes to affected files.
 
 ### PROJECT-015
 
-Splitting MUST require text on both sides, keep the original
+Cutting prose MUST require text on both sides, keep the original
 ID on the first half and place the second immediately after it, or leave
 both unplaced. The second MUST inherit status, POV, location, author and
 template. Anchored feedback MUST follow the text, with spanning passages
 retained on the first half. Whole-scene references stay with the first half.
+An append without a cut follows [EDIT-030](editor.md#edit-030).
 
 ### PROJECT-016
 

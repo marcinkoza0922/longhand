@@ -32,8 +32,11 @@ impl Workspace {
         let recording = self.recording_target("workspace::PlayRecording",cx);
         let mut listed: Vec<(Command, Option<&'static str>)> = (commands::all(cx).into_iter())
             .map(|mut command| {
-                if command.name == "workspace::NewScene" && self.creates_scene_immediately(cx) {
+                if command.name == "workspace::NewScene" && self.creates_scene_immediately(cx) && self.draft_target(cx).is_none() {
                     command.title = "New scene".into();
+                }
+                if command.name == "workspace::NewDraftPeer" && let Some(id) = self.draft_target(cx) {
+                    command.title = super::drafting::label(self.project.drafting_hint(&id)).into();
                 }
                 if command.name == "workspace::RelatedItems" && !self.has_related() {
                     return (command, Some("with linked notes or research"));
@@ -46,6 +49,12 @@ impl Workspace {
                 (command, lacks)
             })
             .filter(|(command, lacks)| {
+                if matches!(command.name, "workspace::DraftScene" | "workspace::DraftChapter" | "workspace::DraftAct"
+                    | "workspace::DraftPart" | "workspace::DraftSection" | "workspace::SplitIntoScenes" | "workspace::SplitIntoSections"
+                    | "workspace::DraftBook" | "workspace::DraftVolume")
+                {
+                    return lacks.is_none();
+                }
                 !matches!(command.name, "manuscript_view::ShowInFolder" | "manuscript_view::ToggleUnplaced")
                     || lacks.is_none()
             })
@@ -220,7 +229,23 @@ impl Workspace {
                 );
                 (moves, "on a scene, a section or a note")
             }
-            "workspace::SplitScene" => (self.split_place(cx).is_some(), SPLIT_NEEDS),
+            "workspace::SplitScene" | "workspace::SplitInto" => {
+                (self.split_place(cx).is_some(), SPLIT_NEEDS)
+            }
+            "workspace::DraftChoices" => (self.annotated_editor(cx).is_some_and(|e| e.read(cx).can_draft()), "in manuscript prose"),
+            "workspace::NewDraftPeer" => (
+                self.draft_target(cx).is_some() && self.annotated_editor(cx).is_none_or(|e| e.read(cx).can_draft()),
+                "in manuscript prose",
+            ),
+            "workspace::DraftScene" | "workspace::DraftChapter"
+            | "workspace::DraftBook" | "workspace::DraftVolume"
+            | "workspace::SplitIntoScenes" | "workspace::SplitIntoSections"
+            | "workspace::DraftAct" | "workspace::DraftPart" | "workspace::DraftSection" | "workspace::RevealAfterTurn" => {
+                let available = self.annotated_document(cx).is_some_and(|(id, editor)| {
+                    editor.read(cx).can_draft() && self.draft_choices(&id, cx).iter().any(|(_, action)| action.name() == name)
+                });
+                (available, "where this action fits the current document and its collation hints")
+            }
             "workspace::MergeWithNextScene" => (self.merge_pair(false, cx).is_some(), MERGE_NEEDS),
             "workspace::MergeWithPreviousFile" => (self.merge_pair(true, cx).is_some(), MERGE_NEEDS),
             "workspace::ConsolidateFolder" => (self.folder_combination(cx), "on a manuscript folder with compatible files"),

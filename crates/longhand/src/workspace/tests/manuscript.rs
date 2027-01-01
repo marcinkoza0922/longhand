@@ -387,25 +387,26 @@ fn reads_a_chapter_and_opens_a_scene_where_it_was_clicked(cx: &mut TestAppContex
     assert!(novel.cx.debug_bounds("reading-editor-harbour").is_some(), "inline editor mounted for each child");
     assert!(novel.cx.debug_bounds("reading-scene-storm").is_none(), "and no other chapter's");
 
-    let check_header = |cx: &mut VisualTestContext, folder| {
+    let check_header = |cx: &mut VisualTestContext| {
         let header = cx.debug_bounds("pane-header-single").unwrap();
         assert!(cx.debug_bounds("pane-progress-single").is_none());
         assert!(cx.debug_bounds("pane-words-single").is_none());
         let control = cx.debug_bounds("open-reading-mode").unwrap();
         assert!(header.contains(&control.center()));
-        let add = cx.debug_bounds("reading-header-new");
-        assert_eq!(add.is_some(), folder);
-        if let Some(add) = add {
-            assert!(header.contains(&add.center()));
-            let glasses = cx.debug_bounds("open-reading-mode").unwrap();
-            let corkboard = cx.debug_bounds("pane-view-corkboard").unwrap();
+        let add = cx.debug_bounds("reading-header-new").unwrap();
+        assert!(header.contains(&add.center()));
+        let glasses = cx.debug_bounds("open-reading-mode").unwrap();
+        let corkboard = cx.debug_bounds("pane-view-corkboard").unwrap();
+        if glasses.left() < corkboard.left() {
             assert!(glasses.right() <= corkboard.left());
+        } else {
+            assert!(corkboard.right() <= glasses.left());
         }
     };
-    check_header(novel.cx, true);
+    check_header(novel.cx);
     // Double-clicking a scene's title opens it standalone; Back returns to the parent page.
     novel.double_click("reading-scene-harbour");
-    check_header(novel.cx, false);
+    check_header(novel.cx);
     assert_eq!(novel.at().0, Some(scene("harbour")));
     novel.keys("alt-left");
     assert_eq!(novel.at().0, Some(BinderRef::Section(chapter)), "Back to the page");

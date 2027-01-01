@@ -6,6 +6,7 @@
 
 ## Workspace usability
 
+- [Creating and splitting while writing](drafting-actions.md) covers the contextual Draft button, subdivision, reveals and assigning collation hints.
 - [Workspace transitions](workspace-transitions.md) plans quiet movement for panels, binder folders, editor panes and inspector sections.
 - [Inspector, pane header and toolbar motion](workspace-motion-followup.md) extends the transition plan to Story and Review sections, sidebar reflow and editing modes.
 - [Suggestion previews](suggestion-previews.md) plans Before and After passages and aligned decision buttons in Review and Issues.

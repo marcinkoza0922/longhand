@@ -370,6 +370,7 @@ mod series;
 mod review;
 mod settings;
 mod split_merge;
+mod drafting;
 mod snapshots;
 mod status_bar;
 mod stateful;

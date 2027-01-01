@@ -273,7 +273,7 @@ fn palette_names_immediate_scene_creation_in_a_chapter(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
-fn new_scene_from_chapter_text_editor_inherits_chapter_name_without_prompting(cx: &mut TestAppContext) {
+fn new_scene_from_chapter_text_editor_opens_inline_without_prompting(cx: &mut TestAppContext) {
     let mut novel = three_level_novel(cx);
     novel.workspace.update_in(novel.cx, |ws, w, cx| {
         ws.project.rename_section(&slug("chapter-2"), "The Tempest").unwrap();
@@ -283,15 +283,14 @@ fn new_scene_from_chapter_text_editor_inherits_chapter_name_without_prompting(cx
     novel.cx.run_until_parked();
     assert!(novel.drawn("reading-header-new"));
 
-    // Clicking "New scene" in the chapter Read header creates immediately without prompting,
-    // inheriting the chapter's title.
+    // The new scene is immediately writable in this chapter.
     novel.click("reading-header-new");
     assert!(!novel.cx.update(|w, cx| w.has_active_dialog(cx)), "no prompt from chapter text editor");
     novel.workspace.read_with(novel.cx, |ws, _| {
         let scenes: Vec<Slug> = ws.project.structure.documents_in(&slug("chapter-2")).cloned().collect();
         assert_eq!(scenes.len(), 2);
         let added = ws.project.document(&scenes[1]).unwrap();
-        assert_eq!(added.meta().title, "The Tempest");
+        assert_eq!(added.meta().title, longhand_core::scene::UNTITLED);
     });
 }
 
