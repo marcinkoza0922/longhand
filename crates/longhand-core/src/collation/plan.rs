@@ -416,7 +416,7 @@ fn compute_folder_heights(
                 let child_hint = child.effective_hint(levels);
                 let is_group = child_override == Some(CollationRole::Group)
                     || (child_override.is_none()
-                        && (child_hint == Some(CollationHint::Group)
+                        && (matches!(child_hint, Some(CollationHint::Group | CollationHint::Section))
                             || (child.hint.is_none() && child.role == Some(SectionRole::Plain))));
                 let ch = heights.get(k).copied().unwrap_or(0);
                 let effective = if is_group {
@@ -447,7 +447,7 @@ fn resolve_role(
         return (role, DesignationSource::Override);
     }
     if let Some(hint) = section.effective_hint(levels) {
-        return (CollationRole::from_hint(hint), DesignationSource::Hint);
+        return (CollationRole::from_hint(hint, is_doc), DesignationSource::Hint);
     }
     if overrides.rule == CollationRule::Auto && section.role == Some(SectionRole::Plain) {
         let role = if is_doc { CollationRole::Scene } else { CollationRole::Group };

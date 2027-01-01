@@ -216,7 +216,7 @@ byline and project author.
 ### PROJECT-020
 
 New projects MUST start at format 13. The reader MUST accept
-formats 4 through 16 subject to validation and reject others. Format 4
+formats 4 through 17 subject to validation and reject others. Format 4
 excludes manuscript levels with the manuscript role and format 5 requires one.
 Opening alone MUST NOT raise the format.
 
@@ -234,6 +234,7 @@ reader can encounter.
 | 11, 12 | Exclusions and hints, then images and Plate |
 | 13 | Issues, suggestions, entry feedback and original suggestion text |
 | 14, 15, 16 | Item identities and attachments, transcripts, then related items |
+| 17 | Section collation hint |
 
 ### PROJECT-022
 

@@ -15,6 +15,7 @@ use crate::picker::{Picker, PickerItem};
 
 mod hint_prompt;
 mod navigation;
+mod settings;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum NewItem {
@@ -222,7 +223,8 @@ impl Workspace {
                             CollationHint::Act => Some(SectionRole::Act),
                             CollationHint::Chapter => Some(SectionRole::Chapter),
                             CollationHint::Scene => Some(SectionRole::Scene),
-                            CollationHint::Group
+                            CollationHint::Section
+                            | CollationHint::Group
                             | CollationHint::Dedication
                             | CollationHint::Foreword
                             | CollationHint::Preface
@@ -436,8 +438,10 @@ impl Workspace {
             move |ix, _, cx| {
                 let Some(hint) = choices.get(ix).copied() else { return };
                 this.update(cx, |ws, cx| {
+                    let upgrade = hint == Some(CollationHint::Section)
+                        && ws.project.manifest.format < longhand_core::manifest::SECTION_FORMAT;
                     let Ok(change) = ws
-                        .capture_change(&item, "Changed collation hint of", false)
+                        .capture_item_settings(&item, false, upgrade)
                         .map_err(|e| ws.report_error(e, cx))
                     else {
                         return;

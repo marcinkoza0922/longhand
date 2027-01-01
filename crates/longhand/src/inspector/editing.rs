@@ -53,7 +53,11 @@ impl Inspector {
     }
 
     pub(super) fn on_title_event(&mut self, _: &Entity<InputState>, event: &InputEvent, _: &mut Window, cx: &mut Context<Self>) {
+        if matches!(event, InputEvent::Blur | InputEvent::PressEnter { .. }) {
+            self.accept_title(cx);
+        }
         if matches!(event, InputEvent::Change) {
+            if self.title_changed(cx) { return }
             let title = crate::scene_title::stored(&self.title.read(cx).value()).to_owned();
             self.apply(|meta| meta.title = title, cx);
         }

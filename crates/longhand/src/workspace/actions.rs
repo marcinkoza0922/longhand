@@ -20,6 +20,7 @@ actions!(
         ToggleExcluded,
         /// Set or clear an optional collation hint on the selected folder or document.
         SetHint,
+        EditItemSettings,
         SetOpening,
         ToggleContents,
         ToggleVisibleBreak,

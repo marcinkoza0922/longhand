@@ -16,7 +16,7 @@ use crate::picker::{Picked, Picker, PickerItem};
 #[derive(Clone)]
 pub struct SectionInfo {
     pub id: Slug,
-    pub title: String,
+    pub item: Option<Box<longhand_core::project::ItemSettings>>,
     pub level: String,
     pub words: usize,
     pub synopsis: String,

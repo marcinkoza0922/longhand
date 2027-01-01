@@ -11,15 +11,16 @@ open document. A right-click menu resolves its own row by ID again when
 the writer chooses a command. Opening the menu leaves navigation alone.
 Right-click menus stay lean: every manuscript folder offers
 **New document** and **New folder**, while Codex types offer **New …**
-for their entries, along with **Exclude from draft** / **Include in draft**,
-**Collation hint…**, **Rename…**, **Move to…**, **Convert to folder**
+for their entries. Manuscript rows offer **Rename…**, **Item settings…**,
+**Move to…**, **Convert to folder**
 (on documents), item-specific actions and **Delete…** (omitting **Change
 ID…**, **Move up/down** and **New type…** from rows).
 
 **Manuscript fields…** opens the Folder and Document planning fields.
-**Collation hint…** sets or clears an optional non-enforcing
+**Item settings…** groups the title, opening, contents visibility,
+draft inclusion and optional non-enforcing
 [hint](../sections/manuscript-levels.md#collation-hints) on a folder or
-document. **Exclude from draft** toggles subtree exclusion without deleting
+document. **Include in draft** toggles subtree exclusion without deleting
 the item or clearing its hint. **Convert to folder** keeps the document as
 its first child. **Manage schemas…** on Codex opens
 [Schemas](novel-settings.md#the-pages). Enter on a Codex type opens the same

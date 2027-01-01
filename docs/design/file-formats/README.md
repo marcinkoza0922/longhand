@@ -3,6 +3,7 @@
 Format 14 adds [item records](../improvements/notes-and-research/storage.md#persistent-identity-and-attachments)
 for references and ordered page attachments. Device grants live outside the project.
 Format 16 adds [related items](../improvements/notes-and-research/related.md#project-data) in `related.toml`.
+Format 17 adds the [Section collation hint](../sections/manuscript-levels.md#collation-hints).
 
 
 The files of a project, and what the app and agents do with them.

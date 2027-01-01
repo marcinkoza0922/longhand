@@ -3,6 +3,8 @@
 
 #[cfg(test)]
 mod tests;
+mod settings;
+pub use settings::ItemSettings;
 
 use super::no_scene;
 use crate::scene::SceneMeta;

@@ -240,6 +240,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_change_role))
             .on_action(cx.listener(Self::on_toggle_excluded))
             .on_action(cx.listener(Self::on_set_hint))
+            .on_action(cx.listener(Self::on_item_settings))
             .on_action(cx.listener(Self::on_set_opening))
             .on_action(cx.listener(Self::on_toggle_contents))
             .on_action(cx.listener(Self::on_toggle_visible_break))

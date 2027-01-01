@@ -7,7 +7,7 @@ use super::*;
 
 fn bare(id: &str) -> SceneInfo {
     let meta = SceneMeta::new(slug(id), "Untitled scene");
-    SceneInfo { meta, show_title: true, ..scene(id, "") }
+    SceneInfo { meta, ..scene(id, "") }
 }
 
 #[gpui::test]

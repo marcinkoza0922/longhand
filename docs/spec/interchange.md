@@ -53,6 +53,7 @@ Auto MUST resolve structure using the following rules. A document scoped as the 
 | Chapter | Numbered opening |
 | Special section such as Prologue | Unnumbered opening. Plate suppresses the title. |
 | Scene | Join the open chapter or an untitled run |
+| Section | Document continues preceding prose like Continue. Folder is transparent like Group, including for automatic depth and height. |
 | Continue | Join the previous scene in that run or chapter without a separator when possible |
 | Unhinted within a chapter or special section | Folder becomes a group, document becomes a scene |
 | Other unhinted document or innermost folder | Chapter |

@@ -73,13 +73,16 @@ pub enum CollationRole {
 }
 
 impl CollationRole {
-    pub const fn from_hint(hint: CollationHint) -> Self {
+    pub const fn from_hint(hint: CollationHint, is_document: bool) -> Self {
         match hint {
             CollationHint::Volume | CollationHint::Book | CollationHint::Part | CollationHint::Act => {
                 Self::Division(hint)
             }
             CollationHint::Chapter => Self::Chapter,
             CollationHint::Scene => Self::Scene,
+            // docs/spec/interchange.md#io-010 — only documents join prose.
+            CollationHint::Section if is_document => Self::Continue,
+            CollationHint::Section => Self::Group,
             CollationHint::Group => Self::Group,
             CollationHint::Dedication
             | CollationHint::Foreword

@@ -298,7 +298,7 @@ impl Render for Inspector {
             }
             Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => {
                 let label = match &subject {
-                    Subject::Section(info) => info.level.as_str(),
+                    Subject::Section(_) => "Details",
                     Subject::Entity(_) => "Entry",
                     Subject::Record(info) => info.kind,
                     Subject::Finding(_) => "Issue",
@@ -319,16 +319,12 @@ impl Render for Inspector {
                     v_flex()
                         .gap_2()
                         .px_1()
+                        .child(self.item_header(c))
                         .child(
-                            v_flex()
-                                .gap_0p5()
-                                .child(div().font_semibold().child(info.title.clone()))
-                                .child(
                                     div()
                                         .text_xs()
                                         .text_color(c.muted)
                                         .child(format!("{} · {}", info.level, crate::manuscript::cards::words(info.words))),
-                                ),
                         )
                         .child(field(
                             "Synopsis",
@@ -347,6 +343,7 @@ impl Render for Inspector {
                             c,
                         ))
                         .child(self.render_section_threads_field(info, c, cx))
+                        .children(self.item_footer(c, cx))
                         .into_any_element(),
                 ];
                 section_stack(blocks, c)

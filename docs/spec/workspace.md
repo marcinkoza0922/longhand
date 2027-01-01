@@ -62,10 +62,21 @@ and recalculate on structural changes. Manuscript settings MUST offer
 **Numbering scope** with **Whole manuscript** and **Direct parent**.
 Changes MUST refresh the binder immediately and support binder undo.
 
-The row menu MUST offer **Opening…** with **Use edition default**,
-**Continue**, **New page**, **Recto** and **Reveal after page turn**, and a contents visibility
-toggle. Cancel MUST leave the item untouched. Both changes MUST support
-binder undo. The merge preview MUST warn about losing interior openings.
+The row menu for a folder or placed document MUST offer **Item settings…**
+with **Title**, **Collation hint**, **Opening**, **Show in contents** and
+**Include in draft**. **Save** MUST apply the changes together as one binder
+undo step. **Cancel** MUST leave the item untouched. A failed save MUST
+retain the edits for correction and avoid partial changes. A folder requires
+a title. A blank document title restores the unnamed scene.
+
+The inspector MUST offer the same settings for the inspected folder or
+document. **Title** and **Collation hint** MUST come first, followed by the
+existing metadata, then **Opening** and the two toggles. Inspector changes
+MUST refresh the binder and open views and support binder undo. **Opening**
+MUST offer **Use edition default**, **Continue**, **New page**, **Recto**
+and **Reveal after page turn**. Unrelated changes MUST preserve legacy roles.
+Quick rename and the individual palette commands MUST remain available.
+The merge preview MUST warn about losing interior openings.
 Placed scenes MUST offer **Make break visible** or **Use edition break**
 with binder undo.
 See the [binder tests](../../crates/longhand/src/workspace/tests/collate.rs).

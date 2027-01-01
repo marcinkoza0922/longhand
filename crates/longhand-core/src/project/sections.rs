@@ -304,7 +304,8 @@ impl Project {
     /// Write `structure`, and have it in memory once it is written.
     pub(super) fn set_structure(&mut self, structure: Structure) -> Result<()> {
         structure.validate()?;
-        let min = structure.has_format_12().then_some(crate::manifest::IMAGE_FORMAT)
+        let min = structure.has_format_17().then_some(crate::manifest::SECTION_FORMAT)
+            .or_else(|| structure.has_format_12().then_some(crate::manifest::IMAGE_FORMAT))
             .or_else(|| structure.has_format_11().then_some(crate::manifest::COLLATION_FORMAT))
             .or_else(|| structure.has_roles().then_some(crate::manifest::ITEM_FORMAT))
             .or_else(|| structure.sections.iter().any(|s| s.template.is_some()).then_some(crate::manifest::TEMPLATE_FORMAT));
@@ -438,7 +439,8 @@ impl Project {
     pub(super) fn write_structure_and_manifest(&mut self, next: &Structure, text: &str, edited: &str) -> Result<()> {
         let path = self.root.join(MANIFEST_FILE);
         // Include any format upgrade in this same manifest write so the on-disk check stays valid.
-        let min_format = next.has_format_12().then_some(crate::manifest::IMAGE_FORMAT)
+        let min_format = next.has_format_17().then_some(crate::manifest::SECTION_FORMAT)
+            .or_else(|| next.has_format_12().then_some(crate::manifest::IMAGE_FORMAT))
             .or_else(|| next.has_format_11().then_some(crate::manifest::COLLATION_FORMAT))
             .or_else(|| next.has_roles().then_some(crate::manifest::ITEM_FORMAT));
         let upgraded;

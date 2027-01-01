@@ -204,6 +204,31 @@ fn export_uses_the_selected_book_only_when_collate_has_no_folder_scope() {
 }
 
 #[test]
+fn section_continues_prose_and_keeps_the_reveal_at_its_source() {
+    use crate::structure::Opening;
+    let (dir, mut p) = empty_project();
+    let chapter = p.new_folder("Arrival", None, None, None).unwrap();
+    let first = p.new_document("Before", Some(&chapter), None, None, "The door opened.", |_| {}).unwrap();
+    let folder = p.new_folder("Reveal", Some(&chapter), None, Some(CollationHint::Section)).unwrap();
+    let second = p.new_document("After", Some(&folder), None, Some(CollationHint::Section), "Nobody.", |_| {}).unwrap();
+    p.set_navigation(&second, Opening::RevealAfterPageTurn, true).unwrap();
+    let p = Project::open(dir.path()).unwrap();
+    assert_eq!(p.manifest.format, crate::manifest::SECTION_FORMAT);
+    assert_eq!(p.numbered_hints()[&folder], "Section 1");
+    assert_eq!(p.numbered_hints()[&second], "Section 2");
+    let plan = CollationPlan::default_for(&p, None);
+    assert_eq!(plan.chapters.len(), 1);
+    assert_eq!(plan.chapters[0].id, chapter);
+    assert!(plan.chapters[0].divisions.is_empty());
+    assert!(plan.chapters[0].scenes[1].continue_prev);
+    let book = crate::manuscript::Book::from_collation(&p, &plan, &BookOptions::default(), false).unwrap();
+    assert_eq!(book.chapters[0].scenes.len(), 1);
+    assert_eq!(book.chapters[0].scenes[0].blocks.len(), 2);
+    assert_eq!(book.navigation.block(&first, 1), Opening::RevealAfterPageTurn);
+    assert_eq!(book.navigation.block_source(&first, 1), Some(&second));
+}
+
+#[test]
 fn ephemeral_overrides_and_continue_joins_do_not_mutate_structure() {
     let (_dir, mut p) = empty_project();
     let ch = p.new_folder("One", None, None, None).unwrap();

@@ -164,8 +164,10 @@ fn binder_context_menus_scope_new_items_and_omit_change_id(cx: &mut TestAppConte
     right_click_row(cx, "binder-row-section:part-1");
     assert!(cx.debug_bounds("menu-item-New document…").is_some());
     assert!(cx.debug_bounds("menu-item-New folder…").is_some());
-    assert!(cx.debug_bounds("menu-item-Exclude from draft").is_some());
-    assert!(cx.debug_bounds("menu-item-Collation hint…").is_some());
+    assert!(cx.debug_bounds("menu-item-Item settings…").is_some());
+    assert!(cx.debug_bounds("menu-item-Exclude from draft").is_none());
+    assert!(cx.debug_bounds("menu-item-Collation hint…").is_none());
+    assert!(cx.debug_bounds("menu-item-Opening…").is_none());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());
     assert!(cx.debug_bounds("menu-item-Move up").is_none());
     assert!(cx.debug_bounds("menu-item-Move down").is_none());
@@ -181,6 +183,7 @@ fn binder_context_menus_scope_new_items_and_omit_change_id(cx: &mut TestAppConte
 
     // Scene row: lean menu without Change ID, Move up/down, or template clutter.
     right_click_row(cx, "binder-row-scene:untitled-scene");
+    assert!(cx.debug_bounds("menu-item-Item settings…").is_some());
     assert!(cx.debug_bounds("menu-item-Rename…").is_some());
     assert!(cx.debug_bounds("menu-item-Delete…").is_some());
     assert!(cx.debug_bounds("menu-item-Change ID…").is_none());

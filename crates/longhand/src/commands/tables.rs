@@ -47,6 +47,7 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::ChangeRole", "Collation hint…"),
     ("workspace::ToggleExcluded", "Exclude or include in draft"),
     ("workspace::SetHint", "Collation hint…"),
+    ("workspace::EditItemSettings", "Item settings…"),
     ("workspace::SetOpening", "Opening…"),
     ("workspace::ToggleContents", "Show in contents"),
     ("workspace::ToggleVisibleBreak", "Make break visible"),

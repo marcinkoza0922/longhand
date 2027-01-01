@@ -8,7 +8,7 @@ use std::rc::Rc;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::dialog::{DialogAction, DialogClose, DialogFooter};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
-use gpui_kit::component::select::{Select, SelectEvent, SelectItem, SelectState};
+use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, WindowExt as _, v_flex};
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -145,10 +145,10 @@ impl Workspace {
             .collect();
         let selected_ix =
             component::IndexPath::default().row(choices.iter().position(|c| c.0 == initial_hint).unwrap_or(0));
-        let hint_select = cx.new(|cx| SelectState::new(choices, Some(selected_ix), window, cx).searchable(true));
+        let hint_select = cx.new(|cx| SelectState::new(SearchableVec::new(choices), Some(selected_ix), window, cx).searchable(true));
         let manual_hint = Rc::new(Cell::new(false));
         let manual = manual_hint.clone();
-        let hint_changed = cx.subscribe(&hint_select, move |_, _, _: &SelectEvent<Vec<HintItem>>, _| {
+        let hint_changed = cx.subscribe(&hint_select, move |_, _, _: &SelectEvent<SearchableVec<HintItem>>, _| {
             manual.set(true)
         });
         let hints = hint_select.clone();

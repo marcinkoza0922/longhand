@@ -451,6 +451,7 @@ fn write_toml<T: serde::Serialize>(path: &Path, value: &T, what: &'static str) -
 mod agent_writes;
 mod planning;
 mod items;
+pub use items::ItemSettings;
 mod annotations;
 mod entities;
 mod navigation;
@@ -492,7 +493,6 @@ pub use world::WorldStore;
 
 #[cfg(test)]
 mod annotation_tests;
-
 #[cfg(test)]
 mod finding_tests;
 

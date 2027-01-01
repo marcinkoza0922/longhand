@@ -35,6 +35,24 @@ pub(super) struct Pending {
 }
 
 impl Workspace {
+    pub(super) fn capture_item_settings(
+        &self,
+        item: &BinderRef,
+        renamed: bool,
+        upgrade: bool,
+    ) -> CoreResult<Pending> {
+        let mut change = self.capture_change(item, "Changed settings for", false)?;
+        let order = change.rewriting.as_mut().expect("item settings always change the structure");
+        let root = self.project.root();
+        if renamed && matches!(item, BinderRef::Scene(_)) {
+            order.include(Edit::rewriting(root, self.file_of(item)?)?);
+        }
+        if upgrade && self.project.manifest.format >= longhand_core::manifest::COLLATION_FORMAT {
+            order.include(Edit::rewriting(root, longhand_core::manifest::MANIFEST_FILE.to_owned())?);
+        }
+        Ok(change)
+    }
+
     pub(super) fn record_visible_break(&mut self, id: &longhand_core::Slug, cx: &mut Context<Self>) {
         let item = BinderRef::Scene(id.clone());
         let title = self.title_of(&item).unwrap_or_else(|| id.to_string());

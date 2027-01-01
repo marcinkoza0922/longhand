@@ -108,6 +108,8 @@ pub enum Opening {
 }
 
 impl Opening {
+    pub const ALL: [Self; 5] = [Self::Edition, Self::Continue, Self::NewPage, Self::Recto, Self::RevealAfterPageTurn];
+
     pub const fn is_default(&self) -> bool { matches!(self, Self::Edition) }
 
     pub const fn label(self) -> &'static str {

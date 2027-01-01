@@ -17,9 +17,7 @@ impl Inspector {
             .on_action(cx.listener(Self::cancel_field))
             .gap_2()
             .px_1()
-            .when(info.show_title, |this| {
-                this.child(field("Title", Input::new(&self.title).small().aria_label("Title"), None, c))
-            })
+            .child(self.item_header(c))
             .child(field("Status", Select::new(&self.status).small().accessibility_label("Status"), None, c))
             .child(field("POV", self.render_pov(&info.meta, cx), None, c))
             .child(
@@ -40,6 +38,7 @@ impl Inspector {
                     .debug_selector(|| "inspector-time".into()),
             )
             .child(self.render_threads_field(info, c, cx).debug_selector(|| "inspector-threads".into()))
+            .children(self.item_footer(c, cx))
             .into_any_element()
     }
 
