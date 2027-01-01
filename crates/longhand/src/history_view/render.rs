@@ -180,26 +180,22 @@ impl HistoryView {
             .track_scroll(&self.detail_scroll)
             .child(detail)
             .vertical_scrollbar(&self.detail_scroll);
-        if !self.compact {
-            return h_flex()
-                .size_full()
-                .items_start()
-                .child(
-                    div()
-                        .h_full()
-                        .w(relative(0.32))
-                        .min_w(px(260.))
-                        .max_w(px(460.))
-                        .border_r_1()
-                        .border_color(c.border)
-                        .child(list),
-                )
-                .child(div().h_full().flex_1().min_w_0().child(content))
-                .into_any_element();
-        }
         let len = self.commits().len();
-        if self.browsing || len == 0 {
-            return list.into_any_element();
+        let browse = self.compact && (self.browsing || len == 0);
+        let row = h_flex().size_full().items_start();
+        let list = (!self.compact || browse).then(|| {
+            let width = self.reflow.width;
+            let column = if browse { width } else { (width * 0.32).clamp(px(260.), px(460.)) };
+            div().flex_none().h_full().w(column)
+                .when(!self.compact, |d| d.border_r_1().border_color(c.border))
+                .child(list).into_any_element()
+        });
+        let row = row.child(self.reflow.column(crate::page::reflow::Side::Leading, list));
+        if browse {
+            return row.into_any_element();
+        }
+        if !self.compact {
+            return row.child(div().h_full().flex_1().min_w_0().child(content)).into_any_element();
         }
         let back = Button::new("back-to-list")
             .xsmall()
@@ -219,7 +215,8 @@ impl HistoryView {
             .text_color(c.muted)
             .child(div().debug_selector(|| "back-to-list".into()).child(back))
             .child(format!("{} of {len}", self.selected + 1));
-        v_flex().size_full().child(bar).child(div().flex_1().min_h_0().child(content)).into_any_element()
+        row.child(v_flex().flex_1().min_w_0().h_full()
+            .child(bar).child(div().flex_1().min_h_0().child(content))).into_any_element()
     }
 
     fn render_commit(&self, commit: &CommitInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {

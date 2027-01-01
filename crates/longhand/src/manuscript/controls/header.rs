@@ -23,6 +23,7 @@ pub(in crate::manuscript) enum Content {
 }
 
 pub(in crate::manuscript) struct Header {
+    pub frame: crate::page::reflow::Reflow,
     pub unplaced: bool,
     pub width: Pixels,
     pub has_columns: bool,
@@ -50,8 +51,9 @@ pub(crate) fn toolbar(cx: &App) -> Div {
         .border_color(cx.theme().border)
 }
 
-pub(crate) fn filter_group(filters: Vec<AnyElement>) -> Div {
-    h_flex().ml_auto().max_w_full().flex_wrap().justify_end().gap_1p5().children(filters)
+pub(crate) fn filter_group(frame: crate::page::reflow::Reflow, filters: Vec<AnyElement>, display: Option<AnyElement>) -> Div {
+    h_flex().ml_auto().max_w_full().flex_wrap().justify_end().gap_1p5()
+        .children(frame.filters(filters.into_iter().chain(display)))
 }
 
 pub(crate) fn display_button<V: Host>(
@@ -133,6 +135,7 @@ impl Header {
         cx: &mut Context<V>,
     ) -> Div {
         let Self {
+            frame,
             unplaced,
             width,
             has_columns,
@@ -146,7 +149,7 @@ impl Header {
             content,
             filters,
         } = self;
-        let narrow = width < px(if has_columns { 360. } else { 460. });
+        let narrow = frame.control_width(width) < px(if has_columns { 360. } else { 460. });
 
         let mut attach = |button: AnyElement, kinds: &[Kind]| {
             let menu = popup.take_if(|(k, _)| kinds.contains(k));
@@ -205,7 +208,7 @@ impl Header {
         let extras = if narrow {
             let context = focus.clone();
             let more = has_more.then(|| {
-                Button::new("planning-more").xsmall().outline().label("More").dropdown_caret(true).dropdown_menu(
+                Button::new("planning-more").debug_selector(|| "planning-more".into()).xsmall().outline().label("More").dropdown_caret(true).dropdown_menu(
                     move |menu: PopupMenu, _, _| {
                         menu.action_context(context.clone())
                             .when(has_sections && any_collapsed, |m| m.menu("Expand all", Box::new(ExpandAll)))
@@ -217,14 +220,22 @@ impl Header {
         } else {
             h_flex().flex_none().gap_1p5().children(expand_controls).into_any_element()
         };
-        let tools = add_button("planning-add".into(), book.scope_id.clone(), cx);
-        let (table_tools, reading_tools) = if has_columns { (Some(tools), None) } else { (None, Some(tools)) };
+        let add = add_button("planning-add".into(), book.scope_id.clone(), cx);
+        let (table_tools, reading_tools) = if has_columns {
+            (Some(frame.group("move-add", add)), None)
+        } else {
+            (None, Some(add))
+        };
+        // The add button and the changing More group share one trailing
+        // edge, so expanding the menu can never cover the add button.
+        let trailing = h_flex().flex_none().gap_1p5().children(reading_tools).child(extras);
         v_flex()
             .flex_none()
             .w_full()
             .children(render_nav_bar(book, focus, has_columns || offer_table, cx))
             .child(
                 toolbar(cx)
+                    .when(frame.moving(), |row| row.border_color(cx.theme().background))
                     .child(content)
                     .when(offer_table, |row| row.child(button(
                         "planning-table", "Table", "Show this outline as an expanded table",
@@ -242,9 +253,8 @@ impl Header {
                             .text_color(cx.theme().muted_foreground)
                             .when(!narrow && !book.planning.filters.active(), |d| d.child(book.summary.clone())),
                     )
-                    .children(reading_tools)
-                    .child(extras)
-                    .child(filter_group(filters).children(view_menu)),
+                    .child(frame.group("move-extras", trailing))
+                    .child(filter_group(frame, filters, view_menu)),
             )
             .children(book.filter_bar(super::FilterScope::planning(unplaced), focus, cx))
             .when(legend, |this| this.child(book.legend(cx)))

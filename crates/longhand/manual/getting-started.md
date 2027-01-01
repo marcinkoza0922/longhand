@@ -84,6 +84,10 @@ To hide the binder or inspector, click the button at the top next to the editor,
 
 Longhand remembers which panels were shown, and their sizes, the next time you open the project.
 
+When you show or hide a sidebar, both panes and their controls move with
+it. Search and Highlights span the two panes. With reduced motion the
+layout changes immediately.
+
 ### Two documents side by side
 <!-- keywords: split view, splits, two panes, second pane, beside, tabs, look up a character while writing -->
 

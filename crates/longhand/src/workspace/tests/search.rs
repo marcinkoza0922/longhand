@@ -328,3 +328,52 @@ fn replace_all_renames_scenes_sections_notes_and_note_folders(cx: &mut TestAppCo
     assert!(!root.join("notes/Calder Notes").exists());
     assert_eq!(fs::read_to_string(root.join("notes/Kader Notes/Kader log.md")).unwrap(), "Met Kader.");
 }
+
+#[gpui::test]
+fn responsive_search_keeps_replace_and_a_result_at_minimum_height(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, MouseButton, point, px, size};
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_resize(size(px(900.), px(640.)));
+    run(cx, "ctrl-alt-i");
+    find(&workspace, "Calder waited.", "calder", cx);
+    let panel = panel(&workspace, cx);
+    let y = cx.debug_bounds("desk-left").unwrap().bottom();
+    let start = point(px(440.), y);
+    let end = point(px(440.), y + px(180.));
+    cx.simulate_mouse_down(start, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(end, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_up(end, MouseButton::Left, Modifiers::none());
+    cx.run_until_parked();
+    panel.update_in(cx, |p, window, cx| {
+        p.set_entire_project(true, window, cx);
+        p.set_show_replace(true, cx);
+    });
+    settle(cx);
+    panel.update_in(cx, |p, window, cx| p.focus_query(window, cx));
+    cx.run_until_parked();
+    let fields = cx.debug_bounds("search-fields").unwrap();
+    assert!(!fields.contains(&cx.debug_bounds("search-replace").unwrap().center()));
+    for _ in 0..12 {
+        run(cx, "tab");
+        if fields.contains(&cx.debug_bounds("search-replace").unwrap().center()) {
+            break;
+        }
+    }
+    let results = cx.debug_bounds("search-results").unwrap();
+    assert!(results.bottom() - fields.top() <= px(91.), "{fields:?} {results:?}");
+    let action = cx.debug_bounds("search-replace").unwrap();
+    assert!(fields.contains(&action.center()), "{action:?} in {fields:?}");
+    assert!(results.size.height >= px(24.));
+    assert!(cx.debug_bounds("bottom-tab-search").unwrap().bottom() <= fields.top());
+    panel.update_in(cx, |p, window, cx| p.focus_replace(window, cx));
+    cx.run_until_parked();
+    cx.simulate_input("river");
+    run(cx, "enter");
+    settle(cx);
+    assert_eq!(open_document(&workspace, cx).1, "River waited.");
+    run(cx, "escape f4");
+    assert_eq!(open_document(&workspace, cx).0, "dockside");
+    panel.update_in(cx, |p, window, cx| p.set_query("no such text", window, cx));
+    settle(cx);
+    assert_eq!(summary(&workspace, cx), "No matches");
+}

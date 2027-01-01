@@ -184,3 +184,25 @@ fn binder_toggle_keeps_the_passage_in_view_when_the_caret_is_offscreen(cx: &mut 
     });
     assert!((after - before.1).abs() < px(2.), "opening: {before:?} to {after:?}");
 }
+
+// docs/spec/workspace.md#ui-018. Closing transfers focus right away,
+// but that automatic transfer must not finish the closing animation.
+#[gpui::test]
+fn responsive_closing_the_focused_sidebar_returns_focus_during_motion(cx: &mut TestAppContext) {
+    let (_dir, _root, workspace, cx) = setup(cx);
+    cx.simulate_resize(gpui::size(px(1600.), px(900.)));
+    enable(cx);
+    for (focus, close) in [("ctrl-1", "ctrl-alt-b"), ("ctrl-3", "ctrl-alt-i")] {
+        keys(cx, focus);
+        tick(cx, 160);
+        let width = |cx: &mut VisualTestContext| bounds(cx, "pane-header-single").size.width;
+        let before = width(cx);
+        keys(cx, close);
+        assert!(cx.update(|window, cx| workspace.read(cx).document_editor().unwrap().read(cx).is_focused(window, cx)));
+        assert_eq!(width(cx), before);
+        tick(cx, 40);
+        let middle = width(cx);
+        tick(cx, 160);
+        assert!(before < middle && middle < width(cx));
+    }
+}

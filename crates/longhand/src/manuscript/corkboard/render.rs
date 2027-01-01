@@ -46,18 +46,21 @@ impl Corkboard {
                         })
                     })
                     .w_full()
+                    .when(self.reflow.moving(), |row| row.w(self.reflow.width))
                     .px(px(PADDING))
                     .pb(px(GAP))
                     .gap(px(GAP))
                     .items_stretch()
-                    .children(cards.into_iter().filter_map(|card| match card {
+                    .children(cards.into_iter().enumerate().filter_map(|(column, card)| match card {
                         CardItem::Document(ix) => {
                             let scene = self.manuscript.scenes.get(ix)?.clone();
-                            Some(self.render_card(&scene, focused, cx))
+                            Some(self.reflow.card(SharedString::from(format!("moving-{column}-scene-{}", scene.id())),
+                                self.render_card(&scene, focused, cx)))
                         }
                         CardItem::Section(ix) => {
                             let section = self.manuscript.sections.get(ix)?.clone();
-                            Some(self.render_section_card(&section, focused, cx))
+                            Some(self.reflow.card(SharedString::from(format!("moving-{column}-section-{}", section.id)),
+                                self.render_section_card(&section, focused, cx)))
                         }
                     }))
                     .children((0..blank).map(|_| div().flex_1()))
@@ -153,11 +156,15 @@ impl Render for Corkboard {
         if let Some(menu) = &mut self.dropdown {
             menu.viewport = window.viewport_size();
         }
+        let frame = self.reflow;
+        if frame.managed() && self.width.replace(frame.width) != frame.width {
+            self.set_width(frame.width, cx);
+        }
         let (this, drawn) = (cx.entity().downgrade(), self.width.clone());
         let measure = canvas(
             move |bounds, _, cx| {
                 let width = bounds.size.width;
-                if drawn.replace(width) != width {
+                if !frame.managed() && drawn.replace(width) != width {
                     cx.defer(move |cx| {
                         this.update(cx, |this, cx| {
                             this.set_width(width, cx);
@@ -216,6 +223,7 @@ impl Render for Corkboard {
             Kind::Heading(_) | Kind::Columns | Kind::Lanes => None,
         });
         let header = controls::Header {
+            frame: self.reflow,
             unplaced: self.unplaced,
             width: self.width.get(),
             has_columns: false,
@@ -234,7 +242,7 @@ impl Render for Corkboard {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(header.render(&self.manuscript, &self.focus, cx))
+            .child(self.reflow.bar(header.render(&self.manuscript, &self.focus, cx)))
             .children(self.render_selection_bar(cx))
             .child(Self::actions(board, cx))
     }

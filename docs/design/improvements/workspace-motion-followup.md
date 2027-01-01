@@ -97,3 +97,6 @@ visible in Review. Set `LONGHAND_SHOT_SUGGESTING_MOTION=1` for the
 toolbar. Each capture uses the same 20 ms intervals as the sidebar
 fixtures. In entry Notes the compact formatting buttons fade while
 the mode button appears over the text.
+
+The [center pane audit](responsive-panes.md) follows up on step 8 for
+view-specific toolbars, bodies, split panes and the open bottom panel.

@@ -253,13 +253,19 @@ impl ManualView {
             .into_any_element()
     }
 
-    fn render_page(&self, compact: bool, cx: &mut Context<Self>) -> AnyElement {
+    fn render_page(&self, compact: bool, window: &Window, cx: &mut Context<Self>) -> AnyElement {
+        // The chapter column can slide without rewrapping the page at
+        // each intermediate width (docs/spec/workspace.md#ui-017).
+        let page_width = if compact { self.width } else { self.width - window.rem_size() * 15. };
         let this = cx.entity().downgrade();
         let parts = self.parts.iter().map(|part| {
             let this = this.clone();
             // The sections are the scrolled element's own children, so the
             // scroll handle can scroll to each.
-            div().w_full().max_w(px(MEASURE)).map(|part| if compact { part.px_4() } else { part.px_8() }).pb_2().child(
+            div().w_full()
+                .when(self.reflow.moving(), |part| part.w(page_width))
+                .max_w(px(MEASURE))
+                .map(|part| if compact { part.px_4() } else { part.px_8() }).pb_2().child(
                 TextView::new(&part.state).on_link_click(move |url, _, _, cx| {
                     this.update(cx, |view, cx| view.follow_link(url, cx)).ok();
                 }),
@@ -306,6 +312,13 @@ impl Render for ManualView {
             }
             self.pending = Some(place.section.min(self.parts.len().saturating_sub(1)));
         }
+        let breakpoint = window.rem_size() * 43.;
+        if self.reflow.managed() && self.width != self.reflow.width {
+            self.resize_page(self.reflow.width, breakpoint);
+            if !self.searching() && self.pending.is_none() && self.scroll.offset().y < px(0.) {
+                self.preserve_passage(cx);
+            }
+        }
         // Scroll to the section asked for once every section is parsed, so
         // the ones above it have their heights.
         if !self.searching()
@@ -325,13 +338,11 @@ impl Render for ManualView {
                 cx.notify();
             }
         }
-        // Reserve a readable column in addition to the 15 rem sidebar.
-        let breakpoint = window.rem_size() * 43.;
         let compact = self.width < breakpoint;
         let body = if self.searching() {
             self.render_results(window, cx)
         } else {
-            self.render_page(compact, cx)
+            self.render_page(compact, window, cx)
         };
         let theme = cx.theme();
         v_flex()
@@ -355,12 +366,9 @@ impl Render for ManualView {
             .size_full()
             .bg(theme.background)
             .text_color(theme.foreground)
-            .child(crate::page::measure_width(self.width, cx, move |this, width| {
-                this.width = width;
-                if compact != (width < breakpoint) && !this.searching() && this.pending.is_none() {
-                    this.pending = Some(this.current_section());
-                }
-            }))
+            .when(!self.reflow.managed(), |d| d.child(crate::page::measure_width(self.width, cx, move |this, width| {
+                this.resize_page(width, breakpoint);
+            })))
             .child(self.render_header(compact, cx))
             .child(
                 h_flex()
@@ -370,7 +378,7 @@ impl Render for ManualView {
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .when(!compact, |row| row.child(self.render_chapters(cx)))
+                    .child(self.reflow.column(crate::page::reflow::Side::Leading, (!compact).then(|| self.render_chapters(cx).into_any_element())))
                     .child(body),
             )
     }

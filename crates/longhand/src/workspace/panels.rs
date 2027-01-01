@@ -3,7 +3,7 @@
 //! in UI state; hiding them by button, key or drag; and the rails that stand
 //! in for the binder and the inspector while they're hidden.
 
-use gpui_kit::component::resizable::{ResizableState, resizable_panel, v_resizable};
+use gpui_kit::component::resizable::{ResizableState, h_resizable, resizable_panel, v_resizable};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -12,7 +12,7 @@ use super::{Doc, FocusEditor, ToggleBinder, ToggleInspector, Workspace};
 use crate::ui_state::UiState;
 
 mod slide;
-pub(super) use slide::Panel;
+pub(super) use slide::{Panel, viewport};
 
 /// The width of the strip left where a panel is hidden.
 const RAIL: Pixels = px(28.);
@@ -52,7 +52,7 @@ const BOTTOM: Limits = Limits { default: px(300.), min: px(120.), max: px(900.) 
 /// The sizes of the panels.
 pub(super) struct Panels {
     slide: slide::Slide,
-    pub(super) header_edges: (Pixels, Pixels, Pixels),
+    pub(super) pane_edges: (Pixels, Pixels, Pixels),
     pub(super) pane_motion: slide::PaneMotion,
     /// The binder, the editor area and the inspector.
     columns: Entity<ResizableState>,
@@ -82,7 +82,7 @@ impl Panels {
         cx.observe(&rows, |_, _, cx| cx.notify()).detach();
         Self {
             slide: Default::default(),
-            header_edges: Default::default(),
+            pane_edges: Default::default(),
             pane_motion: Default::default(),
             columns,
             rows,
@@ -158,6 +158,7 @@ impl Workspace {
             || self.binder_filter.focus_handle(cx).contains_focused(window, cx);
         if !shown && focused {
             self.on_focus_editor(&FocusEditor, window, cx);
+            self.panels.slide.returning_focus(window, cx);
         }
         self.persist_ui_state(cx);
         cx.notify();
@@ -225,6 +226,7 @@ impl Workspace {
         self.inspector_dirty = true;
         if !shown && self.inspector.read(cx).contains_focus(window, cx) {
             self.on_focus_editor(&FocusEditor, window, cx);
+            self.panels.slide.returning_focus(window, cx);
         }
         self.persist_ui_state(cx);
         cx.notify();
@@ -325,47 +327,43 @@ impl Workspace {
         let [show_binder, show_inspector] = self.sidebars(window);
         let ([binder_width, inspector_width], spare) = self.column_widths(window);
         let rail = self.rail_width();
-        let (left, editor_width) = self.editor_geometry(window, [binder_width, inspector_width]);
+        let (_, editor_width) = self.editor_geometry(window, [binder_width, inspector_width]);
         self.panels.both_fit = editor_width >= MIN_EDITOR_WIDTH * 2.;
         let has_rails = !self.in_focus_mode();
         // Dragged past its threshold, a panel already looks collapsed.
         let collapsing = self.panels.columns.read(cx).collapsing_panel();
         let panel = |limits: &Limits, shown: bool, width: Pixels| {
             resizable_panel()
-                .size(if shown { width } else { limits.default })
+                .controlled_size(if shown { width } else { limits.default })
                 .size_range(limits.min..(width + spare).clamp(limits.min, limits.max))
                 .fixed()
                 .collapsible(limits.collapse_below(), rail)
                 .visible(shown)
         };
-        let edge = self.panel_edge(Panel::Binder, editor_width, window, cx);
-        let right = self.panel_edge(Panel::Inspector, editor_width, window, cx);
-        let right_extent = if show_inspector { inspector_width } else { rail };
-        let start = edge.map_or(px(0.), |x| x - left);
-        let end = right.map_or(px(0.), |x| right_extent - x);
-        let displacement = edge.map(|_| start).or_else(|| right.map(|_| end));
-        self.panels.header_edges = self.header_offsets(editor_width, start, end);
+        let (start, end) = self.sidebar_edges(window, cx);
+        self.panels.pane_edges = self.header_offsets(editor_width, start, end);
+        let displacement = (start != Pixels::ZERO || end != Pixels::ZERO).then_some(start + end);
         self.position_sheet(displacement, editor_width, window, cx);
         let mut binder = panel(&BINDER, show_binder, binder_width);
         if collapsing == Some(BINDER_IX) {
             binder = binder.when(has_rails, |this| this.child(self.render_rail(Side::Left, cx)));
         } else if show_binder {
             let content = self.render_binder(cx).into_any_element();
-            binder = binder.child(self.panels.slide.content(Panel::Binder, content, edge, binder_width, cx));
+            binder = binder.child(self.panels.slide.sidebar(Panel::Binder, content, start, binder_width, cx));
         }
         let mut inspector = panel(&INSPECTOR, show_inspector, inspector_width);
         if collapsing == Some(INSPECTOR_IX) {
             inspector = inspector.when(has_rails, |this| this.child(self.render_rail(Side::Right, cx)));
         } else if show_inspector {
             let content = self.inspector_with_related(cx);
-            inspector = inspector.child(self.panels.slide.content(Panel::Inspector, content, right, inspector_width, cx));
+            inspector = inspector.child(self.panels.slide.sidebar(Panel::Inspector, content, -end, inspector_width, cx));
         }
         let this = cx.entity().downgrade();
-        let columns = slide::columns(left + editor_width / 2., start, end)
+        let columns = h_resizable("workspace")
             .with_state(&self.panels.columns)
             .child(binder)
-            .child(resizable_panel().child(self.render_center(editor_width, window, cx)))
-            .child(inspector)
+            .child(resizable_panel().handle_offset(start).child(self.render_center(editor_width, window, cx)))
+            .child(inspector.handle_offset(end))
             .on_resize(move |_, window, cx| {
                 this.update(cx, |this, cx| this.on_columns_dragged(window, cx)).ok(); // closing
             });
@@ -374,17 +372,16 @@ impl Workspace {
             .size_full()
             .when(has_rails && !show_binder, |this| this.child(self.render_rail(Side::Left, cx)))
             .child(div().flex_1().min_w_0().h_full().bg(crate::theme::page_colors(cx).desk).child(columns))
-            .children(self.panels.slide.exit(edge, show_binder))
-            .children(self.panels.slide.exit(right, show_inspector))
+            .children(self.panels.slide.sidebar_exit(Panel::Binder))
+            .children(self.panels.slide.sidebar_exit(Panel::Inspector))
             .when(has_rails && !show_inspector, |this| this.child(self.render_rail(Side::Right, cx)))
             .into_any_element()
     }
 
     /// The editor, with the bottom panel under it when it's shown.
     fn render_center(&mut self, width: Pixels, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        self.history_view.update(cx, |view, cx| view.set_width(width, cx));
         let (height, max) = self.bottom_height(window);
-        let edge = self.panel_edge(Panel::Bottom, width, window, cx);
+        let edge = self.bottom_edge(window, cx);
         let motion = self.pane_frame(width, window, cx);
         let top = self.zoomable(self.render_panes(width, motion, window, cx), cx);
         let collapsing = self.panels.rows.read(cx).collapsing_panel() == Some(BOTTOM_IX);
@@ -396,7 +393,9 @@ impl Workspace {
             .visible(self.show_bottom_panel)
             .when(self.show_bottom_panel && !collapsing, |this| {
                 let content = self.bottom_panel.clone().into_any_element();
-                this.child(self.panels.slide.content(Panel::Bottom, content, edge, height, cx))
+                let content = self.panels.slide.content(Panel::Bottom, content, edge, height, cx);
+                let (start, _, end) = self.panels.pane_edges;
+                this.child(viewport(content, start, end))
             });
         let this = cx.entity().downgrade();
         let rows = v_resizable("editor-area")

@@ -129,6 +129,9 @@ impl OutlineView {
                 .id(SharedString::from(format!("outline-{key}")))
                 .debug_selector(move || format!("outline-{key}"))
                 .w_full()
+                // Stats already occupy their final column. Keep the title
+                // at its final measure while the viewport reveals the row.
+                .when(self.reflow.remaining < px(0.), |row| row.w(self.viewport))
                 .group(group)
                 .items_start()
                 .text_sm()

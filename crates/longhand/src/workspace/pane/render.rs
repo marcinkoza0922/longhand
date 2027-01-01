@@ -43,8 +43,11 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let (width, left_width) = self.dragged_widths(width, cx);
         let Some(beside) = self.beside.as_deref().filter(|_| self.shows_both()) else {
             let single = self.render_pane(&self.pane, "single", width, window, cx);
+            let (start, _, end) = self.panels.pane_edges;
+            let single = super::super::panels::viewport(single, start, end).into_any_element();
             return self.panels.pane_motion.single(single, motion);
         };
         let (left, right) = if self.lead_right {
@@ -54,28 +57,26 @@ impl Workspace {
         };
         let this = cx.entity().downgrade();
         let min = MIN_EDITOR_WIDTH.min(width / 2.);
-        let left_width = self.left_width(width);
         let pane = |pane, side, width, right, cx: &mut Context<Self>| {
             let content = self.render_pane(pane, side, width, window, cx);
-            self.panels.pane_motion.content(content, right, width, motion, cx)
+            let (start, end) = self.pane_edges(side);
+            let pane = self.panels.pane_motion.content(content, right, width, motion, cx);
+            super::super::panels::viewport(pane, start, end)
         };
-        let mut group = h_resizable("panes");
-        if let Some((right, edge)) = motion {
-            let offset = if right { width - left_width - edge } else { edge - left_width };
-            group = group.with_handle_appearance(std::rc::Rc::new(move |_, _, cx| {
-                Some(div().relative().left(offset).w(px(1.)).h_full().bg(cx.theme().border).into_any_element())
-            }));
-        }
-        group
+        let offset = motion.map_or(self.panels.pane_edges.1, |(right, edge)| {
+            if right { width - left_width - edge } else { edge - left_width }
+        });
+        h_resizable("panes")
             .with_state(self.panels.pane_columns())
             .child(
                 resizable_panel()
-                    .size(left_width)
+                    .controlled_size(left_width)
                     .size_range(min..Pixels::MAX)
                     .child(pane(left, "left", left_width, false, cx)),
             )
             .child(
                 resizable_panel()
+                    .handle_offset(offset)
                     .size_range(min..Pixels::MAX)
                     .child(pane(right, "right", width - left_width, true, cx)),
             )
@@ -96,13 +97,18 @@ impl Workspace {
         let leads = std::ptr::eq(pane, &self.pane);
         let handle = pane.focus.clone();
         let doc = pane.open.as_ref().map(|open| &open.doc);
-        let toolbar = if let Some(Doc::Document(editor)) = doc {
+        if let Some(doc) = doc {
+            let (start, end) = self.pane_edges(side);
+            doc.reflow(crate::page::reflow::Reflow { width, start, remaining: end - start }, cx);
+        }
+        let toolbar = if let Some(Doc::Document(editor) | Doc::Note(crate::workspace::doc::NoteDoc::Text(editor))) = doc {
             Some(editor.clone())
         } else if let Some(Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view))) = doc {
             view.read(cx).toolbar_editor()
         } else {
             None
         };
+        let writing = toolbar.is_some();
         if let Some(editor) = toolbar {
             let edges = self.pane_edges(side);
             editor.update(cx, |editor, _| {
@@ -112,8 +118,19 @@ impl Workspace {
         }
         let content = self.render_doc(pane.open.as_ref(), cx);
         let content = self.reading_context(pane, content, window, cx);
+        let (start, end) = self.pane_edges(side);
+        let content = if writing {
+            // Prose and its own toolbar already use the final width and
+            // translate independently on the moving desk.
+            div().relative().h_full().w_full()
+                .when(start != px(0.) || end != px(0.), |d| d.left(-start).w(width))
+                .child(content).into_any_element()
+        } else {
+            content
+        };
         let controls = self.controls(pane, width, window, cx);
-        let mut body = div().flex_1().min_h_0().w_full().relative().child(content);
+        let mut body = div().flex_1().min_h_0().w_full().relative().bg(crate::theme::page_colors(cx).desk)
+            .debug_selector(move || format!("pane-body-{side}")).child(content);
         if let Some(controls) = &controls {
             body = self.measure_navigation(pane, body, cx).children(controls.overlay(cx));
         }
@@ -211,7 +228,7 @@ impl Workspace {
     }
 
     fn pane_edges(&self, side: &str) -> (Pixels, Pixels) {
-        let (start, middle, end) = self.panels.header_edges;
+        let (start, middle, end) = self.panels.pane_edges;
         match side {
             "left" => (start, middle),
             "right" => (middle, end),
@@ -228,7 +245,10 @@ impl Workspace {
         navigation: Option<Div>,
         cx: &mut Context<Self>,
     ) -> Div {
-        let prose = self.prose_header(pane, width, cx);
+        let (start, end) = self.pane_edges(side);
+        let frame = crate::page::reflow::Reflow { width, start, remaining: end - start };
+        let available = frame.control_width(width);
+        let prose = self.prose_header(pane, available, cx);
         let prose_header = prose.is_some();
         let theme = cx.theme();
         let (color, line, danger, bg) = (
@@ -252,16 +272,13 @@ impl Workspace {
             Some(doc.view())
         });
         let title = self.header_title(pane, prose_header, cx);
-        let compact = width < if prose.is_some() { px(850.) } else { px(560.) };
-        let icons_only = prose.is_some() && width < px(575.);
+        let compact = available < if prose.is_some() { px(850.) } else { px(560.) };
+        let icons_only = prose.is_some() && available < px(575.);
         let divider_color = theme.border;
-        let (start, end) = self.pane_edges(side);
         let header = h_flex()
             .debug_selector(move || format!("pane-header-{side}"))
             .flex_none()
-            .when(start != px(0.) || end != px(0.), |row| {
-                row.relative().left(start).w(width + end - start)
-            }).when(start == px(0.) && end == px(0.), |row| row.w_full())
+            .w_full()
             .h(px(36.))
             .px_1p5()
             .gap_1p5()
@@ -294,7 +311,8 @@ impl Workspace {
             })
             .when(prose_header && view.is_some(), |row| row.child(self.reading_button(cx)))
             .when(view.is_some() || prose_header, |this| {
-                this.child(self.planning_buttons(pane, view.unwrap_or(ManuscriptView::Reading), compact, icons_only, cx))
+                let commands = self.planning_buttons(pane, view.unwrap_or(ManuscriptView::Reading), compact, icons_only, cx);
+                this.child(frame.commands(compact, icons_only, commands))
             });
         if self.beside.is_none() {
             return header.when(pane.open.is_some(), |this| {
@@ -347,6 +365,7 @@ impl Workspace {
         if compact {
             let focus = pane.focus.clone();
             return Button::new("pane-views")
+                .debug_selector(|| "pane-views".into())
                 .outline()
                 .small()
                 .icon(current.icon())
@@ -373,6 +392,7 @@ impl Workspace {
         let (border, active_bg, fg, muted) =
             (theme.border, theme.list_active, theme.foreground, theme.muted_foreground);
         h_flex()
+            .debug_selector(|| "pane-views-strip".into())
             .flex_none()
             .items_center()
             .p(px(2.))

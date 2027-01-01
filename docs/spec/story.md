@@ -102,6 +102,10 @@ In Events, Display MUST offer By order and To scale. The toolbar MUST
 show zoom buttons only in To scale. Switching modes MUST retain each
 mode's display choices.
 
+In a short pane, Threads SHOULD reduce the space used for details and
+the miniature graph to keep the selected node in view. Details MUST
+remain accessible. See the [graph tests](../../crates/longhand/src/story/thread_graph/tests/scenes.rs).
+
 Adding a scene to a lane MUST leave manuscript order unchanged. Removing a direct
 assignment MUST leave other sources of membership intact. Reordering or
 pinning lanes MUST NOT reorder the draft.
@@ -135,6 +139,11 @@ changes without applying them. Switching order MUST retain the selected
 document if present in both.
 The inspector for the selected fact MUST follow the same step and
 order as the grid and history, including when only the scrubber moves.
+
+In a short pane the matrix MUST reserve room for its column headings
+and a complete selected row. **Show legend** and **Show history** MUST
+switch the information below the grid without moving the selection.
+See the [matrix tests](../../crates/longhand/src/story/knowledge_view/tests/keys.rs).
 
 ### STORY-011
 

@@ -13,7 +13,7 @@ use super::{Colors, HISTORY_H, KnowledgeView};
 use crate::story::colors::{state_color, state_icon};
 
 impl KnowledgeView {
-    pub(super) fn render_history(&self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_history(&self, short: bool, cx: &mut Context<Self>, c: Colors) -> AnyElement {
         let (Some(fact), Some(row)) = (self.selected_fact(), self.selected_fact_index()) else {
             return div().into_any_element();
         };
@@ -110,12 +110,14 @@ impl KnowledgeView {
                 (header(title, "Enter sets the state here".into()).into_any_element(), rows)
             }
         };
+        let (fixed, scrolling) = if short { (None, Some(head)) } else { (Some(head), None) };
         v_flex()
             .flex_none()
-            .h(px(HISTORY_H))
+            .when(short, |d| d.h_full())
+            .when(!short, |d| d.h(px(HISTORY_H)))
             .border_t_1()
             .border_color(c.border)
-            .child(head)
+            .children(fixed)
             .child(
                 div()
                     .relative()
@@ -128,6 +130,7 @@ impl KnowledgeView {
                             .overflow_y_scroll()
                             .track_scroll(&self.history_scroll)
                             .py_0p5()
+                            .children(scrolling)
                             .children(rows),
                     )
                     .vertical_scrollbar(&self.history_scroll),

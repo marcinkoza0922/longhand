@@ -89,7 +89,10 @@ struct Selection {
 }
 
 pub struct KnowledgeView {
+    pub(crate) reflow: crate::page::reflow::Reflow,
     width: Pixels,
+    height: Pixels,
+    show_legend: bool,
     focus: FocusHandle,
     matrix: Matrix,
     order: Order,
@@ -117,7 +120,10 @@ impl KnowledgeView {
         let step = matrix.order(order).steps.len().saturating_sub(1);
         let selection = Selection { row: 0, col: (!matrix.characters.is_empty()).then_some(0) };
         Self {
+            reflow: Default::default(),
             width: px(0.),
+            height: px(0.),
+            show_legend: false,
             focus: cx.focus_handle(),
             matrix,
             order,
@@ -259,7 +265,8 @@ impl KnowledgeView {
     }
 
     fn compact(&self) -> bool {
-        self.width < px(FACT_MIN_W + 2. * COL_W)
+        let width = if self.reflow.managed() { self.reflow.width } else { self.width };
+        width < px(FACT_MIN_W + 2. * COL_W)
     }
 
     fn pin_reader(&self) -> bool {

@@ -34,13 +34,23 @@ impl RecordSheet {
             )
             .child(
                 h_flex()
-                    .gap_2()
+                    .flex_wrap()
+                    .gap_x_2()
+                    .gap_y_1()
                     .text_xs()
                     .text_color(muted)
                     .child(div().text_color(theme.foreground).child(kind.label()))
-                    .child(self.id().to_string())
-                    .child(path)
-                    .child(provenance_badge(self.provenance(), cx)),
+                    .child(div().max_w_full().truncate().child(self.id().to_string()))
+                    .child(
+                        div()
+                            .id("record-file")
+                            .debug_selector(|| "record-file".into())
+                            .max_w_full()
+                            .truncate()
+                            .tooltip(crate::keys::tip(path.clone()))
+                            .child(path),
+                    )
+                    .child(provenance_badge(self.provenance(), cx).debug_selector(|| "record-provenance".into())),
             )
             .when(!self.lookup.stale.is_empty(), |this| this.child(self.render_stale(cx)))
     }

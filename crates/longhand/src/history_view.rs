@@ -124,6 +124,7 @@ pub struct HistoryView {
     stale: bool,
     /// Narrow windows alternate between a full-width comparison and the list.
     compact: bool,
+    pub(crate) reflow: crate::page::reflow::Reflow,
     browsing: bool,
     focus: FocusHandle,
     list_scroll: ScrollHandle,
@@ -155,6 +156,7 @@ impl HistoryView {
             detail: None,
             stale: true,
             compact: false,
+            reflow: Default::default(),
             browsing: false,
             focus: cx.focus_handle(),
             list_scroll: ScrollHandle::new(),
@@ -211,7 +213,6 @@ impl HistoryView {
         let compact = width < px(620.);
         if compact != self.compact {
             self.compact = compact;
-            self.browsing = false;
             cx.notify();
         }
     }

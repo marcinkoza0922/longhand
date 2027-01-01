@@ -153,6 +153,8 @@ pub enum HandleEdge {
 /// A band that resizes along one axis when it is dragged, carrying a `T` that
 /// the drag renders as an `E`. See [`resize_handle`].
 pub struct ResizeHandle<T: 'static, E: 'static + Render> {
+    // longhand: shift a straddling divider during presentation.
+    offset: Pixels,
     id: ElementId,
     axis: Axis,
     edge: Option<HandleEdge>,
@@ -168,6 +170,7 @@ impl<T: 'static, E: 'static + Render> ResizeHandle<T, E> {
     fn new(id: impl Into<ElementId>, axis: Axis) -> Self {
         let id = id.into();
         Self {
+            offset: Pixels::ZERO,
             id,
             edge: None,
             drag: None,
@@ -175,6 +178,12 @@ impl<T: 'static, E: 'static + Render> ResizeHandle<T, E> {
             axis,
             base: div(),
         }
+    }
+
+    // longhand: shift the band before layout, including its hitbox.
+    pub(super) fn offset(mut self, offset: Pixels) -> Self {
+        self.offset = offset;
+        self
     }
 
     /// Hand the painted part of this handle to `appearance`.
@@ -264,7 +273,7 @@ impl<T: 'static, E: 'static + Render> Element for ResizeHandle<T, E> {
         window: &mut Window,
         cx: &mut App,
     ) -> (gpui::LayoutId, Self::RequestLayoutState) {
-        let neg_offset = -HANDLE_PADDING;
+        let neg_offset = self.offset - HANDLE_PADDING; // longhand
         let axis = self.axis;
         let edge = self.edge;
         // Sizes are border-box: the extent has to name the whole band, padding

@@ -383,6 +383,9 @@ How Scrivener's binder becomes chapters and scenes:
 
 Rich Text import keeps paragraphs, bold and italics. Check the preview for missing content such as pictures and footnotes.
 
+In a narrow pane, choose **Preview** to check the result, then **Edit rules**
+to make changes. You can import or cancel from either view.
+
 Choose a Word (`.docx`), OpenDocument (`.odt`), Rich Text (`.rtf`), Markdown (`.md`) or text (`.txt`) file with **File › Import › Document…** ({workspace::ImportManuscript}). Where you start matters.
 
 - On the **welcome screen**, choose **Import…** and the file format. This starts a new novel with just the chapters in the preview. Its title comes from the file name. **Create project…** asks for a new or empty folder and suggests one beside the original file. Cancel the folder picker to return to the preview.
@@ -428,7 +431,7 @@ A scene without a heading is called after its chapter ("Arrival – 2"). The lin
 
 DOCX and ODT bring across supported character and paragraph formatting, including fonts, sizes, colors and indents. Check the import preview for warnings about unsupported styles. Both formats bring across paragraphs, headings, italics, bold, quotes, centered paragraphs, line breaks and footnotes. Endnotes become footnotes. Page layout, images, comments and revision history stay in the original document. Keep that file if you need them. Longhand skips its own generated cover and closing “END” when their paragraph styles are intact. Check the preview for text before the first chapter, which becomes a chapter of its own with a warning.
 
-Press `Enter` in the preview or {import_view::Import} from any field to confirm the split. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the fields and buttons. Use {import_view::FocusRules} to focus the first title or, when splitting into chapters, the pattern. Press `Escape` to leave that field. `Up`, `Down`, `Page Up` and `Page Down` scroll the result (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).
+Press `Enter` in the preview or {import_view::Import} from any field to confirm the split. **Cancel** ({import_view::Cancel}) closes the view without importing. `Tab` moves between the fields and buttons. Use {import_view::FocusRules} to focus the first title or, when splitting into chapters, the pattern. Press `Escape` to leave that field. `Up`, `Down`, `Page Up` and `Page Down` scroll the preview, or the rules when they fill the pane (`j`, `k`, `Ctrl+D` and `Ctrl+U` in Helix and Vim).
 
 ## Images, spreads and print guides
 

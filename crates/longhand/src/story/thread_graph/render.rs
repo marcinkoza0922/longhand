@@ -18,7 +18,15 @@ use crate::story::colors::thread_color;
 
 impl Render for ThreadGraph {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.reveal_pending && self.area_size().is_some() {
+        let frame = self.reflow;
+        let mut viewport = self.viewport.get();
+        if frame.managed() && viewport.size.width != frame.width {
+            viewport.size.width = frame.width;
+            self.viewport.set(viewport);
+            self.size_changed();
+            self.reveal_pending = true;
+        }
+        if (frame.moving() || self.reveal_pending) && self.area_size().is_some() {
             self.reveal();
         }
         let c = Colors::of(cx);
@@ -48,16 +56,31 @@ impl Render for ThreadGraph {
             .min_h_0();
         // The keys are the graph's, not the header's: its dropdown is typed in.
         let keys = self.keys(keys, cx);
-        let toolbar = self.render_toolbar(c, cx);
+        let toolbar = self.reflow.bar(self.render_toolbar(c, cx));
         let bar = if self.mode == ThreadMode::Manuscript {
             self.model.book.filter_bar(crate::manuscript::controls::FilterScope::Threads, &self.focus, cx)
         } else {
             None
         };
-        let summary = self.selection_summary(c, cx);
+        let short = self.height < window.rem_size() * 22.;
+        let summary = self.selection_summary(c, cx).map(|summary| {
+            if !short {
+                return summary;
+            }
+            div()
+                .id("thread-details")
+                .flex_none()
+                .max_h(rems(2.))
+                .overflow_y_scroll()
+                .child(summary)
+                .into_any_element()
+        });
+        let measure = crate::page::measure_height(self.height, cx, |view, height| view.height = height);
         let root = |area: Stateful<Div>| {
             v_flex()
                 .size_full()
+                .relative()
+                .child(measure)
                 .overflow_hidden()
                 .bg(c.background)
                 .child(toolbar)
@@ -122,16 +145,21 @@ impl Render for ThreadGraph {
             let lane_colors = lane_colors.clone();
             canvas(
                 move |bounds, _, cx| {
-                    if viewport.replace(bounds).size != bounds.size {
+                    let mut bounds = bounds;
+                    if frame.managed() {
+                        bounds.size.width = frame.width;
+                    }
+                    let previous = viewport.replace(bounds).size;
+                    if previous != bounds.size {
                         cx.defer(move |cx| {
                             // The view may have closed since it was drawn.
                             entity
                                 .update(cx, |this, cx| {
-                                    this.size_changed();
-                                    this.clamp_scroll();
-                                    if this.reveal_pending {
-                                        this.reveal();
+                                    if previous.width != bounds.size.width {
+                                        this.size_changed();
                                     }
+                                    this.clamp_scroll();
+                                    this.reveal();
                                     cx.notify();
                                 })
                                 .ok();

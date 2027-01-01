@@ -159,3 +159,51 @@ fn unplaced_scenes_are_visible_but_have_no_pacing_distance() {
     let node = model.graph.find(&loose, Some(&id)).unwrap();
     assert!(!model.graph.edges.iter().any(|edge| edge.kind == EdgeKind::Thread && edge.to == node));
 }
+
+#[gpui::test]
+fn responsive_graph_reserves_the_selected_node(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let project = longhand_core::sample::create(&dir.path().join("Harbour")).unwrap();
+    let (view, cx) = cx.add_window_view(|window, cx| ThreadGraph::new(&project, window, cx));
+    cx.update(|window, cx| view.update(cx, |v, cx| v.focus(window, cx)));
+    redraw(cx);
+    cx.simulate_resize(size(px(340.), px(244.)));
+    redraw(cx);
+    view.read_with(cx, |v, _| {
+        let node = v.selected_node().unwrap().rect;
+        let (_, h) = v.area_size().unwrap();
+        assert!(v.scroll.y <= node.y && v.scroll.y + h >= node.bottom(), "{node:?}, {h}");
+    });
+}
+
+// docs/spec/workspace.md#ui-021. Sample every width on the way to a
+// wrapped toolbar. Scrolling and the gutter track the visible rectangle,
+// fitting the graph is independent of that sampling rate.
+#[gpui::test]
+fn responsive_graph_fits_once_per_destination(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let project = longhand_core::sample::create(&dir.path().join("Harbour")).unwrap();
+    let (view, cx) = cx.add_window_view(|window, cx| ThreadGraph::new(&project, window, cx));
+    cx.update(|window, cx| view.update(cx, |v, cx| v.focus(window, cx)));
+    cx.simulate_resize(size(px(612.), px(340.)));
+    redraw(cx);
+    let mut fitted = None;
+    for width in [612., 578., 504., 425., 380., 360., 340.] {
+        view.update(cx, |v, cx| {
+            v.reflow.width = px(340.);
+            v.reflow.remaining = px(width - 340.);
+            cx.notify();
+        });
+        cx.simulate_resize(size(px(width), px(340.)));
+        redraw(cx);
+        view.read_with(cx, |v, _| {
+            let graph = fitted.get_or_insert_with(|| v.model.graph.clone());
+            assert!(std::rc::Rc::ptr_eq(graph, &v.model.graph), "relayout at {width}");
+            assert!((v.visible_width() - width).abs() < 1.);
+            let (w, _) = v.area_size().unwrap();
+            assert!((v.gutter() + w - width).abs() < 1.);
+        });
+    }
+}

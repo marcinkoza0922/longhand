@@ -74,6 +74,7 @@ pub struct Corkboard {
     pub(super) overview: Overview,
     show_metadata: bool,
     /// How wide it was last drawn, and how many cards that has in a row.
+    pub(crate) reflow: crate::page::reflow::Reflow,
     width: Rc<Cell<Pixels>>,
     columns: usize,
     size: CardSize,
@@ -119,6 +120,7 @@ impl Corkboard {
             returning: None,
             overview: Overview::load(state),
             show_metadata: state.get("metadata").and_then(toml::Value::as_bool).unwrap_or(false),
+            reflow: Default::default(),
             width: Rc::default(),
             columns: 3,
             size: CardSize::from_state(state),

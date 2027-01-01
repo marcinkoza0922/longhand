@@ -63,6 +63,7 @@ impl ThreadGraph {
             .children(menu);
         let summary = Controls::default().summary(self.summary(), c.muted, IconName::Info);
         toolbar(cx)
+            .when(self.reflow.moving(), |row| row.border_color(c.background))
             .when_some(self.model.scope_title.clone(), |el, title| {
                 el.child(div().max_w_full().truncate().text_xs().text_color(c.muted).child(title))
             })
@@ -71,7 +72,7 @@ impl ThreadGraph {
             .child(crate::choice_button::segments(c.border).flex_none().children(mode_chips))
             .when(events_mode && self.to_scale, |row| row.child(self.event_zoom(chips, cx)))
             .child(div().flex().flex_1().min_w_4().h_6().child(summary))
-            .child(filter_group(filters).child(self.display(cx)))
+            .child(filter_group(self.reflow, filters, Some(self.display(cx).into_any_element())))
             .into_any_element()
     }
 

@@ -12,7 +12,14 @@ use super::{
 
 impl ThreadGraph {
     pub(super) fn gutter(&self) -> f32 {
-        let width = f32::from(self.viewport.get().size.width);
+        self.gutter_at(self.visible_width())
+    }
+
+    pub(super) fn visible_width(&self) -> f32 {
+        f32::from(self.viewport.get().size.width + self.reflow.remaining)
+    }
+
+    pub(super) fn gutter_at(&self, width: f32) -> f32 {
         let wanted = self.prefs.gutter * self.unit;
         if width > 0. { wanted.min((width * 0.48).max(80.)) } else { wanted }
     }
@@ -22,7 +29,7 @@ impl ThreadGraph {
         let size = self.viewport.get().size;
         (size.width > px(0.)).then(|| {
             (
-                (f32::from(size.width) - self.gutter()).max(1.),
+                (self.visible_width() - self.gutter()).max(1.),
                 (f32::from(size.height) - self.header_height() - self.map_height()).max(1.),
             )
         })

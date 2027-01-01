@@ -16,6 +16,13 @@ A manuscript drop MUST append inside a folder, insert after a document or use th
 
 Changes to split rules MUST update the proposed structure, openings, counts and warnings. Unreadable batch entries MUST block confirmation until removed. Cancellation MUST add nothing. Confirmation MUST resolve the parent and any neighboring item by identity. A changed destination MUST require renewed placement and confirmation.
 
+In a narrow pane, **Preview** and **Edit rules** MUST switch between
+full-width views of the same import plan. Switching MUST preserve field
+values, warnings and both scroll positions. Scrolling keys MUST act on
+the visible surface. A focused rule MUST stay visible if the pane narrows.
+Import and Cancel MUST remain
+available on either view. See the [Import tests](../../crates/longhand/src/workspace/tests/import.rs).
+
 ### IO-004
 
 A chapter rule MUST support first- or second-level headings or a pattern such as `Chapter #` with decimal, Roman or spelled-out numbers. Scene boundaries MAY use break lines, subordinate headings or page breaks. Consumed delimiters MUST leave the prose. Disabled heading and break rules MUST retain the corresponding text. Empty splits MUST drop out. Footnotes MUST be renumbered by scene.

@@ -234,69 +234,78 @@ and [local_files_cannot_override_bundled_themes](../../crates/longhand/src/theme
 
 ### UI-017
 
-When there is too little room for the chapter list and a readable article,
-the manual MUST give the article or search results the full pane width.
-**Chapters** MUST offer the chapter list and the current chapter’s sections.
-Resizing MUST preserve the current section, search and navigation history.
-Check the [manual tests](../../crates/longhand/src/workspace/tests/manual.rs)
-and the split-pane case in the [UX review](../design/ui/ux-review/checks.md).
+If the chapter list would impair readability, the article or search
+results MUST fill the pane. **Chapters** MUST offer all chapters and
+the current chapter’s sections. Resizing MUST preserve the section,
+search and navigation history, plus the scroll position within the
+section when chapter list visibility stays unchanged.
+
+See [manual tests](../../crates/longhand/src/workspace/tests/manual.rs)
+and the [split-pane review](../design/ui/ux-review/checks.md).
 
 ### UI-018
 
-An explicit toggle SHOULD briefly slide the binder or inspector between
-its chosen width and the rail, or the bottom panel between its chosen
-height and the status bar. The editor MUST preserve the reading position
-on sidebar reflow. Hiding a panel MUST remove its controls from interaction
-immediately. Closing the inspector MUST clear the Review connector and
-passage highlight immediately. A command that focuses a panel MUST reveal
-the focused control immediately. Automatic visibility changes and reduced
-motion MUST settle the layout immediately. Dragging to collapse MUST
-follow the pointer without a second transition on release.
+Explicit toggles SHOULD briefly slide the binder or inspector between
+its chosen width and rail, or the bottom panel between its chosen height
+and status bar. Sidebar reflow MUST preserve the editor’s reading position.
+Closing MUST remove panel controls from interaction immediately.
+Closing the inspector MUST also clear the Review connector and passage
+highlight immediately. Returning focus to the document on close SHOULD
+let the slide finish. Panel focus commands MUST immediately
+reveal the focused control. Automatic visibility changes and reduced
+motion MUST settle immediately. Dragging to collapse MUST follow the
+pointer without another transition on release.
 
-See the [panel transition tests](../../crates/longhand/src/workspace/tests/panels/motion.rs).
+See [panel tests](../../crates/longhand/src/workspace/tests/panels/motion.rs).
 
 ### UI-019
 
 When both panes fit, a successful split or close SHOULD move the divider
-from or toward the affected outer edge over 150 ms. The surviving prose
-MUST use its final width and preserve its reading position from the first
-frame. Focus and keyboard input MUST follow the destination immediately.
-Only the drawing of a closed pane may remain during the transition.
-Reduced motion, layout changes and the single-pane fallback MUST settle
-immediately. Switching focus or replacing a document MUST NOT start motion.
+from or toward the affected outer edge over 150 ms. From frame one, surviving
+prose MUST retain its reading position at final width. Focus and keyboard
+input MUST immediately follow the destination. Only the drawing of a
+closed pane may remain during the transition. Reduced motion, layout
+changes and single-pane fallback MUST settle immediately. Switching
+focus or replacing a document MUST NOT start motion.
 
-See the [pane transition tests](../../crates/longhand/src/workspace/tests/panes/motion.rs).
+See [pane tests](../../crates/longhand/src/workspace/tests/panes/motion.rs).
 
 ### UI-020
 
-An explicit toggle of **Related Material**, a Story section or a Review group SHOULD reveal or cover the rows
-and the gap below the heading together. A second toggle SHOULD reverse the
-transition from its current height. The saved choice MUST change immediately.
-Closing MUST remove the rows from keyboard navigation and hit testing at once.
-Reduced motion and changes of subject or tab MUST settle the section immediately.
+Explicit toggles of **Related Material**, Story sections or Review groups
+SHOULD reveal or cover rows and the gap below the heading together. Toggling again
+SHOULD reverse from the current height. The saved choice MUST change
+immediately. Closing MUST immediately exclude rows from keyboard
+navigation and hit testing. Reduced motion, subject changes and tab
+switches MUST settle immediately.
 
-Review SHOULD reveal each group from the top with one moving edge.
-Review MUST preserve individual scroll targets and clear the preview and
-selection on group collapse.
+Review SHOULD reveal groups top-down with one moving edge. It MUST
+preserve individual scroll targets and clear preview and selection
+on group collapse.
 
-See the [inspector tests](../../crates/longhand/src/inspector/tests/review.rs)
-and [section motion tests](../../crates/longhand/src/workspace/tests/panes/related.rs).
+See [inspector tests](../../crates/longhand/src/inspector/tests/review.rs)
+and [section tests](../../crates/longhand/src/workspace/tests/panes/related.rs).
 
 ### UI-021
 
-Pane headers and toolbar controls SHOULD follow sliding sidebars through
-reversals, respecting the split and minimum pane widths. On document
-switches, formatting and editorial tools MUST use the pane width immediately.
-Switching between Editing and Suggesting SHOULD reveal or cover formatting
-tools over 100 ms and fade compact Notes controls both ways. The mode and
-commands MUST change immediately. During sidebar and mode transitions,
-toolbars SHOULD interpolate measured heights even when controls wrap.
-Reduced motion MUST settle both immediately.
+Pane headers, controls, work areas, scrollbars and the open bottom panel
+SHOULD follow both fitted sidebar edges through reversals. The divider
+and hit area MUST move together, respecting minimum pane widths.
+The bottom panel MUST span both panes. Changing the visible pane count
+MUST settle sidebar motion immediately. Sidebar toggles MUST preserve
+saved widths and split preference.
 
-See the [panel transition tests](../../crates/longhand/src/workspace/tests/panels/motion.rs),
-[document switching tests](../../crates/longhand/src/workspace/tests/kept.rs),
-[pane tests](../../crates/longhand/src/workspace/tests/panes/motion.rs)
-and [Suggesting tests](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs).
+On document switches, formatting and editorial tools MUST immediately
+use the pane width. Switching between Editing and Suggesting SHOULD
+reveal or cover formatting tools over 100 ms and fade compact Notes
+controls both ways. Modes and commands MUST change immediately. During
+sidebar and mode transitions, toolbars SHOULD interpolate measured
+heights even when controls wrap. Reduced motion MUST settle both immediately.
+
+See tests for [panels](../../crates/longhand/src/workspace/tests/panels/motion.rs),
+[document switching](../../crates/longhand/src/workspace/tests/kept.rs),
+[split and planning panes](../../crates/longhand/src/workspace/tests/panes/motion.rs)
+and [Suggesting](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs).
 
 ## Design history
 

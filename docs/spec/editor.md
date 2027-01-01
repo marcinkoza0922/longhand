@@ -195,6 +195,10 @@ Local English checking MUST respect manuscript language settings, project dictio
 
 Find MUST seed a nonblank single-line selection or, with an empty selection, the word at the cursor when available. Opening a result MUST navigate to its document and select the passage for prose hits. Enter from results MUST keep keyboard focus in Search. Escape MUST return to the editor.
 
+At the minimum bottom panel height, Search MUST keep the tab bar and a
+result row visible. Its options and fields MUST scroll independently of
+results and bring focused fields into view. See the [Search tests](../../crates/longhand/src/workspace/tests/search.rs).
+
 ## Evidence
 
 | Requirements | Implementation and example tests |

@@ -85,7 +85,7 @@ impl Workspace {
             || self.beside.as_deref().and_then(|pane| pane.target()) != active.beside.as_ref()
             || cx.has_active_drag() || self.panels.panes.read(cx).is_resizing()
             || self.panels.columns.read(cx).is_resizing() || self.panels.rows.read(cx).is_resizing()
-            || self.panels.slide.active.is_some() {
+            || self.panels.slide.active.is_some() || self.panels.slide.sides.is_some() {
             return None;
         }
         let sample = active.progress.sample(if opening { 1. } else { 0. }, policy(), window, cx);

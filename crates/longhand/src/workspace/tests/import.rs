@@ -301,3 +301,73 @@ fn f1_in_the_view_opens_its_section(cx: &mut TestAppContext) {
 }
 
 mod documents;
+
+#[gpui::test]
+fn responsive_import_keeps_the_plan_between_rules_and_preview(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, px, size};
+    let (dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(900.), px(640.)));
+    import_file(&write_draft(dir.path(), "Draft.md", DRAFT), cx);
+    cx.simulate_keystrokes("ctrl-alt-i");
+    cx.run_until_parked();
+    let view = view(&workspace, cx);
+    let before = view.read_with(cx, |v, cx| v.rules(cx));
+    for (button, surface) in [("import-preview", "import-result"), ("import-edit", "import-rules")] {
+        let at = cx.debug_bounds(button).unwrap().center();
+        cx.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds(surface).unwrap().size.width > px(255.));
+        assert!(cx.debug_bounds("import-buttons").is_some());
+        assert_eq!(view.read_with(cx, |v, cx| v.rules(cx)), before);
+    }
+}
+
+// docs/spec/interchange.md#io-003. The hidden surface keeps its scroll,
+// and a rule being edited remains visible when the column closes.
+#[gpui::test]
+fn responsive_import_scrolls_only_the_visible_surface_and_keeps_input_focus(cx: &mut TestAppContext) {
+    use gpui::{Modifiers, px, size};
+    let (dir, _root, workspace, cx) = setup_with_root(cx);
+    cx.simulate_resize(size(px(900.), px(520.)));
+    import_file(&write_draft(dir.path(), "Draft.md", &DRAFT.repeat(12)), cx);
+    let view = view(&workspace, cx);
+    let positions = |cx: &mut VisualTestContext| view.read_with(cx, |v, _| v.scroll_positions());
+    let click = |cx: &mut VisualTestContext, id| {
+        let at = cx.debug_bounds(id).unwrap().center();
+        cx.simulate_click(at, Modifiers::none());
+        cx.run_until_parked();
+    };
+    cx.simulate_keystrokes("ctrl-alt-i");
+    cx.run_until_parked();
+    click(cx, "import-preview");
+    cx.simulate_keystrokes("pagedown");
+    cx.run_until_parked();
+    let (rules, result) = positions(cx);
+    assert_eq!(rules, px(0.));
+    assert!(result < px(0.));
+    click(cx, "import-edit");
+    cx.simulate_keystrokes("end");
+    cx.run_until_parked();
+    let (bottom, untouched) = positions(cx);
+    assert!(bottom < px(0.));
+    assert_eq!(untouched, result);
+    cx.simulate_keystrokes("home down");
+    cx.run_until_parked();
+    let (line, untouched) = positions(cx);
+    assert!(line < px(0.) && line > bottom);
+    assert_eq!(untouched, result);
+    click(cx, "import-preview");
+    assert_eq!(positions(cx), (line, result));
+    cx.simulate_resize(size(px(1450.), px(760.)));
+    cx.run_until_parked();
+    click(cx, "import-pattern");
+    cx.simulate_resize(size(px(900.), px(640.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("import-pattern").is_some());
+    assert!(cx.debug_bounds("import-result").is_none());
+    cx.update(|window, _| assert!(window.context_stack().last().is_some_and(|c| c.contains("Input"))));
+    cx.simulate_keystrokes("ctrl-a");
+    cx.simulate_input("Book #");
+    cx.run_until_parked();
+    assert_eq!(view.read_with(cx, |v, cx| v.rules(cx).chapter), ChapterRule::Pattern("Book #".into()));
+}

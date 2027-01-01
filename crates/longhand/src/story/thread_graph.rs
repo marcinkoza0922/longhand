@@ -146,7 +146,9 @@ pub struct ThreadGraph {
     /// The zoom to scale, in pixels per second; `None`: fitted to the view.
     scale: Option<f64>,
     /// The bounds of the part under the toolbar when last drawn.
+    pub(crate) reflow: crate::page::reflow::Reflow,
     viewport: Rc<Cell<Bounds<Pixels>>>,
+    height: Pixels,
     /// Scroll to the selection once the view's size is known.
     reveal_pending: bool,
     drag: Option<Drag>,
@@ -193,7 +195,9 @@ impl ThreadGraph {
             scroll: Pt::default(),
             to_scale: false,
             scale: None,
+            reflow: Default::default(),
             viewport: Rc::default(),
+            height: px(0.),
             reveal_pending: true,
             drag: None,
         };

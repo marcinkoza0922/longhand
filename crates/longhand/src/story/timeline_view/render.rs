@@ -98,6 +98,9 @@ impl TimelineView {
 
 impl Render for TimelineView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.reflow.managed() && self.width != self.reflow.width {
+            self.width = self.reflow.width;
+        }
         let c = Colors::new(cx);
         let g = self.geometry();
         let lane_colors = self.lane_colors(cx);
@@ -149,7 +152,7 @@ impl Render for TimelineView {
             .min_h_0();
         // The keys are the list's, not the header's: its dropdown is typed in.
         v_flex().size_full().relative().bg(c.background).text_color(c.fg)
-            .child(crate::story::measure_width(self.width, cx, |view, width| view.width = width))
+            .when(!self.reflow.managed(), |d| d.child(crate::story::measure_width(self.width, cx, |view, width| view.width = width)))
             .child(toolbar).child(keys.child(body))
     }
 }

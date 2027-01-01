@@ -151,8 +151,9 @@ impl ThreadGraph {
     }
 
     pub(super) fn has_map(&self) -> bool {
-        let width = f32::from(self.viewport.get().size.width);
-        width > 0. && self.model.graph.width > width - self.gutter() + 0.5
+        let width = self.visible_width();
+        let room = f32::from(self.viewport.get().size.height) - self.header_height();
+        width > 0. && room >= 110. * self.unit && self.model.graph.width > width - self.gutter() + 0.5
     }
 
     pub(super) fn map_height(&self) -> f32 {

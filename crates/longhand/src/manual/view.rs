@@ -76,6 +76,7 @@ struct Part {
 
 pub struct ManualView {
     focus: FocusHandle,
+    pub(crate) reflow: crate::page::reflow::Reflow,
     width: Pixels,
     chapter: usize,
     parts: Vec<Part>,
@@ -107,6 +108,7 @@ impl ManualView {
         let entries = search::index(cx);
         let mut this = Self {
             focus: cx.focus_handle(),
+            reflow: Default::default(),
             width: window.viewport_size().width,
             chapter: 0,
             parts: Vec::new(),
@@ -163,6 +165,42 @@ impl ManualView {
     /// scrolls; then the one at the top.
     fn current_section(&self) -> usize {
         self.pending.or(self.anchored).unwrap_or_else(|| self.top_section())
+    }
+
+    fn resize_page(&mut self, width: Pixels, breakpoint: Pixels) {
+        // Preserve the scroll offset unless the chapters actually move
+        // into or out of the menu. Consume this request in the same render.
+        let changed = (width < breakpoint) != (self.width < breakpoint);
+        if changed && !self.searching() && self.pending.is_none() {
+            self.pending = Some(self.current_section());
+        }
+        self.width = width;
+    }
+
+    // Rewrapping earlier sections changes the offset needed to keep the
+    // same line of this section at the top. Read their new heights after
+    // layout without queuing a navigation request.
+    fn preserve_passage(&self, cx: &mut Context<Self>) {
+        let (section, within) = self.scroll.logical_scroll_top();
+        let view = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            let Some(view) = view.upgrade() else { return };
+            view.update(cx, |this, cx| {
+                let scroll = &this.scroll;
+                let Some(part) = scroll.bounds_for_item(section) else { return };
+                let y = scroll.bounds().top() - part.top() + within.max(px(1.) - part.size.height);
+                let y = y.clamp(-scroll.max_offset().y, px(0.));
+                if y != scroll.offset().y {
+                    scroll.set_offset(point(px(0.), y));
+                    cx.notify();
+                }
+            });
+        });
+    }
+
+    #[cfg(test)]
+    pub(crate) fn page_position(&self) -> (Pixels, Option<usize>) {
+        (self.scroll.logical_scroll_top().1, self.pending)
     }
 
     /// The section at the top of the page.
