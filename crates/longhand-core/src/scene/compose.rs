@@ -29,6 +29,7 @@ struct Piece {
 /// A text put together from pieces of scenes, which knows where each was.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Composed {
+    pub visible_break: bool,
     text: String,
     pieces: Vec<Piece>,
 }
@@ -215,6 +216,9 @@ pub(crate) fn split(prose: &str, at: usize) -> Option<(Composed, Composed)> {
                 .cloned()
                 .collect();
             let text = trimmed(prose, text, &near);
+            if near.iter().any(|b| prose.get(b.clone()) == Some(markdown::VISIBLE_BREAK)) {
+                part.visible_break = true;
+            }
             if !text.is_empty() {
                 part.paragraph();
                 let (open, close) = crate::draft::edit::split_markers(prose, at);
@@ -253,6 +257,10 @@ fn blank(prose: &str, range: Range<usize>) -> bool {
 /// footnotes that end the first go to the end, before the second's, whose
 /// labels change where the first has the same.
 pub(crate) fn join(first: &str, second: &str, scene_break: bool) -> Composed {
+    join_with_marker(first, second, scene_break.then_some(SCENE_BREAK))
+}
+
+pub(crate) fn join_with_marker(first: &str, second: &str, marker: Option<&str>) -> Composed {
     let (notes, others) = (Footnotes::of(first), Footnotes::of(second));
     let renamed = renamed_labels((first, &notes), (second, &others));
     let mut out = Composed::default();
@@ -262,9 +270,9 @@ pub(crate) fn join(first: &str, second: &str, scene_break: bool) -> Composed {
         if body.is_empty() {
             continue;
         }
-        if scene_break && !out.text.is_empty() {
+        if let Some(marker) = marker && !out.text.is_empty() {
             out.paragraph();
-            out.push(SCENE_BREAK);
+            out.push(marker);
         }
         out.paragraph();
         out.take(source, prose, body, if source == 0 { &[] } else { &renamed });

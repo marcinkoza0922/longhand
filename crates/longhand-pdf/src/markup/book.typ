@@ -77,7 +77,7 @@
   grid(columns: (auto, 1fr), column-gutter: 0.25em,
     text(size: 3em, top-edge: "cap-height", initial), body)
 }
-#let lh-break(mark) = block(width: 100%, above: 1.1em, below: 1.1em, align(center, mark))
+#let lh-break(mark) = block(sticky: true, width: 100%, above: 1.1em, below: 1.1em, align(center, mark))
 #let lh-quote(body) = block(above: 1em, below: 1em, pad(x: 1.5em, body))
 #let lh-centered(body) = block(width: 100%, above: 1em, below: 1em, {
   set par(first-line-indent: 0pt, justify: false)

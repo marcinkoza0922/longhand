@@ -22,6 +22,7 @@ actions!(
         SetHint,
         SetOpening,
         ToggleContents,
+        ToggleVisibleBreak,
         /// Open the Collate workspace to assemble and preview the draft before exporting.
         OpenCollate,
         MakeFolder,

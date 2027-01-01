@@ -19,6 +19,7 @@ pub(super) struct Change {
 }
 
 enum Undo {
+    VisibleBreak(longhand_core::Slug),
     Files(Edit),
     Attachments { page: NotePath, owner: uuid::Uuid, before: Vec<uuid::Uuid>, after: Vec<uuid::Uuid> },
     NoteMove { from: NotePath, to: NotePath, expected: [u8; 32] },
@@ -34,6 +35,23 @@ pub(super) struct Pending {
 }
 
 impl Workspace {
+    pub(super) fn record_visible_break(&mut self, id: &longhand_core::Slug, cx: &mut Context<Self>) {
+        let item = BinderRef::Scene(id.clone());
+        let title = self.title_of(&item).unwrap_or_else(|| id.to_string());
+        self.push_change(Change {
+            item,
+            message: format!("Changed the break before “{title}”").into(),
+            undo: Undo::VisibleBreak(id.clone()),
+        }, cx);
+    }
+
+    pub(super) fn toggle_visible_break(&mut self, id: &longhand_core::Slug) -> CoreResult<()> {
+        let scene = self.project.scene(id).ok_or_else(|| Error::Invalid("Scene unavailable.".into()))?;
+        let mut meta = scene.meta().clone();
+        meta.visible_break = !meta.visible_break;
+        self.project.set_scene_meta(meta)
+    }
+
     fn file_of(&self, item: &BinderRef) -> CoreResult<String> {
         self.history_item(item).map(|doc| doc.path).ok_or_else(|| Error::Invalid("No file for this item.".into()))
     }
@@ -225,6 +243,7 @@ impl Workspace {
         }
         let Some(change) = self.binder_undo.pop() else { return };
         let result = match &change.undo {
+            Undo::VisibleBreak(id) => self.toggle_visible_break(id),
             Undo::Files(edit) => edit.restore(self.project.root()),
             Undo::Attachments { page, owner, before, after } => self.project.restore_attachments(page, *owner, before, after),
             Undo::NoteMove { from, to, expected } => {
@@ -257,7 +276,7 @@ impl Workspace {
         let message = format!("Undid: {}", change.message);
         let commit = match &change.undo {
             Undo::NoteMove { from, to, .. } => longhand_core::vcs::history::move_message(&message, &to.to_project(), &from.to_project()),
-            Undo::Files(_) | Undo::Attachments { .. } => message.clone(),
+            Undo::VisibleBreak(_) | Undo::Files(_) | Undo::Attachments { .. } => message.clone(),
         };
         if self.commit_blocking(Some(commit), cx) {
             self.report_info(message.into(), None, cx);

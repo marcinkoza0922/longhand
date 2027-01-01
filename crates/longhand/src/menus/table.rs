@@ -201,6 +201,7 @@ pub const MENUS: &[Menu] = &[
             cmd("Table…", "scene_editor::InsertTable"),
             cmd("Grid…", "scene_editor::InsertGrid"),
             cmd("Scene Break", "scene_editor::InsertSceneBreak"),
+            cmd("Make Scene Break Visible", "scene_editor::ToggleVisibleBreak"),
         ],
     },
     Menu {

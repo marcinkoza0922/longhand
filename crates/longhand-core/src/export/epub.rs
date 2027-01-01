@@ -55,7 +55,7 @@ h1 { font-size: 1.6em; font-weight: normal; text-align: center; margin: 3em 0 2e
 h2, h3, h4, h5, h6 { font-size: 1.1em; text-align: center; margin: 1.5em 0 1em; }
 p { margin: 0; text-indent: 1.5em; text-align: justify; }
 h1 + p, h2 + p, h3 + p, h4 + p, h5 + p, h6 + p, blockquote + p { text-indent: 0; }
-p.break { text-indent: 0; text-align: center; margin: 1em 0; }
+p.break { text-indent: 0; text-align: center; margin: 1em 0; break-after: avoid; page-break-after: avoid; }
 blockquote { margin: 1em 2em; }
 div.centered { margin: 1em 0; }
 section.notes { margin-top: 2em; padding-top: 0.5em; border-top: 1px solid; font-size: 0.9em; }

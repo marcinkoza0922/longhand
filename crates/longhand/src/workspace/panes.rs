@@ -242,6 +242,7 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::on_set_hint))
             .on_action(cx.listener(Self::on_set_opening))
             .on_action(cx.listener(Self::on_toggle_contents))
+            .on_action(cx.listener(Self::on_toggle_visible_break))
             .on_action(cx.listener(Self::on_open_collate))
             .on_action(cx.listener(Self::on_make_folder))
             .on_action(cx.listener(Self::on_consolidate_folder))

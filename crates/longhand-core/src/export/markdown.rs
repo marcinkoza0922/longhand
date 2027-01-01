@@ -149,7 +149,7 @@ fn block(block: &Block, dialect: &Dialect) -> String {
             if text.is_empty() { "#".repeat(level) } else { format!("{} {text}", "#".repeat(level)) }
         }
         Block::Quote(content) => prefix_lines(&blocks(content, dialect), "> ", ">"),
-        Block::SceneBreak => dialect.scene_break.to_owned(),
+        Block::VisibleBreak | Block::SceneBreak => dialect.scene_break.to_owned(),
         Block::Centered(content) => {
             let inner = blocks(content, dialect);
             if inner.is_empty() { String::new() } else { format!("::: centered\n{inner}\n:::") }

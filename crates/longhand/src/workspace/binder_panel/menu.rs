@@ -27,6 +27,7 @@ struct RowContext {
     placed: bool,
     excluded: bool,
     show_in_contents: bool,
+    visible_break: bool,
     codex_type_name: Option<String>,
     is_event_type: bool,
     calendar_renamable: bool,
@@ -78,6 +79,8 @@ impl RowMenu {
                 schema,
                 placed,
                 excluded,
+                visible_break: matches!(&parsed, Some(BinderRef::Scene(id))
+                    if ws.project.scene(id).is_some_and(|s| s.meta().visible_break)),
                 show_in_contents: match &parsed {
                     Some(BinderRef::Section(id)) => ws.project.structure.section(id),
                     Some(BinderRef::Scene(id)) => ws.project.structure.section_of(id),
@@ -95,6 +98,7 @@ impl RowMenu {
             placed: false,
             excluded: false,
             show_in_contents: true,
+            visible_break: false,
             codex_type_name: None,
             is_event_type: false,
             calendar_renamable: false,
@@ -170,8 +174,10 @@ fn row_menu(
         Some(BinderRef::Scene(_)) => {
             let menu = menu.menu("Rename…", Box::new(RenameItem)).menu("Move to…", Box::new(MoveTo));
             let menu = if ctx.placed {
+                let label = if ctx.visible_break { "Use edition break" } else { "Make break visible" };
                 menu.menu(exclude_label, Box::new(ToggleExcluded))
                     .menu("Collation hint…", Box::new(SetHint))
+                    .menu(label, Box::new(crate::workspace::ToggleVisibleBreak))
                     .menu("Opening…", Box::new(crate::workspace::SetOpening))
                     .menu(contents, Box::new(crate::workspace::ToggleContents))
                     .menu("Convert to folder", Box::new(MakeFolder))

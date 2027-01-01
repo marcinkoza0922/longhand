@@ -344,8 +344,14 @@ impl Writer<'_> {
                 self.blocks(blocks);
                 self.out.push(']');
             }
-            Block::SceneBreak => {
-                let mark = if self.manuscript { lit("#") } else { lit(&self.book.scene_break) };
+            Block::VisibleBreak | Block::SceneBreak => {
+                let mark = if self.manuscript {
+                    lit("#")
+                } else if matches!(block, Block::VisibleBreak) {
+                    lit(longhand_core::manuscript::visible_separator(&self.book.scene_break))
+                } else {
+                    lit(&self.book.scene_break)
+                };
                 self.out.push_str(&format!("#lh-break({mark})"));
             }
             Block::Image(fig) => self.figure(fig),
@@ -459,7 +465,7 @@ fn strip_notes(blocks: &[Block]) -> Vec<Block> {
                     placement: *placement,
                 })
             }
-            other @ (Block::Image(_) | Block::SceneBreak | Block::Raw(_)) => other.clone(),
+            other @ (Block::Image(_) | Block::VisibleBreak | Block::SceneBreak | Block::Raw(_)) => other.clone(),
         })
         .collect()
 }

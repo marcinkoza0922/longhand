@@ -6,6 +6,22 @@ use gpui_kit::*;
 use longhand_core::structure::Opening;
 
 impl Workspace {
+    pub(in crate::workspace) fn on_toggle_visible_break(
+        &mut self, _: &crate::workspace::ToggleVisibleBreak, _: &mut Window, cx: &mut Context<Self>,
+    ) {
+        let Some(item @ crate::binder::BinderRef::Scene(_)) = self.target(cx) else { return };
+        let crate::binder::BinderRef::Scene(id) = &item else { return };
+        if self.project.structure.section_of(id).is_none() { return; }
+        match self.toggle_visible_break(id) {
+            Ok(()) => {
+                self.structure_changed(cx);
+                self.select_in_binder(&item, cx);
+                self.record_visible_break(id, cx);
+            }
+            Err(error) => self.report_error(error, cx),
+        }
+    }
+
     pub(in crate::workspace) fn on_set_opening(&mut self, _: &SetOpening, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = self.target_section(cx) else { return };
         let Some(section) = self.project.structure.section(&id) else { return };

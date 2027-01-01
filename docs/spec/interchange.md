@@ -83,6 +83,15 @@ entries and promote visible descendants. The full reading order, headings
 and link targets MUST remain available. See the
 [collation tests](../../crates/longhand-core/src/collation/tests.rs).
 
+### IO-030
+
+An explicit visible break MUST override Continue, including temporary
+joins, after filtering. The first included scene MUST omit its incoming
+break. A generated heading may serve as the transition. Reading mode
+MUST show an ornament. Editions MUST use the separator or a visible
+asterisk when blank. Standard manuscripts MUST use a centered `#`.
+Paged output MUST keep the mark with the following prose.
+
 ## Selection and delivery
 
 ### IO-013

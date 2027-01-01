@@ -22,6 +22,7 @@ fn round_trip_preserves_characters_and_styles() {
         "",
         "  \n\n\n\nTrailing\n\n",
         "A *quiet* day.\n\n***\n\n> **Two** & <three>.",
+        "One.\n\n- - -\n\nTwo.",
         "# One\n\n## Two\n\n---\n\n* * *\n\n***nested*** __bold__\n",
         "\nMara’s *last **word***.\r\n\n[^x]: *Footnote*.",
         "[The End]{.smallcaps}[^x] & \\* <script>bad()</script>\n\n::: centered\nHello\n:::",

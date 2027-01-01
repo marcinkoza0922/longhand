@@ -76,6 +76,7 @@ actions!(
         ToggleItalic,
         ToggleBold,
         InsertSceneBreak,
+        ToggleVisibleBreak,
         InsertImage,
         InsertTable,
         InsertGrid,

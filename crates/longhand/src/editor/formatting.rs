@@ -6,6 +6,14 @@ use longhand_core::format::{self, Edit, Inline};
 use super::{SceneEditor, ToggleBold, ToggleItalic, ToggleQuote, InsertSceneBreak};
 
 impl SceneEditor {
+    pub(super) fn on_toggle_visible_break(
+        &mut self, _: &super::ToggleVisibleBreak, window: &mut Window, cx: &mut Context<Self>,
+    ) {
+        let cursor = self.state.read(cx).selected_range().end;
+        let Some(edit) = format::toggle_visible_break(&self.text, cursor) else { return };
+        self.apply(edit, window, cx);
+    }
+
     pub(super) fn apply(&mut self, edit: Edit, window: &mut Window, cx: &mut Context<Self>) {
         if self.block_suggesting(cx) || self.text.get(edit.range.clone()) == Some(&edit.text) { return; }
         self.apply_direct(edit, window, cx);

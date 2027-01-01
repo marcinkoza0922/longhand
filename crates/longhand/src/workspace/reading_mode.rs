@@ -7,7 +7,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::annotation::Anchor;
-use longhand_core::manuscript::sample::{Sample, Selection};
+use longhand_core::manuscript::sample::Sample;
 use serde::{Deserialize, Serialize};
 
 use super::Workspace;
@@ -244,7 +244,7 @@ impl Workspace {
         }
         settings.size = settings.size.clamp(14, 40);
         settings.margins = settings.margins.min(2);
-        let sample = Sample::new(&self.project, book.as_ref(), &Selection::default()).map_err(|e| e.to_string())?;
+        let sample = Sample::for_reading(&self.project, book.as_ref()).map_err(|e| e.to_string())?;
         let content = Content::compile(&self.project, &sample);
         let previous = match &self.reading_mode {
             Some(session) => session.previous.clone(),

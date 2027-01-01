@@ -58,6 +58,19 @@ fn exclude_toggle_updates_word_counts_preserves_hints_and_undoes(cx: &mut TestAp
 }
 
 #[gpui::test]
+fn visible_break_persists_and_supports_binder_undo(cx: &mut TestAppContext) {
+    let (_dir, root, ws, cx) = setup_with_root(cx);
+    let id = slug("untitled-scene");
+    ws.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Scene(id.clone()), cx));
+    cx.dispatch_action(crate::workspace::ToggleVisibleBreak);
+    cx.run_until_parked();
+    assert!(Project::open(&root).unwrap().scene(&id).unwrap().meta().visible_break);
+    cx.dispatch_action(UndoBinder);
+    cx.run_until_parked();
+    assert!(!Project::open(&root).unwrap().scene(&id).unwrap().meta().visible_break);
+}
+
+#[gpui::test]
 fn opening_picker_and_contents_toggle_support_undo(cx: &mut TestAppContext) {
     use longhand_core::structure::Opening;
     let (_dir, root, ws, cx) = setup_with_root(cx);

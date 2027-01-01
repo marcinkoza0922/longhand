@@ -42,6 +42,9 @@ pub fn spans(text: &str) -> Vec<Span> {
     collect_spans(text, None)
 }
 
+/// A thematic rule that retains its visibility through HTML and prose edits.
+pub const VISIBLE_BREAK: &str = "- - -";
+
 pub fn spans_with_web(text: &str, format: web::Format) -> (Vec<Span>, web::Input) {
     let mut input = web::Input::new(format);
     let spans = collect_spans(text, Some(&mut input));

@@ -228,6 +228,34 @@ fn ephemeral_overrides_and_continue_joins_do_not_mutate_structure() {
 }
 
 #[test]
+fn visible_break_survives_split_merge_and_overrides_a_temporary_join() {
+    use crate::manuscript::{Block, sample::{Sample, Selection}};
+    let (_dir, mut p) = empty_project();
+    let ch = p.new_folder("One", None, None, None).unwrap();
+    let prose = "First.\n\n- - -\n\nLast.";
+    let first = p.new_document("First", Some(&ch), None, None, prose, |_| {}).unwrap();
+    let last = p.split_scene(&first, 9, "Last").unwrap();
+    assert!(p.scene(&last).unwrap().meta().visible_break);
+    let middle = p.new_document("Cut", Some(&ch), Some(1), None, "Cut.", |_| {}).unwrap();
+    let mut overrides = CollationOverrides::default();
+    overrides.include.insert(middle, false);
+    overrides.designations.insert(last.clone(), CollationRole::Continue);
+    p.manifest.export.scene_break = Some(String::new());
+    let plan = CollationPlan::build(&p, &overrides);
+    let sample = Sample::from_collation_with_styles(
+        &p, &plan, &Selection::default(), &crate::draft::effective_styles(&p.manifest.styles),
+    ).unwrap();
+    assert_eq!(sample.book.chapters[0].scenes.len(), 2);
+    assert_eq!(sample.scenes().last().unwrap().marker.as_deref(), Some("*"));
+    let only = Sample::new(&p, Some(&last), &Selection::default()).unwrap();
+    assert_eq!(only.scenes().next().unwrap().marker, None);
+    p.merge_scenes(&first, &last, false).unwrap();
+    let merged = p.scene(&first).unwrap().prose();
+    assert_eq!(merged, prose);
+    assert!(matches!(crate::manuscript::parse(merged).blocks.as_slice(), [_, Block::VisibleBreak, _]));
+}
+
+#[test]
 fn sample_resolves_openings_and_promotes_visible_children() {
     use crate::structure::Opening;
     use crate::manuscript::sample::{Sample, Selection};

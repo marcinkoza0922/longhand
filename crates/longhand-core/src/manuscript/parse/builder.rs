@@ -145,6 +145,7 @@ impl<'e> Builder<'_, 'e> {
                     self.definitions.entry(id).or_insert(blocks);
                     continue;
                 }
+                Event::Rule if self.text(r.clone()).trim() == crate::markdown::VISIBLE_BREAK => Block::VisibleBreak,
                 Event::Rule => Block::SceneBreak,
                 Event::Start(_) => {
                     self.skip_element();

@@ -171,6 +171,7 @@ impl Render for SceneEditor {
             .on_action(cx.listener(Self::on_toggle_italic))
             .on_action(cx.listener(Self::on_toggle_bold))
             .on_action(cx.listener(Self::on_scene_break))
+            .on_action(cx.listener(Self::on_toggle_visible_break))
             .on_action(cx.listener(Self::on_insert_image))
             .on_action(cx.listener(Self::on_insert_table))
             .on_action(cx.listener(Self::on_insert_grid))

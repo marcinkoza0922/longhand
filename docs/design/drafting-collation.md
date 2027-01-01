@@ -68,7 +68,7 @@ preserving the heading, reading order and link targets. Promote visible
 children of hidden entries. Check print contents, EPUB navigation and
 any generated bookmarks. Keep author-facing binder navigation complete.
 
-## 3. Make scene changes visible
+## 3. Make scene changes visible (implemented)
 
 Add **Make break visible** to the incoming scene boundary. Store it on
 the following document so it travels with that scene. Default to the

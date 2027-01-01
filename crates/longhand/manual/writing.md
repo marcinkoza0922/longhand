@@ -143,6 +143,7 @@ Quotes and dashes are stored as the real characters (“ ” ’ —), which [au
 | **Bold** | {scene_editor::ToggleBold} | Turns bold on or off for the selection or the text you type next. |
 | **Block quote** | {scene_editor::ToggleQuote} | Indents every line of the touched paragraphs, including wrapped lines. Toggle again to remove the quote. |
 | **Insert scene break** | {scene_editor::InsertSceneBreak} | Inserts a centered ornament between paragraphs. |
+| **Make scene break visible** | {scene_editor::ToggleVisibleBreak} | Put the caret on a scene break and toggle a visible separator. A blank edition separator becomes an asterisk. |
 
 Each edit is one step to undo. In Vim and Helix, formatting a passage selected
 with a motion includes the character under the block cursor.

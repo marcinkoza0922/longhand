@@ -195,6 +195,9 @@ impl Content {
                     kind: JumpKind::Scene,
                 });
                 content.rows.push(Row::delimiter(scene.id.clone(), title));
+                if file.meta().visible_break && included.marker.is_some() {
+                    content.rows.push(Row::title("⁂"));
+                }
                 content.append(&scene.blocks, &scene.id, &mut map.body.into_iter(), false, false);
                 for (note, maps) in included.notes.iter().zip(map.notes) {
                     notes.insert(note.number, (scene.id.clone(), maps));
@@ -246,7 +249,7 @@ impl Content {
                     });
                     continue;
                 }
-                Block::SceneBreak => row = Row::title("⁂"),
+                Block::VisibleBreak | Block::SceneBreak => row = Row::title("⁂"),
                 Block::Centered(children) | Block::Quote(children) => {
                     self.append(children, id, maps, center || matches!(block, Block::Centered(_)), is_note);
                     continue;

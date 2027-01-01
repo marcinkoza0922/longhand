@@ -150,7 +150,7 @@ pub(super) fn for_each_note(blocks: &[Block], f: &mut impl FnMut(usize)) {
                 | crate::manuscript::Figure::Plate { .. }
                 | crate::manuscript::Figure::PanoramicSpread { .. },
             )
-            | Block::SceneBreak
+            | Block::VisibleBreak | Block::SceneBreak
             | Block::Raw(_) => {}
         }
     }
@@ -184,7 +184,7 @@ pub(super) fn map_notes(blocks: &mut [Block], f: &impl Fn(usize) -> Inline) {
                 | crate::manuscript::Figure::Plate { .. }
                 | crate::manuscript::Figure::PanoramicSpread { .. },
             )
-            | Block::SceneBreak
+            | Block::VisibleBreak | Block::SceneBreak
             | Block::Raw(_) => {}
         }
     }

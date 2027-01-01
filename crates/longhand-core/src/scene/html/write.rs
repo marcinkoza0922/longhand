@@ -107,7 +107,7 @@ fn block(out: &mut String, paragraph: &str) {
         if quote.is_some() { out.push_str("</blockquote>"); }
         return;
     }
-    let (open, close, content) = if matches!(paragraph, "***" | "---" | "* * *" | "#") {
+    let (open, close, content) = if matches!(paragraph, "***" | "---" | "* * *" | "- - -" | "#") {
         if paragraph == "***" {
             out.push_str("<hr/>");
         } else {

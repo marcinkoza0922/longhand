@@ -56,7 +56,7 @@ pub(crate) fn has_floating_spreads(book: &Book, layout: &Layout) -> bool {
                 | Block::Heading { .. }
                 | Block::Quote(_)
                 | Block::Centered(_)
-                | Block::SceneBreak
+                | Block::VisibleBreak | Block::SceneBreak
                 | Block::Raw(_) => false,
             })
         }),

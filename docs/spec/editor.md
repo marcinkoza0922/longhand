@@ -107,6 +107,12 @@ Moving a selection to Cuts MUST save it before removal. Undo MUST restore the pa
 
 ### EDIT-019
 
+**Make scene break visible** MUST toggle the rule under the caret as an
+undoable edit. Scene HTML MUST preserve the visible rule as
+`<hr data-break="- - -"/>`. Splitting at that rule MUST transfer the
+choice to the second scene. Merging MUST restore it between the texts
+and retain the first text’s incoming choice.
+
 Split file at cursor MUST require prose on both sides, consume a boundary scene break and open the remainder under the next available numbered title. Split and merge MUST checkpoint before rearranging prose and follow the [project identity and placement rules](project.md#order-and-membership). Writing the destination text MUST precede removing it from the source.
 
 ### EDIT-020

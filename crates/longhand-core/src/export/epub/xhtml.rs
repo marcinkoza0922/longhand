@@ -195,6 +195,7 @@ impl ChapterWriter<'_> {
                 self.out.push_str("</blockquote>\n");
             }
             Block::SceneBreak => self.scene_break(None),
+            Block::VisibleBreak => self.scene_break(Some(crate::manuscript::visible_separator(&self.book.scene_break))),
             Block::Centered(blocks) => {
                 self.out.push_str("<div class=\"centered\">\n");
                 for block in blocks {
@@ -419,7 +420,7 @@ fn blocks_refer_to(blocks: &[Block], n: usize) -> bool {
             | Figure::Plate { .. }
             | Figure::PanoramicSpread { .. },
         )
-        | Block::SceneBreak
+        | Block::VisibleBreak | Block::SceneBreak
         | Block::Raw(_) => false,
     })
 }

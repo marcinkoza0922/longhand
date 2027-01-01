@@ -49,6 +49,8 @@ pub(super) const TITLES: &[(&str, &str)] = &[
     ("workspace::SetHint", "Collation hint…"),
     ("workspace::SetOpening", "Opening…"),
     ("workspace::ToggleContents", "Show in contents"),
+    ("workspace::ToggleVisibleBreak", "Make break visible"),
+    ("scene_editor::ToggleVisibleBreak", "Make scene break visible"),
     ("workspace::OpenCollate", "Collate manuscript…"),
     ("workspace::MakeFolder", "Convert to folder"),
     ("workspace::ConsolidateFolder", "Combine folder into one file…"),

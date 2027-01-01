@@ -122,8 +122,9 @@ impl CollationPlan {
             }
         }
 
-        let (chapters, chapter_numbers, included_documents) =
+        let (mut chapters, chapter_numbers, included_documents) =
             assemble_chapters(scoped, &parents, &excluded, &roles, levels);
+        navigation::resolve_breaks(project, &mut chapters);
 
         let mut item_words = vec![0usize; scoped.len()];
         for ix in (0..scoped.len()).rev() {

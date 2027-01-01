@@ -95,3 +95,7 @@ impl Project {
         template.marker.as_deref().or(chapter.marker.as_deref())
     }
 }
+
+pub fn visible_separator(text: &str) -> &str {
+    if text.trim().is_empty() { "*" } else { text }
+}

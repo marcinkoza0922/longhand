@@ -114,7 +114,7 @@ pub(super) fn styles(book: &Book, options: &ManuscriptOptions) -> String {
         "Scene Break",
         "Standard",
         &format!(r#" style:next-style-name="{}""#, style::BODY),
-        &centered,
+        &format!(r#"{centered} fo:keep-with-next="always""#),
     );
     paragraph(
         &mut xml,

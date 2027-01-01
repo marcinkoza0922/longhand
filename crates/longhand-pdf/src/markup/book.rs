@@ -104,7 +104,7 @@ impl Writer<'_> {
                     Block::Paragraph(_)
                     | Block::Heading { .. }
                     | Block::Quote(_)
-                    | Block::SceneBreak
+                    | Block::VisibleBreak | Block::SceneBreak
                     | Block::Centered(_)
                     | Block::Image(_)
                     | Block::Raw(_) => None,

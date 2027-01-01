@@ -261,6 +261,7 @@ Right-click a row for its commands. The menu leaves your current page in place. 
 
 - **Manuscript** offers **New document…**, **New folder…**, **Collate…**, and links to **Corkboard**, **Outline**, **Threads** and **Draft**.
 - A placed folder or document offers **Exclude from draft** / **Include in draft**, **Collation hint…**, **Opening…**, **Hide from contents** / **Show in contents**, **Convert to folder** (on documents), **Rename…**, **Move to…**, **Merge with previous file…** and **Merge with next file…** (on documents) and **Delete…**.
+- Right-click a scene and choose **Make break visible** to show a separator before it even with **Continue**. A heading can mark the change. The first scene in a selection skips the break. Choose **Use edition break** to restore the default.
 - **Codex** offers **New entry…**, **Manage schemas…** and **Show empty types**. A Codex type or subtype offers **New \<type\>…**, **Edit … schema…** (and **Delete…** on subtypes; **Events** also offers **Open timeline**). An entry offers **Rename…**, **Change type…**, **Edit … schema…**, **Move to Notes…** and **Delete…**. **Timeline** and **Knowledge Matrix** offer quick shortcuts to open their view or create an event or fact.
 - **Editorial** includes **Issues** below the scrolling tree.
 - The rows of **Notes** have [their own commands](notes.md#making-and-arranging-notes).

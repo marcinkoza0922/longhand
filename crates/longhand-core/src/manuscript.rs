@@ -18,6 +18,7 @@ use crate::{Project, Slug};
 mod image;
 pub(crate) mod parse;
 mod opening;
+pub use opening::visible_separator;
 pub mod sample;
 pub mod visible;
 pub use image::{
@@ -123,6 +124,8 @@ pub enum Block {
     Quote(Vec<Block>),
     /// `***`, `* * *`, `---` or `#` on a line by itself.
     SceneBreak,
+    /// An authored break that must remain visible even with a blank separator.
+    VisibleBreak,
     /// `::: centered` … `:::`.
     Centered(Vec<Block>),
     /// Inline-promoted block figure, plate, panoramic spread or paired spread.
@@ -310,8 +313,12 @@ impl Book {
                 }));
                 let mut blocks = content.blocks;
                 renumber_notes(&mut blocks, offset);
+                let mut marker = project.scene_marker(template, manuscript, meta).map(str::to_owned);
+                if meta.visible_break {
+                    marker = Some(visible_separator(marker.as_deref().unwrap_or(&book.scene_break)).to_owned());
+                }
                 let scene = Scene {
-                    marker: project.scene_marker(template, manuscript, meta).map(str::to_owned),
+                    marker,
                     id: id.clone(),
                     title: meta.title.clone(),
                     status: meta.status,
@@ -321,7 +328,7 @@ impl Book {
                 if let Some(cut) = cut {
                     // Continue joins the printed blocks, but annotations and
                     // recorded passages still belong to distinct source scenes.
-                    let separator = (!scenes.is_empty() && !item.continue_prev)
+                    let separator = (scenes.iter().any(|s| !s.blocks.is_empty()) && !item.continue_prev)
                         .then(|| scene.marker.as_ref().unwrap_or(&book.scene_break).clone());
                     sources.push(cut.included(&scene, separator, &book.notes, offset));
                 }
@@ -482,7 +489,7 @@ pub(crate) fn renumber_notes(blocks: &mut [Block], offset: usize) {
                 }
             }
             Block::Image(Figure::Block { .. } | Figure::Plate { .. } | Figure::PanoramicSpread { .. })
-            | Block::SceneBreak
+            | Block::VisibleBreak | Block::SceneBreak
             | Block::Raw(_) => {}
         }
     }

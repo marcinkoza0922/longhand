@@ -155,6 +155,20 @@ fn baselines(frame: &Frame, offset: Point, out: &mut Vec<(f64, String)>) {
 // ---- The markup ----
 
 #[test]
+fn visible_break_stays_with_the_next_paragraph_at_a_page_edge() {
+    let mut book = sample();
+    book.scene_break.clear();
+    book.chapters.truncate(1);
+    book.chapters[0].scenes.truncate(1);
+    let mut blocks: Vec<_> = (0..12).map(prose).collect();
+    blocks.extend([Block::VisibleBreak, para(vec![text("Afterward")])]);
+    book.chapters[0].scenes[0].blocks = blocks;
+    let document = compile(&book, &book_layout()).unwrap();
+    let page = (0..document.pages().len()).find(|i| page_text(&document, *i).contains("Afterward")).unwrap();
+    assert!(page_text(&document, page).contains('*'));
+}
+
+#[test]
 fn formatted_book_compiles_with_missing_font_and_manuscript_omits_ink() {
     let mut book = sample();
     let mut content = longhand_core::manuscript::parse(

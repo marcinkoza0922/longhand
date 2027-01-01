@@ -179,6 +179,9 @@ the structure. Missing fields mean edition default and visible. Copies
 inherit both choices. Splitting keeps the opening on the original.
 Merging keeps the opening of the first text in the result.
 
+Scene metadata MUST persist `visible_break` with the following scene.
+Missing or false uses the edition default. Copies inherit the choice.
+
 ## Works sharing a project
 
 ### PROJECT-017
