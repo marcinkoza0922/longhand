@@ -270,7 +270,7 @@ impl SceneEditor {
                         cx.notify();
                     }
                 }
-                Change::Paragraph(_) | Change::Body | Change::Create { .. } => {}
+                Change::Layout(..) | Change::Paragraph(_) | Change::Body | Change::Create { .. } => {}
             }
         } else {
             self.pending_style.waiting = None;
@@ -391,8 +391,14 @@ impl SceneEditor {
         let Some(first) = samples.first() else { return Current::default() };
         let mut current = Current::default();
         for &key in CHARACTER.iter().chain(PARAGRAPH) {
+            if key == "keep" {
+                let count = samples.iter().filter(|r| r.paragraph.get(key).is_some()).count();
+                let value = if count == 0 { "" } else if count == samples.len() { "yes" } else { "Mixed" };
+                current.values.insert(key, value.into());
+                continue;
+            }
             let value = first.effective.get(key);
-            let mixed = samples.iter().any(|r| r.effective.get(key) != value);
+            let mixed = key != "reveal" && samples.iter().any(|r| r.effective.get(key) != value);
             current.values.insert(key, if mixed { "Mixed".into() } else { value.unwrap_or("").to_owned() });
         }
         fn paragraph(r: &Run) -> &str { r.paragraph.get("style").unwrap_or("body") }

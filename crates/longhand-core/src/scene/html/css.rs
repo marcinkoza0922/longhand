@@ -12,6 +12,7 @@ const KEYS: &[(&str, &str)] = &[
     ("highlight", "background-color"), ("align", "text-align"), ("left", "margin-left"),
     ("right", "margin-right"), ("first", "text-indent"), ("line", "line-height"),
     ("above", "margin-top"), ("below", "margin-bottom"),
+    ("keep", "--lh-keep"), ("shape", "--lh-shape"), ("reveal", "--lh-reveal"),
 ];
 
 fn css_value(key: &str, value: &str) -> String {

@@ -155,6 +155,30 @@ fn baselines(frame: &Frame, offset: Point, out: &mut Vec<(f64, String)>) {
 // ---- The markup ----
 
 #[test]
+fn paragraph_relationships_follow_physical_pages() {
+    let mut book = sample();
+    book.chapters.truncate(1);
+    book.chapters[0].scenes.truncate(1);
+    let source = "Setup.\n\n[]{.para keep=next reveal=yes}Epigraph.\n\n[]{.para keep=end shape=yes}Signed\n   *Mara*.";
+    book.chapters[0].scenes[0].blocks = longhand_core::manuscript::parse(source).blocks;
+    let doc = compile(&book, &book_layout()).unwrap();
+    let page = |word: &str| (0..doc.pages().len()).find(|i| page_text(&doc, *i).contains(word)).unwrap();
+    assert!(page("Setup") < page("Epigraph"));
+    assert_eq!(page("Epigraph") % 2, 1);
+    assert_eq!(page("Epigraph"), page("Mara"));
+}
+
+#[test]
+fn oversized_groups_and_wide_lines_warn_and_flow() {
+    let mut book = sample();
+    let source = format!("[]{{.para keep=end shape=yes}}{}\n{}", "word ".repeat(100), "More words ".repeat(500));
+    book.chapters[0].scenes[0].blocks = longhand_core::manuscript::parse(&source).blocks;
+    let proof = preview(&book, &book_layout()).unwrap();
+    assert!(proof.warnings.iter().any(|w| w.contains("Keep together")), "{:?}", proof.warnings);
+    assert!(proof.warnings.iter().any(|w| w.contains("Preserve shape")));
+}
+
+#[test]
 fn visible_break_stays_with_the_next_paragraph_at_a_page_edge() {
     let mut book = sample();
     book.scene_break.clear();

@@ -70,6 +70,14 @@ fn visible_delete(text: &str, styles: &[Style<'_>], range: Range<usize>, backwar
 /// A copy across either edge of an italic or bold run needs its own
 /// matching delimiters. The source selection itself stays unchanged.
 pub fn fragment(text: &str, mut range: Range<usize>) -> String {
+    // A complete selected paragraph carries its layout even when the
+    // selection starts just after the concealed prefix.
+    if let Some(prefix) = crate::draft::spans(text).into_iter().find(|s| {
+        s.paragraph && s.outer.end == range.start
+            && (s.props.on("shape") || s.props.on("reveal") || s.props.get("keep").is_some())
+    }) && text.get(range.end..).is_some_and(|tail| tail.is_empty() || tail.starts_with("\n\n")) {
+        range.start = prefix.outer.start;
+    }
     let mut open = String::new();
     let mut close = String::new();
     for s in styles(text) {
@@ -188,7 +196,7 @@ fn edit(text: &str, range: Range<usize>, insert: &str, backward: Option<bool>, r
     }
     replacement.push_str(insert);
     if insert.ends_with("\n\n") {
-        replacement.push_str(crate::draft::edit::paragraph_prefix(text, range.start));
+        replacement.push_str(&crate::draft::edit::continuation(text, range.start));
     }
     let cursor = range.start + replacement.len();
     if !open.is_empty() && let Some(right) = text.get(range.end..) {

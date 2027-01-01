@@ -359,7 +359,8 @@ impl SceneEditor {
                     .ghost()
                     .small()
                     .icon(IconName::ListChevronsDownUp)
-                    .tooltip("Line spacing and paragraph indents")
+                    .selected(["keep", "shape", "reveal"].iter().any(|key| !current.value(key).is_empty()))
+                    .tooltip("Paragraph spacing, indents and page layout")
                     .accessibility_label("Paragraph"),
             ));
         let inserts = if available < NARROW { group(cx) } else { inserts };
@@ -459,10 +460,17 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
             for v in ["1", "1.15", "1.5", "2", "2.5", "3"] {
                 menu = option(menu, &format!("{v}×"), v);
             }
-            menu.separator()
+            menu = menu.separator()
                 .menu("Line spacing…", Box::new(LineSpacing))
                 .menu("Indents…", Box::new(ParagraphIndents))
                 .menu("Paragraph spacing…", Box::new(ParagraphSpacing))
+                .separator();
+            for (key, label) in [("keep", "Keep together"), ("shape", "Preserve shape"), ("reveal", "Reveal after page turn")] {
+                let active = current.value(key) == "yes";
+                let item = PopupMenuItem::new(label).checked(active);
+                menu = menu.item(apply(item, editor, Change::Layout(key, !active)));
+            }
+            menu
         }
         _ => {
             menu

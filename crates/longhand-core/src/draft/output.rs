@@ -142,6 +142,18 @@ impl Properties {
 
     pub fn css(&self) -> String {
         let mut css = String::new();
+        if self.on("shape") {
+            css.push_str("white-space:pre-wrap;");
+        }
+        if self.get("keep").is_some() {
+            css.push_str("break-inside:avoid;");
+        }
+        if self.get("keep") == Some("next") {
+            css.push_str("break-after:avoid;");
+        }
+        if self.on("reveal") {
+            css.push_str("break-before:page;page-break-before:always;");
+        }
         for (key, property) in [
             ("size", "font-size"),
             ("left", "margin-left"),

@@ -60,6 +60,15 @@ Inserting supported artwork MUST reuse a project media path or copy original byt
 Block quote MUST toggle paragraph indentation across wraps and hard breaks
 for each touched paragraph, excluding one starting at the selection end.
 
+### EDIT-034
+
+The paragraph menu MUST show and toggle Keep together and Preserve shape
+on touched paragraphs and Reveal after page turn on the first paragraph.
+Each toggle MUST undo as one edit. Layout markers MUST survive scene HTML
+round trips and stay out of visible prose and counts. Splitting a paragraph
+MUST carry shape forward and leave the reveal on the original boundary.
+Clear formatting and Body MUST retain layout choices.
+
 ### EDIT-028
 
 Tables and grids MUST support inserting 1–32 rows and 1–6 equal columns,

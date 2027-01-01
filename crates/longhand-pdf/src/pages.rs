@@ -44,6 +44,7 @@ pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>, 
         })
         .collect();
     let mut chapters = vec![];
+    let mut warnings = Vec::new();
     let mut paired_starts: BTreeMap<String, usize> = BTreeMap::new();
     let mut paired_mids: BTreeMap<String, usize> = BTreeMap::new();
     let mut paired_ends: BTreeMap<String, usize> = BTreeMap::new();
@@ -54,6 +55,12 @@ pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>, 
         let index = pos.page.get() - 1;
         let Some(info) = pages.get_mut(index) else { continue };
         match label.resolve().as_str() {
+            "lh-oversized" => {
+                if let Some(id) = metadata_str(&item) {
+                    warnings.push(format!("{id} · Keep together exceeds the page height and can split."));
+                }
+            }
+            "lh-overflow" => warnings.push(format!("Page {} · Preserve shape exceeds the available width and can wrap.", index + 1)),
             "lh-opening" => chapters.push(index),
             "lh-head" => info.header = true,
             "lh-folio" => info.folio = document.pages().get(index).map(|p| p.number),
@@ -75,7 +82,6 @@ pub(super) fn describe(document: &PagedDocument) -> (Vec<PageInfo>, Vec<usize>, 
             _ => {}
         }
     }
-    let mut warnings = Vec::new();
     for (id, start) in &paired_starts {
         let mid = paired_mids.get(id).copied();
         let end = paired_ends.get(id).copied();

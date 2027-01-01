@@ -86,6 +86,13 @@ the page edge, an excluded neighbor and a temporary join.
 
 ## 4. Preserve relationships inside prose
 
+The paragraph menu stores layout in the draft prefix. A group links
+each paragraph to its successor with `keep=next` and ends with
+`keep=end`. Shape and reveal use independent switches. Print uses
+physical page parity and measures groups against the edition's body.
+Standard manuscript layout omits the choices. Draft manuscript files
+and EPUB request page breaks. Markdown retains the draft instructions.
+
 Extend the existing draft representation in `longhand-core/src/draft/`
 and scene HTML round trip. Prototype block controls on selected paragraphs.
 Reuse hard breaks and existing spread handling. Keep the controls visible

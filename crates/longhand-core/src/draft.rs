@@ -16,7 +16,7 @@ mod tests;
 pub struct Properties(BTreeMap<String, String>);
 
 pub const CHARACTER: &[&str] = &["font", "size", "bold", "italic", "underline", "strike", "caps", "color", "highlight"];
-pub const PARAGRAPH: &[&str] = &["align", "left", "right", "first", "line", "above", "below"];
+pub const PARAGRAPH: &[&str] = &["align", "left", "right", "first", "line", "above", "below", "keep", "shape", "reveal"];
 
 impl Properties {
     pub fn get(&self, key: &str) -> Option<&str> {
@@ -109,6 +109,8 @@ pub fn valid(key: &str, value: &str) -> bool {
         "first" => within(-288., 288.),
         "left" | "right" | "above" | "below" => within(0., 288.),
         "line" => within(1., 4.),
+        "keep" => matches!(value, "next" | "end"),
+        "shape" | "reveal" => value == "yes",
         _ => false,
     }
 }

@@ -16,6 +16,46 @@ fn props(attrs: &str) -> Properties {
 const LETTER: &str = "[]{.para style=letter}Dear [Mára]{.run highlight=#FFDDAA underline=yes}, *come home*.";
 
 #[test]
+fn paragraph_relationships_survive_html_and_hide_from_prose() {
+    let text = "First.\n\n  *Second*\n   line  here.";
+    let mut source = text.to_owned();
+    for key in ["keep", "shape", "reveal"] {
+        source = plan(&source, 0..source.len(), &Change::Layout(key, true)).apply(&source);
+    }
+    assert_eq!(Projection::new(&source).text, text);
+    assert!(source.contains("keep=next reveal=yes shape=yes"));
+    assert!(source.contains("keep=end shape=yes"));
+    let first = source.find("First").unwrap();
+    assert_eq!(crate::format::prose::fragment(&source, first..first + 6), source.split_once("\n\n").unwrap().0);
+    let parsed = crate::manuscript::parse(&source);
+    let [_, crate::manuscript::Block::Paragraph(items)] = parsed.blocks.as_slice() else { panic!("{parsed:?}") };
+    assert!(items.contains(&crate::manuscript::Inline::LineBreak), "{items:?}");
+    assert!(items.contains(&crate::manuscript::Inline::Text("   line  here.".into())), "{items:?}");
+    let (open, _) = edit::split_markers(&source, source.find("First").unwrap() + 3);
+    assert!(!open.contains("reveal"));
+    assert!(open.contains("shape=yes"));
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("poem");
+    let mut project = Project::create(&root, "Poem").unwrap();
+    let id = project.structure.scenes().next().unwrap().clone();
+    project.save_scene_prose(&id, &source).unwrap();
+    assert_eq!(Project::open(&root).unwrap().scene(&id).unwrap().prose(), source);
+    let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
+    assert!(export::markdown(&book).contains("keep=next reveal=yes shape=yes"));
+    let options = export::ManuscriptOptions { draft: true, ..Default::default() };
+    for (file, name, markers) in [
+        (export::docx(&book, &options).unwrap(), "word/document.xml", ["keepNext", "pageBreakBefore"]),
+        (export::odt(&book, &options).unwrap(), "content.xml", ["keep-with-next", "break-before"]),
+        (export::epub(&book, &Default::default()).unwrap(), "chapter-1.xhtml", ["break-after:avoid", "white-space:pre-wrap"]),
+    ] {
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(file)).unwrap();
+        let path = zip.file_names().flatten().find(|n| n.ends_with(name)).unwrap().into_owned();
+        let xml = std::io::read_to_string(zip.by_name(&path).unwrap()).unwrap();
+        assert!(markers.iter().all(|m| xml.contains(m)), "{xml}");
+    }
+}
+
+#[test]
 fn nested_spans_and_unsupported_markup_are_reversible() {
     for prose in [
         LETTER,

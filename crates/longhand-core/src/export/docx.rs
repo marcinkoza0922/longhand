@@ -301,6 +301,12 @@ impl Format<'_> {
 }
 
 fn paragraph_format(mut p: Paragraph, props: &crate::draft::Properties) -> Paragraph {
+    if props.get("keep").is_some() {
+        p = p.keep_lines(true).keep_next(props.get("keep") == Some("next"));
+    }
+    if props.on("reveal") {
+        p = p.page_break_before(true);
+    }
     if let Some(align) = props.get("align") {
         p = p.align(match align {
             "right" => AlignmentType::Right,

@@ -29,6 +29,7 @@ pub(super) struct Builder<'s, 'e> {
     pub(super) source: &'s str,
     pub(super) events: &'e [(Event<'e>, Range<usize>)],
     pub(super) pos: usize,
+    pub(super) shaped: bool,
     pub(super) divs: Vec<Div>,
     pub(super) spans: Vec<Span>,
     /// Footnote labels as first written, by id.
@@ -93,7 +94,12 @@ impl<'e> Builder<'_, 'e> {
             let block = match event {
                 Event::Start(Tag::Paragraph) => {
                     let mut raw_image_attrs: Option<ImageAttrs> = None;
+                    self.shaped = self.source.get(r.start..).and_then(|s| s.strip_prefix("[]{"))
+                        .and_then(|s| s.split_once('}'))
+                        .and_then(|(attrs, _)| crate::draft::Properties::parse(attrs))
+                        .is_some_and(|(para, p)| para && p.on("shape"));
                     let content = self.inlines_with_image_attrs(containers, &mut raw_image_attrs);
+                    self.shaped = false;
                     self.pos += 1;
                     if content.is_empty() {
                         continue;
@@ -193,6 +199,7 @@ impl<'e> Builder<'_, 'e> {
             if r.end <= skip_until {
                 continue;
             }
+            let end = r.end;
             let inline = match event {
                 Event::Text(text) => {
                     let s = if r.start < skip_until {
@@ -206,6 +213,7 @@ impl<'e> Builder<'_, 'e> {
                     }
                     Inline::Text(s.to_owned())
                 }
+                Event::SoftBreak if self.shaped => Inline::LineBreak,
                 Event::SoftBreak => Inline::Text(" ".into()),
                 Event::HardBreak => Inline::LineBreak,
                 Event::FootnoteReference(label) => Inline::Note(self.label_id(label)),
@@ -243,6 +251,15 @@ impl<'e> Builder<'_, 'e> {
                 | Event::Rule
                 | Event::TaskListMarker(_) => Inline::Raw(self.raw_inline(r, containers)),
             };
+            if self.shaped && matches!(inline, Inline::LineBreak)
+                && let Some((_, next)) = self.peek()
+                && let Some(indent) = self.source.get(end..next.start)
+                && !indent.is_empty() && indent.chars().all(|c| matches!(c, ' ' | '\t'))
+            {
+                out.push(inline);
+                out.push(Inline::Text(indent.into()));
+                continue;
+            }
             out.push(inline);
         }
         self.resolve_spans(out, containers)

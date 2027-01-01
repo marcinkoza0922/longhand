@@ -174,6 +174,16 @@ A `.longhand.zip` MUST include current project files including ignored or oversi
 
 Include linked research files MUST be independent of history. When enabled, packaging MUST resolve live grants, reject occupied destinations and package each linked original as local under its existing ID without changing the source project. Omitted references MUST be reported. Device grants MUST stay local.
 
+### IO-030
+
+Print MUST keep a marked group together when it fits on a fresh page
+and allow oversized groups to flow with a warning. Preserve shape MUST
+retain line endings and spaces and warn when lines exceed the available
+width. Reveal after page turn MUST advance to a later spread in facing
+editions and a fresh page otherwise. EPUB and draft DOCX and ODT MUST
+request a page break for a reveal. Markdown MUST retain paragraph
+instructions. Preview MUST describe limitations for the selected output.
+
 ### IO-028
 
 Extraction MUST require a new or empty destination, one project root and a manifest. It MUST reject traversal, absolute paths, symbolic links and special files, omit Git hooks, replace inherited Git configuration and clean up failed extraction. The project ID MUST survive. Without history, extraction MUST initialize fresh history. Snapshot names alone cannot recover earlier versions.
