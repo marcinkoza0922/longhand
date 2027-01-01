@@ -52,7 +52,7 @@ fn parses_block_figure_plate_and_panoramic_spread() {
 
 #[test]
 fn parses_paired_spread_and_rejects_invalid_ones() {
-    let md = "::: spread {placement=break}\n![East](media/east.png){fit=cover}\n\n::: right\n### Gazetteer\n\nPort Calder.[^1]\n:::\n:::\n\n[^1]: Founded 1182.";
+    let md = "::: spread {placement=break}\n![East](media/east.png){fit=cover bleed=yes}\n\n::: right\n### Gazetteer\n\nPort Calder.[^1]\n:::\n:::\n\n[^1]: Founded 1182.";
     let parsed = parse(md);
     assert_eq!(parsed.blocks.len(), 1);
     assert_eq!(parsed.notes.len(), 1);
@@ -60,7 +60,7 @@ fn parses_paired_spread_and_rejects_invalid_ones() {
         panic!("expected paired spread, got {:?}", parsed.blocks[0]);
     };
     assert_eq!(*placement, Placement::Break);
-    assert!(matches!(verso, SpreadSide::Image(img) if img.path == "media/east.png"));
+    assert!(matches!(verso, SpreadSide::Image(img) if img.path == "media/east.png" && img.fit == FitMode::Cover && img.bleed));
     assert!(matches!(recto, SpreadSide::Text(blocks) if blocks.len() == 2));
 
     // Only one side: must stay Block::Raw.

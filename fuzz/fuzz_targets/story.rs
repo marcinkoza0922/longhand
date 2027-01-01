@@ -1,3 +1,3 @@
 //! The `story` target of `crates/longhand-fuzz`.
 #![no_main]
-libfuzzer_sys::fuzz_target!(|data: &[u8]| longhand_fuzz::run("story", data));
+libfuzzer_sys::fuzz_target!(|data: &[u8]| longhand_fuzz::story(data));

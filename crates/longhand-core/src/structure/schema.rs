@@ -58,6 +58,17 @@ impl Structure {
             LevelChange::InBook { level, in_book } => result.set_in_book(level, *in_book)?,
         }
         result.structure.arrange();
+        // Free nesting can leave a legacy section with children even after
+        // its last sublevel moves away. It would now count as a document
+        // (docs/spec/project.md#project-011). Check the finished preview,
+        // since reconciliation can also move those children to safety.
+        let problems = result.structure.mistakes(&result.levels);
+        if !problems.is_empty() {
+            let existing = self.mistakes(levels);
+            if let Some(problem) = problems.iter().find(|p| !existing.contains(p)) {
+                return Err(Error::Invalid(format!("{}: {}", problem.section, problem.message)));
+            }
+        }
         Ok(result)
     }
 }

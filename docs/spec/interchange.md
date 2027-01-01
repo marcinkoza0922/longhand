@@ -146,6 +146,10 @@ The following format rules MUST apply. Template layouts use authored chapter ope
 | Markdown | Title, author and language, hierarchical headings, bracketed style spans and relative references to the sample's images in a sibling `media/` folder |
 | Book PDF | Reading layout or print edition with bundled fonts and embedded artwork |
 
+Reading exported Markdown back MUST preserve the words in bold and italics,
+including where the two meet inside a word. Paired spreads MUST keep each
+side's blocks together in left-to-right order and retain image fit and bleed.
+
 Times and Courier MUST select bundled [Tinos and Courier Prime](../../crates/longhand-pdf/src/tests/files.rs)
 in manuscript PDF, Times New Roman and Courier New in DOCX and ODT.
 Dialog, preview, file and record MUST agree.

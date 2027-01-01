@@ -11,7 +11,7 @@ use crate::input::Input;
 /// Input: a command, a selection (4 bytes), the text.
 pub fn run(data: &[u8]) {
     let mut input = Input::new(data);
-    let command = input.choice(9);
+    let command = input.choice(11);
     let mut header = input.header(4);
     let Some(text) = input.text() else { return };
     let selection = header.range(text);
@@ -27,6 +27,12 @@ pub fn run(data: &[u8]) {
             let fragment = format::prose::fragment(text, selection.clone());
             format::prose::replace(text, selection, &fragment, None)
         }
+        9 => {
+            let Some(edit) = format::toggle_visible_break(text, selection.start) else { return };
+            assert!(edit.range.contains(&selection.start) || edit.range.end == selection.start);
+            edit
+        }
+        10 => format::prose::change(text, selection),
         _ => {
             if let Some(correction) = autocorrect::correct(text, selection.start) {
                 check::in_text(text, &correction.range, "autocorrect");

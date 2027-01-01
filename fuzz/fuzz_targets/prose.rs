@@ -1,3 +1,3 @@
 //! The `prose` target of `crates/longhand-fuzz`.
 #![no_main]
-libfuzzer_sys::fuzz_target!(|data: &[u8]| longhand_fuzz::run("prose", data));
+libfuzzer_sys::fuzz_target!(|data: &[u8]| longhand_fuzz::prose(data));

@@ -92,6 +92,21 @@ fn deleting_requires_no_children_or_sections() {
 }
 
 #[test]
+fn removing_the_last_sublevel_cannot_turn_a_parent_into_a_document() {
+    let levels = levels("Part Chapter");
+    let tree = read("p1[p2]");
+    assert!(tree.mistakes(&levels).is_empty());
+    for change in [
+        LevelChange::Delete(slug("chapter")),
+        LevelChange::Move { level: slug("chapter"), parent: None, at: None },
+    ] {
+        let error = tree.reshaped(&levels, &change).unwrap_err().to_string();
+        assert!(error.contains("p2") && error.contains("document"), "{error}");
+        assert!(read("p1 p2").reshaped(&levels, &change).is_ok());
+    }
+}
+
+#[test]
 fn adding_a_sublevel_under_a_leaf_wraps_its_scenes() {
     let add = LevelChange::Add { parent: Some(slug("chapter")), name: "Sequence".into() };
     let (after, names, effects) = change("p1[c1(a b) c2] c3(c)", "Part Chapter", add);

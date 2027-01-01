@@ -272,6 +272,10 @@ its part, as `##`) and scene breaks as `* * *` by default.
 [Pandoc](https://pandoc.org) can turn it into almost any other format,
 for example `pandoc Harbour.md -o Harbour.html`.
 
+Longhand keeps the two sides of a paired spread together in a
+`::: spread` block. Where bold and italics meet inside a word, you may see
+a character reference such as `&#97;` in the file. It reads as “a”.
+
 Keep the `media/` folder beside the `.md` file when you move or share it.
 Longhand copies only the images in your selection and reuses identical
 files. If a different file already has the same name, choose another

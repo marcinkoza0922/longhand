@@ -204,15 +204,25 @@ enum LineStart {
 
 fn inlines(content: &[Inline], line_start: &mut LineStart) -> String {
     let mut out = String::new();
+    let mut quote_first = false;
     for (i, inline) in content.iter().enumerate() {
-        let next_in_word = match content.get(i + 1) {
-            Some(Inline::Text(t) | Inline::Raw(t)) => t.starts_with(in_word),
-            _ => false,
-        };
         match inline {
-            Inline::Text(text) => text_into(&mut out, text, line_start),
-            Inline::Emphasis(c) => delimited(&mut out, c, false, next_in_word, line_start),
-            Inline::Strong(c) => delimited(&mut out, c, true, next_in_word, line_start),
+            Inline::Text(text) => {
+                let mut chars = text.chars();
+                if quote_first && let Some(c) = chars.next() {
+                    character_reference(&mut out, c);
+                }
+                quote_first = false;
+                text_into(&mut out, chars.as_str(), line_start);
+            }
+            Inline::Emphasis(c) | Inline::Strong(c) => {
+                let strong = matches!(inline, Inline::Strong(_));
+                let next = match content.get(i + 1) {
+                    Some(Inline::Text(text)) => text.chars().next(),
+                    _ => None,
+                };
+                quote_first = delimited(&mut out, c, strong, next, line_start);
+            }
             Inline::Styled(para, p, c) => {
                 let p = p.for_print();
                 let mut inner = LineStart::No;
@@ -260,8 +270,9 @@ fn raw_inline(text: &str) -> String {
 /// Emphasis or strong. Spaces at either end of the content go outside the
 /// delimiters, where they don't stop them from counting. Delimiters are
 /// `*`, or `_` where a `*` would run into another delimiter (`***`) and
-/// `_` can still open and close (not inside a word).
-fn delimited(out: &mut String, content: &[Inline], strong: bool, next_in_word: bool, line_start: &mut LineStart) {
+/// `_` can still open and close. Return whether the following character
+/// needs a numeric reference to keep the closing delimiter unambiguous.
+fn delimited(out: &mut String, content: &[Inline], strong: bool, next: Option<char>, line_start: &mut LineStart) -> bool {
     let mut inner = LineStart::No;
     let text = inlines(content, &mut inner);
     let after_leading = text.trim_start();
@@ -272,27 +283,53 @@ fn delimited(out: &mut String, content: &[Inline], strong: bool, next_in_word: b
         LineStart::Yes => leading.trim_start_matches(INDENT),
         LineStart::No => leading,
     });
-    let clash = (out.ends_with('*') && !out.ends_with("\\*"))
-        || trimmed.starts_with('*')
-        || (trimmed.ends_with('*') && !trimmed.ends_with("\\*"));
-    let underscore_fits = !out.ends_with(in_word)
-        && !next_in_word
-        && trailing.is_empty()
+    if trimmed.is_empty() {
+        return false;
+    }
+    let clash = ends_with_marker(out, '*') || trimmed.starts_with('*') || ends_with_marker(trimmed, '*');
+    let underscore = clash
+        && !ends_with_marker(out, '_')
+        && !out.ends_with('\0')
+        && next != Some('\0')
         && !trimmed.starts_with('_')
-        && !trimmed.ends_with('_');
-    let delimiter = match (clash && underscore_fits, strong) {
+        && !ends_with_marker(trimmed, '_');
+    let delimiter = match (underscore, strong) {
         (false, false) => "*",
         (false, true) => "**",
         (true, false) => "_",
         (true, true) => "__",
     };
-    if !trimmed.is_empty() {
-        out.push_str(delimiter);
-        out.push_str(trimmed);
-        out.push_str(delimiter);
-        *line_start = LineStart::No;
+    // An underscore inside a word, or a star between a letter and
+    // punctuation, can read as text. A reference gives the delimiter a
+    // punctuation neighbour (& or ;) without adding a space to the word.
+    // CommonMark replaces &#0; with U+FFFD, so keep a literal NUL.
+    if (underscore || trimmed.starts_with(punctuation))
+        && out.ends_with(in_word) && !out.ends_with('\0')
+        && let Some(c) = out.pop()
+    {
+        character_reference(out, c);
     }
+    out.push_str(delimiter);
+    out.push_str(trimmed);
+    out.push_str(delimiter);
+    *line_start = LineStart::No;
     out.push_str(trailing);
+    trailing.is_empty() && (underscore || trimmed.ends_with(punctuation))
+        && next.is_some_and(|c| c != '\0' && in_word(c))
+}
+
+fn character_reference(out: &mut String, c: char) {
+    out.push_str(&format!("&#{};", u32::from(c)));
+}
+
+fn ends_with_marker(text: &str, marker: char) -> bool {
+    text.strip_suffix(marker).is_some_and(|before| {
+        before.bytes().rev().take_while(|&c| c == b'\\').count().is_multiple_of(2)
+    })
+}
+
+fn punctuation(c: char) -> bool {
+    c.is_ascii_punctuation() || matches!(c, '“' | '”' | '‘' | '’' | '—' | '–' | '…')
 }
 
 /// Whether `_` next to `c` would be inside a word, where it is no delimiter.
@@ -300,7 +337,7 @@ fn delimited(out: &mut String, content: &[Inline], strong: bool, next_in_word: b
 /// written as separate characters and control characters too. Punctuation
 /// this doesn't list only means `*` is used.
 fn in_word(c: char) -> bool {
-    !(c.is_whitespace() || c.is_ascii_punctuation() || matches!(c, '“' | '”' | '‘' | '’' | '—' | '–' | '…'))
+    !(c.is_whitespace() || punctuation(c))
 }
 
 /// Escape text so it reads back as the same text.
