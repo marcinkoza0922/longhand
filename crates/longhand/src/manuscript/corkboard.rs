@@ -1,7 +1,7 @@
 //! The corkboard (`docs/design/ui/views/manuscript.md#the-corkboard`): a
 //! board of immediate binder children, inline title
 //! and synopsis editing, clickable metadata chips, multi-select, right-click
-//! menus, grouped lanes, and horizontal chapter/Kanban columns.
+//! menus, grouped lanes, and horizontal folder/Kanban columns.
 
 mod card_parts;
 mod columns;
@@ -43,7 +43,7 @@ const PADDING: f32 = 16.;
 const PAGE: isize = 3;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum CardItem {
-    Scene(usize),
+    Document(usize),
     Section(usize),
 }
 
@@ -68,8 +68,8 @@ pub struct Corkboard {
     manuscript: Manuscript,
     unplaced: bool,
     selected: Option<ItemRef>,
-    /// Multi-selected scene IDs (empty or 1 item during single selection).
-    selected_scenes: HashSet<Slug>,
+    /// Multi-selected document IDs (empty or 1 item during single selection).
+    selected_documents: HashSet<Slug>,
     pub(super) returning: Option<ItemRef>,
     pub(super) overview: Overview,
     show_metadata: bool,
@@ -113,7 +113,7 @@ impl Corkboard {
             first_filter: cx.focus_handle(),
             dropdown: None,
             selected: None,
-            selected_scenes: HashSet::new(),
+            selected_documents: HashSet::new(),
             manuscript,
             unplaced: false,
             returning: None,
@@ -151,7 +151,7 @@ impl Corkboard {
 
     pub fn selected(&self) -> Option<&Slug> {
         match &self.selected {
-            Some(ItemRef::Scene(id)) => Some(id),
+            Some(ItemRef::Document(id)) => Some(id),
             Some(ItemRef::Section(_)) | None => None,
         }
     }
@@ -184,7 +184,7 @@ impl Corkboard {
         }
         self.unplaced &= !scope_changed && manuscript.has_unplaced();
         self.manuscript = manuscript;
-        self.selected_scenes.retain(|id| self.manuscript.scene(id).is_some());
+        self.selected_documents.retain(|id| self.manuscript.document(id).is_some());
         if self.editing.as_ref().is_some_and(|editing| !self.item_exists(&editing.target)) {
             self.editing = None;
         }
@@ -194,7 +194,7 @@ impl Corkboard {
 
     fn item_exists(&self, item: &ItemRef) -> bool {
         match item {
-            ItemRef::Scene(id) => self.manuscript.scene(id).is_some(),
+            ItemRef::Document(id) => self.manuscript.document(id).is_some(),
             ItemRef::Section(id) => self.manuscript.section(id).is_some(),
         }
     }
@@ -219,7 +219,7 @@ impl Corkboard {
     }
 
     pub fn shows(&self, scene: &Slug) -> bool {
-        self.manuscript.position(scene).is_some_and(|ix| self.visible.contains(&CardItem::Scene(ix)))
+        self.manuscript.position(scene).is_some_and(|ix| self.visible.contains(&CardItem::Document(ix)))
     }
 
     // ---- Layout -----------------------------------------------------------------
@@ -240,7 +240,7 @@ impl Corkboard {
                     self.push_card(&mut rows, CardItem::Section(folder));
                 }
                 for scene_ix in lane.scenes {
-                    self.push_card(&mut rows, CardItem::Scene(scene_ix));
+                    self.push_card(&mut rows, CardItem::Document(scene_ix));
                 }
             }
             self.sync_list(rows);
@@ -260,7 +260,7 @@ impl Corkboard {
                 Line::Section(ix) => self.push_card(&mut rows, CardItem::Section(ix)),
                 Line::Unplaced(_) => {}
                 Line::Gap(gap) => rows.push(Row::Gap(gap)),
-                Line::Scene(scene) => self.push_card(&mut rows, CardItem::Scene(scene)),
+                Line::Document(scene) => self.push_card(&mut rows, CardItem::Document(scene)),
             }
         }
         self.sync_list(rows);
@@ -354,7 +354,7 @@ impl PlanningView for Corkboard {
             self.list.remeasure();
             self.reveal(&to, cx);
         } else {
-            cx.emit(StoryEvent::Open(BinderRef::Scene(to)));
+            cx.emit(StoryEvent::Open(BinderRef::Document(to)));
         }
     }
     fn choose(&mut self, choice: Choice, cx: &mut Context<Self>) {

@@ -106,8 +106,8 @@ fn saves_the_other_pane_then_requires_a_fresh_confirmation(cx: &mut TestAppConte
     cx.simulate_input("First.");
     ws.update_in(cx, |ws, w, cx| {
         let chapter = ws.project.structure.sections[0].id.clone();
-        let id = ws.project.create_scene(&chapter, "Beside").unwrap();
-        ws.open_to_side(BinderRef::Scene(id), w, cx);
+        let id = ws.project.append_document(&chapter, "Beside").unwrap();
+        ws.open_to_side(BinderRef::Document(id), w, cx);
     });
     cx.simulate_input("Second.");
     let dialog = open_dialog(&ws, cx);
@@ -183,17 +183,17 @@ fn both_presets_export_a_filtered_sequel_with_the_same_paragraph_map(cx: &mut Te
     p.convert_to_series("Harbour").unwrap();
     let sequel = p.create_section(&Slug::new("manuscript").unwrap(), "Open Water", None).unwrap();
     let chapter = p.create_section(&Slug::new("chapter").unwrap(), "Departure", Some(&sequel)).unwrap();
-    let first = p.create_scene(&chapter, "Prelude").unwrap();
-    p.save_scene_prose(&first, "Held back.").unwrap();
-    let second = p.create_scene(&chapter, "After").unwrap();
-    p.save_scene_prose(&second, "Mára sailed.[^a]\n\n*Into a storm.*\n\n[^a]: Boundary.").unwrap();
-    let mut meta = p.scene(&second).unwrap().meta().clone();
-    meta.status = SceneStatus::Final;
-    p.set_scene_meta(meta).unwrap();
+    let first = p.append_document(&chapter, "Prelude").unwrap();
+    p.save_document_prose(&first, "Held back.").unwrap();
+    let second = p.append_document(&chapter, "After").unwrap();
+    p.save_document_prose(&second, "Mára sailed.[^a]\n\n*Into a storm.*\n\n[^a]: Boundary.").unwrap();
+    let mut meta = p.document(&second).unwrap().meta().clone();
+    meta.status = DocumentStatus::Final;
+    p.set_document_meta(meta).unwrap();
     let store = UiStateStore::at(dir.path().join("state/ui.toml"));
     let (ws, cx) = open_with_root(cx, &root, store.clone());
     ws.update_in(cx, |ws, w, cx| {
-        ws.open_scene(second.clone(), true, w, cx);
+        ws.open_document(second.clone(), true, w, cx);
         ws.write_novel_setting("export.include", Some(&"final".into()), cx).unwrap();
     });
     for (index, name) in [(1, "For agent"), (2, "For reader")] {

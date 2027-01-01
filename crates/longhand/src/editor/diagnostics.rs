@@ -25,7 +25,7 @@ use gpui_kit::component::theme::Theme;
 use gpui_kit::*;
 use longhand_core::language::{Checker, Diagnostic, DiagnosticKind};
 
-use super::SceneEditor;
+use super::ProseEditor;
 use super::links::Target;
 use super::marks::{Mark, MarkKind, MarkLayer};
 
@@ -191,7 +191,7 @@ pub(super) fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
     Some(start..start + word.len())
 }
 
-impl SceneEditor {
+impl ProseEditor {
     // ---- Checking ---------------------------------------------------------
 
     /// Check the text with `checker` from now on; `None` turns checking off.
@@ -280,7 +280,7 @@ impl SceneEditor {
         }
         self.diagnostics.raw = validated(found, &self.text);
         self.diagnostics.completed = Some(generation);
-        cx.emit(super::SceneEditorEvent::DiagnosticsChanged);
+        cx.emit(super::ProseEditorEvent::DiagnosticsChanged);
         self.filter_diagnostics(cx);
     }
 

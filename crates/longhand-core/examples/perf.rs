@@ -8,7 +8,7 @@ mod report;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use longhand_core::annotation::{Annotation, Kind, SceneAnnotations};
+use longhand_core::annotation::{Annotation, Kind, DocumentAnnotations};
 use longhand_core::issue::IssueKind;
 use longhand_core::language::Checker;
 use longhand_core::markdown;
@@ -95,8 +95,8 @@ fn build_large_novel(dir: &Path, workload: &str) -> PathBuf {
     assert!(!dir.exists(), "choose a fresh fixture directory");
     let mut project = Project::create(dir, "The Long Harbour").unwrap();
     let initial_chapter = project.structure.chapters(project.levels()).next().unwrap().id.clone();
-    let initial_scene = project.structure.scenes().next().cloned().unwrap();
-    project.delete_scene(&initial_scene).unwrap();
+    let initial_scene = project.structure.documents().next().cloned().unwrap();
+    project.delete_document(&initial_scene).unwrap();
     project.delete_section(&initial_chapter).unwrap();
 
     let mut scene_ids = Vec::with_capacity(121);
@@ -133,33 +133,33 @@ fn build_large_novel(dir: &Path, workload: &str) -> PathBuf {
         let chapter_id = project.create_chapter(&format!("Chapter {ch}")).unwrap();
         for sc in 1..=3 {
             let idx = (ch - 1) * 3 + (sc - 1);
-            let scene_id = project.create_scene(&chapter_id, &format!("Scene {ch}.{sc}")).unwrap();
+            let scene_id = project.append_document(&chapter_id, &format!("Scene {ch}.{sc}")).unwrap();
             let paragraphs = match workload {
                 "short" => 11,
                 "long" => 76,
                 _ => 16,
             };
             let prose = make_scene_prose(idx * 17, paragraphs);
-            project.save_scene_prose(&scene_id, &prose).unwrap();
-            let mut meta = project.scene(&scene_id).unwrap().meta().clone();
+            project.save_document_prose(&scene_id, &prose).unwrap();
+            let mut meta = project.document(&scene_id).unwrap().meta().clone();
             meta.pov = character_ids.get(idx % 6).cloned();
             meta.synopsis = format!("Events unfold at the harbour during chapter {ch}, scene {sc}.");
-            project.set_scene_meta(meta).unwrap();
+            project.set_document_meta(meta).unwrap();
             scene_ids.push(scene_id);
         }
     }
 
     // One mega scene (~8,000 words, 150 paragraphs)
     let mega_chapter = project.create_chapter("Chapter 41 (Long Scene)").unwrap();
-    let mega_scene = project.create_scene(&mega_chapter, "The Long Storm").unwrap();
+    let mega_scene = project.append_document(&mega_chapter, "The Long Storm").unwrap();
     let mega_prose = make_scene_prose(999, 150);
-    project.save_scene_prose(&mega_scene, &mega_prose).unwrap();
+    project.save_document_prose(&mega_scene, &mega_prose).unwrap();
     scene_ids.push(mega_scene.clone());
 
     // Annotations on 60 scenes (3 per scene = 180) + 20 on mega scene
     for (i, sid) in scene_ids.iter().take(60).enumerate() {
-        let prose = project.scene(sid).unwrap().prose().to_owned();
-        let mut set = SceneAnnotations::default();
+        let prose = project.document(sid).unwrap().prose().to_owned();
+        let mut set = DocumentAnnotations::default();
         for k in 0..3 {
             let needle = match k {
                 0 => "*nobody* was waiting",
@@ -177,8 +177,8 @@ fn build_large_novel(dir: &Path, workload: &str) -> PathBuf {
         }
     }
     {
-        let prose = project.scene(&mega_scene).unwrap().prose().to_owned();
-        let mut set = SceneAnnotations::default();
+        let prose = project.document(&mega_scene).unwrap().prose().to_owned();
+        let mut set = DocumentAnnotations::default();
         let mut cursor = 0;
         for k in 0..20 {
             if let Some(rel) = prose.get(cursor..).and_then(|s| s.find("harbour")) {
@@ -238,13 +238,13 @@ fn build_large_novel(dir: &Path, workload: &str) -> PathBuf {
     for fi in 0..40 {
         let mut passages = Vec::new();
         if let Some(sid) = scene_ids.get(fi * 2) {
-            let prose = project.scene(sid).unwrap().prose();
+            let prose = project.document(sid).unwrap().prose();
             if let Some(at) = prose.find("harbour") {
                 passages.push((sid.clone(), at..at + 7, format!("Mention #{fi}")));
             }
         }
         project
-            .create_finding(
+            .create_issue(
                 IssueKind::Contradiction,
                 &format!("Continuity check #{fi}"),
                 "human",
@@ -323,11 +323,11 @@ fn bench_project(label: &str, root: &Path) {
     let (first, rest) = open_times.split_first().expect("three measured opens");
     report.timings("open_first", std::slice::from_ref(first));
     report.timings("reopen", rest);
-    let total_words: usize = project.scenes().map(|(_, s)| longhand_core::text::word_count(s.prose())).sum();
+    let total_words: usize = project.documents().map(|(_, s)| longhand_core::text::word_count(s.prose())).sum();
     let (rss, anon, hwm) = read_rss_mb();
     println!(
         "  scenes={}, entities={}, words={} | RSS={rss:.1} MB (Anon={anon:.1} MB, HWM={hwm:.1} MB)",
-        project.scenes().count(),
+        project.documents().count(),
         project.entities().count(),
         total_words,
     );
@@ -370,7 +370,7 @@ fn bench_project(label: &str, root: &Path) {
     println!("  stale_records ({}):      {:.2}ms", stale.len(), t0.elapsed().as_secs_f64() * 1000.0);
 
     let (longest_id, longest_prose) = project
-        .scenes()
+        .documents()
         .max_by_key(|(_, s)| s.prose().len())
         .map(|(id, s)| (id.clone(), s.prose().to_owned()))
         .unwrap();
@@ -422,12 +422,12 @@ fn bench_project(label: &str, root: &Path) {
     let mut edited = longest_prose.clone();
     edited.push_str("\nOne more sentence at the end.\n");
     let t0 = Instant::now();
-    project.save_scene_prose(&longest_id, &edited).unwrap();
+    project.save_document_prose(&longest_id, &edited).unwrap();
     let save = t0.elapsed();
     report.timings("save", &[save]);
     println!("  save_scene_prose:        {:.2}ms", save.as_secs_f64() * 1000.0);
-    assert_eq!(Project::open(root).unwrap().scene(&longest_id).unwrap().prose(), edited);
-    project.save_scene_prose(&longest_id, &longest_prose).unwrap();
+    assert_eq!(Project::open(root).unwrap().document(&longest_id).unwrap().prose(), edited);
+    project.save_document_prose(&longest_id, &longest_prose).unwrap();
 
     let (rss_before, anon_before, _) = read_rss_mb();
     let t0 = Instant::now();

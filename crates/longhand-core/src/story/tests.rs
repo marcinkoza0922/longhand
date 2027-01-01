@@ -9,10 +9,10 @@ use std::path::{Path, PathBuf};
 use super::knowledge::{Knowledge, Order, Step};
 use super::records::{Event, Fact, KnowledgeState, Thread, from_toml};
 use super::time::TimeRef;
-use super::timeline::{SceneTime, Timeline, thread_members};
+use super::timeline::{DocumentTime, Timeline, thread_members};
 use super::{Calendar, Calendars};
 use crate::Slug;
-use crate::scene::SceneFile;
+use crate::scene::DocumentFile;
 use crate::structure::Structure;
 
 fn slug(s: &str) -> Slug {
@@ -68,16 +68,16 @@ fn load() -> Sample {
         .collect();
     let structure: Structure =
         toml::from_str(&fs::read_to_string(sample("manuscript/structure.toml")).unwrap()).unwrap();
-    let reading: Vec<Slug> = structure.scenes().cloned().collect();
-    let scenes: Vec<SceneFile> = files("manuscript/scenes", "html")
+    let reading: Vec<Slug> = structure.documents().cloned().collect();
+    let scenes: Vec<DocumentFile> = files("manuscript/scenes", "html")
         .into_values()
-        .map(|(path, text)| SceneFile::parse(&path, &text, || unreachable!()).unwrap())
+        .map(|(path, text)| DocumentFile::parse(&path, &text, || unreachable!()).unwrap())
         .collect();
-    let scene_times: Vec<SceneTime<'_>> = scenes
+    let scene_times: Vec<DocumentTime<'_>> = scenes
         .iter()
         .map(|scene| {
             let meta = scene.meta();
-            SceneTime {
+            DocumentTime {
                 id: &meta.id,
                 title: &meta.title,
                 time: meta.time.as_ref(),

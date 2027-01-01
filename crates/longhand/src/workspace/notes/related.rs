@@ -82,7 +82,7 @@ impl Cache {
 }
 fn owner_item(relation: &Relation) -> BinderRef {
     match relation.kind {
-        Kind::Scene => BinderRef::Scene(relation.owner.clone()),
+        Kind::Scene => BinderRef::Document(relation.owner.clone()),
         Kind::Entry => BinderRef::Entity(relation.owner.clone()),
     }
 }
@@ -110,7 +110,7 @@ impl Row {
 
 type Owner = (Kind, Slug);
 fn owner(target: &BinderRef) -> Option<Owner> {
-    if let BinderRef::Scene(id) = target {
+    if let BinderRef::Document(id) = target {
         Some((Kind::Scene, id.clone()))
     } else if let BinderRef::Entity(id) = target {
         Some((Kind::Entry, id.clone()))
@@ -304,13 +304,13 @@ impl Workspace {
         w: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let scenes = self.project.scenes().map(|(id, _)| {
+        let scenes = self.project.documents().map(|(id, _)| {
             let book = self
                 .project
-                .scene_manuscript(id)
+                .document_manuscript(id)
                 .map_or("Scene", |s| s.title.as_str());
             (
-                PickerItem::new(self.scene_label(id)).detail(format!("{book} · {id}")),
+                PickerItem::new(self.document_label(id)).detail(format!("{book} · {id}")),
                 (Kind::Scene, id.clone()),
             )
         });

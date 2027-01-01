@@ -18,7 +18,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Option<Div> {
         let child = match &pane.open.as_ref()?.doc {
-            Doc::Scene(_) => None,
+            Doc::Document(_) => None,
             Doc::Manuscript(ManuscriptDoc::Reading(view)) => view.read(cx).header_child(),
             Doc::Entity(_)
             | Doc::Note(_)

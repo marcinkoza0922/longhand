@@ -26,7 +26,7 @@ impl Workspace {
                 let editor = self
                     .panes()
                     .filter_map(|pane| pane.open.as_ref())
-                    .find_map(|open| open.editor_for_scene(id, cx));
+                    .find_map(|open| open.editor_for_document(id, cx));
                 let text = if let Some(editor) = editor {
                     let editor = editor.read(cx);
                     if let ReviewKey::Scene(_, note) = &row.summary.key {
@@ -34,10 +34,10 @@ impl Workspace {
                     }
                     editor.text(cx)
                 } else {
-                    self.project.scene(id)?.prose().to_owned()
+                    self.project.document(id)?.prose().to_owned()
                 };
                 if let ReviewKey::Issue(issue) = &row.summary.key {
-                    let placed = self.project.finding(issue)?;
+                    let placed = self.project.issue(issue)?;
                     let passage = placed
                         .passages()
                         .find(|(p, _)| Some(&p.id) == loc.id.as_ref())?
@@ -87,8 +87,8 @@ impl Workspace {
         } else if matches!(loc.document, Document::Entry(_)) && range.is_some() {
             let anchor = if let ReviewKey::Issue(id) = &row.summary.key {
                 self.project
-                    .finding(id)?
-                    .finding()
+                    .issue(id)?
+                    .issue()
                     .entries
                     .iter()
                     .find(|e| Some(&e.id) == loc.id.as_ref())?

@@ -1,8 +1,8 @@
-//! Writer-owned highlights shared by scenes and Continuous draft.
+//! Writer-owned highlights shared by single-document and combined Draft views.
 
 use std::ops::Range;
 
-use super::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations};
+use super::{AUTHOR_HUMAN, Annotation, Kind, DocumentAnnotations};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum HighlightColor {
@@ -87,7 +87,7 @@ impl HighlightChange {
         &self.range
     }
 
-    pub fn replay(&self, notes: &mut SceneAnnotations, undo: bool) -> bool {
+    pub fn replay(&self, notes: &mut DocumentAnnotations, undo: bool) -> bool {
         let (expected, target) = if undo {
             (&self.after, &self.before)
         } else {
@@ -112,7 +112,7 @@ impl HighlightChange {
     }
 }
 
-impl SceneAnnotations {
+impl DocumentAnnotations {
     /// A selection targets the exact mark. A caret targets the shortest
     /// highlight under it, so removal doesn't require selecting it again.
     pub fn highlight_at(&self, selection: &Range<usize>) -> Option<(&Annotation, &Range<usize>)> {
@@ -248,7 +248,7 @@ mod tests {
 
     #[test]
     fn highlight_strokes_recolor_and_bridge_in_one_undo_step() {
-        let mut notes = SceneAnnotations::default();
+        let mut notes = DocumentAnnotations::default();
         let prose = "Mara and Jo";
         let blue = HighlightColor::Blue;
         let gold = HighlightColor::Gold;
@@ -270,11 +270,11 @@ mod tests {
 
     #[test]
     fn custom_ink_survives_save_and_reopen() {
-        let mut notes = SceneAnnotations::default();
+        let mut notes = DocumentAnnotations::default();
         let color = HighlightColor::from_hex("#01aBCd").unwrap();
         assert_eq!(color.name(), "#01ABCD");
         notes.highlight(0..4, "Mara", color, None).unwrap();
-        let (saved, errors) = SceneAnnotations::parse(&notes.to_jsonl("Mara"));
+        let (saved, errors) = DocumentAnnotations::parse(&notes.to_jsonl("Mara"));
         assert!(errors.is_empty());
         assert_eq!(saved.iter().next().unwrap().0.highlight_color(), color);
         for invalid in ["#123", "123456", "#+12345", "#12345Z", "#FFFFFFFF"] {
@@ -284,7 +284,7 @@ mod tests {
 
     #[test]
     fn legacy_highlights_recolor_without_losing_their_identity_or_other_marks() {
-        let mut notes = SceneAnnotations::default();
+        let mut notes = DocumentAnnotations::default();
         let prose = "Mára waited.";
         let id = notes.add(Annotation::new(Kind::ReaderHighlight, AUTHOR_HUMAN), Some(0..5), prose);
         let original = notes.get(&id).unwrap().clone();
@@ -292,7 +292,7 @@ mod tests {
         let color = HighlightColor::Blue;
         let change = notes.highlight(1..1, prose, HighlightColor::Gold, Some(color)).unwrap();
         let comment = notes.add(Annotation::new(Kind::Comment, AUTHOR_HUMAN), Some(0..5), prose);
-        let (mut saved, errors) = SceneAnnotations::parse(&notes.to_jsonl(prose));
+        let (mut saved, errors) = DocumentAnnotations::parse(&notes.to_jsonl(prose));
         assert!(errors.is_empty());
         saved.attach(prose);
         assert_eq!(saved.get(&id).unwrap().highlight_color(), color);

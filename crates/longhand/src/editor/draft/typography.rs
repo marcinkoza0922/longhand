@@ -1,7 +1,7 @@
-//! Paragraph and run geometry for the formatted scene.
+//! Paragraph and run geometry for the formatted document.
 use super::*;
 
-impl SceneEditor {
+impl ProseEditor {
     pub(in crate::editor) fn typography(&mut self, heights: &mut Vec<LineHeight>, cx: &mut Context<Self>) {
         let mut rich = Vec::new();
         let (base, spacing) = prose_size(cx);

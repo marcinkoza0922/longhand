@@ -1,19 +1,19 @@
 //! Tests for TODO and provisional rounded-box highlights and unmarking in the
-//! scene editor.
+//! prose editor.
 
 use std::ops::Range;
 
 use gpui::{TestAppContext, px};
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::input::RangeDecorationStyle;
-use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations};
+use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, DocumentAnnotations};
 
-use crate::editor::{MarkSettings, ProseKind, SceneEditor};
+use crate::editor::{MarkSettings, ProseKind, ProseEditor};
 
 const SAMPLE: &str = "Mara crossed the harbour before dusk.";
 
-fn make_annotations(text: &str, items: Vec<(Kind, Range<usize>)>) -> SceneAnnotations {
-    let mut all = SceneAnnotations::default();
+fn make_annotations(text: &str, items: Vec<(Kind, Range<usize>)>) -> DocumentAnnotations {
+    let mut all = DocumentAnnotations::default();
     for (kind, range) in items {
         all.add(Annotation::new(kind, AUTHOR_HUMAN), Some(range), text);
     }
@@ -35,7 +35,7 @@ fn todo_and_provisional_marks_get_rounded_boxes_and_context_unmark(cx: &mut Test
         ],
     );
     let (editor, cx) = cx.add_window_view(|window, cx| {
-        SceneEditor::new_with(SAMPLE, ProseKind::Formatted, window, cx, |e, _, cx| {
+        ProseEditor::new_with(SAMPLE, ProseKind::Formatted, window, cx, |e, _, cx| {
             e.set_annotations(annotations, cx);
         })
     });
@@ -84,7 +84,7 @@ fn todo_and_provisional_marks_get_rounded_boxes_and_context_unmark(cx: &mut Test
     // Context menu offers clear actions when the cursor is inside a draft mark.
     editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selected_range(7..7, cx)));
     cx.run_until_parked();
-    let notes = |editor: &gpui::Entity<SceneEditor>, cx: &mut gpui::VisualTestContext| {
+    let notes = |editor: &gpui::Entity<ProseEditor>, cx: &mut gpui::VisualTestContext| {
         editor.read_with(cx, |e, cx| {
             e.context_menu_groups(cx)
                 .get(1)
@@ -137,13 +137,13 @@ fn todo_and_provisional_are_mutually_exclusive(cx: &mut TestAppContext) {
         crate::app::init_with(crate::config::Config::default(), None, cx);
     });
     let (editor, cx) = cx.add_window_view(|window, cx| {
-        SceneEditor::new_with(SAMPLE, ProseKind::Formatted, window, cx, |e, _, cx| {
-            e.set_annotations(SceneAnnotations::default(), cx);
+        ProseEditor::new_with(SAMPLE, ProseKind::Formatted, window, cx, |e, _, cx| {
+            e.set_annotations(DocumentAnnotations::default(), cx);
         })
     });
     cx.run_until_parked();
 
-    let draft_kinds = |e: &SceneEditor| {
+    let draft_kinds = |e: &ProseEditor| {
         e.annotations()
             .iter()
             .filter(|(a, _)| a.is_draft_mark())
@@ -198,8 +198,8 @@ fn undo_and_redo_draft_marks(cx: &mut TestAppContext) {
         crate::app::init_with(crate::config::Config::default(), None, cx);
     });
     let (editor, cx) = cx.add_window_view(|window, cx| {
-        SceneEditor::new_with(SAMPLE, ProseKind::Formatted, window, cx, |e, _, cx| {
-            e.set_annotations(SceneAnnotations::default(), cx);
+        ProseEditor::new_with(SAMPLE, ProseKind::Formatted, window, cx, |e, _, cx| {
+            e.set_annotations(DocumentAnnotations::default(), cx);
         })
     });
     cx.run_until_parked();
@@ -208,7 +208,7 @@ fn undo_and_redo_draft_marks(cx: &mut TestAppContext) {
     cx.update(|window, cx| editor.update(cx, |e, cx| e.focus(window, cx)));
     cx.run_until_parked();
 
-    let draft_kinds = |e: &SceneEditor| {
+    let draft_kinds = |e: &ProseEditor| {
         e.annotations()
             .iter()
             .filter(|(a, _)| a.is_draft_mark())

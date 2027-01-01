@@ -13,7 +13,7 @@ use longhand_core::{Project, Slug};
 
 use super::{init, open_with_root};
 use crate::binder::{BinderRef, StoryView};
-use crate::inspector::{FindingAction, InspectorEvent, PassagePlace, Subject};
+use crate::inspector::{IssueAction, InspectorEvent, PassagePlace, Subject};
 use crate::ui_state::UiStateStore;
 use crate::workspace::{
     AUTOSAVE_DELAY, AddToFinding, DeleteFinding, DismissFinding, Doc, NewFinding, ReopenFinding, ResolveFinding,
@@ -31,13 +31,13 @@ fn slug(s: &str) -> Slug {
 fn project(dir: &tempfile::TempDir) -> (PathBuf, Slug) {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    let dock = project.create_scene(&chapter, "Dock").unwrap();
+    let dock = project.append_document(&chapter, "Dock").unwrap();
     let first = slug("untitled-scene");
-    project.save_scene_prose(&first, FIRST).unwrap();
-    project.save_scene_prose(&dock, SECOND).unwrap();
+    project.save_document_prose(&first, FIRST).unwrap();
+    project.save_document_prose(&dock, SECOND).unwrap();
     let passages = [(first, 0..16, "Low water".to_owned()), (dock, 0..15, String::new())];
     let id = project
-        .create_finding(IssueKind::Contradiction, "The tide is in and out", "agent:claude", &passages, vec![])
+        .create_issue(IssueKind::Contradiction, "The tide is in and out", "agent:claude", &passages, vec![])
         .unwrap();
     (project.root().to_path_buf(), id)
 }
@@ -80,7 +80,7 @@ fn run(cx: &mut VisualTestContext, keys: &str) {
 
 fn status(workspace: &Entity<Workspace>, id: &Slug, cx: &mut VisualTestContext) -> (IssueStatus, Option<String>) {
     workspace.read_with(cx, |ws, _| {
-        let finding = ws.project.finding(id).unwrap().finding();
+        let finding = ws.project.issue(id).unwrap().issue();
         (finding.status, finding.reason.clone())
     })
 }
@@ -89,7 +89,7 @@ fn status(workspace: &Entity<Workspace>, id: &Slug, cx: &mut VisualTestContext) 
 fn place(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Option<(String, Range<usize>)> {
     workspace.read_with(cx, |ws, cx| {
         let editor = ws.annotated_editor(cx)?;
-        Some((ws.open_scene_id()?.to_string(), editor.read(cx).selection(cx)))
+        Some((ws.open_document_id()?.to_string(), editor.read(cx).selection(cx)))
     })
 }
 
@@ -101,7 +101,7 @@ fn notice(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
 fn in_editor(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<(String, Option<Range<usize>>)> {
     workspace.read_with(cx, |ws, cx| {
         let editor = ws.annotated_editor(cx).unwrap();
-        editor.read(cx).finding_passages().iter().map(|p| (p.finding.to_string(), p.range.clone())).collect()
+        editor.read(cx).issue_passages().iter().map(|p| (p.finding.to_string(), p.range.clone())).collect()
     })
 }
 
@@ -112,9 +112,9 @@ fn subject(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Subject
     })
 }
 
-fn ask(workspace: &Entity<Workspace>, action: FindingAction, cx: &mut VisualTestContext) {
+fn ask(workspace: &Entity<Workspace>, action: IssueAction, cx: &mut VisualTestContext) {
     let inspector = workspace.read_with(cx, |ws, _| ws.inspector.clone());
-    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::Finding(action)));
+    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::Issue(action)));
     cx.run_until_parked();
 }
 
@@ -142,8 +142,8 @@ fn noting_a_finding_asks_for_its_kind_and_summary(cx: &mut TestAppContext) {
     cx.simulate_input("tide");
     run(cx, "enter");
     workspace.read_with(cx, |ws, _| {
-        let tide = ws.project.findings().into_iter().find(|f| f.finding().summary.contains("tide")).unwrap();
-        assert_eq!(tide.finding().passages.len(), 3);
+        let tide = ws.project.issues().into_iter().find(|f| f.issue().summary.contains("tide")).unwrap();
+        assert_eq!(tide.issue().passages.len(), 3);
     });
 }
 
@@ -160,10 +160,10 @@ fn passages_are_saved_with_the_prose(cx: &mut TestAppContext) {
     cx.simulate_input("had gone right");
     save(cx);
     let project = Project::open(&root).unwrap();
-    let placed = project.finding(&id).unwrap();
+    let placed = project.issue(&id).unwrap();
     let range = placed.range(0).cloned().unwrap();
-    assert_eq!(&project.scene(&slug("untitled-scene")).unwrap().prose()[range], "The tide had gone right out");
-    assert!(placed.passage_changed(0) && placed.finding().status.is_open(), "changed, and still open");
+    assert_eq!(&project.document(&slug("untitled-scene")).unwrap().prose()[range], "The tide had gone right out");
+    assert!(placed.passage_changed(0) && placed.issue().status.is_open(), "changed, and still open");
 }
 
 #[gpui::test]
@@ -182,7 +182,7 @@ fn the_writer_decides_from_the_text_and_the_view(cx: &mut TestAppContext) {
     assert_eq!(status(&workspace, &id, cx), (IssueStatus::Dismissed, Some("Two harbours".into())));
 
     // Closed, so not in the text any more: from the view.
-    open(&workspace, BinderRef::Finding(id.clone()), cx);
+    open(&workspace, BinderRef::Issue(id.clone()), cx);
     act(cx, ReopenFinding);
     assert_eq!(status(&workspace, &id, cx), (IssueStatus::Open, None));
     act(cx, ResolveFinding);
@@ -193,14 +193,14 @@ fn the_writer_decides_from_the_text_and_the_view(cx: &mut TestAppContext) {
 fn deleting_one_asks_first(cx: &mut TestAppContext) {
     let (_dir, root, id, workspace, cx) = setup(cx);
     let file = root.join(format!("issues/{id}.toml"));
-    open(&workspace, BinderRef::Finding(id.clone()), cx);
+    open(&workspace, BinderRef::Issue(id.clone()), cx);
     for (answer, left) in [("escape", true), ("enter", false)] {
         act(cx, DeleteFinding);
         assert!(cx.update(|window, cx| window.has_active_dialog(cx)), "it asks");
         run(cx, answer);
         assert_eq!(file.exists(), left);
     }
-    assert!(workspace.read_with(cx, |ws, _| ws.project.finding(&id).is_none()));
+    assert!(workspace.read_with(cx, |ws, _| ws.project.issue(&id).is_none()));
 }
 
 #[gpui::test]
@@ -225,7 +225,7 @@ fn passages_open_in_their_scenes(cx: &mut TestAppContext) {
     act(cx, findings::PreviousFindingPassage);
     assert_eq!(place(&workspace, cx), Some(("dock".into(), 0..15)), "the one before the cursor");
 
-    ask(&workspace, FindingAction::OpenPassage(id, 0), cx);
+    ask(&workspace, IssueAction::OpenPassage(id, 0), cx);
     assert_eq!(place(&workspace, cx), Some(("untitled-scene".into(), 0..16)));
 }
 
@@ -235,16 +235,16 @@ fn a_passage_that_lost_its_text_is_placed_again(cx: &mut TestAppContext) {
     select(&workspace, 0..18, cx);
     run(cx, "backspace");
     save(cx);
-    let Subject::Scene(info) = subject(&workspace, cx) else { panic!("a scene is open") };
+    let Subject::Document(info) = subject(&workspace, cx) else { panic!("a scene is open") };
     assert_eq!(info.findings.len(), 1);
     assert_eq!((info.findings[0].row.place, info.findings[0].row.changed), (PassagePlace::Orphaned, true));
 
-    ask(&workspace, FindingAction::OpenPassage(id.clone(), 0), cx);
+    ask(&workspace, IssueAction::OpenPassage(id.clone(), 0), cx);
     assert!(notice(&workspace, cx).contains("text is gone"), "{}", notice(&workspace, cx));
     select(&workspace, 0..8, cx); // "She left"
-    ask(&workspace, FindingAction::Place(id.clone(), 0), cx);
+    ask(&workspace, IssueAction::Place(id.clone(), 0), cx);
     assert_eq!(in_editor(&workspace, cx), [(id.to_string(), Some(0..8))]);
-    let Subject::Scene(info) = subject(&workspace, cx) else { panic!("a scene is open") };
+    let Subject::Document(info) = subject(&workspace, cx) else { panic!("a scene is open") };
     assert_eq!((info.findings[0].row.place, info.findings[0].row.changed), (PassagePlace::Placed, true));
 }
 
@@ -273,7 +273,7 @@ fn changes_from_outside_keep_the_editors_places(cx: &mut TestAppContext) {
     cx.simulate_input("Dusk. ");
     let mut other = Project::open(&root).unwrap();
     let passage = (slug("untitled-scene"), 18..26, String::new()); // "She left"
-    let new = other.create_finding(IssueKind::LooseEnd, "Why leave", "agent:x", &[passage], vec![]).unwrap();
+    let new = other.create_issue(IssueKind::LooseEnd, "Why leave", "agent:x", &[passage], vec![]).unwrap();
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.run_until_parked();
     let mut placed = in_editor(&workspace, cx);
@@ -281,7 +281,7 @@ fn changes_from_outside_keep_the_editors_places(cx: &mut TestAppContext) {
     assert_eq!(placed, [(id.to_string(), Some(6..22)), (new.to_string(), Some(24..32))]);
     save(cx);
     let project = Project::open(&root).unwrap();
-    assert_eq!(project.finding(&new).unwrap().range(0), Some(&(24..32)));
+    assert_eq!(project.issue(&new).unwrap().range(0), Some(&(24..32)));
 
     // Deleted there: gone from the text too.
     fs::remove_file(root.join(format!("issues/{id}.toml"))).unwrap();
@@ -314,11 +314,11 @@ fn the_view_follows_decisions_and_the_binder_the_view(cx: &mut TestAppContext) {
     let (_dir, _root, id, workspace, cx) = setup(cx);
     let second = workspace.update(cx, |ws, cx| {
         let passage = (slug("dock"), 17..26, String::new());
-        let id = ws.project.create_finding(IssueKind::Other, "He stays", "human", &[passage], vec![]).unwrap();
+        let id = ws.project.create_issue(IssueKind::Other, "He stays", "human", &[passage], vec![]).unwrap();
         ws.story_changed(cx);
         id
     });
-    open(&workspace, BinderRef::Finding(id.clone()), cx);
+    open(&workspace, BinderRef::Issue(id.clone()), cx);
     let shown = |workspace: &Entity<Workspace>, cx: &mut VisualTestContext| {
         workspace.read_with(cx, |ws, cx| {
             let Some(Doc::Issues(view)) = ws.pane.open.as_ref().map(|open| &open.doc) else { panic!("the findings are open") };
@@ -326,7 +326,7 @@ fn the_view_follows_decisions_and_the_binder_the_view(cx: &mut TestAppContext) {
             (view.read(cx).selected(), in_binder)
         })
     };
-    let finding = |id: &Slug| Some(BinderRef::Finding(id.clone()));
+    let finding = |id: &Slug| Some(BinderRef::Issue(id.clone()));
     assert_eq!(shown(&workspace, cx), (finding(&id), None), "Findings lives outside the binder tree");
     act(cx, ResolveFinding);
     assert_eq!(shown(&workspace, cx), (finding(&second), None), "on to the next finding");

@@ -5,7 +5,7 @@ use crate::structure::STRUCTURE_FILE;
 use crate::templates::{Kind, Offers, Template, Templates};
 use crate::{Error, Problem, Project, Result, Slug};
 
-use super::{check_file_unchanged, no_scene};
+use super::{check_file_unchanged, no_document};
 
 const UNKNOWN: &str = "Unknown template ";
 
@@ -42,9 +42,9 @@ impl Project {
                 self.apply_move(&self.structure.clone(), next)
             }
             Kind::Scene => {
-                let mut meta = self.scene(id).ok_or_else(|| no_scene(id))?.meta().clone();
+                let mut meta = self.document(id).ok_or_else(|| no_document(id))?.meta().clone();
                 meta.template = choice;
-                self.set_scene_meta(meta)?;
+                self.set_document_meta(meta)?;
                 self.check_templates();
                 Ok(())
             }
@@ -76,15 +76,15 @@ impl Project {
         if is_leaf {
             let parent = structure.section(&id).and_then(|s| s.parent.clone());
             let pov = parent.as_ref().and_then(|p| self.initial_pov(p, first.as_ref()));
-            let scene_id = self.create_unplaced_scene(title, "", |meta| {
+            let document_id = self.create_unplaced_document(title, "", |meta| {
                 meta.template = first;
                 meta.pov = pov;
             })?;
             if let Some(section) = structure.section_mut(&id) {
-                section.scenes.push(scene_id.clone());
+                section.scenes.push(document_id.clone());
             }
             self.set_structure(structure)?;
-            return Ok(scene_id);
+            return Ok(document_id);
         }
         self.set_structure(structure)?;
         self.create_scene_from_template(&id, 0, first)
@@ -102,7 +102,7 @@ impl Project {
         choice: Option<Slug>,
     ) -> Result<Slug> {
         let pov = self.initial_pov(chapter, choice.as_ref());
-        self.create_scene_with(chapter, index, title, "", |meta| {
+        self.insert_document_with(chapter, index, title, "", |meta| {
             meta.template = choice;
             meta.pov = pov;
         })
@@ -152,9 +152,9 @@ impl Project {
                 self.chapters().filter(|s| self.chapter_template(s).id == *id).map(|s| s.title.clone()).collect()
             }
             Kind::Scene => self
-                .scenes()
+                .documents()
                 .filter(|(key, scene)| {
-                    let book = self.scene_manuscript(key).map(|s| &s.id);
+                    let book = self.document_manuscript(key).map(|s| &s.id);
                     self.template(kind, book, scene.meta().template.as_ref()).id == *id
                 })
                 .map(|(_, scene)| scene.meta().title.clone())
@@ -226,7 +226,7 @@ impl Project {
                 }
             }
             Some((Kind::Scene, old, new)) => {
-                for (key, scene) in self.scenes() {
+                for (key, scene) in self.documents() {
                     if scene.meta().template.as_ref() == Some(old) {
                         self.check_unchanged_on_disk(key)?;
                         originals.push(scene.meta().clone());
@@ -235,9 +235,9 @@ impl Project {
                 for (i, original) in originals.iter().enumerate() {
                     let mut updated = original.clone();
                     updated.template = Some(new.clone());
-                    if let Err(error) = self.set_scene_meta(updated) {
+                    if let Err(error) = self.set_document_meta(updated) {
                         for previous in originals.iter().take(i) {
-                            self.set_scene_meta(previous.clone())?;
+                            self.set_document_meta(previous.clone())?;
                         }
                         return Err(error);
                     }
@@ -252,7 +252,7 @@ impl Project {
         };
         if result.is_err() {
             for meta in originals {
-                self.set_scene_meta(meta)?;
+                self.set_document_meta(meta)?;
             }
         }
         result
@@ -290,9 +290,9 @@ impl Project {
                 check(Kind::Chapter, id, self.root.join(STRUCTURE_FILE), &section.title);
             }
         }
-        for (key, scene) in self.scenes() {
+        for (key, scene) in self.documents() {
             if let Some(id) = &scene.meta().template {
-                check(Kind::Scene, id, self.scene_path(key), &scene.meta().title);
+                check(Kind::Scene, id, self.document_path(key), &scene.meta().title);
             }
         }
         for t in &templates.chapters {

@@ -1,4 +1,5 @@
-//! Private project connections between a scene or entry and a saved item or detail.
+//! Private project connections between a manuscript document or Codex entry
+//! and a saved item or detail.
 
 use crate::{
     Error, Project, Result, Slug, fsutil,
@@ -137,8 +138,8 @@ impl Project {
         let missing = || Error::Invalid("The scene or entry is missing.".into());
         let (path, expected) = match kind {
             Kind::Scene => (
-                self.scene_path(owner),
-                self.scene(owner).ok_or_else(missing)?.file_text(),
+                self.document_path(owner),
+                self.document(owner).ok_or_else(missing)?.file_text(),
             ),
             Kind::Entry => (
                 self.entity_path(owner).ok_or_else(missing)?,

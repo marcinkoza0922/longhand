@@ -281,7 +281,7 @@ impl Render for Inspector {
         let c = Colors::new(cx);
         let subject = self.subject.clone();
         let header = match &subject {
-            Subject::Scene(info) => self.render_scene_header(info, c, cx),
+            Subject::Document(info) => self.render_document_header(info, c, cx),
             Subject::Entity(_) => {
                 let mut tabs = h_flex().flex_1().min_w_0().h_full().gap_0p5();
                 let count = self.review.open_count();
@@ -298,13 +298,13 @@ impl Render for Inspector {
                 }
                 header(c, cx).child(tabs).into_any_element()
             }
-            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => {
+            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Issue(_) => {
                 let label = match &subject {
                     Subject::Section(_) => "Details",
                     Subject::Entity(_) => "Entry",
                     Subject::Record(info) => info.kind,
-                    Subject::Finding(_) => "Issue",
-                    Subject::None | Subject::Scene(_) => "Inspector",
+                    Subject::Issue(_) => "Issue",
+                    Subject::None | Subject::Document(_) => "Inspector",
                 };
                 header(c, cx)
                     .pr_3()
@@ -344,18 +344,18 @@ impl Render for Inspector {
                             None,
                             c,
                         ))
-                        .child(self.render_section_threads_field(info, c, cx))
+                        .child(self.render_folder_threads_field(info, c, cx))
                         .children(self.item_footer(c, cx))
                         .into_any_element(),
                 ];
                 section_stack(blocks, c)
             }
             Subject::None => div().pt_2().child(Empty::Inspector.render(Room::Section, cx)).into_any_element(),
-            Subject::Scene(info) => self.render_scene(info, c, cx),
+            Subject::Document(info) => self.render_document(info, c, cx),
             Subject::Entity(_) if self.tab==super::InspectorTab::Review=>self.render_review(c,cx),
             Subject::Entity(info) => self.render_entity(info, c, cx),
             Subject::Record(info) => self.render_record(info, c, cx),
-            Subject::Finding(info) => self.render_finding(info, c, cx),
+            Subject::Issue(info) => self.render_issue(info, c, cx),
         };
         let theme = cx.theme();
         v_flex()
@@ -370,7 +370,7 @@ impl Render for Inspector {
             .child(header)
             .child(
                 div().flex_1().min_h_0().child(
-                    if self.tab==super::InspectorTab::Review && matches!(subject,Subject::Scene(_)|Subject::Entity(_)) {
+                    if self.tab==super::InspectorTab::Review && matches!(subject,Subject::Document(_)|Subject::Entity(_)) {
                         body
                     } else {
                         v_flex().size_full().px_2().pt_2().pb_3().text_color(c.fg).child(body).overflow_y_scrollbar().into_any_element()

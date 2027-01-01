@@ -33,7 +33,7 @@ fn adding_a_word_writes_the_dictionary(cx: &mut TestAppContext) {
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     cx.simulate_input("Calder sailed at dawn.");
     cx.run_until_parked();
-    let editor = workspace.read_with(cx, |ws, _| ws.scene_editor().unwrap().clone());
+    let editor = workspace.read_with(cx, |ws, _| ws.document_editor().unwrap().clone());
     let before = editor.read_with(cx, |e, _| e.checking()).expect("the scene is checked");
 
     select(&workspace, 2..2, cx);
@@ -101,7 +101,7 @@ fn ignoring_a_grammar_issue_writes_the_manifest(cx: &mut TestAppContext) {
     cx.simulate_input("I saw a elephant.");
     cx.executor().advance_clock(std::time::Duration::from_secs(1));
     cx.run_until_parked();
-    let editor = workspace.read_with(cx, |ws, _| ws.scene_editor().unwrap().clone());
+    let editor = workspace.read_with(cx, |ws, _| ws.document_editor().unwrap().clone());
     let before = editor.read_with(cx, |e, _| e.checking()).expect("the scene is checked");
 
     let start = editor.read_with(cx, |e, _| e.diagnostics()[0].range.start);
@@ -139,7 +139,7 @@ fn language_lexicon_updates_checker_and_clears_squiggles(cx: &mut TestAppContext
     cx.simulate_input("He whispered zephryx at dusk.");
     cx.executor().advance_clock(std::time::Duration::from_secs(1));
     cx.run_until_parked();
-    let editor = workspace.read_with(cx, |ws, _| ws.scene_editor().unwrap().clone());
+    let editor = workspace.read_with(cx, |ws, _| ws.document_editor().unwrap().clone());
     assert!(
         editor.read_with(cx, |e, _| e
             .diagnostics()
@@ -175,9 +175,9 @@ fn proofreading_unopened_sources_and_folding_suggestions(cx: &mut TestAppContext
     let dir = tempfile::tempdir().unwrap();
     let mut project = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections.first().unwrap().id.clone();
-    let scene = project.create_scene(&chapter, "Later").unwrap();
+    let scene = project.append_document(&chapter, "Later").unwrap();
     project
-        .save_scene_prose(&scene, "The waitng ended. They were waitng.")
+        .save_document_prose(&scene, "The waitng ended. They were waitng.")
         .unwrap();
     project.suggest_text(&Target::Scene(scene.clone(), 4..10), "harper", "waiting", "Spelling", None).unwrap();
     let root = project.root().to_path_buf();
@@ -328,8 +328,8 @@ fn stopping_and_reopening_a_large_scan_reuses_results(cx: &mut TestAppContext) {
     project.write_manifest_text(&text).unwrap();
     let prose = "She was waitng. ".repeat(22);
     for number in 1..100 {
-        let id = project.create_scene(&chapter, &format!("Scene {number}")).unwrap();
-        project.save_scene_prose(&id, &prose).unwrap();
+        let id = project.append_document(&chapter, &format!("Scene {number}")).unwrap();
+        project.save_document_prose(&id, &prose).unwrap();
     }
     let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
     workspace.update_in(cx, |ws, window, cx| {
@@ -367,7 +367,7 @@ fn stopping_and_reopening_a_large_scan_reuses_results(cx: &mut TestAppContext) {
         before
     );
     workspace.update_in(cx, |ws, window, cx| {
-        ws.open_item(BinderRef::Scene(Slug::new("untitled-scene").unwrap()), true, window, cx)
+        ws.open_item(BinderRef::Document(Slug::new("untitled-scene").unwrap()), true, window, cx)
     });
     cx.run_until_parked();
     assert!(workspace.read_with(cx, |ws, _| ws.story_doc.feedback.checking.is_none()));
@@ -375,7 +375,7 @@ fn stopping_and_reopening_a_large_scan_reuses_results(cx: &mut TestAppContext) {
     cx.executor().advance_clock(std::time::Duration::from_millis(600));
     cx.run_until_parked();
     workspace.update_in(cx, |ws, window, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
+        let editor = ws.document_editor().unwrap().read(cx);
         assert!(editor.is_focused(window, cx));
         assert!(editor.text(cx).contains("waitng"));
         let checker = ws.scene_checker(&Slug::new("untitled-scene").unwrap()).unwrap();
@@ -395,7 +395,7 @@ fn moving_a_chapter_changes_its_checker_and_rule_settings(cx: &mut TestAppContex
     let dir = tempfile::tempdir().unwrap();
     let mut project = longhand_core::Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections.first().unwrap().id.clone();
-    let scene = project.structure.scenes().next().unwrap().clone();
+    let scene = project.structure.documents().next().unwrap().clone();
     let first = project.convert_to_series("Harbour").unwrap();
     let second = project
         .create_section(&Slug::new("manuscript").unwrap(), "Open Water", Some(&first))
@@ -403,7 +403,7 @@ fn moving_a_chapter_changes_its_checker_and_rule_settings(cx: &mut TestAppContex
     let manifest = fs::read_to_string(project.root().join("longhand.toml")).unwrap()
         + "\n[manuscript.books.harbour.style]\ntense = \"past\"\n[manuscript.books.open-water.style]\ntense = \"present\"\n";
     project.write_manifest_text(&manifest).unwrap();
-    project.save_scene_prose(&scene, "She says nothing.").unwrap();
+    project.save_document_prose(&scene, "She says nothing.").unwrap();
     let (workspace, cx) = open(cx, project.root(), UiStateStore::none());
     run("workspace::OpenIssues", cx);
     let flagged = |cx: &mut VisualTestContext| {

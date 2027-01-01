@@ -5,7 +5,7 @@
 //! A `notify` watcher on the project folder raises a [`Signal`] from its
 //! own thread; the workspace waits for it on the main thread and, once no
 //! event came for [`DEBOUNCE`], calls [`Workspace::refresh_from_disk`]:
-//! [`Project::refresh`] says what changed, and the workspace follows.
+//! [`longhand_core::Project::refresh`] identifies the changes to apply.
 //!
 //! - The open document changed on disk: with no unsaved edits it is opened
 //!   again from the project (cursor kept); with unsaved edits the save
@@ -13,12 +13,13 @@
 //!   the status bar offers **Reload from disk** / **Keep mine**. Keep mine
 //!   writes over the file without the on-disk check (which no longer
 //!   fires: the project now holds the disk version).
-//! - The open scene's annotations file changed: merged into the editor's
-//!   annotations (`SceneEditor::merge_annotations`), no prompt.
+//! - Merge changes to the open document's annotations into the live editor
+//!   without prompting (`ProseEditor::merge_annotations`).
 //! - A deleted document closes if clean. A dirty pane stays open for recovery.
-//! - Entities or types: the `codex_changed` path (binder, links, cards,
-//!   checker); scenes or structure: the binder; `longhand.toml`: the
-//!   checker (dictionary); proposals or annotations: the Review panel.
+//! - Entry or type changes refresh the binder, links, cards and checker
+//!   through `codex_changed`. Document and structure changes refresh the
+//!   binder. Manifest changes refresh the checker. Issues, suggestions and
+//!   annotations refresh the feedback shown in Review and Issues.
 //!
 //! Longhand's own writes raise events too; `refresh` finds nothing changed
 //! for them, so they cost a directory scan and a few stats.
@@ -31,7 +32,7 @@ use std::task::{Poll, Waker};
 use std::time::Duration;
 
 use gpui_kit::*;
-use longhand_core::annotation::SceneAnnotations;
+use longhand_core::annotation::DocumentAnnotations;
 use longhand_core::{ExternalChanges, Slug};
 use notify::event::{AccessKind, AccessMode};
 use notify::{Event, EventKind, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher as _};
@@ -173,9 +174,9 @@ impl Workspace {
 
     /// Pick up whatever changed in the project folder, and follow it.
     pub(crate) fn refresh_from_disk(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // The open scene's annotations as the project holds them: the base
-        // for merging a change into the editor's.
-        let base = self.open_scene_id().map(|id| self.project.annotations(id));
+        // Keep the pre-refresh annotations as the common base for merging
+        // external changes with unsaved edits (docs/spec/persistence.md#save-015).
+        let base = self.open_document_id().map(|id| self.project.annotations(id));
         let known = self.project.problems.clone();
         self.check_missing(cx);
         self.in_other_pane(cx, Self::check_missing);
@@ -186,7 +187,7 @@ impl Workspace {
         }
         if !changes.is_empty() {
             self.apply_external_changes(&changes, base, window, cx);
-            if (changes.manifest || changes.structure || !changes.scenes.is_empty() || !changes.entities.is_empty())
+            if (changes.manifest || changes.structure || !changes.documents.is_empty() || !changes.entities.is_empty())
                 && let Some(dialog) = self.export_dialog.as_ref().and_then(WeakEntity::upgrade)
             {
                 dialog.update(cx, |d, cx| {
@@ -210,16 +211,16 @@ impl Workspace {
         self.novel_settings_reload(cx);
     }
 
-    /// Follow changes [`Project::refresh`] found. `base`: the open scene's
-    /// annotations before it.
+    /// Apply changes from [`longhand_core::Project::refresh`]. `base` holds the active
+    /// document's annotations before refresh.
     pub(crate) fn apply_external_changes(
         &mut self,
         changes: &ExternalChanges,
-        base: Option<SceneAnnotations>,
+        base: Option<DocumentAnnotations>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if changes.manifest || changes.structure || !changes.scenes.is_empty() || !changes.entities.is_empty() {
+        if changes.manifest || changes.structure || !changes.documents.is_empty() || !changes.entities.is_empty() {
             self.reading_mode_changed(window, cx);
         }
         self.follow_open_document(changes, base, window, cx);
@@ -228,14 +229,14 @@ impl Workspace {
         if !changes.entities.is_empty() || !changes.entity_types.is_empty() {
             self.codex_changed(cx);
         } else {
-            if !changes.scenes.is_empty() || changes.structure || !changes.notes.is_empty() || changes.note_folders || changes.research {
+            if !changes.documents.is_empty() || changes.structure || !changes.notes.is_empty() || changes.note_folders || changes.research {
                 self.refresh_binder(cx);
             }
             if changes.manifest {
                 self.language_changed(cx);
             }
         }
-        if changes.proposals || !changes.annotations.is_empty() || !changes.entry_feedback.is_empty() || !changes.findings.is_empty() {
+        if changes.record_suggestions || !changes.annotations.is_empty() || !changes.entry_feedback.is_empty() || !changes.issues.is_empty() {
             self.review_changed(cx);
         }
         if changes.manifest {
@@ -243,13 +244,13 @@ impl Workspace {
             self.refresh_styles(cx);
             self.review_changed(cx);
         }
-        // Scenes count too: their times, threads and prose (staleness).
+        // A document edit can change times, threads or the freshness of a source.
         let story = !changes.calendars.is_empty()
             || !changes.events.is_empty()
             || !changes.facts.is_empty()
             || !changes.threads.is_empty()
-            || !changes.findings.is_empty()
-            || !changes.scenes.is_empty()
+            || !changes.issues.is_empty()
+            || !changes.documents.is_empty()
             || changes.structure
             || changes.manifest;
         if story {
@@ -265,7 +266,7 @@ impl Workspace {
     fn follow_open_document(
         &mut self,
         changes: &ExternalChanges,
-        base: Option<SceneAnnotations>,
+        base: Option<DocumentAnnotations>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -275,7 +276,7 @@ impl Workspace {
         // What the open document is, its id and whether it changed.
         let of = |what, id: &Slug, changed: &BTreeSet<Slug>| Some((what, id.to_string(), changed.contains(id)));
         let document = match &target {
-            BinderRef::Scene(id) => of("scene", id, &changes.scenes),
+            BinderRef::Document(id) => of("scene", id, &changes.documents),
             BinderRef::Entity(id) => of("entry", id, &changes.entities),
             BinderRef::EntityType(id) => of("type", id, &changes.entity_types),
             BinderRef::Calendar(id) => of("calendar", id, &changes.calendars),
@@ -288,7 +289,7 @@ impl Workspace {
             }
             BinderRef::Note(path) => Some(("note", path.to_string(), changes.notes.contains(path))),
             // Views follow every change (`story_changed`); nothing to reload.
-            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
+            BinderRef::Group(_) | BinderRef::Section(_) | BinderRef::View(_) | BinderRef::Manuscript(_) | BinderRef::Issue(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import | BinderRef::ResearchFolder(_) | BinderRef::NoteFolder(_) => {
                 None
             }
         };
@@ -301,7 +302,7 @@ impl Workspace {
             Doc::Note(note) => note.content(cx).0.and_then(|fields| fields.kind()).is_some_and(|kind| {
                 changes.entity_types.iter().any(|t| self.project.entity_type_is_or_subtype_of(&kind, t))
             }),
-            Doc::Scene(_)
+            Doc::Document(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)
             | Doc::Issues(_)
@@ -313,8 +314,8 @@ impl Workspace {
             | Doc::Manuscript(_)
             | Doc::Import(_) => false,
         };
-        // A scene edited in the inspector from a story view counts as open.
-        let inspected = self.pane.pending_meta.keys().any(|id| changes.scenes.contains(id));
+        // A Story view can hold pending inspector edits for a document.
+        let inspected = self.pane.pending_meta.keys().any(|id| changes.documents.contains(id));
         let saved = matches!(self.pane.save_state, SaveState::Saved);
 
         if (changed || type_changed) && let Some(editor) = open.prose(cx)
@@ -344,10 +345,10 @@ impl Workspace {
                 self.pane.save_state = SaveState::Conflict;
                 self.record_local_save();
             }
-            if let (BinderRef::Scene(id), Some(base), Some(Doc::Scene(editor))) =
+            if let (BinderRef::Document(id), Some(base), Some(Doc::Document(editor))) =
                 (&target, base, self.pane.open.as_ref().map(|open| &open.doc))
                 && changes.annotations.contains(id)
-                && let Some(scene) = self.project.scene(id)
+                && let Some(scene) = self.project.document(id)
             {
                 let theirs = self.project.annotations(id);
                 editor.update(cx, |editor, cx| editor.merge_annotations(&base, &theirs, scene.prose(), cx));

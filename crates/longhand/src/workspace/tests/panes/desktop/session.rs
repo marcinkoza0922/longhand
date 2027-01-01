@@ -94,7 +94,7 @@ impl Model {
         assert_eq!(&super::super::super::editor_text(&novel.workspace, novel.cx), active);
         assert_eq!(&novel.text_beside(), other);
         novel.workspace.update_in(novel.cx, |ws, window, cx| {
-            assert!(ws.scene_editor().unwrap().read(cx).text_focused(window, cx));
+            assert!(ws.document_editor().unwrap().read(cx).text_focused(window, cx));
         });
     }
 }
@@ -109,7 +109,7 @@ fn checkpoint(novel: &mut Novel<'_>, model: &Model, file: &mut File, index: usiz
     let project = longhand_core::Project::open(&novel.root).unwrap();
     for (id, text) in [("untitled-scene", &model.left_text), ("harbour", &model.right_text)] {
         let slug = longhand_core::Slug::new(id).unwrap();
-        assert_eq!(project.scene(&slug).unwrap().prose(), text);
+        assert_eq!(project.document(&slug).unwrap().prose(), text);
     }
     // Reopen in a separate window, so the writer's undo history survives.
     let probe = novel.cx.add_window(|window, cx| {
@@ -117,7 +117,7 @@ fn checkpoint(novel: &mut Novel<'_>, model: &Model, file: &mut File, index: usiz
     });
     novel.cx.run_until_parked();
     probe.update(novel.cx, |ws, window, cx| {
-        assert_eq!(ws.scene_editor().unwrap().read(cx).text(cx), model.left_text);
+        assert_eq!(ws.document_editor().unwrap().read(cx).text(cx), model.left_text);
         ws.shutdown(cx);
         window.remove_window();
     }).unwrap();

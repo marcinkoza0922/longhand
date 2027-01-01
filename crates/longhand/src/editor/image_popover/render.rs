@@ -7,10 +7,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::manuscript::{FitMode, ImageAlign, Placement, SpineMode, SpreadSpine};
 
-use super::super::SceneEditor;
+use super::super::ProseEditor;
 use super::{Role, seg_btn};
 
-impl SceneEditor {
+impl ProseEditor {
     /// Render the floating Image popover card when open.
     pub(crate) fn render_image_popover(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (border, bg, muted_fg) = {

@@ -1,6 +1,6 @@
 //! Reading page typography. Each word wraps as a unit even when only
 //! part of it has a different face. Retain the layout of each piece for
-//! double-clicking into that exact position in the scene.
+//! double-clicking into that exact position in the document.
 use super::{Block, ReadingView};
 use crate::editor::{draft, prose_size, style_for};
 use gpui_kit::component::h_flex;
@@ -11,7 +11,7 @@ impl ReadingView {
     pub(super) fn render_draft(
         &self,
         row: usize,
-        scene: usize,
+        document: usize,
         block: &Block,
         gap: Pixels,
         cx: &mut Context<Self>,
@@ -90,9 +90,9 @@ impl ReadingView {
                 .find_map(|(start, layout)| layout.index_for_position(event.position()).ok().map(|i| start + i))
                 .unwrap_or_default();
             if event.click_count() >= 2 {
-                this.open(scene, shown.source(at), cx);
+                this.open(document, shown.source(at), cx);
             } else {
-                this.edit_inline(scene, shown.source(at), window, cx);
+                this.edit_inline(document, shown.source(at), window, cx);
             }
         }))
         .into_any_element()

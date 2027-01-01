@@ -123,9 +123,10 @@ impl Default for Page {
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct Link {
     pub id: String,
-    /// For an occurrence, the scene and UTF-8 byte range in its source.
+    /// The source document's ID, independent of its section ID and the row ID.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scene: Option<Slug>,
+    /// For an occurrence, the UTF-8 byte range in the document's prose.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub passage: Option<Range<usize>>,
     /// Refuse stale offsets in a live editor. MCP clients use the table revision.
@@ -138,9 +139,9 @@ impl Link {
         Self { id: id.to_string(), scene: None, passage: None, prose: None }
     }
 
-    fn scene(id: impl ToString, scene: &Slug, at: Option<(Range<usize>, blake3::Hash)>) -> Self {
+    fn document(id: impl ToString, document_id: &Slug, at: Option<(Range<usize>, blake3::Hash)>) -> Self {
         let (passage, prose) = at.unzip();
-        Self { id: id.to_string(), scene: Some(scene.clone()), passage, prose }
+        Self { id: id.to_string(), scene: Some(document_id.clone()), passage, prose }
     }
 
     pub fn current(&self, text: &str) -> bool {
@@ -213,7 +214,7 @@ fn execute(project: &Project, request: &Query, page: &Page, limit: Option<usize>
     let input = rows::collect(project, request)?;
     let mut hash = blake3::Hasher::new();
     hash.update(project.manifest.id.as_bytes());
-    for (id, scene) in project.scenes() {
+    for (id, scene) in project.documents() {
         hash.update(id.as_str().as_bytes());
         hash.update(blake3::hash(scene.prose().as_bytes()).as_bytes());
     }

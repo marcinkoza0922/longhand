@@ -9,7 +9,7 @@ use longhand_core::Slug;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, ApplyError, Kind, Status};
 use longhand_core::format::Edit;
 
-use super::super::{SceneEditor, SceneEditorEvent};
+use super::super::{ProseEditor, ProseEditorEvent};
 use super::super::links::Target;
 use super::{
     AcceptSuggestion, ClearDraftMark, DeleteAnnotation, DontLinkHere, LinkSelectionToEntity, NextAnnotation, Placed,
@@ -19,7 +19,7 @@ use super::{
 use crate::create::{Create, What};
 use crate::picker::{Picked, Picker, PickerItem};
 
-impl SceneEditor {
+impl ProseEditor {
     /// Apply a suggestion as one undo step, which undo reverses for the
     /// suggestion too. A changed passage requires a fresh suggestion.
     pub fn apply_suggestion(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -233,7 +233,7 @@ impl SceneEditor {
                     }
                     Picked::New(name) => {
                         let this = cx.entity().downgrade();
-                        cx.emit(SceneEditorEvent::Create(Create::new(What::Entry(None), name, move |id, _, cx| {
+                        cx.emit(ProseEditorEvent::Create(Create::new(What::Entry(None), name, move |id, _, cx| {
                             let linked = this.update(cx, |this, cx| this.link_to(range.clone(), id, None, None, cx));
                             linked.ok(); // closed since
                         })));

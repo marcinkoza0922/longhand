@@ -4,11 +4,11 @@
 use std::path::PathBuf;
 
 use super::{
-    StoryTarget, check_file_unchanged, no_entity, no_scene, no_type, remove_file_if_exists,
+    StoryTarget, check_file_unchanged, no_entity, no_document, no_type, remove_file_if_exists,
 };
 use crate::entity::{
     self, EntityFile, EntityMeta, NameAnachronism, Provenance, Reference, ResolvedEntity, StoryPoint,
-    link_names, populate_name_parts, resolve_entity_at, scene_anachronisms,
+    link_names, populate_name_parts, resolve_entity_at, document_anachronisms,
 };
 use crate::fsutil::{read_to_string, write_atomic};
 use crate::related::{Kind as RelatedKind, Relations};
@@ -210,11 +210,11 @@ impl Project {
     }
 
     /// Change an entity's id: its file name, frontmatter `id`, every
-    /// [`Reference`] to it (scene `pov`, `ref` fields of other entities),
+    /// [`Reference`] to it (document `pov`, `ref` fields of other entities),
     /// every `link` annotation to it, and story records' references
     /// (events' `participants` and `location`, facts' `who` and `source`).
     /// Returns how many references were updated: each [`Reference`] and
-    /// [`StoryReference`] (link annotations not counted).
+    /// [`super::StoryReference`] (link annotations not counted).
     pub fn change_entity_id(&mut self, id: &Slug, new_id: &Slug) -> Result<usize> {
         let old_path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
         if id == new_id {
@@ -245,7 +245,7 @@ impl Project {
                 Reference::EntityField { entity, .. } => self.check_entity_unchanged_on_disk(entity)?,
             }
         }
-        let linking = self.scenes_linking_to(id);
+        let linking = self.documents_linking_to(id);
         for scene in &linking {
             self.check_annotations_unchanged_on_disk(scene)?;
         }
@@ -319,8 +319,8 @@ impl Project {
         result.map(|route_refs| refs.len() + story_refs + initial_povs + route_refs)
     }
 
-    /// Scenes with a `link` annotation to an entity.
-    pub(super) fn scenes_linking_to(&self, id: &Slug) -> Vec<Slug> {
+    /// Documents with a `link` annotation to an entity.
+    pub(super) fn documents_linking_to(&self, id: &Slug) -> Vec<Slug> {
         self.annotations
             .iter()
             .filter(|(_, set)| set.iter().any(|(a, _)| a.target.as_ref() == Some(id)))
@@ -342,17 +342,17 @@ impl Project {
     fn retarget_references(&mut self, refs: &[Reference], old: &Slug, new: &Slug) -> Result<()> {
         for r in refs {
             match r {
-                Reference::ScenePov(scene_id) => {
-                    let path = self.scene_path(scene_id);
-                    let scene = self.scenes.get_mut(scene_id).ok_or_else(|| no_scene(scene_id))?;
+                Reference::ScenePov(document_id) => {
+                    let path = self.document_path(document_id);
+                    let scene = self.documents.get_mut(document_id).ok_or_else(|| no_document(document_id))?;
                     let mut meta = scene.meta().clone();
                     meta.pov = Some(new.clone());
                     scene.set_meta(meta)?;
                     write_atomic(&path, scene.to_text().as_bytes())?;
                 }
-                Reference::SceneLocation(scene_id) => {
-                    let path = self.scene_path(scene_id);
-                    let scene = self.scenes.get_mut(scene_id).ok_or_else(|| no_scene(scene_id))?;
+                Reference::SceneLocation(document_id) => {
+                    let path = self.document_path(document_id);
+                    let scene = self.documents.get_mut(document_id).ok_or_else(|| no_document(document_id))?;
                     let mut meta = scene.meta().clone();
                     meta.location = Some(new.clone());
                     scene.set_meta(meta)?;
@@ -382,12 +382,12 @@ impl Project {
     /// Everything that refers to an entity, sorted.
     pub fn references_to(&self, id: &Slug) -> Vec<Reference> {
         let mut out = std::collections::BTreeSet::new();
-        for (scene_id, scene) in &self.scenes {
+        for (document_id, scene) in &self.documents {
             if scene.meta().pov.as_ref() == Some(id) {
-                out.insert(Reference::ScenePov(scene_id.clone()));
+                out.insert(Reference::ScenePov(document_id.clone()));
             }
             if scene.meta().location.as_ref() == Some(id) {
-                out.insert(Reference::SceneLocation(scene_id.clone()));
+                out.insert(Reference::SceneLocation(document_id.clone()));
             }
         }
         for (entity_id, entity) in &self.entities {
@@ -408,22 +408,22 @@ impl Project {
     }
 
     /// Detect anachronistic Codex name mentions in `scene`.
-    pub fn scene_anachronisms(&self, scene: &Slug) -> Vec<NameAnachronism> {
+    pub fn document_anachronisms(&self, scene: &Slug) -> Vec<NameAnachronism> {
         let reading = self.reading_order();
         let timeline = self.timeline();
-        scene_anachronisms(self, &timeline, &reading, scene)
+        document_anachronisms(self, &timeline, &reading, scene)
     }
 
     /// Delete an entity's file. References to it, and `link` annotations to
     /// it, are left as they are (callers warn first); such links are no
-    /// longer mentions ([`Linker::has_entity`]). Callers commit a snapshot
+    /// longer mentions ([`crate::mentions::Linker::has_entity`]). Callers commit a snapshot
     /// first.
     pub fn delete_entity(&mut self, id: &Slug) -> Result<()> {
         let path = self.entity_path(id).ok_or_else(|| no_entity(id))?;
         remove_file_if_exists(&path)?;
         self.entities.remove(id);
         self.reattach_entry(id);
-        if self.entry_annotations(id).is_some_and(crate::annotation::SceneAnnotations::is_empty) {
+        if self.entry_annotations(id).is_some_and(crate::annotation::DocumentAnnotations::is_empty) {
             remove_file_if_exists(&self.entry_feedback_path(id))?;
             self.entry_feedback.remove(id);
         }
@@ -440,7 +440,7 @@ impl Project {
     pub(super) fn entity_id_taken(&self, id: &Slug) -> bool {
         self.entities.contains_key(id)
             || self.entry_feedback_path(id).exists()
-            || self.findings_by_id().any(|f| f.finding().entries.iter().any(|p| &p.entry == id))
+            || self.issues_by_id().any(|f| f.issue().entries.iter().any(|p| &p.entry == id))
             || self.record_target_reserved(id, true)
             || self.entity_types.iter().any(|(_, ty)| self.sheet_path(&ty.plural, id).exists())
     }

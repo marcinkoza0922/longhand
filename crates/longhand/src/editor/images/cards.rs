@@ -8,7 +8,7 @@ use gpui_kit::*;
 use longhand_core::markdown::images::ImageSpanKind;
 use longhand_core::manuscript::{Block, Figure, FitMode, ImageAlign, Inline, Placement, PlateImage, SpreadSide};
 
-use super::super::{SceneEditor, TEXT_PADDING};
+use super::super::{ProseEditor, TEXT_PADDING};
 use super::{CachedMedia, card_height_px};
 
 fn pill(label: impl Into<SharedString>, cx: &App) -> Div {
@@ -76,7 +76,7 @@ fn action_bar(
     index: usize,
     range: std::ops::Range<usize>,
     edit_text_line: Option<usize>,
-    editor: WeakEntity<SceneEditor>,
+    editor: WeakEntity<ProseEditor>,
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
@@ -164,7 +164,7 @@ fn collect_text(inlines: &[Inline], out: &mut String) {
     }
 }
 
-fn spread_side_view(side: &SpreadSide, editor: &SceneEditor, cx: &App) -> AnyElement {
+fn spread_side_view(side: &SpreadSide, editor: &ProseEditor, cx: &App) -> AnyElement {
     let theme = cx.theme();
     match side {
         SpreadSide::Image(PlateImage { path, alt, fit, .. }) => div()
@@ -198,8 +198,8 @@ fn spread_side_view(side: &SpreadSide, editor: &SceneEditor, cx: &App) -> AnyEle
 
 /// Build frame-synced overlay cards for every concealed block image in the editor.
 pub(crate) fn render_image_cards(
-    editor: &SceneEditor,
-    editor_weak: WeakEntity<SceneEditor>,
+    editor: &ProseEditor,
+    editor_weak: WeakEntity<ProseEditor>,
     cx: &App,
 ) -> Option<AnyElement> {
     let has_blocks = editor

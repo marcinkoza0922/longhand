@@ -1,7 +1,7 @@
 //! Reviewing manuscript occurrences after editing a Codex entry.
 //!
 //! When the writer finishes editing an entry (or renames it in the binder /
-//! accepts a proposal), [`Review::capture`] compares the pre-edit snapshot
+//! accepts a suggestion), [`Review::capture`] compares the pre-edit snapshot
 //! against the updated entry, finds every linked auto-mention and manual
 //! field link affected across the manuscript, and freezes the passages until
 //! [`Review::plan`] validates and hands selected edits to Replace all.
@@ -42,7 +42,7 @@ impl Book {
     fn of(project: &Project, id: &Slug) -> Self {
         if project.structure.section_of(id).is_none() {
             Self::Unplaced
-        } else if let Some(book) = project.scene_manuscript(id) {
+        } else if let Some(book) = project.document_manuscript(id) {
             Self::Manuscript(book.id.clone())
         } else if project.manuscripts().next().is_some() {
             Self::Unplaced
@@ -61,7 +61,7 @@ pub struct Scene {
     overrides: Vec<LinkOverride>,
 }
 
-/// One affected passage in a scene's prose.
+/// One affected passage in a document's prose.
 pub struct Occurrence {
     /// Index into [`Review::diffs`].
     pub diff: usize,
@@ -74,7 +74,7 @@ pub struct Occurrence {
     pub proposed: Option<String>,
     /// Whether this passage came from a manual `link` annotation.
     pub manual: bool,
-    /// Byte range in the scene's Markdown source.
+    /// Byte range in the document's prose, including formatting markers.
     range: Range<usize>,
 }
 
@@ -214,14 +214,14 @@ impl Review {
         let mut scenes = Vec::new();
         let mut hits = Vec::new();
         let mut seen = BTreeSet::new();
-        for scene in project.structure.scenes().chain(project.unplaced_scenes()) {
-            let Some(file) = project.scene(scene) else { continue };
-            if !seen.insert(scene) {
+        for document_id in project.structure.documents().chain(project.unplaced_documents()) {
+            let Some(file) = project.document(document_id) else { continue };
+            if !seen.insert(document_id) {
                 continue;
             }
             let start = hits.len();
             let prose = file.prose();
-            let overrides = project.annotations(scene).link_overrides();
+            let overrides = project.annotations(document_id).link_overrides();
             let original = before.linker.find_with(prose, &overrides);
             if !original.iter().any(|m| &m.entity == id) {
                 continue;
@@ -229,11 +229,11 @@ impl Review {
             let valid = checked.find_with(prose, &overrides);
             let projection = Projection::new(prose);
 
-            // If timed changes exist, resolve both snapshots at this scene so
-            // base edits don't propose changes on scenes overridden by a timed span.
-            let scene_resolved = match (&timeline, &reading) {
+            // Compare both snapshots at this document's story point. A timed
+            // override can leave the effective name unchanged after a base edit.
+            let resolved = match (&timeline, &reading) {
                 (Some(tl), Some(rd)) => {
-                    let pt = StoryPoint::Scene(scene.clone());
+                    let pt = StoryPoint::Scene(document_id.clone());
                     let old_r = resolve_entity_at_with(project, tl, rd, &before.meta, &pt);
                     let new_r = resolve_entity_at_with(project, tl, rd, &new_meta, &pt);
                     Some((old_r, new_r))
@@ -245,7 +245,7 @@ impl Review {
                 !diffs.iter().any(|d| matches!(d.field.as_str(), FIRST_NAME_KEY | LAST_NAME_KEY))
             });
             let entity_mentions: Vec<Mention> = original.into_iter().filter(|m| &m.entity == id).collect();
-            let mut scene_hits: Vec<(Mention, Occurrence)> = Vec::new();
+            let mut document_hits: Vec<(Mention, Occurrence)> = Vec::new();
             let mut idx = 0;
             while idx < entity_mentions.len() {
                 let Some(mention) = entity_mentions.get(idx) else { break };
@@ -272,7 +272,7 @@ impl Review {
                         && let Some(diff) = diffs.get(name_diff_ix)
                         && spelling_matches(&diff.old_display, found)
                     {
-                        let timed_unchanged = scene_resolved.as_ref().is_some_and(|(old_r, new_r)| {
+                        let timed_unchanged = resolved.as_ref().is_some_and(|(old_r, new_r)| {
                             old_r.display_name == new_r.display_name
                         });
                         if !timed_unchanged {
@@ -281,7 +281,7 @@ impl Review {
                             let mut combined = mention.clone();
                             combined.range = full_range.clone();
                             combined.field = Some(NAME_KEY.to_owned());
-                            scene_hits.push((
+                            document_hits.push((
                                 combined,
                                 Occurrence {
                                     diff: name_diff_ix,
@@ -306,7 +306,7 @@ impl Review {
                 let Some(found) = projection.text.get(visible.clone()) else { continue };
                 let Some(diff_ix) = match_diff(&diffs, mention, found) else { continue };
                 let Some(diff) = diffs.get(diff_ix) else { continue };
-                if let Some((old_r, new_r)) = &scene_resolved
+                if let Some((old_r, new_r)) = &resolved
                     && diff.field != ALIASES_KEY
                     && old_r.field_value(&diff.field) == new_r.field_value(&diff.field)
                 {
@@ -314,7 +314,7 @@ impl Review {
                 }
                 let proposed = diff.propose_replacement(project, found);
                 let context = search::snippet(&projection.text, &visible);
-                scene_hits.push((
+                document_hits.push((
                     mention.clone(),
                     Occurrence {
                         diff: diff_ix,
@@ -329,13 +329,13 @@ impl Review {
 
             // Merge adjacent `first_name` + `last_name` hits when both parts
             // changed in the same full name (e.g. "Mara Calder" → "Marina Kader").
-            let merged = merge_adjacent_name_hits(prose, &projection, scene_hits);
+            let merged = merge_adjacent_name_hits(prose, &projection, document_hits);
             hits.extend(merged);
 
             if hits.len() > start {
                 scenes.push(Scene {
-                    id: scene.clone(),
-                    book: Book::of(project, scene),
+                    id: document_id.clone(),
+                    book: Book::of(project, document_id),
                     hits: start..hits.len(),
                     prose: prose.to_owned(),
                     overrides,
@@ -357,8 +357,9 @@ impl Review {
         })
     }
 
-    /// Validate that neither the Codex nor any selected scene changed on disk
-    /// since capture, then build the per-scene replacement batch.
+    /// Recheck the entry, Codex names and each selected document's prose,
+    /// book and link overrides before returning any replacements.
+    /// See `docs/spec/codex.md#codex-026`.
     ///
     /// `choices` maps each selected occurrence index to its replacement text.
     pub fn plan(&self, project: &Project, choices: &BTreeMap<usize, String>) -> Result<Vec<(Slug, Vec<Replacement>)>> {
@@ -372,22 +373,22 @@ impl Review {
         let invalid = || Error::Invalid("The selection changed. Review the occurrences again.".into());
         let mut batch = Vec::new();
         let mut count = 0;
-        for scene in &self.scenes {
-            let mut selected = choices.range(scene.hits.clone()).peekable();
+        for captured in &self.scenes {
+            let mut selected = choices.range(captured.hits.clone()).peekable();
             if selected.peek().is_none() {
                 continue;
             }
-            let id = &scene.id;
-            if project.scene(id).is_none_or(|s| s.prose() != scene.prose)
-                || Book::of(project, id) != scene.book
-                || project.annotations(id).link_overrides() != scene.overrides
+            let id = &captured.id;
+            if project.document(id).is_none_or(|doc| doc.prose() != captured.prose)
+                || Book::of(project, id) != captured.book
+                || project.annotations(id).link_overrides() != captured.overrides
             {
                 return Err(Error::Invalid(format!(
                     "The scene “{id}” or its links changed. Review its occurrences again."
                 )));
             }
             project.check_review_target(id)?;
-            let markers = crate::draft::markers(&scene.prose);
+            let markers = crate::draft::markers(&captured.prose);
             let mut edits = Vec::new();
             for (&i, replacement) in selected {
                 let hit = self.hits.get(i).ok_or_else(invalid)?;
@@ -395,12 +396,12 @@ impl Review {
                     return Err(invalid());
                 }
                 let range = hit.range.clone();
-                let found = scene.prose.get(range.clone()).ok_or_else(invalid)?.to_owned();
-                let with = diff::keep_runs(&scene.prose, &range, &markers, replacement.clone());
+                let found = captured.prose.get(range.clone()).ok_or_else(invalid)?.to_owned();
+                let with = diff::keep_runs(&captured.prose, &range, &markers, replacement.clone());
                 edits.push(Replacement { field: Field::Prose, range, found, with });
             }
             count += edits.len();
-            batch.push((scene.id.clone(), edits));
+            batch.push((captured.id.clone(), edits));
         }
         if count != choices.len() {
             return Err(invalid());

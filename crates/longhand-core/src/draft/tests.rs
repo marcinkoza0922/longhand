@@ -4,7 +4,7 @@ use super::*;
 use crate::{
     Project, Slug, export, import,
     manuscript::{Book, BookOptions},
-    scene::{SceneFile, SceneMeta},
+    scene::{DocumentFile, DocumentMeta},
 };
 use edit::{Change, plan};
 use projection::Projection;
@@ -28,9 +28,9 @@ fn nested_spans_and_unsupported_markup_are_reversible() {
         "[bad]{.run font=red\"onclick=\"run}",
         "[]{.run size=14}水",
     ] {
-        let meta = SceneMeta::new(Slug::new("a").unwrap(), "A");
-        let xml = SceneFile::new(meta.clone(), prose).unwrap().to_text();
-        let reread = SceneFile::parse(std::path::Path::new("a.html"), &xml, || meta).unwrap();
+        let meta = DocumentMeta::new(Slug::new("a").unwrap(), "A");
+        let xml = DocumentFile::new(meta.clone(), prose).unwrap().to_text();
+        let reread = DocumentFile::parse(std::path::Path::new("a.html"), &xml, || meta).unwrap();
         assert_eq!(reread.prose(), prose, "{xml}");
         if prose == LETTER {
             assert!(xml.contains("<p class=\"lh-letter\">Dear <span style="), "{xml}");
@@ -129,19 +129,19 @@ fn save_split_merge_and_reopen_with_a_missing_font() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("letter");
     let mut project = Project::create(&root, "Letters").unwrap();
-    let id = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&id, "Plain.").unwrap();
+    let id = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&id, "Plain.").unwrap();
     let mut project = crate::project::older_format(project);
     assert_eq!(project.manifest.format, 4);
     let prose = "[]{.para style=heading}[Mára waited]{.run font=Uninstalled+Serif}.";
-    project.save_scene_prose(&id, prose).unwrap();
+    project.save_document_prose(&id, prose).unwrap();
     assert_eq!(project.manifest.format, 6);
-    let b = project.split_scene(&id, prose.find("waited").unwrap(), "Later").unwrap();
-    assert_eq!(project.scene(&b).unwrap().prose(), "[]{.para style=heading}[waited]{.run font=Uninstalled+Serif}.");
-    project.merge_scenes(&id, &b, false).unwrap();
+    let b = project.split_document(&id, prose.find("waited").unwrap(), "Later").unwrap();
+    assert_eq!(project.document(&b).unwrap().prose(), "[]{.para style=heading}[waited]{.run font=Uninstalled+Serif}.");
+    project.merge_documents(&id, &b, false).unwrap();
     let project = Project::open(&root).unwrap();
     assert_eq!(project.style_uses("heading"), 2);
-    assert_eq!(project.scene(&id).unwrap().prose().matches("Uninstalled+Serif").count(), 2);
+    assert_eq!(project.document(&id).unwrap().prose().matches("Uninstalled+Serif").count(), 2);
 }
 
 #[test]
@@ -149,12 +149,12 @@ fn change_a_style_once_and_keep_highlights_private() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("novel");
     let mut project = Project::create(&root, "Letters").unwrap();
-    let id = project.structure.scenes().next().unwrap().clone();
+    let id = project.structure.documents().next().unwrap().clone();
     for size in [14, 17] {
         let properties = props(&format!(".para font=Missing+Face size={size} color=#3456AB left=20 first=-8 line=1.5"));
         project.set_style("letter", Style { name: "Letter".into(), paragraph: true, properties }).unwrap();
     }
-    project.save_scene_prose(&id, LETTER).unwrap();
+    project.save_document_prose(&id, LETTER).unwrap();
     let project = Project::open(root).unwrap();
     let book = Book::from_project(&project, None, &BookOptions::default()).unwrap();
     let markdown = export::markdown(&book);
@@ -181,7 +181,7 @@ fn change_a_style_once_and_keep_highlights_private() {
         assert!(chapter.contains("font-size:17pt"), "{chapter}");
         assert_eq!(chapter.contains("#FFDDAA"), highlights);
     }
-    assert_eq!(project.scene(&id).unwrap().prose(), LETTER);
+    assert_eq!(project.document(&id).unwrap().prose(), LETTER);
 }
 
 #[test]
@@ -218,11 +218,11 @@ fn palette_attributes_round_trip_but_publish_with_print_colors() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("novel");
     let mut project = Project::create(&root, "Colors").unwrap();
-    let id = project.structure.scenes().next().unwrap().clone();
+    let id = project.structure.documents().next().unwrap().clone();
     let prose = "[Blue]{.run color=palette-0 highlight=palette-4} [Red]{.run color=#FF0000}";
-    project.save_scene_prose(&id, prose).unwrap();
+    project.save_document_prose(&id, prose).unwrap();
     let project = Project::open(root).unwrap();
-    assert_eq!(project.scene(&id).unwrap().prose(), prose);
+    assert_eq!(project.document(&id).unwrap().prose(), prose);
     let book = Book::for_reader(&project, None, &BookOptions::default(), true).unwrap();
     let markdown = export::markdown(&book);
     assert!(markdown.contains("color=#244989 highlight=#FFDF75"), "{markdown}");

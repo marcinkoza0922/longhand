@@ -80,16 +80,16 @@ impl Lookup {
 
         let structure = &project.structure;
         let mut scenes: Vec<Named> = structure
-            .scenes()
+            .documents()
             .filter_map(|id| {
-                let scene = project.scene(id)?;
+                let scene = project.document(id)?;
                 let chapter = structure.section_of(id).map(|c| c.title.clone()).unwrap_or_default();
                 Some(Named { id: id.clone(), name: scene.meta().title.clone(), detail: chapter })
             })
             .collect();
-        let mut unplaced: Vec<Named> = (project.unplaced_scenes().into_iter())
+        let mut unplaced: Vec<Named> = (project.unplaced_documents().into_iter())
             .filter_map(|id| {
-                let title = project.scene(id)?.meta().title.clone();
+                let title = project.document(id)?.meta().title.clone();
                 Some(Named { id: id.clone(), name: title, detail: "Unplaced".into() })
             })
             .collect();
@@ -122,7 +122,7 @@ impl Lookup {
             .unwrap_or_default()
             .into_iter()
             .map(|(scene, reason)| {
-                let title = project.scene(&scene).map_or_else(|| scene.to_string(), |s| s.meta().title.clone());
+                let title = project.document(&scene).map_or_else(|| scene.to_string(), |s| s.meta().title.clone());
                 (scene, title, reason)
             })
             .collect();
@@ -171,7 +171,7 @@ impl Lookup {
 
     /// Whether a bare id in a relative time is a scene: a scene has it
     /// (as `story::time_text` decides).
-    pub fn is_scene(&self, id: &str) -> bool {
+    pub fn is_document(&self, id: &str) -> bool {
         self.get(Target::Scene, id).is_some()
     }
 

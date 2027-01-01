@@ -1,18 +1,18 @@
 //! The manuscript model every export goes through
 //! (`docs/design/import-export/export.md`): a [`Book`] built from
-//! `structure.toml` and the scenes, whose scenes hold [`Block`]s of
-//! [`Inline`]s.
+//! `structure.toml` and the manuscript documents. Each collated scene
+//! holds [`Block`]s of [`Inline`]s.
 //!
-//! [`parse`] reads one scene's prose (Longhand's Markdown dialect, plus the
-//! Pandoc fenced divs and bracketed spans); [`Book::from_project`] puts the
-//! scenes in order, filters them by status and numbers the footnotes
+//! [`parse()`] reads one document's prose (Longhand's Markdown dialect, plus
+//! Pandoc fenced divs and bracketed spans). [`Book::from_project`] collates
+//! the documents, filters them by status and numbers the footnotes
 //! through the book.
 
 use std::ops::Range;
 
 use uuid::Uuid;
 
-use crate::scene::SceneStatus;
+use crate::scene::DocumentStatus;
 use crate::{Project, Slug};
 
 mod image;
@@ -101,7 +101,7 @@ pub struct Scene {
     pub id: Slug,
     /// The writer's label; not exported as a heading.
     pub title: String,
-    pub status: SceneStatus,
+    pub status: DocumentStatus,
     pub blocks: Vec<Block>,
     pub words: usize,
 }
@@ -145,7 +145,7 @@ pub enum Inline {
     Styled(bool, crate::draft::Properties, Vec<Inline>),
     /// An inline image inside a paragraph.
     Image(InlineImage),
-    /// A footnote reference. After [`parse`], an index into
+    /// A footnote reference. After [`parse()`], an index into
     /// [`SceneContent::notes`]; in a [`Book`], the note's number (from 1).
     Note(usize),
     /// A hard line break (two trailing spaces or a backslash), as in
@@ -166,11 +166,11 @@ pub struct SceneContent {
     pub notes: Vec<Vec<Block>>,
 }
 
-/// Which scenes a [`Book`] holds.
+/// Which documents a [`Book`] includes.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BookOptions {
-    /// Leave out scenes below this status; `None` keeps them all.
-    pub min_status: Option<SceneStatus>,
+    /// Leave out documents below this status. `None` keeps all statuses.
+    pub min_status: Option<DocumentStatus>,
 }
 
 impl BookOptions {
@@ -180,7 +180,7 @@ impl BookOptions {
     }
 }
 
-/// Parse one scene's prose (its Markdown, without the frontmatter).
+/// Parse one document's prose (its Markdown, without the frontmatter).
 /// Typographic characters are kept as written; syntax outside the dialect
 /// is kept verbatim as [`Block::Raw`] or [`Inline::Raw`]; soft line breaks
 /// inside a paragraph become spaces.
@@ -189,11 +189,10 @@ pub fn parse(prose: &str) -> SceneContent {
 }
 
 impl Book {
-    /// The sections and scenes of `structure.toml`, in order, with the
+    /// The sections and documents of `structure.toml`, in order, with the
     /// project's export settings, filtered by `options` (see
-    /// [`BookOptions::for_project`] for the project's own filter). Scenes
-    /// outside the structure are never included; a section left with no
-    /// scene is dropped.
+    /// [`BookOptions::for_project`] for the project's own filter). Unplaced
+    /// documents and sections left without documents are omitted.
     pub fn from_project(project: &Project, manuscript: Option<&Slug>, options: &BookOptions) -> crate::Result<Book> {
         Self::for_reader(project, manuscript, options, false)
     }
@@ -285,7 +284,7 @@ impl Book {
             let mut sources = Vec::new();
             for item in &collated.scenes {
                 let id = &item.id;
-                let Some(file) = project.scene(id) else {
+                let Some(file) = project.document(id) else {
                     if sample.is_some() {
                         return Err(crate::Error::Invalid(format!("Check the missing scene “{id}” before exporting.")));
                     }
@@ -301,7 +300,7 @@ impl Book {
                     (content, words, Some(cut))
                 } else {
                     let prose = crate::draft::output::reader_text(file.prose(), highlights);
-                    (parse(&prose), project.scene_word_count(id), None)
+                    (parse(&prose), project.document_word_count(id), None)
                 };
                 crate::draft::output::prepare(&mut content.blocks, styles, highlights);
                 for note in &mut content.notes { crate::draft::output::prepare(note, styles, highlights); }
@@ -327,7 +326,7 @@ impl Book {
                 };
                 if let Some(cut) = cut {
                     // Continue joins the printed blocks, but annotations and
-                    // recorded passages still belong to distinct source scenes.
+                    // recorded passages still belong to distinct source documents.
                     let separator = (scenes.iter().any(|s| !s.blocks.is_empty()) && !item.continue_prev)
                         .then(|| scene.marker.as_ref().unwrap_or(&book.scene_break).clone());
                     sources.push(cut.included(&scene, separator, &book.notes, offset));

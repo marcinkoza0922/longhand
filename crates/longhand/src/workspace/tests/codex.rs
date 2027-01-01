@@ -107,8 +107,8 @@ fn new_entity_asks_for_a_name_and_opens_the_sheet(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, _| assert!(ws.notice.is_none(), "{:?}", ws.notice));
 
     // Without a type to go by, a picker asks for one first.
-    workspace.update_in(cx, |ws, window, cx| ws.open_scene(slug("untitled-scene"), true, window, cx));
-    select(&workspace, BinderRef::Scene(slug("untitled-scene")), cx);
+    workspace.update_in(cx, |ws, window, cx| ws.open_document(slug("untitled-scene"), true, window, cx));
+    select(&workspace, BinderRef::Document(slug("untitled-scene")), cx);
     cx.simulate_keystrokes("ctrl-alt-e");
     cx.run_until_parked();
     cx.simulate_input("Locat");
@@ -140,14 +140,14 @@ fn the_open_entity_is_restored(cx: &mut TestAppContext) {
 fn inspector_data_for_scenes_and_entities(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.read_with(cx, |ws, cx| {
-        let scene = ws.scene_info(&slug("untitled-scene"), cx).unwrap();
+        let scene = ws.document_info(&slug("untitled-scene"), cx).unwrap();
         assert_eq!(scene.mentions, vec![(slug("mara-voss"), 2), (slug("dockside"), 1)]);
 
         let mara = ws.entity_info(&slug("mara-voss"));
         assert_eq!(mara.mentioned_in, vec![(slug("untitled-scene"), "Untitled scene".to_owned(), 2)]);
         assert_eq!(
             mara.referenced_by,
-            vec![(BinderRef::Scene(slug("untitled-scene")), "POV of Untitled scene".to_owned(), String::new())]
+            vec![(BinderRef::Document(slug("untitled-scene")), "POV of Untitled scene".to_owned(), String::new())]
         );
     });
 }
@@ -155,11 +155,11 @@ fn inspector_data_for_scenes_and_entities(cx: &mut TestAppContext) {
 #[gpui::test]
 fn inspector_edits_scene_metadata(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
-    let mut meta = workspace.read_with(cx, |ws, _| ws.project.scene(&slug("untitled-scene")).unwrap().meta().clone());
+    let mut meta = workspace.read_with(cx, |ws, _| ws.project.document(&slug("untitled-scene")).unwrap().meta().clone());
     meta.title = "Arrival".into();
     meta.pov = Some(slug("tobin"));
     let inspector = workspace.read_with(cx, |ws, _| ws.inspector.clone());
-    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta)));
+    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::DocumentMetaChanged(meta)));
     cx.run_until_parked();
     assert!(!fs::read_to_string(root.join(SCENE)).unwrap().contains("Arrival"), "written after a pause");
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
@@ -167,7 +167,7 @@ fn inspector_edits_scene_metadata(cx: &mut TestAppContext) {
     let text = fs::read_to_string(root.join(SCENE)).unwrap();
     assert!(text.contains("title: Arrival") && text.contains("pov: tobin"), "{text}");
     let reopened = Project::open(&root).unwrap();
-    assert_eq!(reopened.scene(&slug("untitled-scene")).unwrap().prose(), "Mara walked to Dockside. Mara's hands were cold.\n");
+    assert_eq!(reopened.document(&slug("untitled-scene")).unwrap().prose(), "Mara walked to Dockside. Mara's hands were cold.\n");
     workspace.read_with(cx, |ws, cx| {
         let label = ws.binder.read(cx).selected_item().map(|i| i.label.clone());
         assert_eq!(label.as_deref(), Some("Arrival"));
@@ -294,14 +294,14 @@ fn new_entity_type_opens_the_type_editor(cx: &mut TestAppContext) {
 #[gpui::test]
 fn go_to_entity_follows_a_name_in_the_prose(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    let editor = workspace.read_with(cx, |ws, _| ws.scene_editor().unwrap().clone());
+    let editor = workspace.read_with(cx, |ws, _| ws.document_editor().unwrap().clone());
     // "Mara walked to Dockside. Mara's hands were cold."
     editor.read_with(cx, |editor, _| {
         assert_eq!(editor.mention_at(1), Some(slug("mara-voss")));
         assert_eq!(editor.mention_at(17), Some(slug("dockside")));
     });
     workspace.update_in(cx, |ws, window, cx| {
-        ws.scene_editor().unwrap().update(cx, |editor, cx| editor.set_cursor(17, window, cx));
+        ws.document_editor().unwrap().update(cx, |editor, cx| editor.set_cursor(17, window, cx));
     });
     cx.simulate_keystrokes("f12");
     cx.run_until_parked();
@@ -394,7 +394,7 @@ fn vim_g_d_and_g_f_in_sheets(cx: &mut TestAppContext) {
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     // Normal mode in the scene: `g d` on "Dockside" opens its sheet.
     workspace.update_in(cx, |ws, window, cx| {
-        ws.scene_editor().unwrap().update(cx, |editor, cx| editor.set_cursor(17, window, cx));
+        ws.document_editor().unwrap().update(cx, |editor, cx| editor.set_cursor(17, window, cx));
     });
     cx.simulate_keystrokes("g d");
     cx.run_until_parked();
@@ -486,7 +486,7 @@ fn idle_commit_also_waits_for_discard_in_the_other_pane(cx: &mut TestAppContext)
     select(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
     cx.simulate_keystrokes("f2 ctrl-a");
     cx.simulate_input("Pending.");
-    workspace.update_in(cx, |ws, window, cx| ws.open_to_side(BinderRef::Scene(slug("untitled-scene")), window, cx));
+    workspace.update_in(cx, |ws, window, cx| ws.open_to_side(BinderRef::Document(slug("untitled-scene")), window, cx));
     workspace.update(cx, |ws, cx| {
         assert!(ws.idle_commit.is_some() && ws.beside_unsaved());
         ws.idle_commit_due(cx);

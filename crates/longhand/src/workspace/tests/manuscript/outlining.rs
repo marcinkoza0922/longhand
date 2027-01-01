@@ -20,7 +20,7 @@ fn three_level_novel(cx: &mut TestAppContext) -> Novel<'_> {
     let act1 = project.create_section(&slug("act"), "Act I", None).unwrap();
     project.move_section(&ch1, Some(&act1)).unwrap();
     let ch2 = project.create_section(&slug("chapter"), "Chapter 2", Some(&act1)).unwrap();
-    project.create_scene(&ch2, "The Storm").unwrap();
+    project.append_document(&ch2, "The Storm").unwrap();
     let act2 = project.create_section(&slug("act"), "Act II", None).unwrap();
     let _ = act2;
     let root = project.root().to_path_buf();
@@ -234,7 +234,7 @@ fn adding_from_outline_and_smart_delete_handles_blank_items(cx: &mut TestAppCont
     novel.type_text("Aftermath");
     novel.keys("enter");
     novel.workspace.read_with(novel.cx, |ws, _| {
-        assert_eq!(ws.project.scene(&slug("aftermath")).unwrap().meta().title, "Aftermath");
+        assert_eq!(ws.project.document(&slug("aftermath")).unwrap().meta().title, "Aftermath");
     });
 
     // Deleting a non-blank scene ("Aftermath") asks for confirmation first.
@@ -243,7 +243,7 @@ fn adding_from_outline_and_smart_delete_handles_blank_items(cx: &mut TestAppCont
     assert!(novel.cx.update(|w, cx| w.has_active_dialog(cx)), "named scene asks for confirmation");
     novel.keys("escape");
     novel.workspace.read_with(novel.cx, |ws, _| {
-        assert!(ws.project.scene(&slug("aftermath")).is_some());
+        assert!(ws.project.document(&slug("aftermath")).is_some());
     });
 
     // Deleting a blank scene ("untitled-scene") skips confirmation and supports Undo.
@@ -252,11 +252,11 @@ fn adding_from_outline_and_smart_delete_handles_blank_items(cx: &mut TestAppCont
     novel.click("delete-scene-untitled-scene");
     assert!(!novel.cx.update(|w, cx| w.has_active_dialog(cx)), "blank scene deletes immediately");
     novel.workspace.read_with(novel.cx, |ws, _| {
-        assert!(ws.project.scene(&slug("untitled-scene")).is_none());
+        assert!(ws.project.document(&slug("untitled-scene")).is_none());
     });
     novel.click("undo-binder");
     novel.workspace.read_with(novel.cx, |ws, _| {
-        assert!(ws.project.scene(&slug("untitled-scene")).is_some());
+        assert!(ws.project.document(&slug("untitled-scene")).is_some());
     });
 }
 
@@ -288,9 +288,9 @@ fn new_scene_from_chapter_text_editor_inherits_chapter_name_without_prompting(cx
     novel.click("reading-header-new");
     assert!(!novel.cx.update(|w, cx| w.has_active_dialog(cx)), "no prompt from chapter text editor");
     novel.workspace.read_with(novel.cx, |ws, _| {
-        let scenes: Vec<Slug> = ws.project.structure.scenes_in(&slug("chapter-2")).cloned().collect();
+        let scenes: Vec<Slug> = ws.project.structure.documents_in(&slug("chapter-2")).cloned().collect();
         assert_eq!(scenes.len(), 2);
-        let added = ws.project.scene(&scenes[1]).unwrap();
+        let added = ws.project.document(&scenes[1]).unwrap();
         assert_eq!(added.meta().title, "The Tempest");
     });
 }
@@ -301,7 +301,7 @@ fn outline_vertical_and_horizontal_scrolling_keep_columns_anchored(cx: &mut Test
     novel.workspace.update(novel.cx, |ws, cx| {
         let ch2 = slug("chapter-2");
         for i in 1..=40 {
-            ws.project.create_scene(&ch2, &format!("Scene {i}")).unwrap();
+            ws.project.append_document(&ch2, &format!("Scene {i}")).unwrap();
         }
         ws.structure_changed(cx);
     });

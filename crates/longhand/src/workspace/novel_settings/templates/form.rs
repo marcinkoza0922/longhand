@@ -97,7 +97,7 @@ impl TemplateEditor {
         let sample = chapter
             .into_iter()
             .flat_map(|s| &s.scenes)
-            .filter_map(|id| p.scene(id))
+            .filter_map(|id| p.document(id))
             .find(|s| !s.prose().trim().is_empty())
             .map_or_else(|| "The letter came at dusk.".to_owned(), |s| crate::scene_title::display("", s.prose()));
         let title = template_heading(t, &self.workspace, self.book.as_ref(), p, cx);
@@ -335,7 +335,7 @@ fn example_chapter<'a>(
     Some(
         std::iter::once(first)
             .chain(chapters)
-            .find(|s| s.scenes.iter().any(|id| project.scene(id).is_some_and(|s| !s.prose().trim().is_empty())))
+            .find(|s| s.scenes.iter().any(|id| project.document(id).is_some_and(|s| !s.prose().trim().is_empty())))
             .unwrap_or(first),
     )
 }
@@ -353,7 +353,7 @@ fn template_heading(
     let first = chapter
         .into_iter()
         .flat_map(|s| &s.scenes)
-        .filter_map(|id| p.scene(id))
+        .filter_map(|id| p.document(id))
         .find(|s| !s.prose().trim().is_empty());
     let default = p.template(Kind::Scene, book, t.first_scene.as_ref());
     let pov = first.map_or(default.pov.as_ref(), |s| s.meta().pov.as_ref());

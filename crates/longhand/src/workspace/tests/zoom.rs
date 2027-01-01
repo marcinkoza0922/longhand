@@ -31,7 +31,7 @@ fn a_long_scene_opens_and_zooms_with_its_heading_in_view(cx: &mut TestAppContext
         let sheet = cx.debug_bounds("sheet").unwrap();
         let title = cx.debug_bounds("scene-title").unwrap();
         let caret = novel.workspace.read_with(cx, |ws, cx| {
-            let editor = ws.scene_editor().unwrap().read(cx);
+            let editor = ws.document_editor().unwrap().read(cx);
             assert_eq!(editor.cursor(cx), 0);
             editor.state().read(cx).range_to_bounds(&(0..0)).unwrap()
         });

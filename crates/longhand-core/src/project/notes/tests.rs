@@ -25,7 +25,7 @@ fn grouping_same_named_pages_keeps_both_identities_and_research_scope() {
     let (_dir, mut project) = temp_project();
     let a = project.create_research_page(None, "Map", None).unwrap();
     let b = project.create_note(None, "Map", None).unwrap();
-    let scene = project.scenes().next().unwrap().0.clone();
+    let scene = project.documents().next().unwrap().0.clone();
     for page in [&a, &b] {
         project.relate(Kind::Scene, scene.clone(), &ItemPath::from_note(page).unwrap(), None).unwrap();
     }
@@ -246,11 +246,11 @@ fn with_tobin(project: &mut Project) -> Slug {
     meta.set_field("shoe_size", Some(serde_json::json!({ "left": 9 })));
     project.save_entity(meta, "A boatman.\n\nOf few words.\n").unwrap();
     let id = project.change_entity_id(&id, &slug("the-ferryman")).map(|_| slug("the-ferryman")).unwrap();
-    let scene = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&scene, "He waited by the boat.").unwrap();
-    let mut scene_meta = project.scene(&scene).unwrap().meta().clone();
-    scene_meta.pov = Some(id.clone());
-    project.set_scene_meta(scene_meta).unwrap();
+    let scene = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&scene, "He waited by the boat.").unwrap();
+    let mut document_meta = project.document(&scene).unwrap().meta().clone();
+    document_meta.pov = Some(id.clone());
+    project.set_document_meta(document_meta).unwrap();
     let mut set = project.annotations(&scene);
     let mut link = Annotation::new(Kind::Link, AUTHOR_HUMAN);
     link.target = Some(id.clone());

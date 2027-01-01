@@ -1,4 +1,4 @@
-//! The annotation layer: the scene's live annotations as the editor holds
+//! The annotation layer: the document's live annotations as the editor holds
 //! them (ranges, undo history of status changes), their decorations and
 //! gutter marks, and which of them count as notes, threads, suggestions
 //! and link overrides.
@@ -9,7 +9,7 @@ use std::ops::Range;
 use gpui_kit::component::input::{RangeDecoration, RangeDecorationStyle, TextDecoration};
 use gpui_kit::component::theme::Theme;
 use gpui_kit::*;
-use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, DraftSnapshot, Kind, SceneAnnotations, Status};
+use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, DraftSnapshot, Kind, DocumentAnnotations, Status};
 use longhand_theme::Color as ThemeColor;
 
 use super::super::marks::{Mark, MarkKind};
@@ -17,8 +17,8 @@ use super::super::MarkSettings;
 
 #[derive(Default)]
 pub(in crate::editor) struct AnnotationLayer {
-    pub(in crate::editor) annotations: SceneAnnotations,
-    /// Whether this editor takes annotations (a scene's does).
+    pub(in crate::editor) annotations: DocumentAnnotations,
+    /// Whether this editor takes annotations (a document's does).
     pub(super) enabled: bool,
     /// Status changes that are steps of the editor's undo history, by the
     /// step's id: undoing the step puts `before` back, redoing it `after`.
@@ -82,7 +82,7 @@ impl AnnotationLayer {
         self.annotations.apply_edit(range, new_len);
     }
 
-    /// Whether this editor takes annotations (a scene's does).
+    /// Whether this editor takes annotations (a document's does).
     pub(in crate::editor) fn enabled(&self) -> bool {
         self.enabled
     }

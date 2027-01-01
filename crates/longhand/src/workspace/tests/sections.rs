@@ -103,7 +103,7 @@ fn deleting_a_part_keeps_its_chapters(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert_eq!(sections(&workspace, cx), ["chapter-1"]);
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.structure.scenes_in(&slug("chapter-1")).count(), 1));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.project.structure.documents_in(&slug("chapter-1")).count(), 1));
 }
 
 #[gpui::test]

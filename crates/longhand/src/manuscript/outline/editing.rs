@@ -1,23 +1,23 @@
 //! Editing the outline's cells in place: text in a field, the status from a
 //! list, the POV and the threads with the inspector's own pickers, and a
-//! section's title or synopsis inline.
+//! folder's title or synopsis inline.
 
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{IndentInline, Input, InputEvent, InputState, OutdentInline};
 use gpui_kit::component::select::{Select, SelectState};
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 use longhand_core::story::TimeSpec;
 
 use super::super::{ItemRef, edited};
 use super::{Column, OutlineView};
 use crate::inspector::{STATUSES, StatusItem, parse_goal};
 use crate::manuscript::FIELD_CONTEXT;
-use crate::story::{ScenePicker, StoryEvent, time_text};
+use crate::story::{DocumentPicker, StoryEvent, time_text};
 use crate::workspace::Save;
 
-/// The cell being typed in (either a scene or a container section).
+/// The cell being typed in (either a document or a folder).
 pub(super) struct Editing {
     pub(super) target: ItemRef,
     pub(super) column: Column,
@@ -32,7 +32,7 @@ enum Field {
 
 enum DraftResult {
     None,
-    Scene(Box<SceneMeta>),
+    Document(Box<DocumentMeta>),
     SectionTitle(Slug, String),
     SectionSynopsis(Slug, String),
 }
@@ -43,7 +43,7 @@ impl Editing {
             Field::Text(input) => div()
                 .debug_selector({
                     let selector = match &self.target {
-                        ItemRef::Scene(id) => format!("outline-edit-{id}-{:?}", self.column),
+                        ItemRef::Document(id) => format!("outline-edit-{id}-{:?}", self.column),
                         ItemRef::Section(id) => format!("outline-edit-section-{id}-{:?}", self.column),
                     };
                     move || selector.clone()
@@ -72,7 +72,7 @@ impl Editing {
 }
 
 impl OutlineView {
-    /// Name the selected scene or section.
+    /// Name the selected document or folder.
     pub fn edit_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.column = Column::Title;
         self.edit_cell(window, cx);
@@ -84,7 +84,7 @@ impl OutlineView {
         self.edit_error = None;
         match self.selected.clone() {
             Some(ItemRef::Section(id)) => self.edit_section_cell(id, window, cx),
-            Some(ItemRef::Scene(id)) => self.edit_scene_cell(id, window, cx),
+            Some(ItemRef::Document(id)) => self.edit_document_cell(id, window, cx),
             None => {}
         }
     }
@@ -106,24 +106,24 @@ impl OutlineView {
         self.start_text_edit(ItemRef::Section(id), text, placeholder, window, cx);
     }
 
-    fn edit_scene_cell(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(scene) = self.manuscript.scene(&id) else { return };
+    fn edit_document_cell(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(scene) = self.manuscript.document(&id) else { return };
         let meta = scene.meta.clone();
         let (text, placeholder) = match self.column {
             Column::Title => (crate::scene_title::field_text(&meta.title).to_owned(), "Title"),
             Column::Synopsis => (meta.synopsis.clone(), "What happens"),
             Column::Goal => (meta.goal_words.map(|goal| goal.to_string()).unwrap_or_default(), "None"),
             Column::Time => {
-                let text = meta.time.as_ref().map(|time| time_text::format(time, |id| self.is_scene(id)));
+                let text = meta.time.as_ref().map(|time| time_text::format(time, |id| self.is_document(id)));
                 (text.unwrap_or_default(), "Undated")
             }
             Column::Status => return self.pick_status(meta, window, cx),
-            Column::Pov => return cx.emit(StoryEvent::PickForScene(ScenePicker::Pov)),
-            Column::Threads => return cx.emit(StoryEvent::PickForScene(ScenePicker::Threads)),
+            Column::Pov => return cx.emit(StoryEvent::PickForDocument(DocumentPicker::Pov)),
+            Column::Threads => return cx.emit(StoryEvent::PickForDocument(DocumentPicker::Threads)),
             Column::Author => (meta.author.clone().unwrap_or_default(), "Inherited author"),
             Column::Words | Column::Location => return,
         };
-        self.start_text_edit(ItemRef::Scene(meta.id), text, placeholder, window, cx);
+        self.start_text_edit(ItemRef::Document(meta.id), text, placeholder, window, cx);
     }
 
     fn start_text_edit(
@@ -174,7 +174,7 @@ impl OutlineView {
     pub(in crate::manuscript) fn finish(&mut self, cx: &mut Context<Self>) {
         let Some(edit) = self.editing.take() else { return };
         match self.draft(&edit, cx) {
-            Ok(DraftResult::Scene(meta)) => self.apply(*meta, cx),
+            Ok(DraftResult::Document(meta)) => self.apply(*meta, cx),
             Ok(DraftResult::SectionTitle(id, title)) => {
                 if let Some(sec) = self.manuscript.sections.iter_mut().find(|s| s.id == id)
                     && sec.title != title
@@ -207,17 +207,17 @@ impl OutlineView {
         self.scroll_to_selection();
     }
 
-    fn is_scene(&self, id: &str) -> bool {
+    fn is_document(&self, id: &str) -> bool {
         self.manuscript.scenes.iter().any(|scene| scene.id().as_str() == id)
     }
 
     /// The time typed: none when empty. Keys Longhand doesn't know are kept.
-    fn read_time(&self, typed: &str, meta: &SceneMeta) -> Result<Option<TimeSpec>, String> {
+    fn read_time(&self, typed: &str, meta: &DocumentMeta) -> Result<Option<TimeSpec>, String> {
         if typed.is_empty() {
             return Ok(None);
         }
         let extra = meta.time.as_ref().map(|time| time.extra.clone()).unwrap_or_default();
-        time_text::parse(typed, &self.manuscript.calendars, |id| self.is_scene(id))
+        time_text::parse(typed, &self.manuscript.calendars, |id| self.is_document(id))
             .map(|time| Some(TimeSpec { extra, ..time }))
     }
 
@@ -249,8 +249,8 @@ impl OutlineView {
                 | Column::Location
                 | Column::Author => Ok(DraftResult::None),
             },
-            ItemRef::Scene(id) => {
-                let Some(scene) = self.manuscript.scene(id) else { return Ok(DraftResult::None) };
+            ItemRef::Document(id) => {
+                let Some(scene) = self.manuscript.document(id) else { return Ok(DraftResult::None) };
                 let mut meta = scene.meta.clone();
                 match edit.column {
                     Column::Title => meta.title = crate::scene_title::stored(typed).to_owned(),
@@ -265,13 +265,13 @@ impl OutlineView {
                         return Ok(DraftResult::None);
                     }
                 }
-                Ok(DraftResult::Scene(Box::new(meta)))
+                Ok(DraftResult::Document(Box::new(meta)))
             }
         }
     }
 
-    /// A scene's details as edited here: shown at once, and handed on.
-    fn apply(&mut self, meta: SceneMeta, cx: &mut Context<Self>) {
+    /// A document's details as edited here: shown at once, and handed on.
+    fn apply(&mut self, meta: DocumentMeta, cx: &mut Context<Self>) {
         let Some(row) = self.manuscript.scenes.iter_mut().find(|scene| *scene.id() == meta.id) else { return };
         if let Some(event) = edited(&row.meta, |before| before.clone_from(&meta)) {
             row.meta = meta;
@@ -279,7 +279,7 @@ impl OutlineView {
         }
     }
 
-    fn pick_status(&mut self, meta: SceneMeta, window: &mut Window, cx: &mut Context<Self>) {
+    fn pick_status(&mut self, meta: DocumentMeta, window: &mut Window, cx: &mut Context<Self>) {
         let select = cx.new(|cx| SelectState::new(STATUSES.map(StatusItem).to_vec(), None, window, cx));
         select.update(cx, |state, cx| state.set_selected_value(&meta.status, window, cx));
         let subscription = cx.subscribe_in(&select, window, move |this, select, _: &DismissEvent, window, cx| {
@@ -288,10 +288,10 @@ impl OutlineView {
             let focus = state.focus_handle(cx).is_focused(window);
             if let Some(&status) = state.selected_value()
                 && status != meta.status
-                && let ItemRef::Scene(id) = &edit.target
-                && let Some(scene) = this.manuscript.scene(id)
+                && let ItemRef::Document(id) = &edit.target
+                && let Some(scene) = this.manuscript.document(id)
             {
-                this.apply(SceneMeta { status, ..scene.meta.clone() }, cx);
+                this.apply(DocumentMeta { status, ..scene.meta.clone() }, cx);
             }
             this.rebuild(this.selected_row(), false, cx);
             if focus {
@@ -299,7 +299,7 @@ impl OutlineView {
             }
         });
         self.editing = Some(Editing {
-            target: ItemRef::Scene(meta.id),
+            target: ItemRef::Document(meta.id),
             column: Column::Status,
             field: Field::Status(select.clone()),
             _subscription: subscription,

@@ -176,7 +176,7 @@ fn temporal_fact_spans_and_retargeting_work_across_story_points() {
 
     // Retargeting entity and scene IDs updates `structure` and `valid` cleanly.
     project.change_entity_id(&north, &slug("old-quarter")).unwrap();
-    project.change_scene_id(&letter, &slug("the-dispatch")).unwrap();
+    project.change_document_id(&letter, &slug("the-dispatch")).unwrap();
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
     let f2_re = reopened.record::<Fact>(&f2).unwrap();

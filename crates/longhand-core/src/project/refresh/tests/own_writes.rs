@@ -8,11 +8,11 @@ fn own_writes_are_not_changes() {
     let (_dir, mut project) = temp_project();
     assert!(project.refresh().is_empty(), "right after opening");
     let scene = first_scene(&project);
-    project.save_scene_prose(&scene, PROSE).unwrap();
+    project.save_document_prose(&scene, PROSE).unwrap();
     comment(&mut project, &scene, 0..9, "Her full name?");
     let chapter = project.create_chapter("Chapter 2").unwrap();
-    project.create_scene(&chapter, "Arrival").unwrap();
-    project.rename_scene(&scene, "The tide").unwrap();
+    project.append_document(&chapter, "Arrival").unwrap();
+    project.rename_document(&scene, "The tide").unwrap();
     let mara = project.create_entity(&slug("character"), "Mara Voss").unwrap();
     let mut meta = project.entity(&mara).unwrap().meta().clone();
     meta.aliases = vec!["Mara".into()];
@@ -45,7 +45,7 @@ fn reformatting_a_toml_file_is_not_a_change() {
 #[test]
 fn files_whose_stat_is_unchanged_are_not_read_again() {
     let (_dir, mut project, scene, _) = project_with_content();
-    let path = project.scene_path(&scene);
+    let path = project.document_path(&scene);
     let an_hour_ago = SystemTime::now() - Duration::from_secs(3600);
     let set_time = |path: &Path| {
         fs::File::options().write(true).open(path).unwrap().set_modified(an_hour_ago).unwrap();
@@ -60,7 +60,7 @@ fn files_whose_stat_is_unchanged_are_not_read_again() {
     assert!(project.refresh().is_empty());
     // Any other change to the stat is.
     fs::write(&path, text.replace("Nobody", "Nobidy")).unwrap();
-    assert_eq!(project.refresh().scenes, [scene].into());
+    assert_eq!(project.refresh().documents, [scene].into());
 }
 
 #[test]
@@ -108,6 +108,6 @@ fn agent_writes_are_own_writes_too() {
 
     // A change to the writer's entity is a proposal: only that flag.
     project.agent_upsert_entity(&agent, entity("character", Some(mara.as_str()), "Mara")).unwrap();
-    assert_eq!(project.refresh(), ExternalChanges { proposals: true, ..Default::default() });
+    assert_eq!(project.refresh(), ExternalChanges { record_suggestions: true, ..Default::default() });
     assert!(project.problems.is_empty(), "{:?}", project.problems);
 }

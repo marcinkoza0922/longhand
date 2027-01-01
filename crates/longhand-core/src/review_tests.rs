@@ -34,11 +34,11 @@ fn a_pending_thread_follows_its_id_and_checks_references_again() {
     let renamed = Slug::new("missing-clue").unwrap();
     project.change_record_id::<Thread>(&thread, &renamed).unwrap();
     let mut project = Project::open(dir.path()).unwrap();
-    assert_eq!(project.proposal(&proposal).unwrap().target, record_suggestion::Target::Thread(renamed.clone()));
+    assert_eq!(project.open_record_suggestion(&proposal).unwrap().target, record_suggestion::Target::Thread(renamed.clone()));
     project.delete_record::<Event>(&event).unwrap();
-    assert!(project.accept_proposal(&proposal).is_err());
+    assert!(project.accept_record_suggestion(&proposal).is_err());
     assert!(project.record::<Thread>(&renamed).unwrap().events.is_empty());
-    assert!(project.proposal(&proposal).is_ok());
+    assert!(project.open_record_suggestion(&proposal).is_ok());
 }
 
 #[test]
@@ -56,9 +56,9 @@ fn threads_and_locations_survive_reload_and_follow_ids() {
     project.refresh();
     project.resolve_thread(&comment, true).unwrap();
     assert!(project.reply(&comment, "human", "Late").is_err());
-    project.set_finding_status(&issue, IssueStatus::Resolved, None).unwrap();
+    project.set_issue_status(&issue, IssueStatus::Resolved, None).unwrap();
     let mut project = Project::open(dir.path()).unwrap();
-    assert_eq!(project.finding(&issue).unwrap().finding().replies.len(), 2);
+    assert_eq!(project.issue(&issue).unwrap().issue().replies.len(), 2);
     let renamed = Slug::new("mara-voss").unwrap();
     project.change_entity_id(&id, &renamed).unwrap();
     let project = Project::open(dir.path()).unwrap();
@@ -79,19 +79,19 @@ fn review_rechecks_changed_suggestions_and_preserves_yaml() {
     let mut meta = draft.meta().clone();
     meta.set_field("role", Some("rival".into()));
     draft.set_meta(meta).unwrap();
-    let proposal = project.suggest_entry(&draft, "human", "", None).unwrap();
-    let earlier = project.proposal(&proposal).unwrap();
+    let suggestion_id = project.suggest_entry(&draft, "human", "", None).unwrap();
+    let earlier = project.open_record_suggestion(&suggestion_id).unwrap();
     let mut other = Project::open(dir.path()).unwrap();
     let issue = other.report_issue(IssueKind::Other, "Check", "human", &Target::Entry(id.clone())).unwrap();
-    other.link_suggestion(&ReviewKey::Record(proposal.clone()), Some(issue.clone())).unwrap();
+    other.link_suggestion(&ReviewKey::Record(suggestion_id.clone()), Some(issue.clone())).unwrap();
     assert!(project.accept_reviewed(&earlier).is_err());
     project.refresh();
-    project.accept_proposal(&proposal).unwrap();
+    project.accept_record_suggestion(&suggestion_id).unwrap();
     let text = std::fs::read_to_string(path).unwrap();
     assert!(text.contains("name: Mara # keep this") && text.contains("custom: unknown"));
     let reopened = Project::open(dir.path()).unwrap();
-    assert_eq!(reopened.record_suggestion(&proposal).unwrap().issue, Some(issue.clone()));
-    assert!(reopened.finding(&issue).unwrap().finding().status.is_open());
+    assert_eq!(reopened.record_suggestion(&suggestion_id).unwrap().issue, Some(issue.clone()));
+    assert!(reopened.issue(&issue).unwrap().issue().status.is_open());
 }
 
 #[test]
@@ -109,15 +109,15 @@ fn missing_and_unreadable_targets_keep_feedback() {
     std::fs::write(&path, good).unwrap();
     project.refresh();
     project.resolve_thread(&key, true).unwrap();
-    let scene = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&scene, "Tide").unwrap();
-    let edit = project.suggest_text(&Target::Scene(scene.clone(), 0..4), "human", "Sea", "", None).unwrap();
-    std::fs::remove_file(project.scene_path(&scene)).unwrap();
+    let document = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&document, "Tide").unwrap();
+    let edit = project.suggest_text(&Target::Scene(document.clone(), 0..4), "human", "Sea", "", None).unwrap();
+    std::fs::remove_file(project.document_path(&document)).unwrap();
     let mut reopened = Project::open(dir.path()).unwrap();
     assert!(reopened.decide_suggestion(&edit, true).is_err());
     reopened.decide_suggestion(&edit, false).unwrap();
     assert_eq!(
-        Project::open(dir.path()).unwrap().review(Some(&Document::Scene(scene))).0.first().unwrap().outcome,
+        Project::open(dir.path()).unwrap().review(Some(&Document::Scene(document))).0.first().unwrap().outcome,
         Outcome::Rejected
     );
 }
@@ -125,22 +125,22 @@ fn missing_and_unreadable_targets_keep_feedback() {
 #[test]
 fn insertion_recovery_never_inserts_twice() {
     let (dir, mut project, _) = fixture();
-    let scene = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&scene, "Tide").unwrap();
-    let key = project.suggest_text(&Target::Scene(scene.clone(), 0..0), "human", "High ", "", None).unwrap();
-    project.save_scene_prose(&scene, "High Tide").unwrap();
+    let document = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&document, "Tide").unwrap();
+    let key = project.suggest_text(&Target::Scene(document.clone(), 0..0), "human", "High ", "", None).unwrap();
+    project.save_document_prose(&document, "High Tide").unwrap();
     let mut reopened = Project::open(dir.path()).unwrap();
     assert!(reopened.decide_suggestion(&key, true).is_err());
     reopened.mark_text_accepted(&key).unwrap();
     let reopened = Project::open(dir.path()).unwrap();
-    assert_eq!(reopened.scene(&scene).unwrap().prose(), "High Tide");
-    assert_eq!(reopened.review(Some(&Document::Scene(scene))).0.first().unwrap().outcome, Outcome::Accepted);
+    assert_eq!(reopened.document(&document).unwrap().prose(), "High Tide");
+    assert_eq!(reopened.review(Some(&Document::Scene(document))).0.first().unwrap().outcome, Outcome::Accepted);
 }
 
 #[path = "review_tests/properties.rs"]
 mod properties;
 
-fn field_proposals(summary: &str, role: &str) -> (tempfile::TempDir, Slug, [String; 3]) {
+fn field_suggestions(summary: &str, role: &str) -> (tempfile::TempDir, Slug, [String; 3]) {
     let (dir, mut project, id) = fixture();
     let propose = |project: &mut Project, key: &str, value: &str| {
         let mut draft = project.entity(&id).unwrap().clone();
@@ -157,19 +157,19 @@ fn field_proposals(summary: &str, role: &str) -> (tempfile::TempDir, Slug, [Stri
 
 #[test]
 fn independent_fields_merge_and_overlapping_changes_stay_pending() {
-    let (dir, id, [first, second, third]) = field_proposals("Green eyes", "rival");
+    let (dir, id, [first, second, third]) = field_suggestions("Green eyes", "rival");
     for pending in [&second, &first] {
         let mut reopened = Project::open(dir.path()).unwrap();
-        reopened.accept_proposal(pending).unwrap();
-        assert!(reopened.accept_proposal(pending).is_err());
+        reopened.accept_record_suggestion(pending).unwrap();
+        assert!(reopened.accept_record_suggestion(pending).is_err());
     }
     let mut project = Project::open(dir.path()).unwrap();
-    assert!(project.accept_proposal(&third).is_err());
+    assert!(project.accept_record_suggestion(&third).is_err());
     let meta = project.entity(&id).unwrap().meta();
     assert_eq!(meta.field("summary"), Some("Green eyes".into()));
     assert_eq!(meta.field("role"), Some("rival".into()));
-    assert_eq!(project.proposals().0.len(), 1);
-    project.reject_proposal(&third).unwrap();
+    assert_eq!(project.open_record_suggestions().0.len(), 1);
+    project.reject_record_suggestion(&third).unwrap();
     let project = Project::open(dir.path()).unwrap();
     assert_eq!(project.record_suggestion(&third).unwrap().status, Decision::Rejected);
     assert_eq!(project.record_suggestion(&first).unwrap().status, Decision::Accepted);
@@ -208,11 +208,11 @@ fn conflicting_field_blocks_entire_proposal() {
     let mut meta = project.entity(&id).unwrap().meta().clone();
     meta.set_field("summary", Some("Brown eyes".into()));
     project.save_entity(meta, "Writer's new notes").unwrap();
-    assert!(project.accept_proposal(&key).is_err());
+    assert!(project.accept_record_suggestion(&key).is_err());
     let reopened = Project::open(dir.path()).unwrap();
     let entry = reopened.entity(&id).unwrap();
     assert_eq!(entry.meta().field("summary"), Some("Brown eyes".into()));
     assert_eq!(entry.meta().field("role"), None);
     assert_eq!(entry.prose().trim(), "Writer's new notes");
-    assert!(reopened.proposal(&key).is_ok());
+    assert!(reopened.open_record_suggestion(&key).is_ok());
 }

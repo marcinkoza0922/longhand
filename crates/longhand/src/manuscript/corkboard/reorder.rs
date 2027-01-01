@@ -58,7 +58,7 @@ impl Corkboard {
             return None;
         }
         Some(match item {
-            ItemRef::Scene(id) => self.target_scenes(id).into_iter().map(ItemRef::Scene).collect(),
+            ItemRef::Document(id) => self.target_scenes(id).into_iter().map(ItemRef::Document).collect(),
             ItemRef::Section(_) => vec![item.clone()],
         })
     }
@@ -75,8 +75,8 @@ impl Manuscript {
                 let row = self.section(id)?;
                 Some((&row.id, row.parent.as_ref()))
             }
-            ItemRef::Scene(id) => {
-                let row = self.scene(id)?;
+            ItemRef::Document(id) => {
+                let row = self.document(id)?;
                 Some((row.document.as_ref()?, row.parent.as_ref()))
             }
         }

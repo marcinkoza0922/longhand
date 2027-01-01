@@ -41,7 +41,7 @@ use self::files::Files;
 use self::importer::Importer;
 use super::ImportPlan;
 use super::rtf;
-use crate::scene::SceneStatus;
+use crate::scene::DocumentStatus;
 use crate::{Error, Result};
 
 /// The project's title: the `.scriv` folder's name without the extension.
@@ -102,13 +102,13 @@ fn find_scrivx(scriv: &Path) -> Result<(PathBuf, PathBuf)> {
 /// | In Progress, First Draft   | `draft`   |
 /// | Revised Draft              | `revised` |
 /// | Final Draft, Done          | `final`   |
-pub(crate) fn map_status(name: &str) -> Option<SceneStatus> {
+pub(crate) fn map_status(name: &str) -> Option<DocumentStatus> {
     Some(match name.trim().to_lowercase().as_str() {
-        "idea" | "to do" | "todo" => SceneStatus::Idea,
-        "outline" => SceneStatus::Outline,
-        "draft" | "first draft" | "in progress" => SceneStatus::Draft,
-        "revised" | "revised draft" => SceneStatus::Revised,
-        "final" | "final draft" | "done" => SceneStatus::Final,
+        "idea" | "to do" | "todo" => DocumentStatus::Idea,
+        "outline" => DocumentStatus::Outline,
+        "draft" | "first draft" | "in progress" => DocumentStatus::Draft,
+        "revised" | "revised draft" => DocumentStatus::Revised,
+        "final" | "final draft" | "done" => DocumentStatus::Final,
         _ => return None,
     })
 }

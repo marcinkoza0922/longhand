@@ -1,5 +1,5 @@
 //! Inline renaming in the binder: the project title at the top and any
-//! renamable tree row (scenes, sections, Codex entries, notes, note folders,
+//! renamable tree row (documents, folders, Codex entries, notes, note folders,
 //! story records, and custom calendars).
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -34,9 +34,8 @@ pub(super) fn attach_row_clicks<E: InteractiveElement + StatefulInteractiveEleme
     })
 }
 
-/// Whether a click on this binder row opens a document in the last-focused
-/// pane: every openable item (scenes, sections, entries, calendars, notes,
-/// research, editorial pages, views) plus Project.
+/// Whether a click opens the row in the last-focused pane. The Manuscript
+/// row opens a view even though it also groups the tree.
 pub(super) fn opens_on_click(row: &BinderRef) -> bool {
     *row == binder::MANUSCRIPT || row.opens()
 }
@@ -119,7 +118,7 @@ impl Workspace {
     pub(in crate::workspace) fn begin_rename_row(&mut self, row: BinderRef, window: &mut Window, cx: &mut Context<Self>) {
         let Some(current) = self.inline_rename_value(&row, cx) else { return };
         let placeholder = match row {
-            BinderRef::Scene(_) => "Title (optional)",
+            BinderRef::Document(_) => "Title (optional)",
             BinderRef::NoteFolder(_) => "Folder name",
             BinderRef::Fact(_) => "Statement",
             BinderRef::Group(_)
@@ -131,7 +130,7 @@ impl Workspace {
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
             | BinderRef::Thread(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History
@@ -217,9 +216,9 @@ impl Workspace {
 
     fn inline_rename_value(&self, row: &BinderRef, _cx: &App) -> Option<String> {
         match row {
-            BinderRef::Scene(id) => {
-                let scene = self.project.scene(id)?;
-                let meta = self.pane.pending_meta.get(id).unwrap_or(scene.meta());
+            BinderRef::Document(id) => {
+                let document = self.project.document(id)?;
+                let meta = self.pane.pending_meta.get(id).unwrap_or(document.meta());
                 Some(crate::scene_title::field_text(&meta.title).to_owned())
             }
             BinderRef::Section(id) => self.project.structure.section(id).map(|s| s.title.clone()),
@@ -240,7 +239,7 @@ impl Workspace {
             | BinderRef::Group(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History
@@ -271,16 +270,16 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Result<(), String> {
         match row {
-            BinderRef::Scene(id) => {
+            BinderRef::Document(id) => {
                 let stored = crate::scene_title::stored(value);
-                let unchanged = self.project.scene(&id).is_some_and(|s| {
+                let unchanged = self.project.document(&id).is_some_and(|s| {
                     self.pane.pending_meta.get(&id).unwrap_or(s.meta()).title == stored
                 });
                 if unchanged {
                     return Ok(());
                 }
                 self.save_now(cx);
-                self.project.rename_scene(&id, stored).map_err(|e| e.to_string())?;
+                self.project.rename_document(&id, stored).map_err(|e| e.to_string())?;
                 self.structure_changed(cx);
             }
             BinderRef::Section(id) => {
@@ -367,7 +366,7 @@ impl Workspace {
             | BinderRef::Group(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History

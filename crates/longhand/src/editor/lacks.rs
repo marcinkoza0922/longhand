@@ -4,11 +4,11 @@
 
 use gpui_kit::App;
 
-use super::SceneEditor;
+use super::ProseEditor;
 use super::annotations::{is_comment_thread, is_deletable, is_link_override};
 use super::diagnostics::word_at;
 
-impl SceneEditor {
+impl ProseEditor {
     /// What the command `name` needs and hasn't, as an ending to "It works
     /// …" ("on a comment"); `None` if it can run, or isn't the editor's.
     pub fn lacks(&self, name: &str, cx: &App) -> Option<&'static str> {

@@ -16,8 +16,8 @@ impl Project {
     pub(crate) fn new_issue_id(&self, summary: &str) -> Slug {
         let suggestions = self.record_suggestions().0;
         Slug::unique(id_base(summary), |id| {
-            self.finding_path(id).exists()
-                || self.finding(id).is_some()
+            self.issue_path(id).exists()
+                || self.issue(id).is_some()
                 || suggestions.iter().any(|p| p.issue.as_ref() == Some(id))
                 || self
                     .annotations
@@ -37,7 +37,7 @@ impl Project {
         let summary = summary.as_str();
         if let Target::Scene(id, range) = target {
             self.check_review_target(id)?;
-            return self.create_review_finding(kind, summary, &author, &[(id.clone(), range.clone(), String::new())], vec![], evidence, uncertain);
+            return self.create_review_issue(kind, summary, &author, &[(id.clone(), range.clone(), String::new())], vec![], evidence, uncertain);
         }
         self.check_issue_selection(target)?;
         let id = self.new_issue_id(summary);
@@ -45,23 +45,23 @@ impl Project {
         issue.evidence = evidence;
         issue.uncertain = uncertain;
         issue.entries.push(self.entry_location(target, "")?);
-        self.write_finding(self.placed(issue))?;
+        self.write_issue(self.placed(issue))?;
         Ok(id)
     }
 
     pub fn add_issue_location(&mut self, id: &Slug, target: &Target, note: &str) -> Result<()> {
-        if let Target::Scene(scene, range) = target {
-            self.check_review_target(scene)?;
-            return self.add_passage(id, scene, range.clone(), note);
+        if let Target::Scene(document_id, range) = target {
+            self.check_review_target(document_id)?;
+            return self.add_passage(id, document_id, range.clone(), note);
         }
         self.check_issue_selection(target)?;
         let mut location = self.entry_location(target, note)?;
         location.extra.insert("added_by".into(), crate::annotation::AUTHOR_HUMAN.into());
-        self.edit_finding(id, |project, placed| {
-            if placed.finding().entries.iter().any(|old| project.same_entry_location(old, &location)) {
+        self.edit_issue(id, |project, placed| {
+            if placed.issue().entries.iter().any(|old| project.same_entry_location(old, &location)) {
                 return Err(Error::Invalid("This location is already linked.".into()));
             }
-            if !placed.finding().status.is_open() {
+            if !placed.issue().status.is_open() {
                 return Err(Error::Invalid("Reopen the issue first.".into()));
             }
             placed.edit(|issue| issue.entries.push(location));
@@ -156,8 +156,8 @@ impl Project {
 
     pub(crate) fn check_issue_link(&self, issue: Option<&Slug>) -> Result<()> {
         if let Some(id) = issue {
-            self.check_finding_on_disk(id)?;
-            if self.finding(id).is_none() {
+            self.check_issue_on_disk(id)?;
+            if self.issue(id).is_none() {
                 return Err(Error::Invalid("The issue is missing.".into()));
             }
         }
@@ -167,7 +167,7 @@ impl Project {
     fn add_feedback(&mut self, target: &Target, mut note: Annotation) -> Result<ReviewKey> {
         let (doc, range, source) = match target {
             Target::Scene(id, range) => {
-                let source = self.scene(id).ok_or_else(|| Error::Invalid("Missing scene.".into()))?.prose();
+                let source = self.document(id).ok_or_else(|| Error::Invalid("Missing scene.".into()))?.prose();
                 (Document::Scene(id.clone()), Some(range.clone()), source.to_owned())
             }
             Target::Entry(_) | Target::Field(..) | Target::EntryText(..) => {
@@ -195,7 +195,7 @@ impl Project {
         let id = notes.add(note, range, &source);
         self.write_notes(&doc, notes)?;
         Ok(match doc {
-            Document::Scene(scene) => ReviewKey::Scene(scene, id),
+            Document::Scene(document_id) => ReviewKey::Scene(document_id, id),
             Document::Entry(entry) => ReviewKey::Entry(entry, id),
         })
     }
@@ -204,13 +204,13 @@ impl Project {
         let body = required(body)?;
         let author = required(author)?;
         if let ReviewKey::Issue(id) = key {
-            let previous = self.finding(id).ok_or_else(|| Error::Invalid("Missing issue.".into()))?.finding().clone();
-            self.follow_finding_file(id)?;
-            let mut issue = self.finding(id).ok_or_else(|| Error::Invalid("Missing issue.".into()))?.finding().clone();
+            let previous = self.issue(id).ok_or_else(|| Error::Invalid("Missing issue.".into()))?.issue().clone();
+            self.follow_issue_file(id)?;
+            let mut issue = self.issue(id).ok_or_else(|| Error::Invalid("Missing issue.".into()))?.issue().clone();
             if !issue.replies.starts_with(&previous.replies)
                 || (Issue { replies: previous.replies.clone(), ..issue.clone() }) != previous
             {
-                return Err(Error::ChangedOnDisk(self.finding_path(id)));
+                return Err(Error::ChangedOnDisk(self.issue_path(id)));
             }
             if !issue.status.is_open() {
                 return Err(Error::Invalid("Reopen the issue first.".into()));
@@ -222,7 +222,7 @@ impl Project {
                 created: now_rfc3339(),
                 extra: toml::Table::new(),
             });
-            return self.write_finding(self.placed(issue));
+            return self.write_issue(self.placed(issue));
         }
         let (doc, id) = key.annotation()?;
         let mut notes = self.notes_for_reply(&doc, id)?;
@@ -238,7 +238,7 @@ impl Project {
 
     pub fn resolve_thread(&mut self, key: &ReviewKey, resolved: bool) -> Result<()> {
         if let ReviewKey::Issue(id) = key {
-            return self.set_finding_status(id, if resolved { IssueStatus::Resolved } else { IssueStatus::Open }, None);
+            return self.set_issue_status(id, if resolved { IssueStatus::Resolved } else { IssueStatus::Open }, None);
         }
         let (doc, id) = key.annotation()?;
         let mut notes = self.checked_notes(&doc)?;
@@ -268,7 +268,7 @@ impl Project {
 
     pub fn decide_suggestion(&mut self, key: &ReviewKey, accept: bool) -> Result<()> {
         if let ReviewKey::Record(id) = key {
-            return if accept { self.accept_proposal(id) } else { self.reject_proposal(id) };
+            return if accept { self.accept_record_suggestion(id) } else { self.reject_record_suggestion(id) };
         }
         let (doc, id) = key.annotation()?;
         let mut notes = self.checked_notes(&doc)?;
@@ -282,8 +282,8 @@ impl Project {
         }
         let slot = note.entry.as_ref().and_then(|e| e.slot());
         let mut source = match &doc {
-            Document::Scene(scene) => {
-                self.scene(scene).ok_or_else(|| Error::Invalid("Missing scene.".into()))?.prose().to_owned()
+            Document::Scene(document_id) => {
+                self.document(document_id).ok_or_else(|| Error::Invalid("Missing scene.".into()))?.prose().to_owned()
             }
             Document::Entry(entry) => {
                 self.check_entry_source(entry)?;
@@ -296,9 +296,9 @@ impl Project {
         let start = range.start;
         source.replace_range(range.clone(), &replacement);
         match &doc {
-            Document::Scene(scene) => {
+            Document::Scene(document_id) => {
                 notes.apply_edit(range, replacement.len());
-                self.save_scene_prose(scene, &source)?;
+                self.save_document_prose(document_id, &source)?;
             }
             Document::Entry(entry) => {
                 let mut draft = self.entity(entry).ok_or_else(|| Error::Invalid("Missing entry.".into()))?.clone();
@@ -333,8 +333,8 @@ impl Project {
             .filter(|a| a.kind == Kind::Suggestion && a.status.is_open())
             .ok_or_else(|| Error::Invalid("Choose an open suggestion.".into()))?;
         let source = match &doc {
-            Document::Scene(scene) => {
-                self.scene(scene).ok_or_else(|| Error::Invalid("Missing scene.".into()))?.prose().to_owned()
+            Document::Scene(document_id) => {
+                self.document(document_id).ok_or_else(|| Error::Invalid("Missing scene.".into()))?.prose().to_owned()
             }
             Document::Entry(entry) => {
                 self.check_entry_source(entry)?;
@@ -367,9 +367,9 @@ impl Project {
             .filter(|a| !a.is_reply() && matches!(a.kind, Kind::Comment | Kind::Suggestion))
             .ok_or_else(|| Error::Invalid("Choose a comment or suggestion.".into()))?;
         let (range, source) = match (&doc, target) {
-            (Document::Scene(scene), Target::Scene(id, range)) if scene == id => {
-                let scene = self.scene(id).ok_or_else(|| Error::Invalid("Missing scene.".into()))?;
-                (range, scene.prose().to_owned())
+            (Document::Scene(document_id), Target::Scene(id, range)) if document_id == id => {
+                let document = self.document(id).ok_or_else(|| Error::Invalid("Missing scene.".into()))?;
+                (range, document.prose().to_owned())
             }
             (Document::Entry(entry), Target::EntryText(id, slot, range))
                 if entry == id && note.entry.as_ref().and_then(|e| e.slot()).as_ref() == Some(slot) =>

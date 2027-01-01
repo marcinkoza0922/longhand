@@ -332,9 +332,9 @@ fn snapshot_buttons_compare_and_open_the_copy_as_a_new_project(cx: &mut TestAppC
     let copy = Project::open(&dest).unwrap();
     let source = Project::open(&root).unwrap();
     assert_ne!(copy.manifest.id, source.manifest.id);
-    let id = source.structure.scenes().next().unwrap();
-    assert_eq!(copy.scene(id).unwrap().prose(), "First version.");
-    assert!(source.scene(id).unwrap().prose().contains("Second version."));
+    let id = source.structure.documents().next().unwrap();
+    assert_eq!(copy.document(id).unwrap().prose(), "First version.");
+    assert!(source.document(id).unwrap().prose().contains("Second version."));
     app.read_with(cx, |app, cx| {
         assert!(matches!(&app.screen, Screen::Workspace(_)));
         assert_eq!(crate::recent_projects::list(cx).first(), Some(&dest));

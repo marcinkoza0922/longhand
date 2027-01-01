@@ -1,6 +1,5 @@
-//! Splitting a scene in two and merging two into one
-//! (`docs/design/editor/split-and-merge.md`): the prose, and everything
-//! that is anchored to it or refers to the scene.
+//! Split and merge documents, carrying along their anchors and references
+//! (`docs/design/editor/split-and-merge.md`).
 //!
 //! The new text is written before the old is cut or deleted, so if a write
 //! fails in between, text is in two places rather than in none. Callers
@@ -8,9 +7,9 @@
 
 use std::ops::Range;
 
-use super::{StoryTarget, no_scene};
+use super::{StoryTarget, no_document};
 use crate::issue::PlacedIssue;
-use crate::scene::SceneMeta;
+use crate::scene::DocumentMeta;
 use crate::scene::compose;
 use crate::story::records::RecordRef;
 use crate::story::time::TimeSpec;
@@ -18,18 +17,17 @@ use crate::related::{Kind as RelatedKind, Relations};
 use crate::{Error, Project, Result, Slug};
 
 impl Project {
-    /// Put the prose of scene `id` after `at` in a new scene right after it,
-    /// with its status and POV, and return the new scene's id. Annotations
-    /// and findings' passages go with their text; one on both sides of the
-    /// split stays with the first, trimmed. What refers to the scene as a
-    /// whole (events shown in it, changes in facts, times) stays with the
-    /// first. A record based on the scene is now based on both, and is no
-    /// more stale than it was.
+    /// Split a document at `at`, returning the second file's document ID.
+    /// Place it after the first or leave both unplaced. Annotations and
+    /// issue passages follow their text. Those spanning the split stay
+    /// with the first half, trimmed, as do whole-document references
+    /// (docs/spec/project.md#project-015). Records current with the
+    /// original prose can track both halves without becoming stale.
     ///
     /// Fails if there would be no text in one of them, or if a file it
     /// changes was changed by someone else.
-    pub fn split_scene(&mut self, id: &Slug, at: usize, title: &str) -> Result<Slug> {
-        let scene = self.scene(id).ok_or_else(|| no_scene(id))?;
+    pub fn split_document(&mut self, id: &Slug, at: usize, title: &str) -> Result<Slug> {
+        let scene = self.document(id).ok_or_else(|| no_document(id))?;
         let (first, second) = compose::split(scene.prose(), at)
             .ok_or_else(|| Error::Invalid("a scene is split between two pieces of text".into()))?;
         let (status, pov, location, author) = (
@@ -39,7 +37,7 @@ impl Project {
             scene.meta().author.clone(),
         );
         let template = scene.meta().template.clone();
-        self.check_scene_files(id)?;
+        self.check_document_files(id)?;
         let based = self.up_to_date_with(&[id]);
 
         let (first_notes, second_notes) =
@@ -50,7 +48,7 @@ impl Project {
             });
         let findings = self.placed_in(&[id]);
 
-        let fill = |meta: &mut SceneMeta| {
+        let fill = |meta: &mut DocumentMeta| {
             meta.visible_break = first.visible_break || second.visible_break;
             meta.status = status;
             meta.pov = pov;
@@ -90,46 +88,44 @@ impl Project {
         } else {
             let place = self.structure.section_of(id).map(|s| s.id.clone()).zip(self.structure.position(id));
             match place {
-                Some((section, (_, ix))) => self.create_scene_with(&section, ix + 1, title, second.text(), fill)?,
-                None => self.create_unplaced_scene(title, second.text(), fill)?,
+                Some((section, (_, ix))) => self.insert_document_with(&section, ix + 1, title, second.text(), fill)?,
+                None => self.create_unplaced_document(title, second.text(), fill)?,
             }
         };
         self.set_annotations(&new, second_notes)?;
-        self.overwrite_scene_prose(id, first.text())?;
+        self.overwrite_document_prose(id, first.text())?;
         self.set_annotations(id, first_notes)?;
 
         for mut finding in findings {
             for (ix, range) in passages_in(&finding, id) {
                 let here = range.as_ref().and_then(|range| first.place(0, range));
                 match (here, range.and_then(|range| second.place(0, &range))) {
-                    (None, Some(range)) => finding.move_to_scene(ix, &new, second.text(), Some(range)),
-                    (here, _) => finding.move_to_scene(ix, id, first.text(), here),
+                    (None, Some(range)) => finding.move_to_document(ix, &new, second.text(), Some(range)),
+                    (here, _) => finding.move_to_document(ix, id, first.text(), here),
                 }
             }
-            self.write_finding(finding)?;
+            self.write_issue(finding)?;
         }
         self.stamp(based, &[id, &new])?;
         Ok(new)
     }
 
-    /// Add the prose of scene `second` to the end of scene `first`, with a
-    /// scene break between them or not, and delete `second`. What was
-    /// anchored to its text or referred to it now does to `first`. The first
-    /// keeps its details, and takes what it doesn't have from the second
-    /// ([`merged_meta`]). Returns where the text of `second` starts now.
+    /// Append the second document to the first with an optional scene
+    /// break. Merge details (`merged_meta`), transfer anchors and references,
+    /// and delete the second file. Return where its text now starts.
     ///
     /// Fails if a file it changes was changed by someone else.
-    pub fn merge_scenes(&mut self, first: &Slug, second: &Slug, scene_break: bool) -> Result<usize> {
+    pub fn merge_documents(&mut self, first: &Slug, second: &Slug, scene_break: bool) -> Result<usize> {
         self.merge_into(first, second, scene_break, false, None)
     }
 
     /// Keep the destination's ID and metadata even when its prose comes last.
-    pub fn merge_into(&mut self, first: &Slug, second: &Slug, scene_break: bool, prepend: bool, status: Option<crate::scene::SceneStatus>) -> Result<usize> {
+    pub fn merge_into(&mut self, first: &Slug, second: &Slug, scene_break: bool, prepend: bool, status: Option<crate::scene::DocumentStatus>) -> Result<usize> {
         if first == second {
             return Err(Error::Invalid("a scene can't be merged with itself".into()));
         }
-        let mut scene = self.scene(first).ok_or_else(|| no_scene(first))?.clone();
-        let other = self.scene(second).ok_or_else(|| no_scene(second))?;
+        let mut scene = self.document(first).ok_or_else(|| no_document(first))?.clone();
+        let other = self.document(second).ok_or_else(|| no_document(second))?;
         let (left, right) = if prepend { (other.prose(), scene.prose()) } else { (scene.prose(), other.prose()) };
         let incoming = if prepend { scene.meta() } else { other.meta() };
         let joined = if incoming.visible_break {
@@ -149,14 +145,14 @@ impl Project {
         }
         scene.set_meta(meta)?;
         scene.set_prose(joined.text());
-        self.check_scene_files(first)?;
-        self.check_scene_files(second)?;
+        self.check_document_files(first)?;
+        self.check_document_files(second)?;
         let related = Relations::read(self.root())?;
 
         let mut plan = self.plan_retarget(&StoryTarget::Scene(second.clone()), first);
         // Their own times are in the merged details; the passages are below.
-        plan.scenes.retain(|meta| &meta.id != first && &meta.id != second);
-        plan.findings.clear();
+        plan.documents.retain(|meta| &meta.id != first && &meta.id != second);
+        plan.issues.clear();
         for meta in &mut plan.entities {
             if let Some(serde_json::Value::Array(items)) = meta.extra.get_mut("depicted_in") {
                 let mut seen = Vec::new();
@@ -177,7 +173,7 @@ impl Project {
         let notes = self.annotations(first).moved(place(target)).join(self.annotations(second).moved(place(source)));
         let findings = self.placed_in(&[first, second]);
 
-        self.write_scene(first, scene)?;
+        self.write_document(first, scene)?;
         if prepend
             && let Some(source) = self.structure.section_of(second)
             && let Some(target) = self.structure.section_of(first)
@@ -191,32 +187,32 @@ impl Project {
             for (source, passages) in here {
                 for (ix, range) in passages {
                     let range = range.and_then(|range| joined.place(source, &range));
-                    finding.move_to_scene(ix, first, joined.text(), range);
+                    finding.move_to_document(ix, first, joined.text(), range);
                 }
             }
-            self.write_finding(finding)?;
+            self.write_issue(finding)?;
         }
         self.apply_retarget(plan)?;
         self.stamp(based, &[first])?;
         related.retarget(self.root(), RelatedKind::Scene, second, first)?;
-        self.delete_scene(second)?;
+        self.delete_document(second)?;
         Ok(joined.start_of(1))
     }
 
-    /// Fail with [`Error::ChangedOnDisk`] if someone else changed a scene,
-    /// its annotations, or a finding or record that goes with its text.
-    pub(super) fn check_scene_files(&self, id: &Slug) -> Result<()> {
+    /// Fail with [`Error::ChangedOnDisk`] if someone else changed the
+    /// document, its annotations or an issue with a passage in it.
+    pub(super) fn check_document_files(&self, id: &Slug) -> Result<()> {
         self.check_unchanged_on_disk(id)?;
         self.check_annotations_unchanged_on_disk(id)?;
-        self.findings_in(id).iter().try_for_each(|finding| self.check_finding_on_disk(finding))
+        self.issues_in(id).iter().try_for_each(|finding| self.check_issue_on_disk(finding))
     }
 
-    /// The findings with passages in any of `scenes`, as they are.
+    /// Issues with passages in any of the supplied documents.
     fn placed_in(&self, scenes: &[&Slug]) -> Vec<PlacedIssue> {
-        let mut ids: Vec<Slug> = scenes.iter().flat_map(|scene| self.findings_in(scene)).collect();
+        let mut ids: Vec<Slug> = scenes.iter().flat_map(|scene| self.issues_in(scene)).collect();
         ids.sort();
         ids.dedup();
-        ids.iter().filter_map(|id| self.finding(id).cloned()).collect()
+        ids.iter().filter_map(|id| self.issue(id).cloned()).collect()
     }
 
     /// The records based on any of `scenes` that have what those say now.
@@ -228,7 +224,7 @@ impl Project {
             self.source_hashes_of(record).is_some_and(|hashes| {
                 scenes
                     .iter()
-                    .all(|scene| hashes.get(scene).is_none_or(|hash| Some(hash) == self.scene_hash(scene).as_ref()))
+                    .all(|scene| hashes.get(scene).is_none_or(|hash| Some(hash) == self.document_hash(scene).as_ref()))
             })
         });
         records
@@ -239,7 +235,7 @@ impl Project {
         for record in records {
             let Some(mut hashes) = self.source_hashes_of(&record).cloned() else { continue };
             for scene in scenes {
-                if let Some(hash) = self.scene_hash(scene) {
+                if let Some(hash) = self.document_hash(scene) {
                     hashes.insert((*scene).clone(), hash);
                 }
             }
@@ -249,17 +245,17 @@ impl Project {
     }
 }
 
-/// A finding's passages in a scene: their numbers and places.
+/// Passage indices and current ranges for one issue in a document.
 fn passages_in(finding: &PlacedIssue, scene: &Slug) -> Vec<(usize, Option<Range<usize>>)> {
     let passages = finding.passages().enumerate().filter(|(_, (passage, _))| &passage.scene == scene);
     passages.map(|(ix, (_, range))| (ix, range.cloned())).collect()
 }
 
-/// The details of two scenes merged: the first's, with the second's where it
+/// Merge two documents' details, taking the second's where the first
 /// has none. Both synopses and all the threads are kept, the goals are
 /// added, and the status is the earlier one, since some of the text is no
 /// further than that.
-pub(super) fn merged_meta(first: &SceneMeta, second: &SceneMeta) -> SceneMeta {
+pub(super) fn merged_meta(first: &DocumentMeta, second: &DocumentMeta) -> DocumentMeta {
     let mut meta = first.clone();
     meta.time = first.time.clone().or_else(|| second.time.clone());
     meta.pov = meta.pov.or_else(|| second.pov.clone());

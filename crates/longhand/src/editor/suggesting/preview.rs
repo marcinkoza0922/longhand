@@ -5,9 +5,9 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use super::SceneEditor;
+use super::ProseEditor;
 
-impl SceneEditor {
+impl ProseEditor {
     pub(in crate::editor) fn suggestion_preview(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let draft = self.draft()?;
         let bounds = self.state.read(cx).range_to_bounds(&draft.range);

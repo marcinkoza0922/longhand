@@ -138,7 +138,7 @@ fn section_threads_inherit_and_retarget() {
     let scene_id = project.reading_order().first().unwrap().clone();
 
     project.set_section_threads(&chapter_id, vec![thread.clone()]).unwrap();
-    let (direct, inherited, from_events) = project.scene_effective_threads(&scene_id);
+    let (direct, inherited, from_events) = project.document_effective_threads(&scene_id);
     assert!(direct.is_empty());
     assert_eq!(inherited, vec![thread.clone()]);
     assert!(from_events.is_empty());

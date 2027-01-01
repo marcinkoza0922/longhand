@@ -84,15 +84,15 @@ fn a_row_menu_never_previews_its_document(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     ws.read_with(cx, |ws, cx| {
-        assert_eq!(ws.open_scene_id(), Some(&slug("a1")));
-        assert_eq!(ws.target(cx), Some(BinderRef::Scene(slug("a1"))));
+        assert_eq!(ws.open_document_id(), Some(&slug("a1")));
+        assert_eq!(ws.target(cx), Some(BinderRef::Document(slug("a1"))));
     });
     menu(cx);
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
     ws.read_with(cx, |ws, _| {
-        assert_eq!(ws.open_scene_id(), Some(&slug("a2")));
-        assert!(ws.is_beside(&BinderRef::Scene(slug("a1"))));
+        assert_eq!(ws.open_document_id(), Some(&slug("a2")));
+        assert!(ws.is_beside(&BinderRef::Document(slug("a1"))));
     });
 }
 
@@ -109,7 +109,7 @@ fn deleting_from_a_row_menu_confirms_the_clicked_scene(cx: &mut TestAppContext) 
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
     assert!(!file.exists());
-    ws.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id(), Some(&slug("a1"))));
+    ws.read_with(cx, |ws, _| assert_eq!(ws.open_document_id(), Some(&slug("a1"))));
     click("undo-binder", cx);
     assert!(file.exists());
 }
@@ -125,7 +125,7 @@ fn leaving_an_inspector_draft_with_the_mouse_targets_the_original_scene(cx: &mut
     cx.run_until_parked();
     let times = || {
         let project = Project::open(&root).unwrap();
-        ["a1", "a2"].map(|id| project.scene(&slug(id)).unwrap().meta().time.clone())
+        ["a1", "a2"].map(|id| project.document(&slug(id)).unwrap().meta().time.clone())
     };
     cx.simulate_input("2025-01-01");
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
@@ -209,7 +209,7 @@ fn scenes_are_dragged_within_and_between_chapters(cx: &mut TestAppContext) {
 fn an_unplaced_scene_is_dragged_into_the_manuscript(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, cx| {
-        ws.project.place_scene(&slug("b1"), None).unwrap();
+        ws.project.place_document(&slug("b1"), None).unwrap();
         ws.structure_changed(cx);
     });
     cx.run_until_parked();
@@ -278,7 +278,7 @@ fn a_click_moves_nothing(cx: &mut TestAppContext) {
     cx.simulate_mouse_up(at + point(px(1.), px(1.)), MouseButton::Left, Modifiers::default());
     cx.run_until_parked();
     assert_eq!(manuscript(&workspace, cx), AS_MADE);
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id(), Some(&slug("b1")), "it opens the scene"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id(), Some(&slug("b1")), "it opens the scene"));
 }
 
 #[gpui::test]

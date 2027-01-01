@@ -19,7 +19,7 @@ use longhand_core::{
 };
 use model::{Filters, Order, Status};
 pub(crate) use model::outcome_label;
-pub use model::{Checking,Group, Model, ProposalItem, Row, Scope, StaleItem};
+pub use model::{Checking,Group, Model, RecordSuggestionItem, Row, Scope, StaleItem};
 use std::rc::Rc;
 
 pub const CONTEXT: &str = "IssuesView";
@@ -150,7 +150,7 @@ impl IssuesView {
 
     pub fn selected(&self) -> Option<BinderRef> {
         match self.selected.as_ref()? {
-            ReviewKey::Issue(id) => Some(BinderRef::Finding(id.clone())),
+            ReviewKey::Issue(id) => Some(BinderRef::Issue(id.clone())),
             ReviewKey::Scene(..) | ReviewKey::Entry(..) | ReviewKey::Record(_) | ReviewKey::Language { .. } | ReviewKey::Stale(_) => None,
         }
     }

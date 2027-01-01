@@ -24,7 +24,7 @@ fn replacement_shortcuts_require_a_visible_replacement_field(cx: &mut TestAppCon
     panel.update_in(cx, |panel, window, cx| {
         panel.set_query("ship", window, cx);
         let corpus =
-            Corpus { docs: vec![Doc::scene(Slug::new("arrival").unwrap(), "Arrival", "Port", "The ship came in.")] };
+            Corpus { docs: vec![Doc::document(Slug::new("arrival").unwrap(), "Arrival", "Port", "The ship came in.")] };
         panel.run(corpus, panel.compiled(cx).unwrap().unwrap(), cx);
         panel.focus_query(window, cx);
     });

@@ -2,7 +2,7 @@
 
 use gpui::{Modifiers, MouseButton, TestAppContext, point, px, size};
 use std::time::Duration;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 use super::{BinderRef, Novel, init, scene, start};
 
@@ -111,7 +111,7 @@ fn display_options_cycle_size_color_columns_and_kanban_status_drag(cx: &mut Test
     novel.cx.run_until_parked();
     novel.cx.simulate_mouse_up(dest, MouseButton::Left, Modifiers::none());
     novel.cx.run_until_parked();
-    assert_eq!(novel.meta("harbour").status, SceneStatus::Outline);
+    assert_eq!(novel.meta("harbour").status, DocumentStatus::Outline);
 }
 
 #[gpui::test]
@@ -255,7 +255,7 @@ fn corkboard_filters_open_independently(cx: &mut TestAppContext) {
     assert!(!book.drawn("planning-dropdown"));
     book.click("filter-missing");
     book.workspace.read_with(book.cx, |ws, _| {
-        assert_eq!(ws.planning.filters.status, Some(SceneStatus::Draft));
+        assert_eq!(ws.planning.filters.status, Some(DocumentStatus::Draft));
         assert!(ws.planning.filters.missing_synopsis);
     });
     book.keys("shift-f");

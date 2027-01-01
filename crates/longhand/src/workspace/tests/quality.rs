@@ -96,7 +96,7 @@ fn a_reused_path_blocks_the_whole_restore(cx: &mut TestAppContext) {
     let order = root.join(STRUCTURE_FILE);
     let original = fs::read(&scene).unwrap();
     let before = fs::read(&order).unwrap();
-    workspace.update(cx, |ws, cx| ws.delete_scene(&Slug::new("untitled-scene").unwrap(), cx));
+    workspace.update(cx, |ws, cx| ws.delete_document(&Slug::new("untitled-scene").unwrap(), cx));
     let after = fs::read(&order).unwrap();
     fs::write(&scene, "My replacement").unwrap();
     workspace.update_in(cx, |ws, w, cx| ws.on_undo_binder(&UndoBinder, w, cx));
@@ -112,7 +112,7 @@ fn a_reused_path_blocks_the_whole_restore(cx: &mut TestAppContext) {
     assert_eq!(fs::read(&order).unwrap(), before);
     workspace.read_with(cx, |ws, _| {
         assert!(ws.binder_undo.is_empty());
-        assert!(ws.project.scene(&Slug::new("untitled-scene").unwrap()).is_some());
+        assert!(ws.project.document(&Slug::new("untitled-scene").unwrap()).is_some());
     });
 }
 

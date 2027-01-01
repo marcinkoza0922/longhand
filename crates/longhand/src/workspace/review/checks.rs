@@ -102,7 +102,7 @@ impl Checks {
 
 impl Workspace {
     pub(in crate::workspace) fn scene_checker(&self, id: &Slug) -> Option<Arc<Checker>> {
-        let style = self.project.manuscript_style_for_scene(id);
+        let style = self.project.manuscript_style_for_document(id);
         self.checks
             .styles
             .iter()
@@ -165,7 +165,7 @@ impl Workspace {
     pub(in crate::workspace) fn update_editor_checkers(&self, cx: &mut Context<Self>) {
         let languages = self.language_field().is_some();
         for open in self.panes().filter_map(|p| p.open.as_ref()) {
-            let update = |editor: &Entity<crate::editor::SceneEditor>, checker, cx: &mut Context<Self>| {
+            let update = |editor: &Entity<crate::editor::ProseEditor>, checker, cx: &mut Context<Self>| {
                 editor.update(cx, |e, cx| {
                     e.set_has_languages(languages);
                     e.set_checker(checker, cx);
@@ -181,7 +181,7 @@ impl Workspace {
                     update(&editor, checker, cx);
                 }
             } else if let Some(editor) = open.prose(cx) {
-                let checker = match open.scene_id() {
+                let checker = match open.document_id() {
                     Some(id) => self.scene_checker(id),
                     None => self.checker.clone(),
                 };

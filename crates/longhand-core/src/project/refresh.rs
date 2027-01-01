@@ -8,7 +8,7 @@
 //! what's in memory, so Longhand's own writes, which change the stat but
 //! not the content, count as no change.
 //!
-//! - Scenes, entity sheets and notes compare as text with what was last read or
+//! - Documents, entity sheets and notes compare as text with what was last read or
 //!   written ([`crate::document::Document::to_text`]), and so do
 //!   annotations and calendar files; other TOML files (`longhand.toml`,
 //!   `structure.toml`, entity types, events, facts, threads) compare by
@@ -31,9 +31,9 @@ use crate::{Error, Project, Slug};
 /// were added, changed or removed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ExternalChanges {
-    /// Scene files (frontmatter or prose).
-    pub scenes: BTreeSet<Slug>,
-    /// Scenes whose annotations file changed.
+    /// Document files with changed HTML metadata or prose, by document ID.
+    pub documents: BTreeSet<Slug>,
+    /// Documents whose annotations file changed.
     pub annotations: BTreeSet<Slug>,
     pub entry_feedback: BTreeSet<Slug>,
     pub entities: BTreeSet<Slug>,
@@ -43,13 +43,13 @@ pub struct ExternalChanges {
     /// `longhand.toml`.
     pub manifest: bool,
     /// Anything under `suggestions/`.
-    pub proposals: bool,
+    pub record_suggestions: bool,
     pub calendars: BTreeSet<Slug>,
     pub events: BTreeSet<Slug>,
     pub facts: BTreeSet<Slug>,
     pub threads: BTreeSet<Slug>,
-    /// Findings, or the places of their passages.
-    pub findings: BTreeSet<Slug>,
+    /// Issues or the locations of their passages.
+    pub issues: BTreeSet<Slug>,
     pub reviews: bool,
     pub notes: BTreeSet<NotePath>,
     /// The folders in `notes/`.
@@ -112,7 +112,7 @@ pub(super) struct DiskCache {
     /// Paths checked in this refresh; the others are forgotten at its end.
     visited: HashSet<PathBuf>,
     /// Every file under `suggestions/`; `None` before the first refresh.
-    proposals: Option<BTreeMap<PathBuf, Stat>>,
+    record_suggestions: Option<BTreeMap<PathBuf, Stat>>,
 }
 
 impl DiskCache {
@@ -144,14 +144,14 @@ impl DiskCache {
     }
 
     /// Whether anything under `dir` was added, changed or removed.
-    fn proposals_changed(&mut self, dir: &Path) -> bool {
+    fn record_suggestions_changed(&mut self, dir: &Path) -> bool {
         let mut now = BTreeMap::new();
         walk_files(dir, &mut now);
-        let changed = match &self.proposals {
+        let changed = match &self.record_suggestions {
             None => !now.is_empty(),
             Some(before) => before != &now,
         };
-        self.proposals = Some(now);
+        self.record_suggestions = Some(now);
         changed
     }
 }
@@ -189,13 +189,13 @@ impl Project {
     /// parse are reported in [`Self::problems`] (replacing what was
     /// reported for them before) and the old version is kept in memory.
     ///
-    /// - A scene whose prose changed has its annotations re-attached to the
-    ///   new prose by fuzzy matching, as [`Self::reload_scene`] does.
-    /// - So are findings' passages in a scene that changed.
+    /// - A document whose prose changed has its annotations re-attached to the
+    ///   new prose by fuzzy matching, as [`Self::reload_document`] does.
+    /// - Issue passages also follow changes to the prose.
     /// - A missing `longhand.toml` or `structure.toml` is left alone (a
     ///   checkout in progress, say); the version in memory stays.
     /// - Anything under `suggestions/` changing only sets
-    ///   [`ExternalChanges::proposals`]: proposals aren't kept in memory.
+    ///   [`ExternalChanges::record_suggestions`]. Suggestions are read on demand.
     ///
     /// The app calls this when the folder watcher fires; the MCP
     /// server before every tool call. Neither has unsaved state in
@@ -210,7 +210,7 @@ impl Project {
         let default_calendar = self.manifest.timeline.calendar.clone();
         self.refresh_manifest(&mut changes);
         self.refresh_structure(&mut changes);
-        let touched = self.refresh_scenes(&mut changes);
+        let touched = self.refresh_documents(&mut changes);
         self.refresh_annotation_files(&touched, &mut changes);
         let types = self.refresh_entity_types(&mut changes);
         let entities_before = changes.entities.len();
@@ -243,13 +243,13 @@ impl Project {
         changes.facts.extend(self.refresh_records::<Fact>());
         changes.threads = self.refresh_records::<Thread>();
         self.refresh_world(&mut changes);
-        self.refresh_findings(&mut changes);
+        self.refresh_issues(&mut changes);
         self.refresh_reviews(&mut changes);
         self.refresh_notes(&mut changes);
         changes.research = self.refresh_research();
-        changes.proposals = self.disk.proposals_changed(&self.root.join(crate::record_suggestion::SUGGESTIONS_DIR));
+        changes.record_suggestions = self.disk.record_suggestions_changed(&self.root.join(crate::record_suggestion::SUGGESTIONS_DIR));
         self.disk.finish();
-        if changes.manifest || changes.structure || !changes.scenes.is_empty() {
+        if changes.manifest || changes.structure || !changes.documents.is_empty() {
             self.check_templates();
         }
         changes

@@ -1,6 +1,6 @@
 //! Shared planning controls and the Corkboard and Outline header: parent/breadcrumb
 //! navigation, context-aware "+ New …" controls, expand/collapse all, filters,
-//! layout controls, and section custom details.
+//! and layout controls.
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants as _};
@@ -97,7 +97,7 @@ impl Manuscript {
         let mut first = true;
         for (id, field, active, available) in [
             ("filter-hint", "Hint", !filters.hints.is_empty(), scope.has_hints(book)),
-            ("filter-pov", "POV", filters.pov.is_some(), scope.scenes(book).any(|s| s.meta.pov.is_some())),
+            ("filter-pov", "POV", filters.pov.is_some(), scope.documents(book).any(|s| s.meta.pov.is_some())),
             ("filter-thread", "Thread", filters.thread.is_some(), filters.thread.is_some() || book.scenes.iter().any(|s| !s.threads.is_empty())),
             ("filter-status", "Status", filters.status.is_some(), true),
         ] {
@@ -119,7 +119,7 @@ impl Manuscript {
             .debug_selector(|| "filter-missing".into())
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.focus_handle(cx).focus(window, cx);
-                cx.emit(StoryEvent::FilterScenes(next.clone()));
+                cx.emit(StoryEvent::FilterDocuments(next.clone()));
             })).into_any_element());
         fields
     }
@@ -372,7 +372,7 @@ pub(in crate::manuscript) fn row_action(cx: &App) -> ButtonCustomVariant {
         .hover_foreground(cx.theme().foreground).active(cx.theme().list_active)
 }
 
-/// Compact delete icon button for a scene or section item on Outline / Corkboard.
+/// Compact delete button for a document or folder in Outline or Corkboard.
 pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
     id: &str,
     tip: String,
@@ -405,7 +405,7 @@ pub(in crate::manuscript) fn delete_button<V: EventEmitter<StoryEvent>>(
         .into_any_element()
 }
 
-/// Compact drill-down nav link button to zoom the board into a container section.
+/// Open a folder on the board.
 pub(in crate::manuscript) fn drill_button<V: EventEmitter<StoryEvent>>(
     section_id: &Slug,
     title: &str,
@@ -433,7 +433,7 @@ pub(in crate::manuscript) fn drill_button<V: EventEmitter<StoryEvent>>(
         .into_any_element()
 }
 
-/// Section answers stay below the heading even when the card grid narrows.
+/// Folder headings no longer show custom manuscript fields.
 pub(in crate::manuscript) fn details<V: EventEmitter<StoryEvent>>(
     _section: &SectionRow,
     _cx: &mut Context<V>,

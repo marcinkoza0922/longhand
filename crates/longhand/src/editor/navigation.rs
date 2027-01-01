@@ -4,10 +4,10 @@
 use gpui_kit::*;
 use std::ops::Range;
 
-use super::SceneEditor;
+use super::ProseEditor;
 use crate::navigation::{Screen, Scroll, pixels};
 
-impl SceneEditor {
+impl ProseEditor {
     /// Current vertical scroll offset in pixels (`<= 0.0`).
     pub fn scroll_y(&self, cx: &App) -> f64 {
         self.state.read(cx).scroll_y_f64()
@@ -33,7 +33,7 @@ impl SceneEditor {
     }
 
     /// Coordinates relative to the top of the document. Limit the walk to
-    /// the visible range, even on a very long scene.
+    /// the visible range, even on a very long document.
     pub(crate) fn visible_rows(&self, top: f64, height: f64, cx: &App) -> impl DoubleEndedIterator<Item = Range<f64>> {
         let state = self.state.read(cx);
         let map = state.display_map();

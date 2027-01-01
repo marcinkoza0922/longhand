@@ -1,7 +1,7 @@
 //! The inspector's story parts (`docs/design/ui/views/README.md`,
-//! "Inspector"): a scene's threads in its form (its time is in [`super::time`]), the
+//! "Inspector"): a document's threads in its form (its time is in [`super::time`]), the
 //! events it shows and the records based on it; an event's, fact's or thread's
-//! summary and what refers to it; and staleness, for records and entities.
+//! summary and what refers to it; and staleness, for records and entries.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::Input;
@@ -13,24 +13,24 @@ use longhand_core::entity::Provenance;
 
 use super::render::{SectionOpts, section_stack};
 use super::subjects::FILTER_THRESHOLD;
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, Section, empty_note};
+use super::{Colors, Inspector, InspectorEvent, DocumentInfo, Section, empty_note};
 use crate::binder::BinderRef;
 
-/// Default row cap for "Based on this scene".
+/// Default row cap for "Based on this document".
 const BASED_ON_LIMIT: usize = 8;
 /// Default row cap per group in "Referenced by".
 const REF_GROUP_LIMIT: usize = 6;
 
-/// A scene a stale record was derived from, which changed since or is gone.
+/// A document a stale record was derived from, which changed since or is gone.
 #[derive(Debug, Clone, PartialEq)]
-pub struct StaleScene {
+pub struct StaleDocument {
     pub id: Slug,
     pub title: String,
-    /// The scene no longer exists.
+    /// The document no longer exists.
     pub missing: bool,
 }
 
-/// A scene's story time as the inspector shows it under the time field.
+/// A document's story time as the inspector shows it under the time field.
 #[derive(Debug, Clone, PartialEq)]
 pub enum TimeShown {
     /// No time of its own, and no dated event shows it.
@@ -73,19 +73,19 @@ pub struct RecordInfo {
     pub details: Vec<(&'static str, Vec<Link>)>,
     /// The summary text, if any.
     pub summary: String,
-    pub stale: Vec<StaleScene>,
+    pub stale: Vec<StaleDocument>,
     /// What refers to it: where to go, its name, and how ("event · leads to").
     pub referenced_by: Vec<(BinderRef, String, String)>,
 }
 
 impl Inspector {
-    // ---- A scene's story records ------------------------------------------
+    // ---- A document's story records ------------------------------------------
 
-    /// The events the scene shows, and the records based on it; each
+    /// The events the document shows, and the records based on it; each
     /// section only when it has something.
-    pub(super) fn render_scene_story(
+    pub(super) fn render_document_story(
         &mut self,
-        info: &SceneInfo,
+        info: &DocumentInfo,
         c: Colors,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
@@ -157,12 +157,12 @@ impl Inspector {
 
     // ---- Records and staleness -------------------------------------------------
 
-    /// "Stale": the scenes that changed since the record was written, and
+    /// "Stale": the documents that changed since the record was written, and
     /// Mark up to date.
     pub(super) fn render_stale(
         &mut self,
         target: &BinderRef,
-        stale: &[StaleScene],
+        stale: &[StaleDocument],
         c: Colors,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -194,7 +194,7 @@ impl Inspector {
                         .child(div().flex_none().text_xs().text_color(c.muted).child("deleted"))
                         .into_any_element()
                 } else {
-                    let target = BinderRef::Scene(scene.id.clone());
+                    let target = BinderRef::Document(scene.id.clone());
                     let trailing = Some("changed".to_owned());
                     this.link_row(format!("stale-{}", scene.id), target, scene.title.clone(), trailing, c, cx)
                 });
@@ -368,7 +368,7 @@ impl Inspector {
         label: &str,
         how: &str,
     ) -> (String, String, Option<String>) {
-        if matches!(target, BinderRef::Scene(_))
+        if matches!(target, BinderRef::Document(_))
             && how.is_empty()
             && let Some(scene) = label.strip_prefix("POV of ")
         {
@@ -382,12 +382,12 @@ impl Inspector {
             return (group, entity_name.to_owned(), Some(field_part.to_owned()));
         }
         let group = match target {
-            BinderRef::Scene(_) => "Scenes".to_owned(),
+            BinderRef::Document(_) => "Scenes".to_owned(),
             BinderRef::Section(_) => "Sections".to_owned(),
             BinderRef::Event(_) => "Events".to_owned(),
             BinderRef::Fact(_) => "Facts".to_owned(),
             BinderRef::Thread(_) => "Threads".to_owned(),
-            BinderRef::Finding(_) => "Issues".to_owned(),
+            BinderRef::Issue(_) => "Issues".to_owned(),
             BinderRef::Calendar(_) => "Calendars".to_owned(),
             BinderRef::Entity(id) => self.entity_ref_group(id),
             BinderRef::Group(_)

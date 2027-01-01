@@ -94,7 +94,7 @@ struct Passage {
     current: HighlightColor,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn open_highlight_picker(&mut self, quick: bool, w: &mut Window, cx: &mut Context<Self>) {
         if !self.can_highlight() {
             return;

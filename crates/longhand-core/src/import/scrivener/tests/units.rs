@@ -8,14 +8,14 @@ use crate::import::scrivener::names::{NOTES, Names, RESEARCH};
 #[test]
 fn status_table() {
     for (name, status) in [
-        ("To Do", SceneStatus::Idea),
-        ("idea", SceneStatus::Idea),
-        ("OUTLINE", SceneStatus::Outline),
-        ("In Progress", SceneStatus::Draft),
-        ("First Draft", SceneStatus::Draft),
-        ("Revised Draft", SceneStatus::Revised),
-        ("Final Draft", SceneStatus::Final),
-        (" Done ", SceneStatus::Final),
+        ("To Do", DocumentStatus::Idea),
+        ("idea", DocumentStatus::Idea),
+        ("OUTLINE", DocumentStatus::Outline),
+        ("In Progress", DocumentStatus::Draft),
+        ("First Draft", DocumentStatus::Draft),
+        ("Revised Draft", DocumentStatus::Revised),
+        ("Final Draft", DocumentStatus::Final),
+        (" Done ", DocumentStatus::Final),
     ] {
         assert_eq!(map_status(name), Some(status), "{name}");
     }

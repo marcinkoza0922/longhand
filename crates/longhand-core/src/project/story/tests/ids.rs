@@ -32,7 +32,7 @@ fn changing_an_event_id_updates_every_reference() {
     assert_eq!(project.record::<Thread>(&slug("main")).unwrap().events, [slug("tobin-leaves"), new.clone()]);
     let fact = project.record::<Fact>(&slug("a-secret")).unwrap();
     assert_eq!(fact.states[0].changes[0].at_event, Some(new.clone()));
-    let scene = project.scene(&slug("dockside")).unwrap();
+    let scene = project.document(&slug("dockside")).unwrap();
     assert_eq!(scene.meta().time.as_ref().unwrap().after.as_ref().unwrap().event, Some(new.clone()));
     assert_eq!(file(&project, "manuscript/scenes/the-letter.html"), unrelated);
 
@@ -51,14 +51,14 @@ fn changing_a_thread_or_fact_id() {
     let (_dir, mut project) = project();
     let thread = project.create_record::<Thread>("Main").unwrap();
     record::<Event>(&mut project, "Arrival", |e| e.threads = vec![thread.clone()]);
-    let mut meta = project.scene(&slug("dockside")).unwrap().meta().clone();
+    let mut meta = project.document(&slug("dockside")).unwrap().meta().clone();
     meta.threads = vec![thread.clone(), slug("other")];
-    project.set_scene_meta(meta).unwrap();
+    project.set_document_meta(meta).unwrap();
 
     let new = slug("the-inheritance");
     assert_eq!(project.change_record_id::<Thread>(&thread, &new).unwrap(), 2);
     assert_eq!(project.record::<Event>(&slug("arrival")).unwrap().threads, std::slice::from_ref(&new));
-    assert_eq!(project.scene(&slug("dockside")).unwrap().meta().threads, [new.clone(), slug("other")]);
+    assert_eq!(project.document(&slug("dockside")).unwrap().meta().threads, [new.clone(), slug("other")]);
     assert!(project.record::<Thread>(&new).is_some());
 
     let fact = project.create_record::<Fact>("A secret.").unwrap();
@@ -71,7 +71,7 @@ fn changing_a_thread_or_fact_id() {
 fn changing_a_scene_id_updates_story_records() {
     let (_dir, mut project) = project();
     let dockside = slug("dockside");
-    let hash = project.scene_hash(&dockside).unwrap();
+    let hash = project.document_hash(&dockside).unwrap();
     record::<Event>(&mut project, "Arrival", |e| {
         e.depicted_in = vec![dockside.clone()];
         e.time = Some(after_scene("dockside"));
@@ -93,7 +93,7 @@ fn changing_a_scene_id_updates_story_records() {
     project.overwrite_entity(meta, "").unwrap();
 
     let new = slug("the-docks");
-    project.change_scene_id(&dockside, &new).unwrap();
+    project.change_document_id(&dockside, &new).unwrap();
     let arrival = project.record::<Event>(&slug("arrival")).unwrap();
     assert_eq!(arrival.depicted_in, std::slice::from_ref(&new));
     assert_eq!(arrival.time.as_ref().unwrap().before.as_ref().unwrap().scene, Some(new.clone()));
@@ -103,7 +103,7 @@ fn changing_a_scene_id_updates_story_records() {
     assert_eq!(fact.states[0].changes[0].at_scene, Some(new.clone()));
     assert!(fact.source_hashes.contains_key(&new));
     assert!(project.record::<Thread>(&slug("main")).unwrap().source_hashes.contains_key(&new));
-    let scene_ref = |p: &Project, s: &Slug| p.scene(s).unwrap().meta().time.as_ref().unwrap().before.as_ref().unwrap().scene.clone();
+    let scene_ref = |p: &Project, s: &Slug| p.document(s).unwrap().meta().time.as_ref().unwrap().before.as_ref().unwrap().scene.clone();
     assert_eq!(scene_ref(&project, &slug("the-letter")), Some(new.clone()));
     assert_eq!(scene_ref(&project, &new), Some(new.clone()), "its own time, relative to itself");
     assert!(project.entity(&mara).unwrap().meta().source_hashes.contains_key(&new));
@@ -195,7 +195,7 @@ fn changing_a_calendar_id_updates_every_calendar_key() {
     assert_eq!(project.manifest.timeline.calendar, Some(new.clone()));
     let calendar_of = |t: &Option<TimeSpec>| t.as_ref().unwrap().calendar.clone();
     assert_eq!(calendar_of(&project.record::<Event>(&slug("arrival")).unwrap().time), Some(new.clone()));
-    assert_eq!(calendar_of(&project.scene(&slug("dockside")).unwrap().meta().time), Some(new.clone()));
+    assert_eq!(calendar_of(&project.document(&slug("dockside")).unwrap().meta().time), Some(new.clone()));
     assert_eq!(project.entity(&mara).unwrap().meta().field("born"), Some(json!({ "at": "1158-11-02", "calendar": "port-calder" })));
     assert_eq!(
         project.calendar_text(&slug("old")).unwrap(),
@@ -235,7 +235,7 @@ fn an_id_change_checks_every_file_first() {
     project.overwrite_entity(meta, "").unwrap();
     let sheet = project.entity_path(&slug("tobin")).unwrap();
     fs::write(&sheet, fs::read_to_string(&sheet).unwrap() + "Edited outside.\n").unwrap();
-    assert!(matches!(project.change_scene_id(&dockside, &slug("docks")), Err(Error::ChangedOnDisk(_))));
-    assert!(project.scene(&dockside).is_some());
+    assert!(matches!(project.change_document_id(&dockside, &slug("docks")), Err(Error::ChangedOnDisk(_))));
+    assert!(project.document(&dockside).is_some());
     assert!(project.record::<Fact>(&slug("a-secret")).unwrap().source_hashes.contains_key(&dockside));
 }

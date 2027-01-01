@@ -94,7 +94,7 @@ fn restoring_an_earlier_version(cx: &mut TestAppContext) {
     // The version restored over is kept: it's the commit before.
     assert_eq!(summaries(&workspace, cx).len(), 4, "{:?}", summaries(&workspace, cx));
     workspace.update_in(cx, |ws, window, cx| {
-        ws.open_item(BinderRef::Scene(longhand_core::Slug::new("untitled-scene").unwrap()), true, window, cx);
+        ws.open_item(BinderRef::Document(longhand_core::Slug::new("untitled-scene").unwrap()), true, window, cx);
     });
     cx.run_until_parked();
     let text = editor_text(&workspace, cx);
@@ -192,8 +192,8 @@ fn restore_across_id_changes_reloads_the_open_scene(cx: &mut TestAppContext) {
     type_and_commit("The original.", &workspace, cx);
     let slug = |id: &str| Slug::new(id).unwrap();
     workspace.update(cx, |ws, cx| {
-        ws.change_scene_id(&slug("untitled-scene"), &slug("port"), cx).unwrap();
-        ws.change_scene_id(&slug("port"), &slug("quay"), cx).unwrap();
+        ws.change_document_id(&slug("untitled-scene"), &slug("port"), cx).unwrap();
+        ws.change_document_id(&slug("port"), &slug("quay"), cx).unwrap();
     });
     type_and_commit(" More text.", &workspace, cx);
     cx.dispatch_action(ShowHistory);
@@ -207,7 +207,7 @@ fn restore_across_id_changes_reloads_the_open_scene(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!root.join(SCENE).exists());
     assert!(fs::read_to_string(root.join(&doc.path)).unwrap().contains("id: quay"));
-    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Scene(slug("quay")), true, window, cx));
+    workspace.update_in(cx, |ws, window, cx| ws.open_item(BinderRef::Document(slug("quay")), true, window, cx));
     cx.run_until_parked();
     assert_eq!(editor_text(&workspace, cx), "The original.");
 }

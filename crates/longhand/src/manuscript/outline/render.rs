@@ -1,5 +1,5 @@
 //! Drawing the outline: the header with column titles, selectable/expandable
-//! section rows with drill-down/add/delete actions, and indented scene rows.
+//! folder rows with drill-down/add/delete actions, and indented document rows.
 
 use gpui_kit::component::scroll::{ScrollableElement as _, ScrollableMask, Scrollbar, ScrollbarMode};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, StyledExt as _, h_flex, v_flex};
@@ -8,7 +8,7 @@ use gpui_kit::*;
 use longhand_core::num::LossyFrom as _;
 
 use super::super::ItemRef;
-use super::super::model::{Heading, Line, SceneRow, When};
+use super::super::model::{Heading, Line, DocumentRow, When};
 use super::{CONTEXT, Column, OutlineView};
 use crate::binder::BinderRef;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
@@ -155,17 +155,17 @@ impl OutlineView {
             },
             Some(Line::Unplaced(heading)) => render_unplaced(&heading, cx),
             Some(Line::Gap(gap)) => controls::gap(gap, cx).into_any_element(),
-            Some(Line::Scene(scene)) => match self.manuscript.scenes.get(scene).cloned() {
-                Some(scene) => self.render_scene(&scene, focused, window, cx),
+            Some(Line::Document(scene)) => match self.manuscript.scenes.get(scene).cloned() {
+                Some(scene) => self.render_document(&scene, focused, window, cx),
                 None => div().into_any_element(),
             },
             None => div().into_any_element(),
         }
     }
 
-    fn render_scene(&self, scene: &SceneRow, focused: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn render_document(&self, scene: &DocumentRow, focused: bool, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
-        let target = ItemRef::Scene(scene.id().clone());
+        let target = ItemRef::Document(scene.id().clone());
         let selected = self.selected.as_ref() == Some(&target);
         let divider = theme.muted_foreground.opacity(0.35);
         let (border, hover, active, ring) = (theme.border, theme.list_hover, theme.list_active, theme.primary);
@@ -179,7 +179,7 @@ impl OutlineView {
             .when(!cx.has_active_drag(), |row| crate::manuscript::feedback::row(row, ring, (!selected).then_some(hover)))
             .child(self.cells(divider, |column| {
                 let id = scene.id().clone();
-                let target = ItemRef::Scene(id.clone());
+                let target = ItemRef::Document(id.clone());
                 let here = selected && self.column == column;
                 let editing = self.editing.as_ref().filter(|e| here && e.target == target && e.column == column);
                 let key = column.key(&self.manuscript);
@@ -230,7 +230,7 @@ impl OutlineView {
 
     fn render_cell(
         &self,
-        scene: &SceneRow,
+        scene: &DocumentRow,
         column: Column,
         show_actions: bool,
         cx: &mut Context<Self>,
@@ -246,12 +246,12 @@ impl OutlineView {
                 let del = h_flex().child(controls::delete_button(
                     &format!("scene-{}", scene.id()),
                     format!("Delete {}", scene.label),
-                    BinderRef::Scene(scene.id().clone()),
+                    BinderRef::Document(scene.id().clone()),
                     cx,
                 ));
                 let content = h_flex()
                     .pl(indent)
-                    .children(self.grip(&ItemRef::Scene(scene.id().clone()), cx))
+                    .children(self.grip(&ItemRef::Document(scene.id().clone()), cx))
                     .child(Icon::new(IconName::FileText).xsmall().text_color(muted))
                     .gap_1()
                     .child(

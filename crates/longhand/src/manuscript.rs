@@ -1,9 +1,9 @@
-//! The Manuscript document (`docs/design/ui/views/manuscript.md`): the whole
-//! novel as cards ([`corkboard`]), as a table ([`outline`]) or as pages to
-//! read ([`reading`]).
+//! Views of the manuscript root or a folder (`docs/design/ui/views/manuscript.md`).
+//! Corkboard and Outline show cards and rows, Threads traces storylines
+//! and Draft ([`reading`]) lets the writer edit consecutive documents.
 //!
 //! [`model`] works out what the first two show. Committed changes go to
-//! the workspace via [`StoryEvent::SceneMeta`], as in the inspector.
+//! the workspace via [`StoryEvent::DocumentMeta`], as in the inspector.
 
 pub(crate) mod cards;
 pub(crate) mod controls;
@@ -16,10 +16,10 @@ mod overview;
 pub mod reading;
 
 use gpui_kit::*;
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 use longhand_core::{Project, Slug};
 
-/// The chapter header and command palette must predict the same picker.
+/// The folder header and command palette must predict the same picker.
 pub(crate) fn single_scene_template(project: &Project, parent: &Slug) -> bool {
     let book = project.manuscript_of(parent).map(|section| &section.id);
     project.templates(longhand_core::templates::Kind::Scene, book).len() == 1
@@ -97,14 +97,14 @@ actions!(
 /// One selectable/editable item inside Outline or Corkboard.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ItemRef {
-    Scene(Slug),
+    Document(Slug),
     Section(Slug),
 }
 
 impl ItemRef {
     pub fn to_binder(&self) -> BinderRef {
         match self {
-            Self::Scene(id) => BinderRef::Scene(id.clone()),
+            Self::Document(id) => BinderRef::Document(id.clone()),
             Self::Section(id) => BinderRef::Section(id.clone()),
         }
     }
@@ -116,7 +116,7 @@ pub enum ManuscriptDoc {
     Corkboard(Entity<Corkboard>),
     Outline(Entity<OutlineView>),
     Threads(Entity<ThreadGraph>),
-    /// The whole manuscript or one section of it.
+    /// The editable Draft for the whole manuscript or one folder.
     Reading(Entity<ReadingView>),
 }
 
@@ -163,32 +163,32 @@ impl ManuscriptDoc {
         }
     }
 
-    /// The selected scene, section, event, or thread, for the inspector and the binder.
+    /// The selected document, folder, event or thread for the inspector and binder.
     pub fn selected(&self, cx: &App) -> Option<BinderRef> {
         match self {
             Self::Corkboard(v) => v.read(cx).selected_item(),
             Self::Outline(v) => v.read(cx).selected_item(),
             Self::Threads(v) => v.read(cx).selected(),
-            Self::Reading(v) => v.read(cx).selected_scene().cloned().map(BinderRef::Scene),
+            Self::Reading(v) => v.read(cx).selected_document().cloned().map(BinderRef::Document),
         }
     }
 
-    /// The scene the writer is at: the one selected, or the one at the top of
-    /// the page.
+    /// The selected document in a planning view. In Draft, use the active
+    /// editor or the document at the top of the page.
     pub fn place(&self, cx: &App) -> Option<Slug> {
         match self {
             Self::Corkboard(v) => v.read(cx).selected().cloned(),
             Self::Outline(v) => v.read(cx).selected().cloned(),
             Self::Threads(v) => match v.read(cx).selected() {
-                Some(BinderRef::Scene(id)) => Some(id),
+                Some(BinderRef::Document(id)) => Some(id),
                 _ => None,
             },
-            Self::Reading(v) => v.read(cx).top_scene().cloned(),
+            Self::Reading(v) => v.read(cx).top_document().cloned(),
         }
     }
 
-    /// Whether scenes are selected and edited in it, rather than read.
-    pub fn has_scenes(&self) -> bool {
+    /// Whether this view supports editing document metadata on cards or rows.
+    pub fn is_corkboard_or_outline(&self) -> bool {
         match self {
             Self::Corkboard(_) | Self::Outline(_) => true,
             Self::Threads(_) | Self::Reading(_) => false,
@@ -236,17 +236,17 @@ impl ManuscriptDoc {
         }
     }
 
-    /// Select a scene and bring it into view.
-    pub fn reveal(&self, scene: &Slug, cx: &mut App) {
+    /// Bring a document into view.
+    pub fn reveal(&self, document: &Slug, cx: &mut App) {
         match self {
-            Self::Corkboard(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
-            Self::Outline(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
-            Self::Threads(v) => v.update(cx, |v, cx| v.reveal_scene(scene, cx)),
-            Self::Reading(v) => v.update(cx, |v, cx| v.reveal(scene, cx)),
+            Self::Corkboard(v) => v.update(cx, |v, cx| v.reveal(document, cx)),
+            Self::Outline(v) => v.update(cx, |v, cx| v.reveal(document, cx)),
+            Self::Threads(v) => v.update(cx, |v, cx| v.reveal_document(document, cx)),
+            Self::Reading(v) => v.update(cx, |v, cx| v.reveal(document, cx)),
         }
     }
 
-    /// Select a section and bring it into view in Outline or Corkboard.
+    /// Select a folder and bring it into view in Outline or Corkboard.
     pub fn reveal_section(&self, section: &Slug, cx: &mut App) {
         match self {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.reveal_section(section, cx)),
@@ -255,16 +255,15 @@ impl ManuscriptDoc {
         }
     }
 
-    pub fn shows(&self, scene: &Slug, cx: &App) -> bool {
+    pub fn shows(&self, document: &Slug, cx: &App) -> bool {
         match self {
-            Self::Corkboard(v) => v.read(cx).shows(scene),
-            Self::Outline(v) => v.read(cx).shows(scene),
+            Self::Corkboard(v) => v.read(cx).shows(document),
+            Self::Outline(v) => v.read(cx).shows(document),
             Self::Threads(_) | Self::Reading(_) => false,
         }
     }
 
-    /// Describe the scene just made and selected: its synopsis on the card,
-    /// its title in the outline.
+    /// Edit a new item's synopsis on its card or its title in Outline.
     pub fn edit_new(&self, window: &mut Window, cx: &mut App) {
         match self {
             Self::Corkboard(v) => v.update(cx, |v, cx| v.edit_synopsis(window, cx)),
@@ -303,11 +302,11 @@ impl ManuscriptDoc {
     }
 }
 
-/// What both views send for a scene's details as edited in them.
-fn edited(before: &SceneMeta, edit: impl FnOnce(&mut SceneMeta)) -> Option<StoryEvent> {
+/// Report a document metadata change from either planning view.
+fn edited(before: &DocumentMeta, edit: impl FnOnce(&mut DocumentMeta)) -> Option<StoryEvent> {
     let mut meta = before.clone();
     edit(&mut meta);
-    (meta != *before).then(|| StoryEvent::SceneMeta(Box::new(meta)))
+    (meta != *before).then(|| StoryEvent::DocumentMeta(Box::new(meta)))
 }
 
 /// Show the selection, including its heading when it fits. A distant row

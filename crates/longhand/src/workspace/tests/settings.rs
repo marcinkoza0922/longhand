@@ -56,7 +56,7 @@ fn settings_keep_their_size_on_large_screens_and_fit_small_windows(cx: &mut Test
 fn ctrl_comma_opens_settings_and_escape_goes_back(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     let scene = open_target(&workspace, cx);
-    assert!(matches!(scene, Some(BinderRef::Scene(_))));
+    assert!(matches!(scene, Some(BinderRef::Document(_))));
     cx.simulate_keystrokes("ctrl-,");
     cx.run_until_parked();
     assert_eq!(open_target(&workspace, cx), scene);

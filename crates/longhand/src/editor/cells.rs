@@ -6,9 +6,9 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::{WindowExt as _, input::{Input, InputState}};
 use longhand_core::cells::{self, Kind};
 
-use super::{InsertGrid, InsertTable, SceneEditor};
+use super::{InsertGrid, InsertTable, ProseEditor};
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn on_insert_table(&mut self, _: &InsertTable, window: &mut Window, cx: &mut Context<Self>) {
         self.open_cells(Kind::Table, window, cx);
     }
@@ -18,7 +18,7 @@ impl SceneEditor {
     }
 
     fn open_cells(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
-        if (!self.formatted_scene() && !self.inline_boundaries) || self.read_only || self.block_suggesting(cx) {
+        if (!self.has_title_field() && !self.inline_boundaries) || self.read_only || self.block_suggesting(cx) {
             return;
         }
         let rows = cx.new(|cx| InputState::new(window, cx).default_value("2"));
@@ -64,7 +64,7 @@ impl SceneEditor {
     }
 
     pub(super) fn move_cell(&mut self, previous: bool, cx: &mut Context<Self>) -> bool {
-        if !self.formatted_scene() && !self.inline_boundaries { return false; }
+        if !self.has_title_field() && !self.inline_boundaries { return false; }
         let position = self.passage_range(cx).end;
         let ranges = cells::ranges(&self.text);
         let Some(index) = ranges.iter().position(|r| r.start <= position && position <= r.end) else { return false };

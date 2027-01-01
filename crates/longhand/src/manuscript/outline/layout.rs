@@ -1,5 +1,5 @@
 //! One horizontal scroll position for the header and every visible row.
-//! Scene names, chapter headings and the vertical scrollbar stay in place.
+//! Document names, folder headings and the vertical scrollbar stay in place.
 
 use gpui_kit::component::ActiveTheme as _;
 use longhand_core::num::LossyFrom as _;

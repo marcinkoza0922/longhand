@@ -13,11 +13,11 @@ impl Workspace {
     pub(super) fn header_title(&self, pane: &Pane, prose: bool, cx: &App) -> Stateful<Div> {
         let scene = pane.open.as_ref().and_then(|open| {
             let Doc::Manuscript(ManuscriptDoc::Reading(view)) = &open.doc else { return None };
-            view.read(cx).top_scene().cloned().map(BinderRef::Scene)
+            view.read(cx).top_document().cloned().map(BinderRef::Document)
         });
         let target = scene.as_ref().or_else(|| pane.target());
         let title = match target {
-            Some(BinderRef::Scene(id)) => self.scene_label(id),
+            Some(BinderRef::Document(id)) => self.document_label(id),
             Some(BinderRef::Manuscript(_)) | None => "Manuscript".to_owned(),
             Some(item) => self.title_of(item).unwrap_or_default(),
         };
@@ -29,7 +29,7 @@ impl Workspace {
         let project = &self.project;
         let structure = &project.structure;
         let sections = match target {
-            BinderRef::Scene(id) => project.scene_parent(id).map(|parent| {
+            BinderRef::Document(id) => project.document_parent(id).map(|parent| {
                 let mut sections = structure.ancestors(&parent.id);
                 sections.push(parent);
                 sections
@@ -57,7 +57,7 @@ impl Workspace {
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History

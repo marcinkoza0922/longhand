@@ -16,8 +16,8 @@ fn project() -> (tempfile::TempDir, Project) {
     project.create_section(&slug("part"), "Part One", None).unwrap();
     for (chapter, scene) in [("One", "A"), ("Two", "B")] {
         let chapter = project.create_chapter(chapter).unwrap();
-        let scene = project.create_scene(&chapter, scene).unwrap();
-        project.save_scene_prose(&scene, "Three more words.").unwrap();
+        let scene = project.append_document(&chapter, scene).unwrap();
+        project.save_document_prose(&scene, "Three more words.").unwrap();
     }
     (dir, project)
 }
@@ -41,6 +41,74 @@ fn manifest(project: &Project) -> String {
     fs::read_to_string(project.root().join(MANIFEST_FILE)).unwrap()
 }
 
+/// Refresh and the move's disk check must agree with a fresh open.
+fn check_refresh_and_move(project: &mut Project, opened: &Project) {
+    assert!(project.refresh().structure);
+    assert_eq!(project.structure, opened.structure);
+    let mut after = opened.structure.clone();
+    after.move_section(&slug("existing"), Some(&slug("a")), project.levels()).unwrap();
+    project.apply_move(&opened.structure, after).unwrap();
+    assert_eq!(project.structure.section(&slug("existing")).unwrap().parent, Some(slug("a")));
+}
+
+#[test]
+fn legacy_conversion_repairs_new_and_existing_document_titles_by_file_id() {
+    let (_dir, mut project) = project();
+    let path = project.root().join(STRUCTURE_FILE);
+    // The chapter takes file a's preferred section ID. File b's ID is
+    // already used by a document whose own file is missing.
+    let text = r#"
+[[section]]
+id = "a"
+level = "chapter"
+title = "Arrival"
+scenes = ["a"]
+[[section]]
+id = "existing"
+level = "document"
+title = "Old title"
+scenes = ["b"]
+[[section]]
+id = "b"
+level = "document"
+title = "Keep this title"
+scenes = ["missing"]
+"#;
+    fs::write(&path, text).unwrap();
+    let opened = Project::open(project.root()).unwrap();
+    let structure = &opened.structure;
+    let child = structure.section_of(&slug("a")).unwrap();
+    assert_eq!(child.parent, Some(slug("a")));
+    assert_ne!(child.id, slug("a"));
+    assert_eq!(child.title, "A");
+    assert_eq!(structure.section(&slug("a")).unwrap().title, "Arrival");
+    assert_eq!(structure.section(&slug("existing")).unwrap().title, "B");
+    assert_eq!(structure.section(&slug("b")).unwrap().title, "Keep this title");
+    assert!(opened.problems.iter().any(|p| p.path == opened.document_path(&slug("missing"))));
+    assert_eq!(fs::read_to_string(&path).unwrap(), text);
+    check_refresh_and_move(&mut project, &opened);
+}
+
+#[test]
+fn modern_binder_keeps_its_own_document_title() {
+    let (_dir, mut project) = project();
+    let text = r#"
+[[section]]
+id = "a"
+level = "folder"
+title = "Arrival"
+[[section]]
+id = "existing"
+level = "document"
+title = "Binder title"
+scenes = ["b"]
+"#;
+    fs::write(project.root().join(STRUCTURE_FILE), text).unwrap();
+    let opened = Project::open(project.root()).unwrap();
+    assert_eq!(opened.structure.section(&slug("existing")).unwrap().title, "Binder title");
+    check_refresh_and_move(&mut project, &opened);
+}
+
 #[test]
 fn parts_hold_chapters() {
     let (_dir, mut project) = project();
@@ -49,12 +117,12 @@ fn parts_hold_chapters() {
     assert_eq!(project.section_word_count(&slug("two")), 3);
     let place = project.chapter_place(&slug("b")).unwrap();
     assert_eq!((place.section.title.as_str(), place.number, place.scene), ("Two", 3, 1));
-    let direct = project.create_scene(&slug("part-one"), "C").unwrap();
+    let direct = project.append_document(&slug("part-one"), "C").unwrap();
     assert!(project.chapter_place(&direct).is_none());
-    project.place_scene(&slug("a"), Some((&slug("part-one"), 0))).unwrap();
+    project.place_document(&slug("a"), Some((&slug("part-one"), 0))).unwrap();
     assert!(project.chapter_place(&slug("a")).is_none());
-    project.place_scene(&slug("a"), Some((&slug("one"), 0))).unwrap();
-    project.place_scene(&direct, None).unwrap();
+    project.place_document(&slug("a"), Some((&slug("one"), 0))).unwrap();
+    project.place_document(&direct, None).unwrap();
 
     project.change_section_id(&slug("part-one"), &slug("harbour")).unwrap();
     assert!(project.change_section_id(&slug("two"), &slug("harbour")).is_err(), "ids are unique across levels");
@@ -117,12 +185,12 @@ fn changing_the_levels_writes_both_files() {
 fn stopping_halfway_marks_the_sections_and_loses_none() {
     let (_dir, mut project) = project();
     let before = manifest(&project);
-    let scenes: Vec<Slug> = project.structure.scenes().cloned().collect();
+    let scenes: Vec<Slug> = project.structure.documents().cloned().collect();
     project.change_levels(&LevelChange::Add { parent: Some(slug("scene")), name: "Beat".into() }).unwrap();
     fs::write(project.root().join(MANIFEST_FILE), before).unwrap();
 
     let reopened = Project::open(project.root()).unwrap();
-    assert!(reopened.structure.scenes().eq(&scenes));
+    assert!(reopened.structure.documents().eq(&scenes));
     assert!(!reopened.problems.is_empty());
     project.refresh();
     assert_eq!(project.problems, reopened.problems);
@@ -197,9 +265,9 @@ fn leaf_level_is_a_text_file_and_converts_when_given_a_child() {
     let levels = Levels::from_chain(&["Anthology", "Story"], None);
     let mut project = Project::create_with_levels(dir.path().join("Book"), "Book", levels).unwrap();
     assert!(project.levels().is_leaf(&slug("story")));
-    let story_scene = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&story_scene, "Once upon a harbour.").unwrap();
-    project.rename_scene(&story_scene, "The Lantern").unwrap();
+    let story_scene = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&story_scene, "Once upon a harbour.").unwrap();
+    project.rename_document(&story_scene, "The Lantern").unwrap();
 
     // Give `Story` a child level `Chapter`: `Story` automatically becomes a folder
     // holding a child `Chapter` text file with the prose intact.
@@ -217,5 +285,5 @@ fn leaf_level_is_a_text_file_and_converts_when_given_a_child() {
     let child_sec = reopened.structure.sections.iter().find(|s| s.level == slug("chapter")).unwrap();
     assert_eq!(child_sec.parent.as_ref(), Some(&story_sec.id));
     assert_eq!(child_sec.scenes, vec![story_scene.clone()]);
-    assert_eq!(reopened.scene(&story_scene).unwrap().prose(), "Once upon a harbour.");
+    assert_eq!(reopened.document(&story_scene).unwrap().prose(), "Once upon a harbour.");
 }

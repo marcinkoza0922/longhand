@@ -1,18 +1,18 @@
-//! Automatic and manual entity links in the scene editor
+//! Automatic and manual Codex links in the prose editor
 //! (`docs/design/editor/entity-links.md`).
 //!
-//! With [`Links`] set, every change finds the entity names in the text
-//! again (a [`Linker`] pass is linear in the text), consolidates adjacent
+//! With [`Links`] set, every change finds the entry names in the text
+//! again (a [`longhand_core::mentions::Linker`] pass is linear in the text), consolidates adjacent
 //! links that point to the same Codex entry (such as `first_name` +
 //! `last_name`), and underlines them:
 //!
 //! - a **linked** span gets a thin underline in a muted accent color;
-//! - an **ambiguous** name (one that more than one entity uses) gets an
+//! - an **ambiguous** name (one that more than one entry uses) gets an
 //!   underline in a muted warning color over a faint tint of the same, so the
 //!   two differ by more than color.
 //!
 //! Resting the mouse on a linked span shows a consolidated summary card: the
-//! entity's name, type, aliases, summary, any linked field value (with drift
+//! entry's name, type, aliases, summary, any linked field value (with drift
 //! notification if a manual field link no longer matches the Codex), or for
 //! an ambiguous name the candidates.
 
@@ -28,7 +28,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::mentions::{Ambiguous, AmbiguousMention, LinkOverride, Mention, consolidated_groups};
 
-use super::{GoToEntity, Links, SceneEditor};
+use super::{GoToEntity, Links, ProseEditor};
 
 mod card;
 mod finder;
@@ -46,8 +46,8 @@ pub(super) const HIDE_DELAY: Duration = Duration::from_millis(150);
 pub(super) const CARD_WIDTH: f32 = 360.;
 
 /// Something in the text that a hover card can show: a linked (possibly
-/// consolidated) or ambiguous name, an annotation (`super::annotations`), a
-/// finding's passage (`super::findings`) or a diagnostic (`super::diagnostics`).
+/// consolidated) or ambiguous name, an annotation (`super::annotations`), an
+/// issue passage (`super::findings`) or a diagnostic (`super::diagnostics`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Target {
     Entity { range: Range<usize>, id: Slug, mentions: Vec<Mention> },
@@ -55,8 +55,7 @@ pub(super) enum Target {
     Ambiguous { range: Range<usize>, name: usize },
     /// A comment, suggestion or link override, by id.
     Annotation { range: Range<usize>, id: String },
-    /// A finding's passage, by its place among the finding's
-    /// (`super::findings`).
+    /// A passage by its index within the issue (`super::findings`).
     Issue { range: Range<usize>, id: Slug, passage: usize },
     /// `index` indexes the editor's diagnostics.
     Diagnostic { range: Range<usize>, index: usize },
@@ -188,7 +187,7 @@ pub(super) struct Hover {
     task: Option<Task<()>>,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Link entity names from now on; `None` turns links off.
     pub fn set_links(&mut self, links: Option<Links>, cx: &mut Context<Self>) {
         if let (Some(current), Some(next)) = (&self.links, &links)
@@ -271,13 +270,13 @@ impl SceneEditor {
     }
 
     /// What a card can show at `offset`, smallest first: a diagnostic (a
-    /// word), a name, then an annotation (often a phrase or more), then a
-    /// finding's passage (often a sentence).
+    /// word), a name, then an annotation (often a phrase or more), then an
+    /// issue passage (often a sentence).
     pub(super) fn target_at(&self, offset: usize) -> Option<Target> {
         self.show_diagnostics().then(|| self.diagnostic_target_at(offset)).flatten()
             .or_else(|| self.links.as_ref().filter(|_| self.visibility.links()).and_then(|l| l.target_at(offset)))
             .or_else(|| self.annotation_target_at(offset))
-            .or_else(|| self.finding_target_at(offset))
+            .or_else(|| self.issue_target_at(offset))
     }
 
     /// What is under a window position, if the pointer is over its glyphs.
@@ -413,7 +412,7 @@ impl SceneEditor {
         let anchor = self.anchor_bounds(target.range(), cx)?;
         let card = match target {
             Target::Annotation { id, .. } => self.render_annotation_card(id, window, cx)?,
-            Target::Issue { id, passage, .. } => self.render_finding_card(id, *passage, window, cx)?,
+            Target::Issue { id, passage, .. } => self.render_issue_card(id, *passage, window, cx)?,
             Target::Diagnostic { index, .. } => self.render_diagnostic_card(*index, window, cx)?,
             Target::Entity { .. } | Target::Ambiguous { .. } => self.render_link_card(target, window, cx)?,
         };

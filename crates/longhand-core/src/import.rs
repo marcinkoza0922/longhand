@@ -14,7 +14,7 @@ use std::ops::Range;
 use std::path::{Component, Path, PathBuf};
 
 use crate::note::NOTES_DIR;
-use crate::scene::SceneStatus;
+use crate::scene::DocumentStatus;
 use crate::{Error, Project, Result, Slug};
 
 pub mod clipboard;
@@ -72,11 +72,11 @@ pub struct PlannedScene {
     pub prose: String,
     pub synopsis: String,
     /// `None` keeps the default (draft).
-    pub status: Option<SceneStatus>,
+    pub status: Option<DocumentStatus>,
     /// Frontmatter Longhand doesn't model, kept (`label`,
     /// `scrivener_status`, `compile: false`).
     pub extra: BTreeMap<String, serde_json::Value>,
-    /// The document's notes, for `notes/<scene id>.md`.
+    /// The document's notes, for `notes/<document id>.md`.
     pub notes: Option<String>,
 }
 
@@ -124,16 +124,16 @@ pub struct ImportSummary {
     pub message: String,
 }
 
-/// Write `plan` into `project`, its chapters after the last one. Scene
-/// ids come from titles like a new scene's; notes and research files
+/// Write `plan` into `project`, its chapters after the last one. Document
+/// IDs come from their titles. Notes and research files
 /// never overwrite (" 2" is added to the name). `source` names what was
 /// imported, for the summary's message. The caller commits.
 ///
 /// The plan's parts become sections of the project's levels, counted from
 /// the one above the lowest; what the project has no level for is left out.
 ///
-/// A scene's own notes go to `notes/<scene id>.md`, under a line that
-/// links back to the scene.
+/// A document's own notes go to `notes/<document id>.md`, under a line
+/// that links back to the document.
 pub fn apply(project: &mut Project, plan: &ImportPlan, source: &str) -> Result<ImportSummary> {
     apply_into(project, plan, source, None)
 }
@@ -243,7 +243,7 @@ pub fn apply_at(
                     meta.extra.extend(scene.extra.iter().map(|(k, v)| (k.clone(), v.clone())));
                 })?
             } else {
-                project.create_scene_with(
+                project.insert_document_with(
                     chapter_id.as_ref().expect("legacy plans always create chapters"),
                     index,
                     title,
@@ -298,8 +298,8 @@ pub fn apply_at(
 pub fn new_project(dir: &Path, title: &str, plan: &ImportPlan, source: &str) -> Result<(Project, ImportSummary)> {
     let mut project = Project::create(dir, title)?;
     while let Some(section) = project.structure.sections.first().map(|c| c.id.clone()) {
-        for scene in project.delete_section(&section)? {
-            project.delete_scene(&scene)?;
+        for document in project.delete_section(&section)? {
+            project.delete_document(&document)?;
         }
     }
     let summary = apply(&mut project, plan, source)?;

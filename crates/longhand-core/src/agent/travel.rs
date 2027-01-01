@@ -139,23 +139,23 @@ impl Project {
             proposed,
             note: &note,
         };
-        self.write_proposal(agent, draft, &[])
+        self.write_record_suggestion(agent, draft, &[])
     }
 
     pub(crate) fn accept_travel_deletion(
         &mut self,
         item: &TravelDeletion,
-        proposal: &RecordSuggestion,
+        suggestion: &RecordSuggestion,
     ) -> Result<()> {
         let path = checked_path(self.root(), &item.path())?;
         let before = read_to_string(&path)?;
-        if before != proposal.base || item.without_target(&before)? != proposal.proposed {
+        if before != suggestion.base || item.without_target(&before)? != suggestion.proposed {
             return Err(Error::ChangedOnDisk(path));
         }
-        if proposal.proposed.is_empty() {
+        if suggestion.proposed.is_empty() {
             std::fs::remove_file(&path).map_err(|e| Error::io(path, e))?;
         } else {
-            write_checked(&path, Some(&before), &proposal.proposed)?;
+            write_checked(&path, Some(&before), &suggestion.proposed)?;
         }
         self.refresh_world(&mut crate::ExternalChanges::default());
         Ok(())

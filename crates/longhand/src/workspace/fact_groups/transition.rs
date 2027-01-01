@@ -48,7 +48,7 @@ impl Workspace {
             .project
             .reading_order()
             .into_iter()
-            .filter_map(|id| self.project.scene(&id).map(|s| Choice::new(s.meta().title.clone(), Some(id.to_string()))))
+            .filter_map(|id| self.project.document(&id).map(|s| Choice::new(s.meta().title.clone(), Some(id.to_string()))))
             .collect();
         let default_scene = scene_choices.first().and_then(|c| c.value.clone());
         let scene_sel = choice_state(scene_choices, default_scene, window, cx);

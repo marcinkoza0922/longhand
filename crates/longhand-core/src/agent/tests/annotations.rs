@@ -7,15 +7,15 @@ use crate::agent::annotations::{locate_quote, where_};
 const PROSE: &str =
     "Mara came in on the tide. Nobody was waiting.\n\nThe sea turned with the tide. Mara watched the tide.\n\nShe left.\n";
 
-fn scene_with_prose(project: &mut Project) -> Slug {
-    let scene = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&scene, PROSE).unwrap();
-    scene
+fn document_with_prose(project: &mut Project) -> Slug {
+    let document = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&document, PROSE).unwrap();
+    document
 }
 
-fn note(scene: &Slug, kind: Kind, quote: &str) -> AnnotationInput {
+fn note(document: &Slug, kind: Kind, quote: &str) -> AnnotationInput {
     AnnotationInput {
-        scene: scene.clone(),
+        scene: document.clone(),
         kind,
         quote: quote.into(),
         paragraph: None,
@@ -29,30 +29,30 @@ fn note(scene: &Slug, kind: Kind, quote: &str) -> AnnotationInput {
     }
 }
 
-/// The quoted text of an annotation, as placed in the scene.
-fn placed(project: &Project, scene: &Slug, id: &str) -> (usize, String) {
-    let range = project.annotations(scene).range(id).unwrap();
+/// The quoted text of an annotation, as placed in the document.
+fn placed(project: &Project, document: &Slug, id: &str) -> (usize, String) {
+    let range = project.annotations(document).range(id).unwrap();
     (range.start, PROSE[range].to_owned())
 }
 
 #[test]
 fn agent_passage_follows_the_words_across_draft_styles() {
     let (_dir, mut project) = project();
-    let scene = scene_with_prose(&mut project);
+    let document = document_with_prose(&mut project);
     let prose = "Mara [came in]{.run size=24} on the tide.";
-    project.save_scene_prose(&scene, prose).unwrap();
+    project.save_document_prose(&document, prose).unwrap();
     let (id, _) =
-        project.agent_add_annotation(&claude(), note(&scene, Kind::Comment, "Mara came in on the tide")).unwrap();
-    assert_eq!(project.annotations(&scene).range(&id), Some(0..prose.len() - 1));
+        project.agent_add_annotation(&claude(), note(&document, Kind::Comment, "Mara came in on the tide")).unwrap();
+    assert_eq!(project.annotations(&document).range(&id), Some(0..prose.len() - 1));
     let plain = "Mara came in on the tide.";
-    project.save_scene_prose(&scene, plain).unwrap();
-    assert_eq!(project.annotations(&scene).range(&id), Some(0..plain.len() - 1));
+    project.save_document_prose(&document, plain).unwrap();
+    assert_eq!(project.annotations(&document).range(&id), Some(0..plain.len() - 1));
 }
 
 #[test]
 fn adds_a_comment_by_the_agent() {
     let (_dir, mut project) = project();
-    let scene = scene_with_prose(&mut project);
+    let scene = document_with_prose(&mut project);
     let (id, path) = project.agent_add_annotation(&claude(), note(&scene, Kind::Comment, "Nobody was waiting")).unwrap();
     assert_eq!(path, PathBuf::from(format!("annotations/{scene}.jsonl")));
     assert!(project.root().join(&path).is_file());
@@ -66,31 +66,31 @@ fn adds_a_comment_by_the_agent() {
 #[test]
 fn ambiguous_quotes_are_narrowed_by_paragraph_and_occurrence() {
     let (_dir, mut project) = project();
-    let scene = scene_with_prose(&mut project);
-    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Comment, "the tide")));
+    let document = document_with_prose(&mut project);
+    let error = message(project.agent_add_annotation(&claude(), note(&document, Kind::Comment, "the tide")));
     assert!(error.contains("occurs 3 times, in paragraphs 1 and 2 (twice in 2)"), "{error}");
     assert!(error.contains("pass paragraph") && error.contains("occurrence"), "{error}");
 
-    let mut first = note(&scene, Kind::Comment, "the tide");
+    let mut first = note(&document, Kind::Comment, "the tide");
     first.paragraph = Some(1);
     let id = project.agent_add_annotation(&claude(), first).unwrap().0;
-    assert_eq!(placed(&project, &scene, &id), (16, "the tide".into()));
+    assert_eq!(placed(&project, &document, &id), (16, "the tide".into()));
 
-    let mut second = note(&scene, Kind::Comment, "the tide");
+    let mut second = note(&document, Kind::Comment, "the tide");
     second.paragraph = Some(2);
     let error = message(project.agent_add_annotation(&claude(), second.clone()));
     assert!(error.contains("occurs twice in paragraph 2; pass occurrence"), "{error}");
     second.occurrence = Some(2);
     let id = project.agent_add_annotation(&claude(), second).unwrap().0;
     let last = PROSE.rfind("the tide").unwrap();
-    assert_eq!(placed(&project, &scene, &id), (last, "the tide".into()));
+    assert_eq!(placed(&project, &document, &id), (last, "the tide".into()));
 
-    let mut by_occurrence = note(&scene, Kind::Comment, "Mara");
+    let mut by_occurrence = note(&document, Kind::Comment, "Mara");
     by_occurrence.occurrence = Some(2);
     let id = project.agent_add_annotation(&claude(), by_occurrence).unwrap().0;
-    assert_eq!(placed(&project, &scene, &id).0, PROSE.rfind("Mara").unwrap());
+    assert_eq!(placed(&project, &document, &id).0, PROSE.rfind("Mara").unwrap());
 
-    let mut once = note(&scene, Kind::Comment, "She left");
+    let mut once = note(&document, Kind::Comment, "She left");
     once.paragraph = Some(3);
     once.occurrence = Some(1);
     project.agent_add_annotation(&claude(), once).unwrap();
@@ -99,15 +99,15 @@ fn ambiguous_quotes_are_narrowed_by_paragraph_and_occurrence() {
 #[test]
 fn missing_quotes_and_bad_places_are_explained() {
     let (_dir, mut project) = project();
-    let scene = scene_with_prose(&mut project);
-    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Comment, "nobody came")));
+    let document = document_with_prose(&mut project);
+    let error = message(project.agent_add_annotation(&claude(), note(&document, Kind::Comment, "nobody came")));
     assert!(error.contains("isn't in the scene's prose") && error.contains("exact text"), "{error}");
-    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Comment, "[3] She left.")));
+    let error = message(project.agent_add_annotation(&claude(), note(&document, Kind::Comment, "[3] She left.")));
     assert!(error.contains("paragraph number"), "{error}");
-    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Comment, "nobody was waiting")));
+    let error = message(project.agent_add_annotation(&claude(), note(&document, Kind::Comment, "nobody was waiting")));
     assert!(error.contains("capitalization"), "{error}");
 
-    let mut wrong = note(&scene, Kind::Comment, "Nobody");
+    let mut wrong = note(&document, Kind::Comment, "Nobody");
     wrong.paragraph = Some(2);
     let error = message(project.agent_add_annotation(&claude(), wrong.clone()));
     assert!(error.contains("isn't in paragraph 2; it occurs in paragraph 1"), "{error}");
@@ -119,66 +119,66 @@ fn missing_quotes_and_bad_places_are_explained() {
     let error = message(project.agent_add_annotation(&claude(), wrong));
     assert!(error.contains("no occurrence 2") && error.contains("occurs once"), "{error}");
 
-    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Comment, "")));
+    let error = message(project.agent_add_annotation(&claude(), note(&document, Kind::Comment, "")));
     assert!(error.contains("give quote"), "{error}");
     let error = message(project.agent_add_annotation(&claude(), note(&slug("nowhere"), Kind::Comment, "x")));
     assert!(error.contains("no scene nowhere"), "{error}");
-    assert!(project.annotations(&scene).is_empty(), "nothing was written");
+    assert!(project.annotations(&document).is_empty(), "nothing was written");
 }
 
 #[test]
 fn checks_each_kind() {
     let (_dir, mut project) = project();
-    let scene = scene_with_prose(&mut project);
-    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Other("revision".into()), "She left")));
+    let document = document_with_prose(&mut project);
+    let error = message(project.agent_add_annotation(&claude(), note(&document, Kind::Other("revision".into()), "She left")));
     assert!(error.contains("comment, suggestion, link and no-link"), "{error}");
-    let mut empty = note(&scene, Kind::Comment, "She left");
+    let mut empty = note(&document, Kind::Comment, "She left");
     empty.body = "  ".into();
     assert!(message(project.agent_add_annotation(&claude(), empty)).contains("needs a body"));
 
-    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Suggestion, "She left")));
+    let error = message(project.agent_add_annotation(&claude(), note(&document, Kind::Suggestion, "She left")));
     assert!(error.contains("needs a replacement"), "{error}");
-    let mut same = note(&scene, Kind::Suggestion, "She left");
+    let mut same = note(&document, Kind::Suggestion, "She left");
     same.replacement = Some("She left".into());
     assert!(message(project.agent_add_annotation(&claude(), same)).contains("change nothing"));
-    let mut suggestion = note(&scene, Kind::Suggestion, "She left");
+    let mut suggestion = note(&document, Kind::Suggestion, "She left");
     suggestion.body = String::new();
     suggestion.replacement = Some("She went".into());
     let id = project.agent_add_annotation(&claude(), suggestion).unwrap().0;
-    assert_eq!(project.annotations(&scene).get(&id).unwrap().replacement.as_deref(), Some("She went"));
+    assert_eq!(project.annotations(&document).get(&id).unwrap().replacement.as_deref(), Some("She went"));
 
-    let mut misplaced = note(&scene, Kind::Comment, "She left");
+    let mut misplaced = note(&document, Kind::Comment, "She left");
     misplaced.replacement = Some("x".into());
     assert!(message(project.agent_add_annotation(&claude(), misplaced)).contains("only for suggestions"));
 
-    let error = message(project.agent_add_annotation(&claude(), note(&scene, Kind::Link, "She left")));
+    let error = message(project.agent_add_annotation(&claude(), note(&document, Kind::Link, "She left")));
     assert!(error.contains("needs a target"), "{error}");
-    let mut link = note(&scene, Kind::Link, "Nobody");
+    let mut link = note(&document, Kind::Link, "Nobody");
     link.target = Some(slug("nobody"));
     assert!(message(project.agent_add_annotation(&claude(), link.clone())).contains("no entity nobody"));
     project.agent_upsert_entity(&claude(), input("character", None, Some("Nobody"), json!({}))).unwrap();
     let id = project.agent_add_annotation(&claude(), link).unwrap().0;
-    assert_eq!(project.annotations(&scene).get(&id).unwrap().target, Some(slug("nobody")));
+    assert_eq!(project.annotations(&document).get(&id).unwrap().target, Some(slug("nobody")));
 
-    let mut no_link = note(&scene, Kind::NoLink, "Mara");
+    let mut no_link = note(&document, Kind::NoLink, "Mara");
     no_link.occurrence = Some(1);
     project.agent_add_annotation(&claude(), no_link).unwrap();
-    assert_eq!(project.annotations(&scene).link_overrides().len(), 2);
+    assert_eq!(project.annotations(&document).link_overrides().len(), 2);
 }
 
 #[test]
 fn replies_go_to_top_level_comments() {
     let (_dir, mut project) = project();
-    let scene = scene_with_prose(&mut project);
-    let comment = project.agent_add_annotation(&claude(), note(&scene, Kind::Comment, "She left")).unwrap().0;
+    let document = document_with_prose(&mut project);
+    let comment = project.agent_add_annotation(&claude(), note(&document, Kind::Comment, "She left")).unwrap().0;
     let reply = |to: &str| AnnotationInput {
         quote: String::new(),
         reply_to: Some(to.into()),
         body: "Agreed.".into(),
-        ..note(&scene, Kind::Comment, "")
+        ..note(&document, Kind::Comment, "")
     };
     let id = project.agent_add_annotation(&claude(), reply(&comment)).unwrap().0;
-    let set = project.annotations(&scene);
+    let set = project.annotations(&document);
     assert_eq!(set.get(&id).unwrap().reply_to.as_deref(), Some(comment.as_str()));
     assert!(set.get(&id).unwrap().anchor.is_none());
     assert_eq!(set.replies(&comment).count(), 1);
@@ -187,7 +187,7 @@ fn replies_go_to_top_level_comments() {
     assert!(message(project.agent_add_annotation(&claude(), reply("ffffff"))).contains("no annotation ffffff"));
     let with_quote = AnnotationInput { quote: "She left".into(), ..reply(&comment) };
     assert!(message(project.agent_add_annotation(&claude(), with_quote)).contains("no quote"));
-    let mut suggestion = note(&scene, Kind::Suggestion, "Mara came");
+    let mut suggestion = note(&document, Kind::Suggestion, "Mara came");
     suggestion.replacement = Some("Mara sailed".into());
     let suggestion = project.agent_add_annotation(&claude(), suggestion).unwrap().0;
     assert!(message(project.agent_add_annotation(&claude(), reply(&suggestion))).contains("only comments take replies"));
@@ -196,7 +196,7 @@ fn replies_go_to_top_level_comments() {
 #[test]
 fn resolves_only_the_agents_own_annotations() {
     let (_dir, mut project) = project();
-    let scene = scene_with_prose(&mut project);
+    let scene = document_with_prose(&mut project);
     let agent = claude();
     let comment = project.agent_add_annotation(&agent, note(&scene, Kind::Comment, "She left")).unwrap().0;
     let reply = AnnotationInput { quote: String::new(), reply_to: Some(comment.clone()), ..note(&scene, Kind::Comment, "") };
@@ -210,7 +210,7 @@ fn resolves_only_the_agents_own_annotations() {
 
     // The writer's comment.
     let mut set = project.annotations(&scene);
-    let prose = project.scene(&scene).unwrap().prose().to_owned();
+    let prose = project.document(&scene).unwrap().prose().to_owned();
     let mut theirs = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
     theirs.body = "Mine.".into();
     let theirs = set.add(theirs, Some(0..4), &prose);

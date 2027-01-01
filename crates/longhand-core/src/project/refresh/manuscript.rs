@@ -1,19 +1,20 @@
-//! Refreshing the manuscript: `longhand.toml`, `structure.toml`, scene
+//! Refreshing the manuscript: `longhand.toml`, `structure.toml`, document
 //! files and their annotations.
 
 use std::collections::{BTreeSet, HashSet};
 
 use super::{ExternalChanges, Seen, same_toml};
 use crate::project::{
-    ANNOTATIONS_DIR, MANIFEST_FILE, Manifest, Problem, SCENES_DIR, STRUCTURE_FILE, SceneAnnotations,
+    ANNOTATIONS_DIR, MANIFEST_FILE, Manifest, Problem, SCENES_DIR, STRUCTURE_FILE, DocumentAnnotations,
     Structure, files_with_extension,
 };
-use crate::project::scenes::parse_scene;
+use crate::project::scenes::parse_document;
+use crate::project::sections::normalize_structure;
 use crate::{Error, Project, Slug};
 
 impl Project {
     pub(super) fn refresh_reviews(&mut self, changes: &mut ExternalChanges) {
-        use crate::project::reviews::{REVIEWS_DIR, SceneReviews};
+        use crate::project::reviews::{REVIEWS_DIR, DocumentReviews};
 
         let dir = self.root.join(REVIEWS_DIR);
         let mut problems = Vec::new();
@@ -25,7 +26,7 @@ impl Project {
         changes.reviews = before != self.reviews.len();
         for (id, path) in listed {
             if self.disk.check(&path) == Seen::Changed && let Some(text) = self.read_or_report(&path) {
-                let (reviews, issues) = SceneReviews::read(&text, &path);
+                let (reviews, issues) = DocumentReviews::read(&text, &path);
                 self.replace_problems(&path, issues);
                 if self.reviews.get(&id) != Some(&reviews) {
                     self.reviews.insert(id, reviews);
@@ -77,16 +78,7 @@ impl Project {
             .and_then(|s| s.validate().map_err(|e| Error::parse(&path, e)).map(|()| s));
         match structure {
             Ok(mut structure) => {
-                if structure.normalize_legacy(&self.manifest.manuscript.levels) {
-                    for sec in &mut structure.sections {
-                        if let [scene_id] = sec.scenes.as_slice()
-                            && sec.is_file(&self.manifest.manuscript.levels)
-                            && let Some(scene) = self.scenes.get(scene_id)
-                        {
-                            sec.title.clone_from(&scene.meta().title);
-                        }
-                    }
-                }
+                normalize_structure(&mut structure, self.levels(), &self.documents);
                 if structure != self.structure {
                     self.structure = structure;
                     changes.structure = true;
@@ -98,31 +90,31 @@ impl Project {
         }
     }
 
-    /// Returns the scenes added or removed, whose annotations files need
+    /// Returns the documents added or removed, whose annotations files need
     /// another look.
-    pub(super) fn refresh_scenes(&mut self, changes: &mut ExternalChanges) -> BTreeSet<Slug> {
+    pub(super) fn refresh_documents(&mut self, changes: &mut ExternalChanges) -> BTreeSet<Slug> {
         let mut listing = Vec::new();
         let listed = files_with_extension(&self.root.join(SCENES_DIR), "html", &mut listing);
         self.report_listing(listing);
         let mut touched = BTreeSet::new();
 
         let ids: HashSet<&Slug> = listed.iter().map(|(id, _)| id).collect();
-        let removed: Vec<Slug> = self.scenes.keys().filter(|id| !ids.contains(id)).cloned().collect();
+        let removed: Vec<Slug> = self.documents.keys().filter(|id| !ids.contains(id)).cloned().collect();
         for id in removed {
-            self.scenes.remove(&id);
+            self.documents.remove(&id);
             self.words.remove(&id);
-            self.mentions.remove_scene(&id);
+            self.mentions.remove_document(&id);
             if let Some(notes) = self.annotations.get_mut(&id) {
-                *notes = SceneAnnotations::parse(self.annotation_files.get(&id).map_or("", String::as_str)).0;
+                *notes = DocumentAnnotations::parse(self.annotation_files.get(&id).map_or("", String::as_str)).0;
                 changes.annotations.insert(id.clone());
             }
-            let path = self.scene_path(&id);
+            let path = self.document_path(&id);
             if self.structure.position(&id).is_some() {
                 self.report(&path, format!("structure.toml lists scene {id}, but its file is gone"));
             } else {
                 self.replace_problems(&path, []);
             }
-            changes.scenes.insert(id.clone());
+            changes.documents.insert(id.clone());
             touched.insert(id);
         }
 
@@ -131,11 +123,11 @@ impl Project {
                 continue;
             }
             let Some(text) = self.read_or_report(&path) else { continue };
-            if self.scenes.get(&id).is_some_and(|scene| scene.file_text() == text)
+            if self.documents.get(&id).is_some_and(|document| document.file_text() == text)
                 && !self.problems.iter().any(|p| p.path == path) {
                 continue;
             }
-            let (scene, wrong_id) = match parse_scene(&id, &path, text, &crate::draft::effective_styles(&self.manifest.styles)) {
+            let (document, wrong_id) = match parse_document(&id, &path, text, &crate::draft::effective_styles(&self.manifest.styles)) {
                 Ok(parsed) => parsed,
                 Err(e) => {
                     self.report(&path, e.to_string());
@@ -143,16 +135,16 @@ impl Project {
                 }
             };
             self.replace_problems(&path, wrong_id);
-            self.words.insert(id.clone(), crate::text::word_count(scene.prose()));
-            match self.scenes.insert(id.clone(), scene) {
+            self.words.insert(id.clone(), crate::text::word_count(document.prose()));
+            match self.documents.insert(id.clone(), document) {
                 None => {
-                    changes.scenes.insert(id.clone());
+                    changes.documents.insert(id.clone());
                     touched.insert(id.clone());
                 }
                 Some(old) => {
-                    if let Some(new) = self.scenes.get(&id) {
+                    if let Some(new) = self.documents.get(&id) {
                         if old.meta() != new.meta() || old.prose() != new.prose() {
-                            changes.scenes.insert(id.clone());
+                            changes.documents.insert(id.clone());
                         }
                         if old.prose() != new.prose()
                             && let Some(annotations) = self.annotations.get_mut(&id)
@@ -163,12 +155,12 @@ impl Project {
                     }
                 }
             }
-            self.update_scene_mentions(&id);
+            self.update_document_mentions(&id);
         }
         touched
     }
 
-    /// `touched`: scenes added or removed, whose annotations files are
+    /// `touched`: documents added or removed, whose annotations files are
     /// looked at even if they didn't change.
     pub(super) fn refresh_annotation_files(&mut self, touched: &BTreeSet<Slug>, changes: &mut ExternalChanges) {
         let mut listing = Vec::new();
@@ -186,7 +178,7 @@ impl Project {
             self.annotation_files.remove(&id);
             let path = self.annotations_path(&id);
             self.replace_problems(&path, []);
-            self.update_scene_mentions(&id);
+            self.update_document_mentions(&id);
             changes.annotations.insert(id);
         }
 
@@ -196,13 +188,13 @@ impl Project {
                 Seen::Same if touched.contains(&id) || self.problems.iter().any(|p| p.path == path) => {}
                 Seen::Same | Seen::Missing => continue,
             }
-            let prose = self.scenes.get(&id).map(|s| s.prose().to_owned());
+            let prose = self.documents.get(&id).map(|s| s.prose().to_owned());
             let Some(text) = self.read_or_report(&path) else { continue };
             if self.annotation_files.get(&id).map_or("", String::as_str) == text && !touched.contains(&id)
                 && !self.problems.iter().any(|p| p.path == path) {
                 continue;
             }
-            let (mut annotations, bad) = SceneAnnotations::parse(&text);
+            let (mut annotations, bad) = DocumentAnnotations::parse(&text);
             let keep = !bad.is_empty() && self.annotations.contains_key(&id);
             let problems = bad.into_iter().map(|b| Problem {
                 path: path.clone(),
@@ -224,7 +216,7 @@ impl Project {
                 self.annotations.insert(id.clone(), annotations);
             }
             self.annotation_files.insert(id.clone(), text);
-            self.update_scene_mentions(&id);
+            self.update_document_mentions(&id);
             changes.annotations.insert(id);
         }
     }

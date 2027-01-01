@@ -7,10 +7,10 @@ use gpui_kit::*;
 use longhand_core::format::{Edit, prose};
 use longhand_core::motion::{self, Motion};
 
-use super::super::SceneEditor;
+use super::super::ProseEditor;
 use super::{Flavor, Mode, Operator, char_at, char_len_not_newline, flavor, line_end, line_start, prev_char};
 
-impl SceneEditor {
+impl ProseEditor {
     /// `d`, `c` and `y`: on the selection in Helix and in select mode;
     /// otherwise (Vim) wait for a motion or text object.
     pub(super) fn on_operator(&mut self, op: Operator, window: &mut Window, cx: &mut Context<Self>) {
@@ -155,7 +155,7 @@ impl SceneEditor {
         if self.modal.mode == Mode::Select {
             // Replace the selection.
             let start = span.start;
-            let edit = if self.formatted_scene() {
+            let edit = if self.has_title_field() {
                 prose::replace(&self.text, span, &pasted, None)
             } else {
                 Edit { range: span, text: pasted, selection: start..start }
@@ -192,7 +192,7 @@ impl SceneEditor {
         let len = text.len();
         let pasted_at = if linewise && text.starts_with('\n') { at + 1 } else { at };
         let mut end = at + len;
-        let edit = if self.formatted_scene() && !linewise {
+        let edit = if self.has_title_field() && !linewise {
             let edit = prose::replace(&self.text, at..at, &text, None);
             end = edit.selection.end;
             edit

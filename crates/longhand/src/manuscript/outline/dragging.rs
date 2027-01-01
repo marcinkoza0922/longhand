@@ -52,7 +52,7 @@ impl OutlineView {
 
     fn depth(&self, line: &Line) -> Option<usize> {
         match line {
-            Line::Scene(ix) => Some(self.manuscript.scenes.get(*ix)?.depth),
+            Line::Document(ix) => Some(self.manuscript.scenes.get(*ix)?.depth),
             Line::Section(ix) => Some(self.manuscript.sections.get(*ix)?.depth),
             Line::Gap(_) | Line::Unplaced(_) => None,
         }
@@ -87,7 +87,7 @@ impl OutlineView {
         let Some(target) = self.rows.get(ix).and_then(|line| self.item_on(line)) else { return row };
         let Some(parent) = self.drag_parent(&target) else { return row };
         let title = match &target {
-            ItemRef::Scene(id) => self.manuscript.scene(id).map(|scene| scene.label.clone()),
+            ItemRef::Document(id) => self.manuscript.document(id).map(|scene| scene.label.clone()),
             ItemRef::Section(id) => self.manuscript.section(id).map(|folder| folder.title.clone()),
         };
         let payload = RowDrag {

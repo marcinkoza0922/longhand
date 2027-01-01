@@ -14,14 +14,14 @@ use longhand_core::markdown::images::{ImageSpan, ImageSpanKind, find_images, ins
 use longhand_core::media::{self, ImageMetrics};
 use longhand_core::num::LossyFrom;
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 pub(crate) use cache::CachedMedia;
 use cache::{CacheEntry, MediaCache};
 pub(crate) use cards::render_image_cards;
 pub(crate) use token::render_token_with_images;
 
-/// Editor state for manuscript images in the current scene.
+/// Editor state for manuscript images in the current document.
 #[derive(Default)]
 pub(crate) struct ImageLayer {
     pub(super) root: Option<PathBuf>,
@@ -172,7 +172,7 @@ pub(crate) fn file_stem(path: &Path) -> String {
         .replace(['-', '_'], " ")
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Set the project root used to resolve and load `media/` image previews.
     pub fn set_project_root(&mut self, root: Option<PathBuf>, cx: &mut Context<Self>) {
         if self.images.root == root {
@@ -363,7 +363,7 @@ impl SceneEditor {
         false
     }
 
-    /// Drop handler for external image files dropped onto the scene editor.
+    /// Drop handler for external image files dropped onto the prose editor.
     pub(super) fn on_drop_images(
         &mut self,
         paths: &ExternalPaths,

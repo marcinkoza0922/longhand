@@ -13,13 +13,13 @@ use gpui_kit::component::input::TextDecoration;
 use gpui_kit::*;
 use longhand_core::motion::{self, Object};
 
-use super::SceneEditor;
+use super::ProseEditor;
 use crate::config::{Config, FocusDim};
 
 /// How much dimmed text fades: its color keeps 30% of its opacity.
 const DIM_FADE: f32 = 0.7;
 
-impl SceneEditor {
+impl ProseEditor {
     pub fn keep_place_on_reflow(&self, cx: &mut Context<Self>) {
         self.state.update(cx, |state, _| state.keep_place_on_reflow());
     }

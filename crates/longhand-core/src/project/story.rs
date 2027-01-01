@@ -88,7 +88,7 @@ impl Stored for Thread {
     }
 }
 
-/// Something that refers to a story record or a scene from a story
+/// Something that refers to a story record or a document from a story
 /// record, for "what refers to it" and for counting references left by a
 /// delete.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -101,14 +101,14 @@ pub enum StoryReference {
     Fact { fact: Slug, field: &'static str },
     /// A thread's `events` or `source_hashes`.
     Thread { thread: Slug, field: &'static str },
-    /// A scene's `threads` or `time`.
+    /// A document's `threads` or `time`.
     Scene { scene: Slug, field: &'static str },
     Section(Slug),
     /// An entity's `source_hashes`, or a `date` field's calendar.
     Entity { entity: Slug, field: String },
     /// Another calendar's `epoch`.
     Calendar { calendar: Slug, field: &'static str },
-    /// A finding's `passages` or `records`.
+    /// An issue's `passages` or `records`.
     Issue { finding: Slug, field: &'static str },
     /// `[timeline] calendar` in `longhand.toml`.
     Manifest,

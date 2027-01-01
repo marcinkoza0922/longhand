@@ -148,8 +148,8 @@ filter=[{field="pov",op="eq",value="mara-voss"},{field="title",op="ne",value="ma
 fn charts_keep_rows_and_links_and_escape_labels() {
     let dir = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(dir.path()).unwrap();
-    let id = p.structure.scenes().next().unwrap().clone();
-    p.rename_scene(&id, "<script>&").unwrap();
+    let id = p.structure.documents().next().unwrap().clone();
+    p.rename_document(&id, "<script>&").unwrap();
     for kind in Kind::ALL {
         let mut v = View::new(slug("sample"), "Question".into(), Query::default());
         let (x, y) = match kind {
@@ -161,7 +161,7 @@ fn charts_keep_rows_and_links_and_escape_labels() {
         v.chart = Some(Chart::new(kind, x.into(), y.into()));
         let preview = v.preview(&p, None, &AtomicBool::default()).unwrap();
         let t = &preview.tables["data"];
-        assert_eq!(t.matched, p.structure.scenes().count());
+        assert_eq!(t.matched, p.structure.documents().count());
         if kind != Kind::Table {
             assert_eq!(preview.graphic.hits.len(), t.rows.len());
         }

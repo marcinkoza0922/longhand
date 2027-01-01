@@ -23,8 +23,8 @@ fn binder_reveal_starts_a_later_spread_after_either_setup_parity() {
     p.set_navigation(&second, Opening::RevealAfterPageTurn, true).unwrap();
     let book = Book::from_project(&p, None, &Default::default()).unwrap();
     assert_eq!(book.navigation.block(&second, 0), Opening::RevealAfterPageTurn);
-    assert_eq!(p.scene(&first).unwrap().prose(), "Setup line.");
-    assert_eq!(p.scene(&second).unwrap().prose(), "Answer line.");
+    assert_eq!(p.document(&first).unwrap().prose(), "Setup line.");
+    assert_eq!(p.document(&second).unwrap().prose(), "Answer line.");
     for count in [0, 1] {
         for facing in [true, false] {
             let edition = Edition { facing, recto: false, front: vec![Matter::Blank; count], ..Default::default() };
@@ -40,7 +40,7 @@ fn binder_reveal_starts_a_later_spread_after_either_setup_parity() {
     }
     // A full-page image forces a break before the reveal. The next
     // eligible verso should be reused rather than adding a blank spread.
-    p.save_scene_prose(&first, "Setup line.\n\n![Map](media/map.png){.plate}").unwrap();
+    p.save_document_prose(&first, "Setup line.\n\n![Map](media/map.png){.plate}").unwrap();
     let book = Book::from_project(&p, None, &Default::default()).unwrap();
     let doc = compile(&book, &book_layout()).unwrap();
     let page = |word: &str| (0..doc.pages().len()).find(|i| page_text(&doc, *i).contains(word)).unwrap();

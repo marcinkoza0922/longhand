@@ -62,7 +62,7 @@ pub enum Placement {
     Unplaced(String),
 }
 
-struct SceneInfo {
+struct DocumentInfo {
     title: String,
     placed: bool,
     dated: bool,
@@ -85,7 +85,7 @@ pub struct Matrix {
     pub characters: Vec<Character>,
     reading: OrderSteps,
     story: OrderSteps,
-    scenes: HashMap<Slug, SceneInfo>,
+    scenes: HashMap<Slug, DocumentInfo>,
     events: HashMap<Slug, EventInfo>,
     entity_names: HashMap<String, String>,
 }
@@ -101,12 +101,12 @@ impl Matrix {
             let span: Span = timeline.span(&item)?;
             Some(calendars.format(&span, spec.and_then(|s| s.calendar.as_ref())))
         };
-        let placed: std::collections::HashSet<&Slug> = project.structure.scenes().collect();
-        let scenes: HashMap<Slug, SceneInfo> = project
-            .scenes()
+        let placed: std::collections::HashSet<&Slug> = project.structure.documents().collect();
+        let scenes: HashMap<Slug, DocumentInfo> = project
+            .documents()
             .map(|(id, scene)| {
                 let dated = timeline.span(&TimeRef::Scene(id.clone())).is_some();
-                (id.clone(), SceneInfo { title: scene.meta().title.clone(), placed: placed.contains(id), dated })
+                (id.clone(), DocumentInfo { title: scene.meta().title.clone(), placed: placed.contains(id), dated })
             })
             .collect();
         let all_events = project.records::<Event>();
@@ -133,7 +133,7 @@ impl Matrix {
                     place: None,
                 },
                 Step::Scene(id) => {
-                    let scene = project.scene(id);
+                    let scene = project.document(id);
                     let place = places.get(id).map(|p| format!("{} · {}", p.section.title, p.scene));
                     StepInfo {
                         step: step.clone(),

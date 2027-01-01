@@ -1,20 +1,86 @@
-//! Resolve project styles once on the export copy. No writer needs a
-//! project or access to the writer's fonts.
+//! Remove private highlights and resolve project styles on the export copy.
+//! No writer needs a project or access to the writer's fonts.
+
+use std::borrow::Cow;
+use std::ops::Range;
 
 use super::{Properties, Styles, resolve};
 use crate::manuscript::{Block, Inline};
 
-/// Remove private attributes before parsing. This also covers Markdown
-/// the manuscript reader preserves verbatim, e.g. a list or code block.
-pub(crate) fn reader_text(prose: &str, highlights: bool) -> std::borrow::Cow<'_, str> {
-    mapped_text(prose, highlights, None)
+/// Each edit's end in the reader's copy and the cumulative bytes removed.
+/// Adjacent highlights can put several edits at the same position.
+#[derive(Default)]
+pub(crate) struct RemovedBytes(Vec<(usize, usize)>);
+
+impl RemovedBytes {
+    /// Keep ranges in the parser's coordinates.
+    pub(crate) const EMPTY: Self = Self(Vec::new());
+
+    fn record(&mut self, edits: &[(Range<usize>, String)]) {
+        let mut removed = 0;
+        for (range, replacement) in edits {
+            removed += range.len().saturating_sub(replacement.len());
+            self.0.push((range.end - removed, removed));
+        }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// A sampled paragraph covers its original markup, including delimiters
+    /// removed at either edge (docs/spec/interchange.md#io-017).
+    pub(crate) fn paragraph_range(&self, range: &Range<usize>) -> Range<usize> {
+        if self.is_empty() {
+            return range.clone();
+        }
+        self.before(range.start)..self.after(range.end)
+    }
+
+    /// A visible selection excludes delimiters removed at either edge.
+    pub(crate) fn visible_range(&self, range: Range<usize>) -> Range<usize> {
+        self.after(range.start)..self.before(range.end)
+    }
+
+    /// Positions strictly inside one run in the reader's copy.
+    pub(crate) fn boundaries(&self, range: &Range<usize>) -> impl Iterator<Item = usize> {
+        self.0.iter()
+            .skip(self.count_through(range.start))
+            .map(|&(at, _)| at)
+            .take_while(move |&at| at < range.end)
+    }
+
+    fn before(&self, at: usize) -> usize {
+        at + self.removed(self.0.partition_point(|&(pos, _)| pos < at))
+    }
+
+    fn after(&self, at: usize) -> usize {
+        at + self.removed(self.count_through(at))
+    }
+
+    fn count_through(&self, at: usize) -> usize {
+        self.0.partition_point(|&(pos, _)| pos <= at)
+    }
+
+    fn removed(&self, count: usize) -> usize {
+        count.checked_sub(1).and_then(|i| self.0.get(i)).map_or(0, |&(_, n)| n)
+    }
 }
 
-/// Remember how many source bytes each redaction replaced, so a passage
-/// in the reader's copy still points into the writer's original prose.
-pub(crate) fn mapped_text<'a>(
-    prose: &'a str, highlights: bool, offsets: Option<&mut Vec<(usize, usize)>>,
-) -> std::borrow::Cow<'a, str> {
+pub(crate) fn reader_text(prose: &str, highlights: bool) -> Cow<'_, str> {
+    redact(prose, highlights, None)
+}
+
+/// Keep the correspondence to the writer's original prose for selections.
+pub(crate) fn mapped_text(prose: &str, highlights: bool) -> (Cow<'_, str>, RemovedBytes) {
+    let mut offsets = RemovedBytes::default();
+    let text = redact(prose, highlights, Some(&mut offsets));
+    (text, offsets)
+}
+
+/// Remove private attributes before parsing. This also covers Markdown
+/// the manuscript reader preserves verbatim, e.g. a list or code block.
+fn redact<'a>(prose: &'a str, highlights: bool, offsets: Option<&mut RemovedBytes>) -> Cow<'a, str> {
     if highlights || !prose.contains("highlight=") {
         return prose.into();
     }
@@ -37,13 +103,9 @@ pub(crate) fn mapped_text<'a>(
     }
     edits.sort_by_key(|(range, _)| range.start);
     if let Some(offsets) = offsets {
-        let mut removed = 0;
-        for (range, replacement) in &edits {
-            removed += range.len().saturating_sub(replacement.len());
-            offsets.push((range.end - removed, removed));
-        }
+        offsets.record(&edits);
     }
-    let mut copy = std::borrow::Cow::Borrowed(prose);
+    let mut copy = Cow::Borrowed(prose);
     for (range, replacement) in edits.into_iter().rev() {
         copy.to_mut().replace_range(range, &replacement);
     }

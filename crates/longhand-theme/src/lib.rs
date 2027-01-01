@@ -2,7 +2,7 @@
 //!
 //! - [`Theme`]: the Longhand theme format, a TOML file of base tokens with
 //!   optional overrides of GPUI Kit's theme keys and of the semantic palette.
-//! - [`derive`]: the full GPUI Kit color set derived from a theme.
+//! - [`mod@derive`] computes the full GPUI Kit color set from a theme.
 //! - [`semantic`]: the colorblind-safe palette for threads
 //!   and knowledge states, adjusted to each theme.
 //! - [`helix`], [`terminal`]: converters from Helix themes and from kitty and
@@ -125,7 +125,7 @@ pub struct Theme {
     pub upstream: Option<String>,
     pub colors: Colors,
     /// GPUI Kit theme keys, as in its JSON themes (`"tab_bar.background"`),
-    /// over what [`derive`] derives.
+    /// over the colors computed by [`mod@derive`].
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub overrides: BTreeMap<String, Color>,
     /// `thread-1` … `thread-8`, `manuscript` and `codex`, used as given; derived when absent.

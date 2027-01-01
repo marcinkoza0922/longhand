@@ -59,7 +59,7 @@ impl Mention {
 }
 
 /// A `link` or `no-link` annotation, as the linker sees it
-/// (`crate::annotation::SceneAnnotations::link_overrides`).
+/// (`crate::annotation::DocumentAnnotations::link_overrides`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LinkOverride {
     /// Byte range in the prose.
@@ -172,19 +172,18 @@ pub fn consolidated_groups(mentions: &[Mention], text: &str) -> Vec<Range<usize>
     groups
 }
 
-/// Which scenes mention which entities, with counts. Always rebuilt from
-/// the files; never stored.
+/// Mention counts by document and Codex entry. Rebuilt from project files.
 #[derive(Debug, Clone, Default)]
 pub struct MentionIndex {
-    /// scene → entity → number of mentions.
+    /// Document ID → entry ID → number of consolidated mentions.
     by_scene: BTreeMap<Slug, BTreeMap<Slug, usize>>,
 }
 
 impl MentionIndex {
-    /// Replace the counts for one scene from its prose and its `link` and
+    /// Replace the counts for one document from its prose and its `link` and
     /// `no-link` annotations.
-    pub fn update_scene(&mut self, linker: &Linker, scene: &Slug, prose: &str, overrides: &[LinkOverride]) {
-        self.insert_counts(scene.clone(), Self::counts(linker, prose, overrides));
+    pub fn update_document(&mut self, linker: &Linker, document_id: &Slug, prose: &str, overrides: &[LinkOverride]) {
+        self.insert_counts(document_id.clone(), Self::counts(linker, prose, overrides));
     }
 
     pub(crate) fn counts(linker: &Linker, prose: &str, overrides: &[LinkOverride]) -> BTreeMap<Slug, usize> {
@@ -198,36 +197,35 @@ impl MentionIndex {
         counts
     }
 
-    pub(crate) fn insert_counts(&mut self, scene: Slug, counts: BTreeMap<Slug, usize>) {
+    pub(crate) fn insert_counts(&mut self, document_id: Slug, counts: BTreeMap<Slug, usize>) {
         if counts.is_empty() {
-            self.by_scene.remove(&scene);
+            self.by_scene.remove(&document_id);
         } else {
-            self.by_scene.insert(scene, counts);
+            self.by_scene.insert(document_id, counts);
         }
     }
 
-    pub fn remove_scene(&mut self, scene: &Slug) {
-        self.by_scene.remove(scene);
+    pub fn remove_document(&mut self, document_id: &Slug) {
+        self.by_scene.remove(document_id);
     }
 
-    /// Entities mentioned in a scene with their counts, most mentioned first,
-    /// then by id.
-    pub fn entities_in(&self, scene: &Slug) -> Vec<(Slug, usize)> {
+    /// Entries mentioned in a document, most mentioned first, then by ID.
+    pub fn entities_in(&self, document_id: &Slug) -> Vec<(Slug, usize)> {
         let mut out: Vec<(Slug, usize)> = self
             .by_scene
-            .get(scene)
+            .get(document_id)
             .map(|counts| counts.iter().map(|(e, n)| (e.clone(), *n)).collect())
             .unwrap_or_default();
         out.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         out
     }
 
-    /// Scenes that mention an entity, with counts, sorted by scene id.
-    /// (Callers order them by reading order.)
-    pub fn scenes_mentioning(&self, entity: &Slug) -> Vec<(Slug, usize)> {
+    /// Documents that mention an entry, with counts, sorted by document ID.
+    /// Callers can put them in reading order.
+    pub fn documents_mentioning(&self, entity: &Slug) -> Vec<(Slug, usize)> {
         self.by_scene
             .iter()
-            .filter_map(|(scene, counts)| counts.get(entity).map(|n| (scene.clone(), *n)))
+            .filter_map(|(id, counts)| counts.get(entity).map(|n| (id.clone(), *n)))
             .collect()
     }
 }

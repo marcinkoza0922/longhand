@@ -1,5 +1,5 @@
-//! Row icons, misplaced-section notes, research cover labels and finding
-//! status labels shown alongside rows in the binder tree.
+//! Binder row icons, manuscript placement warnings, Research cover labels
+//! and issue status labels.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -39,7 +39,7 @@ impl RowData {
         let levels = ws.project.levels();
         let row_id = |item: &longhand_core::structure::Section| -> Option<SharedString> {
             if item.is_file(levels) {
-                Some(BinderRef::Scene(item.scenes.first()?.clone()).id())
+                Some(BinderRef::Document(item.scenes.first()?.clone()).id())
             } else {
                 Some(BinderRef::Section(item.id.clone()).id())
             }
@@ -146,7 +146,7 @@ impl Workspace {
             let row = if section.is_file(levels)
                 && let [scene_id] = section.scenes.as_slice()
             {
-                BinderRef::Scene(scene_id.clone())
+                BinderRef::Document(scene_id.clone())
             } else {
                 BinderRef::Section(section.id.clone())
             };
@@ -248,15 +248,15 @@ impl Workspace {
             }))
     }
 
-    /// Why each section that the novel's levels don't allow where it is isn't
-    /// allowed there, by row id.
+    /// Placement warnings by binder row ID, including documents outside
+    /// all manuscripts in a project with explicit manuscript folders.
     pub(in crate::workspace) fn misplaced_sections(&self) -> HashMap<SharedString, SharedString> {
         let order = &self.project.structure;
         let levels = self.project.levels();
         let mut issues = HashMap::new();
         for problem in order.mistakes(levels) {
             let row = order.section(&problem.section).filter(|s| s.is_file(levels))
-                .and_then(|s| s.scenes.first()).cloned().map(BinderRef::Scene)
+                .and_then(|s| s.scenes.first()).cloned().map(BinderRef::Document)
                 .unwrap_or(BinderRef::Section(problem.section));
             issues.insert(row.id(), problem.message.into());
         }
@@ -266,8 +266,8 @@ impl Workspace {
                 let in_book = item.is_manuscript(levels) || parent.and_then(|ix| inside.get(ix).copied()).unwrap_or(false);
                 inside.push(in_book);
                 if !in_book {
-                    for scene in &item.scenes {
-                        issues.entry(BinderRef::Scene(scene.clone()).id())
+                    for document_id in &item.scenes {
+                        issues.entry(BinderRef::Document(document_id.clone()).id())
                             .or_insert_with(|| "Outside all manuscripts. Move into a manuscript to include in export.".into());
                     }
                 }
@@ -314,13 +314,13 @@ impl Workspace {
     }
 }
 
-/// Which sidebar tab owns `item`, or `None` for items that live outside the
-/// sidebar tree (Editorial, Findings, Progress, Manual, Settings).
+/// Which binder tab owns `item`, or `None` for destinations outside the
+/// tree such as Issues, Progress and Settings.
 pub(super) fn tab_for(item: &BinderRef) -> Option<BinderTab> {
     match item {
         BinderRef::Group("manuscript" | "unplaced")
         | BinderRef::Section(_)
-        | BinderRef::Scene(_)
+        | BinderRef::Document(_)
         | BinderRef::Manuscript(_) => Some(BinderTab::Manuscript),
         BinderRef::Group("codex" | "calendars")
         | BinderRef::EntityType(_)
@@ -337,7 +337,7 @@ pub(super) fn tab_for(item: &BinderRef) -> Option<BinderTab> {
         | BinderRef::ResearchFolder(_) => Some(BinderTab::Notes),
         BinderRef::Group(_)
         | BinderRef::View(binder::StoryView::Issues | binder::StoryView::Progress)
-        | BinderRef::Finding(_)
+        | BinderRef::Issue(_)
         | BinderRef::Manual
         | BinderRef::Settings
         | BinderRef::History

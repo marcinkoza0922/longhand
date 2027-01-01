@@ -11,7 +11,7 @@ use crate::story::StoryEvent;
 impl Corkboard {
     pub(super) fn is_visible(&self, item: &ItemRef) -> bool {
         match item {
-            ItemRef::Scene(id) => self.shows(id),
+            ItemRef::Document(id) => self.shows(id),
             ItemRef::Section(id) => self.manuscript.section_position(id).is_some_and(|ix| {
                 self.visible.contains(&CardItem::Section(ix))
             }),
@@ -20,14 +20,14 @@ impl Corkboard {
 
     pub(super) fn card_ref(&self, card: &CardItem) -> Option<ItemRef> {
         match card {
-            CardItem::Scene(ix) => self.manuscript.scenes.get(*ix).map(|s| ItemRef::Scene(s.id().clone())),
+            CardItem::Document(ix) => self.manuscript.scenes.get(*ix).map(|s| ItemRef::Document(s.id().clone())),
             CardItem::Section(ix) => self.manuscript.sections.get(*ix).map(|s| ItemRef::Section(s.id.clone())),
         }
     }
 
     fn selected_card(&self) -> Option<CardItem> {
         match self.selected.as_ref()? {
-            ItemRef::Scene(id) => self.manuscript.position(id).map(CardItem::Scene),
+            ItemRef::Document(id) => self.manuscript.position(id).map(CardItem::Document),
             ItemRef::Section(id) => {
                 let card = CardItem::Section(self.manuscript.section_position(id)?);
                 self.visible.contains(&card).then_some(card)
@@ -56,9 +56,9 @@ impl Corkboard {
         if self.selected != item {
             self.finish(cx);
         }
-        self.selected_scenes.clear();
-        if let Some(ItemRef::Scene(id)) = &item {
-            self.selected_scenes.insert(id.clone());
+        self.selected_documents.clear();
+        if let Some(ItemRef::Document(id)) = &item {
+            self.selected_documents.insert(id.clone());
         }
         if self.selected != item {
             self.returning = None;
@@ -98,7 +98,7 @@ impl Corkboard {
         None
     }
 
-    /// Click selection on a scene card with Shift (range) or Ctrl/Cmd (toggle) multi-select.
+    /// Click selection on a document card with Shift (range) or Ctrl/Cmd (toggle) multi-select.
     pub(super) fn click_scene_card(&mut self, id: &Slug, modifiers: Modifiers, cx: &mut Context<Self>) {
         self.finish(cx);
         let toggle = modifiers.control || modifiers.platform;
@@ -107,50 +107,50 @@ impl Corkboard {
             let dest = self
                 .manuscript
                 .position(id)
-                .and_then(|ix| self.visible.iter().position(|c| *c == CardItem::Scene(ix)));
+                .and_then(|ix| self.visible.iter().position(|c| *c == CardItem::Document(ix)));
             if let (Some(a), Some(b)) = (anchor, dest) {
                 let (lo, hi) = if a <= b { (a, b) } else { (b, a) };
-                self.selected_scenes.clear();
+                self.selected_documents.clear();
                 for card in self.visible.get(lo..=hi).unwrap_or_default() {
-                    if let CardItem::Scene(ix) = card
+                    if let CardItem::Document(ix) = card
                         && let Some(s) = self.manuscript.scenes.get(*ix)
                     {
-                        self.selected_scenes.insert(s.id().clone());
+                        self.selected_documents.insert(s.id().clone());
                     }
                 }
                 self.editing = None;
                 self.returning = None;
-                self.selected = Some(ItemRef::Scene(id.clone()));
-                cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(id.clone()))));
+                self.selected = Some(ItemRef::Document(id.clone()));
+                cx.emit(StoryEvent::Selected(Some(BinderRef::Document(id.clone()))));
                 cx.notify();
                 return;
             }
         } else if toggle {
-            if self.selected_scenes.is_empty()
-                && let Some(ItemRef::Scene(prev)) = &self.selected
+            if self.selected_documents.is_empty()
+                && let Some(ItemRef::Document(prev)) = &self.selected
             {
-                self.selected_scenes.insert(prev.clone());
+                self.selected_documents.insert(prev.clone());
             }
-            if !self.selected_scenes.remove(id) {
-                self.selected_scenes.insert(id.clone());
+            if !self.selected_documents.remove(id) {
+                self.selected_documents.insert(id.clone());
             }
             self.editing = None;
             self.returning = None;
-            self.selected = Some(ItemRef::Scene(id.clone()));
-            cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(id.clone()))));
+            self.selected = Some(ItemRef::Document(id.clone()));
+            cx.emit(StoryEvent::Selected(Some(BinderRef::Document(id.clone()))));
             cx.notify();
             return;
         }
-        self.select(Some(ItemRef::Scene(id.clone())), cx);
+        self.select(Some(ItemRef::Document(id.clone())), cx);
     }
 
     pub(super) fn select_all_visible(&mut self, cx: &mut Context<Self>) {
-        self.selected_scenes.clear();
+        self.selected_documents.clear();
         for card in &self.visible {
-            if let CardItem::Scene(ix) = card
+            if let CardItem::Document(ix) = card
                 && let Some(s) = self.manuscript.scenes.get(*ix)
             {
-                self.selected_scenes.insert(s.id().clone());
+                self.selected_documents.insert(s.id().clone());
             }
         }
         cx.notify();
@@ -242,7 +242,7 @@ impl Corkboard {
     pub(super) fn open(&mut self, cx: &mut Context<Self>) {
         self.finish(cx);
         match self.selected.clone() {
-            Some(ItemRef::Scene(scene)) => cx.emit(StoryEvent::Open(BinderRef::Scene(scene))),
+            Some(ItemRef::Document(scene)) => cx.emit(StoryEvent::Open(BinderRef::Document(scene))),
             Some(ItemRef::Section(section)) => self.drill_into(&section, cx),
             None => {}
         }

@@ -124,7 +124,7 @@ impl OutlineView {
 
     pub fn selected(&self) -> Option<&Slug> {
         match &self.selected {
-            Some(ItemRef::Scene(id)) => Some(id),
+            Some(ItemRef::Document(id)) => Some(id),
             Some(ItemRef::Section(_)) | None => None,
         }
     }
@@ -148,7 +148,7 @@ impl OutlineView {
 
     fn item_exists(&self, item: &ItemRef) -> bool {
         match item {
-            ItemRef::Scene(id) => self.manuscript.scene(id).is_some(),
+            ItemRef::Document(id) => self.manuscript.document(id).is_some(),
             ItemRef::Section(id) => self.manuscript.section(id).is_some(),
         }
     }
@@ -183,11 +183,11 @@ impl OutlineView {
     }
 
     pub fn shows(&self, scene: &Slug) -> bool {
-        self.manuscript.position(scene).is_some_and(|ix| self.rows.contains(&Line::Scene(ix)))
+        self.manuscript.position(scene).is_some_and(|ix| self.rows.contains(&Line::Document(ix)))
     }
 
     pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
-        self.reveal_item(ItemRef::Scene(scene.clone()), cx);
+        self.reveal_item(ItemRef::Document(scene.clone()), cx);
     }
 
     pub fn reveal_section(&mut self, section: &Slug, cx: &mut Context<Self>) {
@@ -208,7 +208,7 @@ impl OutlineView {
             .rows
             .iter()
             .filter_map(|line| match line {
-                Line::Scene(i) => self.manuscript.scenes.get(*i).map(|s| s.words),
+                Line::Document(i) => self.manuscript.scenes.get(*i).map(|s| s.words),
                 Line::Section(i) => self.manuscript.sections.get(*i).map(|s| s.draft_words),
                 Line::Unplaced(_) | Line::Gap(_) => None,
             })
@@ -259,9 +259,9 @@ impl OutlineView {
 
     fn selected_row(&self) -> Option<usize> {
         match self.selected.as_ref()? {
-            ItemRef::Scene(id) => {
+            ItemRef::Document(id) => {
                 let ix = self.manuscript.position(id)?;
-                self.rows.iter().position(|line| *line == Line::Scene(ix))
+                self.rows.iter().position(|line| *line == Line::Document(ix))
             }
             ItemRef::Section(id) => {
                 let ix = self.manuscript.section_position(id)?;
@@ -291,7 +291,7 @@ impl OutlineView {
         super::show_row(&self.list, row, heading);
     }
 
-    /// Move the selection `by` rows across all visible sections and scenes.
+    /// Move the selection `by` rows across all visible folders and documents.
     fn step(&mut self, by: isize, cx: &mut Context<Self>) {
         let items: Vec<ItemRef> = self.rows.iter().filter_map(|line| self.item_on(line)).collect();
         let at = self.selected.as_ref().and_then(|id| items.iter().position(|item| item == id));
@@ -316,7 +316,7 @@ impl OutlineView {
     fn open(&mut self, cx: &mut Context<Self>) {
         self.finish(cx);
         match &self.selected {
-            Some(ItemRef::Scene(scene)) => cx.emit(StoryEvent::Open(BinderRef::Scene(scene.clone()))),
+            Some(ItemRef::Document(scene)) => cx.emit(StoryEvent::Open(BinderRef::Document(scene.clone()))),
             Some(ItemRef::Section(section)) => cx.emit(StoryEvent::ScopeSection(Some(section.clone()))),
             None => {}
         }
@@ -362,7 +362,7 @@ impl OutlineView {
             .on_action(cx.listener(|this, _: &super::FilterScenes, window, cx| this.first_filter.focus(window, cx)))
             .on_action(cx.listener(|this, _: &super::ToggleUnplaced, _, cx| this.toggle_unplaced(cx)))
             .on_action(
-                cx.listener(|_, _: &super::ClearFilters, _, cx| cx.emit(StoryEvent::FilterScenes(Filters::default()))),
+                cx.listener(|_, _: &super::ClearFilters, _, cx| cx.emit(StoryEvent::FilterDocuments(Filters::default()))),
             )
             .on_action(cx.listener(|this, _: &super::ChooseContent, window, cx| this.show(Kind::Content, window, cx)))
             .on_action(cx.listener(|this, _: &super::ChooseColumns, window, cx| {

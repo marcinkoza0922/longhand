@@ -1,5 +1,5 @@
-//! Rendering individual scene index cards on the corkboard: left accent
-//! stripe, title with scene number and health cues, synopsis or
+//! Rendering individual document index cards on the corkboard: left accent
+//! stripe, title with document number and health cues, synopsis or
 //! opening-prose fallback, custom detail rows, clickable footer, and bottom
 //! goal progress bar.
 
@@ -17,10 +17,10 @@ use crate::binder::BinderRef;
 use crate::manuscript::ItemRef;
 use crate::manuscript::cards::words;
 use crate::manuscript::controls;
-use crate::manuscript::model::SceneRow;
+use crate::manuscript::model::DocumentRow;
 
 impl Corkboard {
-    pub(super) fn render_card(&self, scene: &SceneRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_card(&self, scene: &DocumentRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let (muted, radius, primary, border_col, drag_border, bg, list_active) = {
             let theme = cx.theme();
             (
@@ -34,15 +34,15 @@ impl Corkboard {
             )
         };
         let id = scene.id().clone();
-        let target = ItemRef::Scene(id.clone());
+        let target = ItemRef::Document(id.clone());
         let primary_selected = self.selected.as_ref() == Some(&target);
-        let multi_selected = self.selected_scenes.contains(&id) && self.selected_scenes.len() > 1;
+        let multi_selected = self.selected_documents.contains(&id) && self.selected_documents.len() > 1;
         let selected = primary_selected || multi_selected;
         let editing_synopsis = self.editing.as_ref().is_some_and(|e| e.target == target && e.is_synopsis());
         let is_editing = self.editing.as_ref().is_some_and(|e| e.target == target);
         let title_input = self.editing.as_ref().filter(|e| e.target == target).and_then(|e| e.render_title(cx));
         let syn_input = self.editing.as_ref().filter(|e| e.target == target).and_then(|e| e.render_synopsis(None, cx));
-        let dragged_self = self.is_dragged_scene(&id);
+        let dragged_self = self.is_dragged_document(&id);
         let unwritten = scene.words == 0;
         let stripe = card_stripe(scene, self.color_by, cx);
         let mark = self.dragging.drop.as_ref().map(|drop| &drop.mark);
@@ -76,7 +76,7 @@ impl Corkboard {
             stripe,
         };
         let (this_drag, board_menu) = (cx.entity().downgrade(), cx.entity().downgrade());
-        let scene_for_menu = scene.clone();
+        let document_for_menu = scene.clone();
         let (clicked_id, over, title_id) = (id.clone(), target.clone(), id.clone());
         let group_name = SharedString::from(format!("scene-card-grp-{id}"));
         let progress = scene.progress().filter(|_| self.show_metadata);
@@ -99,8 +99,8 @@ impl Corkboard {
                         && !event.modifiers().shift
                         && !event.modifiers().control
                         && !event.modifiers().platform
-                        && this.selected.as_ref() == Some(&ItemRef::Scene(title_id.clone()))
-                        && this.selected_scenes.len() <= 1
+                        && this.selected.as_ref() == Some(&ItemRef::Document(title_id.clone()))
+                        && this.selected_documents.len() <= 1
                     {
                         cx.stop_propagation();
                         this.edit_title(window, cx);
@@ -117,7 +117,7 @@ impl Corkboard {
         let del_el = controls::delete_button(
             &format!("scene-{id}"),
             format!("Delete {}", scene.label),
-            BinderRef::Scene(id.clone()),
+            BinderRef::Document(id.clone()),
             cx,
         );
 
@@ -207,7 +207,7 @@ impl Corkboard {
                     .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                         this.focus.focus(window, cx);
                         if event.click_count() == 2 {
-                            this.select(Some(ItemRef::Scene(clicked_id.clone())), cx);
+                            this.select(Some(ItemRef::Document(clicked_id.clone())), cx);
                             this.open(cx);
                         } else {
                             this.click_scene_card(&clicked_id, event.modifiers(), cx);
@@ -219,8 +219,8 @@ impl Corkboard {
                     })
                     .context_menu(move |menu, window, cx| {
                         if let Some(b) = board_menu.upgrade() {
-                            let data = b.read(cx).scene_menu_data(&scene_for_menu);
-                            Self::build_scene_context_menu(data, &scene_for_menu, menu, window, cx, board_menu.clone())
+                            let data = b.read(cx).document_menu_data(&document_for_menu);
+                            Self::build_document_context_menu(data, &document_for_menu, menu, window, cx, board_menu.clone())
                         } else {
                             menu
                         }
@@ -239,10 +239,10 @@ impl Corkboard {
     }
 
     /// The synopsis (or opening prose excerpt when blank and enabled), edited in place on click.
-    fn render_synopsis(&self, scene: &SceneRow, cx: &mut Context<Self>) -> AnyElement {
+    fn render_synopsis(&self, scene: &DocumentRow, cx: &mut Context<Self>) -> AnyElement {
         let id = scene.id().clone();
-        let target = ItemRef::Scene(id.clone());
-        let content = self.overview.scene(&self.manuscript, scene);
+        let target = ItemRef::Document(id.clone());
+        let content = self.overview.document(&self.manuscript, scene);
         if !matches!(content, crate::manuscript::overview::Body::Synopsis) {
             return content.render(&id, cx);
         }

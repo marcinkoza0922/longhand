@@ -139,7 +139,7 @@ impl SheetKnowledge {
             let (state, change) = state_at_point(project, timeline, reading, fact, who, point);
             let anchor_label = change.and_then(|c| c.anchor()).map_or_else(String::new, |anchor| match anchor {
                 Anchor::Start => "from start".into(),
-                Anchor::Scene(id) => project.scene(&id).map_or_else(|| id.to_string(), |s| s.meta().title.clone()),
+                Anchor::Scene(id) => project.document(&id).map_or_else(|| id.to_string(), |s| s.meta().title.clone()),
                 Anchor::Event(id) => {
                     project.record::<longhand_core::story::Event>(&id).map_or_else(|| id.to_string(), |e| e.title.clone())
                 }

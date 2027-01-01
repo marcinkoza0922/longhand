@@ -193,6 +193,12 @@ Evidence for STORY-009 through STORY-014 includes [step calculation](../../crate
 [staleness](../../crates/longhand-core/src/story/stale.rs)
 and [track_review_and_confirm_only_the_text_seen](../../crates/longhand/src/workspace/tests/manuscript/continuity.rs).
 
+**Observation.** [Move previews](../../crates/longhand-core/src/story/continuity.rs)
+use [included documents](../../crates/longhand-core/src/project/story/timeline.rs)
+for the current reading order and all readable, placed documents for the
+proposed order. The effect of an excluded document on the comparison in
+[STORY-012](#story-012) remains unverified.
+
 ## Measurements and travel
 
 ### STORY-015

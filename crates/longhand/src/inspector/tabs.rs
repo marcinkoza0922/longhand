@@ -1,4 +1,4 @@
-//! The inspector's scene tabs (**Details**, **Story**, **Scene review**) and
+//! The inspector's document tabs (**Details**, **Story**, **Review**) and
 //! collapsible sections: their defaults, saved overrides and merged header bar.
 
 use std::collections::HashMap;
@@ -8,9 +8,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::story::continuity::Answer;
 
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, TimeShown};
+use super::{Colors, Inspector, InspectorEvent, DocumentInfo, TimeShown};
 
-/// Tabs for a scene in the inspector.
+/// Tabs for a document in the inspector.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum InspectorTab {
     #[default]
@@ -78,7 +78,7 @@ pub(super) enum Section {
     BasedOn,
     Details,
     Stale,
-    /// A finding's passages and records.
+    /// An issue's passages and records.
     Passages,
     Records,
 }
@@ -241,8 +241,8 @@ impl Inspector {
         }
     }
 
-    /// Scene tabs and the hide button share one header.
-    pub(super) fn render_scene_header(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    /// Document tabs and the hide button share one header.
+    pub(super) fn render_document_header(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let details_alert = self.time_error.is_some()
             || matches!(info.time, TimeShown::Wrong(_));
 

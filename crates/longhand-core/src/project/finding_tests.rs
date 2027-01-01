@@ -27,25 +27,25 @@ fn at(quote: &str) -> Range<usize> {
 fn fixture() -> Fixture {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("Novel"), "My Novel").unwrap();
-    let scene = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&scene, PROSE).unwrap();
+    let scene = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&scene, PROSE).unwrap();
     let passages = [
         (scene.clone(), at("Nobody was waiting"), "Nobody?".to_owned()),
         (scene.clone(), at("The captain watched"), String::new()),
     ];
-    let id = project.create_finding(IssueKind::Contradiction, "Somebody was waiting", AUTHOR_HUMAN, &passages, vec![]);
+    let id = project.create_issue(IssueKind::Contradiction, "Somebody was waiting", AUTHOR_HUMAN, &passages, vec![]);
     Fixture { _dir: dir, id: id.unwrap(), project, scene }
 }
 
 impl Fixture {
     fn quotes(&self) -> Vec<Option<String>> {
-        let prose = self.project.scene(&self.scene).map(|s| s.prose()).unwrap_or_default();
-        let finding = self.project.finding(&self.id).unwrap();
+        let prose = self.project.document(&self.scene).map(|s| s.prose()).unwrap_or_default();
+        let finding = self.project.issue(&self.id).unwrap();
         finding.passages().map(|(_, range)| range.map(|r| prose[r.clone()].to_owned())).collect()
     }
 
     fn file(&self) -> String {
-        fs::read_to_string(self.project.finding_path(&self.id)).unwrap()
+        fs::read_to_string(self.project.issue_path(&self.id)).unwrap()
     }
 
     fn edit_file(&self, path: PathBuf, from: &str, to: &str) {
@@ -57,11 +57,11 @@ impl Fixture {
     /// Edit the scene as the app does: move the passages, save the prose,
     /// then the passages.
     fn edit_in_app(&mut self, range: Range<usize>, with: &str) {
-        let mut passages = self.project.scene_passages(&self.scene);
-        let mut prose = self.project.scene(&self.scene).unwrap().prose().to_owned();
+        let mut passages = self.project.document_passages(&self.scene);
+        let mut prose = self.project.document(&self.scene).unwrap().prose().to_owned();
         prose.replace_range(range.clone(), with);
         passages.iter_mut().for_each(|p| p.apply_edit(&range, with.len()));
-        self.project.save_scene_prose(&self.scene, &prose).unwrap();
+        self.project.save_document_prose(&self.scene, &prose).unwrap();
         self.project.save_passages(&self.scene, &passages).unwrap();
     }
 }
@@ -72,8 +72,8 @@ fn a_finding_survives_reopening() {
     assert_eq!(f.id.as_str(), "somebody-was-waiting");
     let reopened = Project::open(f.project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
-    assert_eq!(reopened.finding(&f.id), f.project.finding(&f.id));
-    assert_eq!(reopened.open_findings(), 1);
+    assert_eq!(reopened.issue(&f.id), f.project.issue(&f.id));
+    assert_eq!(reopened.open_issues(), 1);
     assert_eq!(reopened.open_passages().len(), 2);
 }
 
@@ -85,7 +85,7 @@ fn edits_in_the_app_move_the_anchors_with_the_save() {
     assert_eq!(f.quotes()[0].as_deref(), Some("Nobody was really waiting"));
     assert!(f.file().contains("quote = \"Nobody was really waiting\""), "{}", f.file());
     assert!(f.file().contains("found = \"Nobody was waiting\""));
-    let finding = f.project.finding(&f.id).unwrap();
+    let finding = f.project.issue(&f.id).unwrap();
     assert!(finding.passage_changed(0) && !finding.passage_changed(1));
 }
 
@@ -106,8 +106,8 @@ fn an_orphan_can_be_placed_again() {
     f.edit_in_app(at(" Nobody was waiting."), "");
     f.project.place_passage(&f.id, 0, &f.scene, 0..9).unwrap();
     assert_eq!(f.quotes()[0].as_deref(), Some("Mara Voss"));
-    let finding = f.project.finding(&f.id).unwrap();
-    assert_eq!(finding.finding().passages[0].note, "Nobody?");
+    let finding = f.project.issue(&f.id).unwrap();
+    assert_eq!(finding.issue().passages[0].note, "Nobody?");
     assert!(finding.passage_changed(0), "`found` is what was found");
 }
 
@@ -115,20 +115,20 @@ fn an_orphan_can_be_placed_again() {
 fn outside_edits_reattach_and_are_reported() {
     let mut f = fixture();
     f.project.refresh();
-    f.edit_file(f.project.scene_path(&f.scene), "evening tide", "late evening tide");
+    f.edit_file(f.project.document_path(&f.scene), "evening tide", "late evening tide");
     let changes = f.project.refresh();
-    assert!(changes.findings.contains(&f.id));
+    assert!(changes.issues.contains(&f.id));
     assert_eq!(f.quotes()[0].as_deref(), Some("Nobody was waiting"));
-    assert!(!f.project.finding(&f.id).unwrap().changed());
+    assert!(!f.project.issue(&f.id).unwrap().changed());
     assert!(f.project.refresh().is_empty());
 }
 
 #[test]
 fn someone_elses_change_to_the_file_is_kept() {
     let mut f = fixture();
-    let path = f.project.finding_path(&f.id);
+    let path = f.project.issue_path(&f.id);
     f.edit_file(path.clone(), "Somebody was waiting", "The captain was waiting");
-    f.project.set_finding_status(&f.id, IssueStatus::Dismissed, Some("He hides")).unwrap();
+    f.project.set_issue_status(&f.id, IssueStatus::Dismissed, Some("He hides")).unwrap();
     assert!(f.file().contains("summary = \"The captain was waiting\"") && f.file().contains("reason = \"He hides\""));
 
     // Saving the scene moves the anchors of the version on disk.
@@ -141,24 +141,24 @@ fn someone_elses_change_to_the_file_is_kept() {
 #[test]
 fn a_broken_file_is_reported_and_left_alone() {
     let mut f = fixture();
-    let path = f.project.finding_path(&f.id);
+    let path = f.project.issue_path(&f.id);
     fs::write(&path, "id = oops").unwrap();
     f.edit_in_app(0..0, "That night ");
     assert_eq!(f.file(), "id = oops");
     assert!(f.project.problems.iter().any(|p| p.path == path));
-    assert!(f.project.set_finding_status(&f.id, IssueStatus::Resolved, None).is_err());
+    assert!(f.project.set_issue_status(&f.id, IssueStatus::Resolved, None).is_err());
     let reopened = Project::open(f.project.root()).unwrap();
-    assert!(reopened.finding(&f.id).is_none() && reopened.problems.iter().any(|p| p.path == path));
+    assert!(reopened.issue(&f.id).is_none() && reopened.problems.iter().any(|p| p.path == path));
 }
 
 #[test]
 fn a_file_deleted_outside_is_a_finding_deleted() {
     let mut f = fixture();
     f.project.refresh();
-    fs::remove_file(f.project.finding_path(&f.id)).unwrap();
+    fs::remove_file(f.project.issue_path(&f.id)).unwrap();
     f.edit_in_app(0..0, "That night ");
-    assert!(f.project.finding(&f.id).is_none());
-    assert!(!f.project.finding_path(&f.id).exists());
+    assert!(f.project.issue(&f.id).is_none());
+    assert!(!f.project.issue_path(&f.id).exists());
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn changing_ids_updates_passages_and_records() {
     let mut f = fixture();
     let event = f.project.create_record::<Event>("Mara arrives").unwrap();
     let mara = RecordRef::Event(event.clone()).key();
-    f.project.edit_finding(&f.id, |_, placed| {
+    f.project.edit_issue(&f.id, |_, placed| {
         placed.edit(|finding| finding.records = vec![mara]);
         Ok(())
     })
@@ -176,19 +176,19 @@ fn changing_ids_updates_passages_and_records() {
 
     f.project.change_record_id::<Event>(&event, &Slug::new("mara-lands").unwrap()).unwrap();
     let new = Slug::new("arrival").unwrap();
-    f.project.change_scene_id(&f.scene, &new).unwrap();
+    f.project.change_document_id(&f.scene, &new).unwrap();
     f.scene = new;
     assert!(f.file().contains("event:mara-lands") && f.file().contains("scene = \"arrival\""), "{}", f.file());
     assert_eq!(f.quotes()[0].as_deref(), Some("Nobody was waiting"));
-    assert_eq!(Project::open(f.project.root()).unwrap().finding(&f.id), f.project.finding(&f.id));
+    assert_eq!(Project::open(f.project.root()).unwrap().issue(&f.id), f.project.issue(&f.id));
 }
 
 #[test]
 fn deleting_a_scene_orphans_its_passages() {
     let mut f = fixture();
-    f.project.delete_scene(&f.scene).unwrap();
+    f.project.delete_document(&f.scene).unwrap();
     assert_eq!(f.quotes(), [None, None]);
-    assert!(f.project.finding(&f.id).unwrap().changed());
+    assert!(f.project.issue(&f.id).unwrap().changed());
     assert!(f.project.open_passages().is_empty());
 }
 
@@ -197,14 +197,14 @@ fn findings_are_listed_open_first_in_reading_order() {
     let mut f = fixture();
     let add = |project: &mut Project, summary: &str, quote: &str| {
         let passage = [(f.scene.clone(), at(quote), String::new())];
-        project.create_finding(IssueKind::Other, summary, AUTHOR_HUMAN, &passage, vec![]).unwrap()
+        project.create_issue(IssueKind::Other, summary, AUTHOR_HUMAN, &passage, vec![]).unwrap()
     };
     let last = add(&mut f.project, "Last", "the Gull");
     let first = add(&mut f.project, "First", "Mara Voss");
-    let ids = |project: &Project| project.findings().iter().map(|p| p.finding().id.clone()).collect::<Vec<_>>();
+    let ids = |project: &Project| project.issues().iter().map(|p| p.issue().id.clone()).collect::<Vec<_>>();
     assert_eq!(ids(&f.project), [first.clone(), f.id.clone(), last.clone()]);
-    f.project.set_finding_status(&first, IssueStatus::Resolved, None).unwrap();
-    f.project.set_finding_status(&f.id, IssueStatus::Dismissed, None).unwrap();
+    f.project.set_issue_status(&first, IssueStatus::Resolved, None).unwrap();
+    f.project.set_issue_status(&f.id, IssueStatus::Dismissed, None).unwrap();
     assert_eq!(ids(&f.project), [last, f.id.clone(), first]);
 }
 

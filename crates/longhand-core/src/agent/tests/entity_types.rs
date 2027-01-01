@@ -23,12 +23,12 @@ fn creates_types_and_proposes_changes_to_existing_ones() {
     let WriteOutcome::Proposed { proposal, path, .. } = outcome else { panic!("{outcome:?}") };
     assert_eq!(path, PathBuf::from(format!("suggestions/{proposal}.toml")));
     assert_eq!(fs::read_to_string(project.entity_type_path(&id)).unwrap(), before, "the type is untouched");
-    let p = project.proposal(&proposal).unwrap();
+    let p = project.open_record_suggestion(&proposal).unwrap();
     assert_eq!(p.target, Target::EntityType(id.clone()));
     assert_eq!((p.path.as_str(), p.base.as_str()), ("codex/types/vehicle-ship.toml", before.as_str()));
     assert_eq!(p.note, "Flags come up.");
 
-    // The same proposal again is a no-op; a different one replaces it.
+    // The same suggestion again is a no-op; a different one replaces it.
     assert_eq!(
         project.agent_upsert_entity_type(&claude(), &id, changed.clone(), "").unwrap(),
         WriteOutcome::Unchanged { id: id.clone() }
@@ -36,9 +36,9 @@ fn creates_types_and_proposes_changes_to_existing_ones() {
     changed.fields.push(FieldDef::new("home_port", FieldKind::Text));
     let outcome = project.agent_upsert_entity_type(&claude(), &id, changed, "").unwrap();
     assert!(matches!(outcome, WriteOutcome::Proposed { proposal: ref again, .. } if again == &proposal));
-    assert_eq!(project.proposals().0.len(), 1);
+    assert_eq!(project.open_record_suggestions().0.len(), 1);
 
-    project.accept_proposal(&proposal).unwrap();
+    project.accept_record_suggestion(&proposal).unwrap();
     let keys: Vec<_> = project.entity_type(&id).unwrap().fields.iter().map(|f| f.key.clone()).collect();
     assert!(keys.ends_with(&["flag".to_owned(), "home_port".to_owned()]), "{keys:?}");
 

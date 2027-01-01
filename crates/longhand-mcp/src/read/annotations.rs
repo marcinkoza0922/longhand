@@ -1,15 +1,15 @@
-//! The notes on the work: list_annotations (threads on scenes, with their
-//! replies) and list_suggestions (changes waiting for the writer).
+//! list_annotations shows threads on documents and entries, including
+//! replies. list_suggestions shows changes waiting for the writer.
 
 use std::fmt::Write as _;
 
 use longhand_core::Project;
-use longhand_core::annotation::{SceneAnnotations, Status};
+use longhand_core::annotation::{DocumentAnnotations, Status};
 use longhand_core::record_suggestion::{RecordSuggestion, RecordSuggestionState, Target};
 use longhand_core::review::{Document, EntryEvidence, Kind, Outcome, ReviewKey};
 use longhand_core::text::paragraphs;
 
-use super::{find_scene, indent, kind_name, one_line, paragraph_of, reading_order, status_name, who};
+use super::{find_document, indent, kind_name, one_line, paragraph_of, reading_order, status_name, who};
 use crate::server::Server;
 use crate::tools::{Args, ToolResult};
 
@@ -28,7 +28,7 @@ pub fn list_annotations(server: &mut Server, args: &Args) -> ToolResult {
     }
     match args.slug("scene")? {
         Some(scene) => {
-            let file = find_scene(project, &scene)?;
+            let file = find_document(project, &scene)?;
             let annotations = project.annotations(&scene);
             let mut out = format!("# Annotations on scene `{scene}` ({})\n\n", file.meta().title);
             let listed = write_annotations(&mut out, &annotations, file.prose(), include_closed, &me, &scene);
@@ -45,7 +45,7 @@ pub fn list_annotations(server: &mut Server, args: &Args) -> ToolResult {
             let mut out = String::from("# Annotations in reading order\n");
             let mut total = 0;
             for scene in reading_order(project) {
-                let Some(file) = project.scene(&scene) else { continue };
+                let Some(file) = project.document(&scene) else { continue };
                 let annotations = project.annotations(&scene);
                 let mut section = String::new();
                 let listed = write_annotations(&mut section, &annotations, file.prose(), include_closed, &me, &scene);
@@ -65,11 +65,11 @@ pub fn list_annotations(server: &mut Server, args: &Args) -> ToolResult {
     }
 }
 
-/// Write a scene's annotations (threads with their replies), returning how
+/// Write a document's annotations (threads with their replies), returning how
 /// many top-level ones were listed. Only feedback and link overrides are public.
 fn write_annotations(
     out: &mut String,
-    all: &SceneAnnotations,
+    all: &DocumentAnnotations,
     prose: &str,
     include_closed: bool,
     me: &str,
@@ -260,17 +260,17 @@ pub fn list_suggestions(server: &mut Server, args: &Args) -> ToolResult {
                 };
                 proposal_line(&mut out, project, p);
                 writeln!(out, "  Original:\n{}\n  Proposed:\n{}", p.base, p.proposed).ok();
-                if project.proposal_state(p) == RecordSuggestionState::TargetChanged
-                    && let Some(current) = project.proposal_current_text(p)
+                if project.record_suggestion_state(p) == RecordSuggestionState::TargetChanged
+                    && let Some(current) = project.record_suggestion_current_text(p)
                 {
                     writeln!(out, "  Current:\n{current}").ok();
                 }
             }
-            ReviewKey::Scene(scene, local) | ReviewKey::Entry(scene, local) => {
+            ReviewKey::Scene(owner, local) | ReviewKey::Entry(owner, local) => {
                 let notes = if matches!(row.key, ReviewKey::Scene(..)) {
-                    Some(project.saved_annotations(scene))
+                    Some(project.saved_annotations(owner))
                 } else {
-                    project.entry_annotations(scene)
+                    project.entry_annotations(owner)
                 };
                 let Some(a) = notes.and_then(|notes| notes.get(local)) else {
                     continue;
@@ -290,7 +290,7 @@ pub fn list_suggestions(server: &mut Server, args: &Args) -> ToolResult {
                 }
                 if let Some(location) = row.locations.first() {
                     let text = match &location.document {
-                        Document::Scene(id) => project.scene(id).map(|s| s.prose().to_owned()),
+                        Document::Scene(id) => project.document(id).map(|s| s.prose().to_owned()),
                         Document::Entry(id) => a.entry.as_ref().and_then(EntryEvidence::slot).and_then(|slot| project.slot_text(id, &slot).ok()),
                     };
                     let current = text.as_ref().and_then(|s| s.get(location.range.clone()?));
@@ -325,7 +325,7 @@ fn proposal_line(out: &mut String, project: &Project, p: &RecordSuggestion) {
         Target::Field { target, key } => format!("{target} field `{key}`"),
         Target::FieldValue { target, item, key } => format!("{target} `{item}` field `{key}`"),
     };
-    let state = match project.proposal_state(p) {
+    let state = match project.record_suggestion_state(p) {
         RecordSuggestionState::Current if p.status == longhand_core::record_suggestion::Decision::Open => {
             "waiting for the writer"
         }

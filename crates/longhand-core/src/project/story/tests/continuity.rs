@@ -37,11 +37,11 @@ fn a_flashback_and_its_reader_follow_different_orders() {
     assert_eq!(here.evidence(fact, READER).scene, Some(&letter));
     assert!(here.evidence(fact, READER).here);
 
-    let mut meta = p.scene(&dock).unwrap().meta().clone();
+    let mut meta = p.document(&dock).unwrap().meta().clone();
     meta.time = None;
-    let edited = Continuity::new(&p, &p.timeline_with_scene(&meta));
+    let edited = Continuity::new(&p, &p.timeline_with_document(&meta));
     assert_eq!(edited.position(&dock, "mara-voss").unwrap().order(), Order::Reading);
-    p.place_scene(&dock, None).unwrap();
+    p.place_document(&dock, None).unwrap();
     let unplaced = Continuity::new(&p, &p.timeline());
     assert!(unplaced.position(&dock, READER).is_none());
     assert!(unplaced.position(&dock, "mara-voss").is_some());
@@ -78,9 +78,9 @@ fn distinguish_unknown_from_conflicting_changes_and_an_explicit_state() {
 fn preview_includes_crossed_scenes_and_first_depiction_and_writes_nothing() {
     let (_dir, mut p) = project();
     let (dock, letter) = (slug("dockside"), slug("the-letter"));
-    let mut meta = p.scene(&dock).unwrap().meta().clone();
+    let mut meta = p.document(&dock).unwrap().meta().clone();
     meta.pov = Some(slug("mara-voss"));
-    p.set_scene_meta(meta).unwrap();
+    p.set_document_meta(meta).unwrap();
     let reveal = record::<Event>(&mut p, "Reveal", |event| event.depicted_in = vec![letter.clone()]);
     record::<Fact>(&mut p, "Secret", |f| {
         f.states = vec![
@@ -90,7 +90,7 @@ fn preview_includes_crossed_scenes_and_first_depiction_and_writes_nothing() {
     });
     let before = p.structure.clone();
     let chapter = before.sections[0].id.clone();
-    let proposed = p.plan_scene_placement(&letter, Some((&chapter, 1))).unwrap();
+    let proposed = p.plan_document_placement(&letter, Some((&chapter, 1))).unwrap();
     let changes = p.continuity_changes(&proposed);
     assert_eq!(changes.len(), 2);
     assert_eq!(changes[0].scene, dock);
@@ -117,9 +117,9 @@ fn review_matches_the_recorded_prose_even_after_several_commits() {
     let mut vcs = Vcs::open_or_init(p.root()).unwrap();
     let author = Author { name: "Novelist".into(), email: "novelist@example.org".into() };
     p.track_fact_source(&fact, &dock, true).unwrap();
-    let hash = p.scene_hash(&dock).unwrap();
+    let hash = p.document_hash(&dock).unwrap();
     for prose in ["The ship came in.", "A ship.", "It sank."] {
-        p.save_scene_prose(&dock, prose).unwrap();
+        p.save_document_prose(&dock, prose).unwrap();
         vcs.commit_all(None, &author, &Default::default()).unwrap();
     }
     p.track_fact_source(&fact, &dock, true).unwrap();
@@ -130,7 +130,7 @@ fn review_matches_the_recorded_prose_even_after_several_commits() {
     assert!(p.staleness(&target).is_none());
     let saved = p.record::<Fact>(&fact).unwrap();
     assert_eq!(saved.provenance, Provenance::Human);
-    assert_eq!(saved.source_hashes[&dock], p.scene_hash(&dock).unwrap());
+    assert_eq!(saved.source_hashes[&dock], p.document_hash(&dock).unwrap());
     p.track_fact_source(&fact, &dock, false).unwrap();
     assert!(p.based_on(&dock).is_empty());
 }
@@ -142,14 +142,14 @@ fn review_does_not_certify_unseen_prose_or_recreate_a_deleted_fact() {
     let fact = p.create_record::<Fact>("The ship arrives").unwrap();
     let target = RecordRef::Fact(fact.clone());
     p.track_fact_source(&fact, &dock, true).unwrap();
-    let checked = p.scene_hash(&dock).unwrap();
-    p.save_scene_prose(&dock, "A fog rolls in.").unwrap();
+    let checked = p.document_hash(&dock).unwrap();
+    p.save_document_prose(&dock, "A fog rolls in.").unwrap();
     let mut other = Project::open(p.root()).unwrap();
-    other.save_scene_prose(&dock, "No ship in sight.").unwrap();
+    other.save_document_prose(&dock, "No ship in sight.").unwrap();
     assert!(matches!(p.mark_up_to_date(&target), Err(Error::ChangedOnDisk(_))));
     assert_eq!(p.record::<Fact>(&fact).unwrap().source_hashes[&dock], checked);
 
-    p.reload_scene(&dock).unwrap();
+    p.reload_document(&dock).unwrap();
     other.delete_record::<Fact>(&fact).unwrap();
     assert!(matches!(p.mark_up_to_date(&target), Err(Error::ChangedOnDisk(_))));
     assert!(!p.record_path::<Fact>(&fact).exists());
@@ -160,13 +160,13 @@ fn moving_a_chapter_past_a_reveal_respects_story_time_and_hidden_scenes() {
     let (_dir, mut p) = project();
     let dock = slug("dockside");
     let letter = slug("the-letter");
-    let mut meta = p.scene(&dock).unwrap().meta().clone();
+    let mut meta = p.document(&dock).unwrap().meta().clone();
     meta.pov = Some(slug("mara-voss"));
-    p.set_scene_meta(meta).unwrap();
+    p.set_document_meta(meta).unwrap();
     set_scene_time(&mut p, "dockside", TimeSpec::at("1935"));
     set_scene_time(&mut p, "the-letter", TimeSpec::at("1934"));
     let next = p.create_chapter("Later").unwrap();
-    p.place_scene(&letter, Some((&next, 0))).unwrap();
+    p.place_document(&letter, Some((&next, 0))).unwrap();
     record::<Fact>(&mut p, "Secret", |f| {
         let change = Change::new(Knows, Anchor::Scene(letter.clone()));
         f.states = vec![history_for("mara-voss", vec![change.clone()]), history_for(READER, vec![change])];
@@ -185,16 +185,16 @@ fn tracked_prose_and_restore_follow_two_scene_ids_without_resurrecting_them() {
     let (old, middle, current) = (slug("dockside"), slug("docks"), slug("arrival"));
     let fact = p.create_record::<Fact>("The ship arrives").unwrap();
     p.track_fact_source(&fact, &old, true).unwrap();
-    let hash = p.scene_hash(&old).unwrap();
+    let hash = p.document_hash(&old).unwrap();
     let mut vcs = Vcs::open_or_init(p.root()).unwrap();
     let author = vcs.author("Writer");
     let mut commit = || vcs.commit_all(None, &author, &Default::default()).unwrap().commit.unwrap();
     let first = commit();
-    p.change_scene_id(&old, &middle).unwrap();
+    p.change_document_id(&old, &middle).unwrap();
     commit();
-    p.save_scene_prose(&middle, "She missed the ship.").unwrap();
+    p.save_document_prose(&middle, "She missed the ship.").unwrap();
     commit();
-    p.change_scene_id(&middle, &current).unwrap();
+    p.change_document_id(&middle, &current).unwrap();
     commit();
     let path = "manuscript/scenes/arrival.html";
     let versions = history::log(p.root(), Some(path), 10).unwrap();
@@ -205,11 +205,11 @@ fn tracked_prose_and_restore_follow_two_scene_ids_without_resurrecting_them() {
     assert_eq!(history::source_prose(p.root(), &current, &hash).unwrap().as_deref(), Some("The ship came in."));
     assert_eq!(history::restore_document(p.root(), &first, path).unwrap(), history::Restoration::Restored);
     let reopened = Project::open(p.root()).unwrap();
-    let scene = reopened.scene(&current).unwrap();
+    let scene = reopened.document(&current).unwrap();
     assert_eq!(scene.meta().id, current);
     assert_eq!(scene.prose(), "The ship came in.");
     assert!(reopened.structure.position(&current).is_some());
-    assert!(!reopened.scene_path(&old).exists() && !reopened.scene_path(&middle).exists());
+    assert!(!reopened.document_path(&old).exists() && !reopened.document_path(&middle).exists());
     assert_eq!(reopened.record::<Fact>(&fact).unwrap().source_hashes[&current], hash);
     assert!(reopened.staleness(&RecordRef::Fact(fact)).is_none());
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
@@ -219,14 +219,14 @@ fn tracked_prose_and_restore_follow_two_scene_ids_without_resurrecting_them() {
 fn changed_references_offer_a_copy_instead_of_overwriting_the_moved_file() {
     let (_dir, mut p) = project();
     let (old, now) = (slug("dockside"), slug("arrival"));
-    let mut meta = p.scene(&old).unwrap().meta().clone();
+    let mut meta = p.document(&old).unwrap().meta().clone();
     meta.pov = Some(slug("mara-voss"));
-    p.set_scene_meta(meta).unwrap();
+    p.set_document_meta(meta).unwrap();
     let mut vcs = Vcs::open_or_init(p.root()).unwrap();
     let author = vcs.author("Writer");
     let mut commit = || vcs.commit_all(None, &author, &Default::default()).unwrap().commit.unwrap();
     let first = commit();
-    p.change_scene_id(&old, &now).unwrap();
+    p.change_document_id(&old, &now).unwrap();
     commit();
     p.change_entity_id(&slug("mara-voss"), &slug("captain")).unwrap();
     commit();
@@ -235,7 +235,7 @@ fn changed_references_offer_a_copy_instead_of_overwriting_the_moved_file() {
     assert_eq!(history::restore_document(p.root(), &first, path).unwrap(), history::Restoration::InspectCopy);
     assert_eq!(file(&p, path), before);
     let copy = crate::vcs::snapshot::open_revision(p.root(), &first, "Old", &_dir.path().join("copy")).unwrap();
-    assert_eq!(copy.scene(&old).unwrap().meta().pov, Some(slug("mara-voss")));
+    assert_eq!(copy.document(&old).unwrap().meta().pov, Some(slug("mara-voss")));
 }
 
 #[test]

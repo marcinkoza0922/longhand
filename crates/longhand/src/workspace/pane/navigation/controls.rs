@@ -87,7 +87,7 @@ impl Workspace {
         let desk = open.sheet().is_none()
             && margin >= unit * 2.75
             && measured.height >= unit * 11.;
-        let prose = open.scene_id().is_some() || open.reading_view().is_some();
+        let prose = open.document_id().is_some() || open.reading_view().is_some();
         let compact = width < unit * if prose { 36. } else { 24. };
         let scroll = |label, icon, action, selector| {
             let enabled = screen.available(action);
@@ -114,8 +114,8 @@ impl Workspace {
                 || if forward { "Last in this sequence".to_owned() } else { "First in this sequence".to_owned() },
                 |target| {
                     let mut path = self.parents(target);
-                    path.push(if let BinderRef::Scene(id) = target {
-                        self.scene_label(id)
+                    path.push(if let BinderRef::Document(id) = target {
+                        self.document_label(id)
                     } else {
                         self.title_of(target).unwrap_or_default()
                     });

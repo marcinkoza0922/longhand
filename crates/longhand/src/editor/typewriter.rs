@@ -10,7 +10,7 @@
 //! prose keys) only scroll as far as they must, so the editor reveals the
 //! cursor again after any selection change (`reveal_cursor`, vendored).
 //! The engine leaves room below the last line (half the viewport), so the
-//! end of a scene reaches the middle too.
+//! end of a document reaches the middle too.
 //!
 //! Scrolling with the wheel moves nothing: the writer can look away, and
 //! the next cursor move brings the cursor back to the middle. While the
@@ -25,7 +25,7 @@ use std::time::Duration;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 
-use super::SceneEditor;
+use super::ProseEditor;
 use crate::config::Config;
 
 /// More lines than any viewport has: the engine clamps them to half.
@@ -44,7 +44,7 @@ pub(super) const DOUBLE_CLICK_RECENTER_DELAY: Duration = Duration::from_millis(5
 /// Same distance threshold GPUI uses to tell a drag from a multi-click.
 const CLICK_DRAG_THRESHOLD: Pixels = px(5.0);
 
-/// Typewriter scrolling state kept on [`SceneEditor`].
+/// Typewriter scrolling state kept on [`ProseEditor`].
 #[derive(Default)]
 pub(super) struct State {
     centered: bool,
@@ -72,7 +72,7 @@ fn smooth_scroll_duration(cx: &App) -> Option<Duration> {
     if normal.is_zero() { None } else { Some(SMOOTH_SCROLL_DURATION.min(normal)) }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Whether the cursor is being kept at the middle right now.
     pub(crate) fn centering(&self, cx: &App) -> bool {
         enabled(cx) && !self.typewriter.pointer_down && self.typewriter.recenter_task.is_none()
@@ -142,7 +142,7 @@ impl SceneEditor {
         if !self.typewriter.pointer_down && self.typewriter.recenter_task.is_some() {
             self.typewriter.recenter_task = None;
             if self.inline {
-                cx.emit(super::SceneEditorEvent::SelectionChanged);
+                cx.emit(super::ProseEditorEvent::SelectionChanged);
             } else {
                 cx.notify();
             }
@@ -160,7 +160,7 @@ impl SceneEditor {
         if !self.typewriter.pointer_down && self.typewriter.recenter_task.is_some() {
             self.typewriter.recenter_task = None;
             if self.inline {
-                cx.emit(super::SceneEditorEvent::SelectionChanged);
+                cx.emit(super::ProseEditorEvent::SelectionChanged);
             } else {
                 self.sync_typewriter(window, cx);
             }
@@ -206,7 +206,7 @@ impl SceneEditor {
         if !enabled(cx) || click_count >= 3 || dragged || (click_count == 1 && selected) {
             self.typewriter.recenter_task = None;
             if self.inline {
-                cx.emit(super::SceneEditorEvent::SelectionChanged);
+                cx.emit(super::ProseEditorEvent::SelectionChanged);
             } else {
                 self.sync_typewriter(window, cx);
             }
@@ -223,7 +223,7 @@ impl SceneEditor {
             this.update_in(cx, |editor, window, cx| {
                 editor.typewriter.recenter_task = None;
                 if editor.inline {
-                    cx.emit(super::SceneEditorEvent::SelectionChanged);
+                    cx.emit(super::ProseEditorEvent::SelectionChanged);
                 } else {
                     let scrolled_away = (editor.scroll_y(cx) - scroll_before).abs() > 1.0;
                     editor.sync_typewriter_inner(!scrolled_away, window, cx);

@@ -74,19 +74,19 @@ impl Workspace {
     fn neighbour(&self, pane: &Pane, forward: bool, cx: &App) -> Option<BinderRef> {
         let open = pane.open.as_ref()?;
         if let Some(view) = open.reading_view() {
-            return view.read(cx).neighbour(forward).cloned().map(BinderRef::Scene);
+            return view.read(cx).neighbour(forward).cloned().map(BinderRef::Document);
         }
         match &open.target {
-            BinderRef::Scene(id) => {
-                let pair = if pane.reading.is_some() { self.adjacent(pane)? } else { self.project.scene_neighbours(id) };
-                choose(pair, forward).cloned().map(BinderRef::Scene)
+            BinderRef::Document(id) => {
+                let pair = if pane.reading.is_some() { self.adjacent(pane)? } else { self.project.document_neighbours(id) };
+                choose(pair, forward).cloned().map(BinderRef::Document)
             }
             BinderRef::Note(path) => choose(self.project.note_neighbours(path), forward).cloned().map(BinderRef::Note),
             BinderRef::Entity(id) => choose(self.project.entity_neighbours(id), forward).cloned().map(BinderRef::Entity),
             BinderRef::Section(_) | BinderRef::Manuscript(_) | BinderRef::View(_) | BinderRef::EntityType(_)
             | BinderRef::Group(_) | BinderRef::NoteFolder(_) | BinderRef::Research(_) | BinderRef::ResearchFolder(_)
             | BinderRef::Calendar(_) | BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_)
-            | BinderRef::Finding(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => None,
+            | BinderRef::Issue(_) | BinderRef::Manual | BinderRef::Settings | BinderRef::History | BinderRef::Import => None,
         }
     }
 

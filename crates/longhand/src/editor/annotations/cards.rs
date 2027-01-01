@@ -10,7 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, Status};
 
-use super::super::SceneEditor;
+use super::super::ProseEditor;
 use super::super::links::Target;
 use super::{
     AcceptSuggestion, ClearDraftMark, DeleteAnnotation, RejectSuggestion, RemoveLinkOverride, ReplyToComment,
@@ -53,7 +53,7 @@ pub fn excerpt(text: &str, max: usize) -> String {
     format!("{}…", cut.trim_end())
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// The annotation a hover card can show at `offset` (see
     /// `links::Target`): an open comment or suggestion, a `no-link`
     /// override or reminder, whose range

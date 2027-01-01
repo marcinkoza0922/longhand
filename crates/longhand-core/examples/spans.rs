@@ -5,8 +5,8 @@ fn main() {
     let path = std::env::args().nth(1).expect("usage: spans FILE");
     let text = std::fs::read_to_string(&path).unwrap();
     let scene = path.ends_with(".html").then(|| {
-        longhand_core::scene::SceneFile::parse(std::path::Path::new(&path), &text, || {
-            longhand_core::scene::SceneMeta::new(longhand_core::Slug::new("scene").unwrap(), "Scene")
+        longhand_core::scene::DocumentFile::parse(std::path::Path::new(&path), &text, || {
+            longhand_core::scene::DocumentMeta::new(longhand_core::Slug::new("scene").unwrap(), "Scene")
         }).unwrap()
     });
     let body = scene.as_ref().map_or_else(|| longhand_core::frontmatter::split(&text).body, |s| s.prose());

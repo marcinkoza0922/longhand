@@ -1,4 +1,4 @@
-//! Agent requests stop at proposals. A value records just its cell and its evidence.
+//! Agents submit planning changes as record suggestions. A value records just its cell and evidence.
 
 use std::collections::BTreeMap;
 
@@ -95,7 +95,7 @@ impl Project {
             status: Default::default(),
             decided_at: None,
             issue: None,
-            id: self.new_proposal_id(),
+            id: self.new_record_suggestion_id(),
             target,
             author: agent.author(),
             task: agent.task.clone(),
@@ -106,7 +106,7 @@ impl Project {
             proposed,
             extra,
         };
-        let path = self.proposal_target_path(&draft).ok_or_else(|| invalid("Unknown suggestion target."))?;
+        let path = self.record_suggestion_target_path(&draft).ok_or_else(|| invalid("Unknown suggestion target."))?;
         draft.path = super::rel_string(&path);
         Ok(draft)
     }
@@ -139,7 +139,7 @@ impl Project {
         self.draft_plan(agent, Target::View(view.id.clone()), view.text().map_err(invalid)?, reason, data)
     }
 
-    /// Save a validated batch one proposal at a time so the caller can track
+    /// Save a validated batch one suggestion at a time so the caller can track
     /// each successful write in its agent task, even if a later one fails.
     pub fn submit_plan(&mut self, draft: &RecordSuggestion) -> Result<()> {
         Slug::new(&draft.id)?;
@@ -161,7 +161,7 @@ impl Project {
         }
         ids.iter()
             .map(|id| {
-                let p = self.proposal(id.as_str())?;
+                let p = self.open_record_suggestion(id.as_str())?;
                 if !matches!(p.target, Target::Field { .. } | Target::FieldValue { .. }) {
                     return Err(invalid("Only explicitly named fields and values can supply preview data."));
                 }
@@ -186,8 +186,8 @@ impl Project {
         Ok(result)
     }
 
-    pub(crate) fn check_evidence(&self, proposal: &RecordSuggestion) -> Result<()> {
-        if matches!(proposal.target, Target::FieldValue { .. }) {
+    pub(crate) fn check_evidence(&self, suggestion: &RecordSuggestion) -> Result<()> {
+        if matches!(suggestion.target, Target::FieldValue { .. }) {
             return Err(invalid("Custom manuscript fields have been removed."));
         }
         Ok(())

@@ -4,7 +4,7 @@
 use std::fmt::Debug;
 use std::path::Path;
 
-use longhand_core::annotation::SceneAnnotations;
+use longhand_core::annotation::DocumentAnnotations;
 use longhand_core::document::Document;
 use longhand_core::entity::{EntityMeta, EntityType};
 use longhand_core::issue::Issue;
@@ -12,7 +12,7 @@ use longhand_core::frontmatter;
 use longhand_core::manifest::Manifest;
 use longhand_core::note::{Note, NoteMeta, NotePath};
 use longhand_core::record_suggestion::RecordSuggestion;
-use longhand_core::scene::{SceneFile, SceneMeta};
+use longhand_core::scene::{DocumentFile, DocumentMeta};
 use longhand_core::story::calendar::Calendar;
 use longhand_core::story::records::{self, Event, Fact, StoryRecord, Thread};
 use longhand_core::structure::Structure;
@@ -84,20 +84,20 @@ fn json<T: Serialize>(value: &T) -> serde_json::Value {
 
 fn scene(text: &str) {
     let path = Path::new("scene.html");
-    let fallback = || SceneMeta::new(slug(), "Scene");
-    let mut scene = match SceneFile::parse(path, text, fallback) {
-        Ok(mut scene) => {
-            assert_eq!(scene.to_text(), text);
-            scene.set_prose(scene.prose().to_owned());
-            scene
+    let fallback = || DocumentMeta::new(slug(), "Scene");
+    let mut document = match DocumentFile::parse(path, text, fallback) {
+        Ok(mut document) => {
+            assert_eq!(document.to_text(), text);
+            document.set_prose(document.prose().to_owned());
+            document
         }
-        Err(_) => SceneFile::new(fallback(), text).expect("a scene with default details"),
+        Err(_) => DocumentFile::new(fallback(), text).expect("a scene with default details"),
     };
-    scene.set_meta(scene.meta().clone()).expect("scene details serialize");
-    let written = scene.to_text();
-    let again = SceneFile::parse(path, &written, fallback).unwrap_or_else(|e| unreadable(&e.to_string(), &written));
-    assert_eq!(again.meta(), scene.meta());
-    assert_eq!(again.prose(), scene.prose());
+    document.set_meta(document.meta().clone()).expect("scene details serialize");
+    let written = document.to_text();
+    let again = DocumentFile::parse(path, &written, fallback).unwrap_or_else(|e| unreadable(&e.to_string(), &written));
+    assert_eq!(again.meta(), document.meta());
+    assert_eq!(again.prose(), document.prose());
 }
 
 fn document<M: Serialize + DeserializeOwned + Clone + Debug>(text: &str, fallback: impl Fn() -> M) {
@@ -173,5 +173,5 @@ fn agent_files(text: &str) {
     if let Ok(Some(updated)) = generated::updated_mcp_json(Some(text)) {
         assert_eq!(generated::updated_mcp_json(Some(&updated)), Ok(None), ".mcp.json is current after an update");
     }
-    SceneAnnotations::parse(text);
+    DocumentAnnotations::parse(text);
 }

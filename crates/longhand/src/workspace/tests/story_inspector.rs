@@ -33,14 +33,14 @@ fn slug(s: &str) -> Slug {
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    project.create_scene(&chapter, "Harbour").unwrap();
+    project.append_document(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
     let scene = |id: &str, title: &str, prose: &str| format!("<html><head><template id='longhand'>id: {id}\ntitle: {title}\n</template></head><body><p>{prose}\n</p></body></html>");
     let arrival = "Mara walked to Dockside. Her hands were cold.";
     fs::write(root.join("manuscript/scenes/untitled-scene.html"), scene("untitled-scene", "Arrival", arrival)).unwrap();
     fs::write(root.join(HARBOUR), scene("harbour", "Harbour", "The tide came in. Nobody waited.")).unwrap();
     let project = Project::open(&root).unwrap();
-    let hash = |id: &str| project.scene_hash(&slug(id)).unwrap();
+    let hash = |id: &str| project.document_hash(&slug(id)).unwrap();
     let (arrival, harbour) = (hash("untitled-scene"), hash("harbour"));
 
     fs::create_dir_all(root.join("codex/characters")).unwrap();
@@ -157,7 +157,7 @@ fn edit_scene(text: &str, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn a_scene_shows_its_time_threads_events_and_records(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
-    let Subject::Scene(arrival) = subject(&workspace, cx) else { panic!("a scene is open") };
+    let Subject::Document(arrival) = subject(&workspace, cx) else { panic!("a scene is open") };
     assert_eq!(arrival.meta.id, slug("untitled-scene"));
     // No time of its own: the event it shows gives it one.
     assert_eq!(arrival.time, TimeShown::FromEvents("14 January 1182".into()));
@@ -170,8 +170,8 @@ fn a_scene_shows_its_time_threads_events_and_records(cx: &mut TestAppContext) {
         vec![(BinderRef::Entity(slug("arrives")), "Mara arrives".into(), "Event".into(), false)]
     );
 
-    open(&workspace, BinderRef::Scene(slug("harbour")), cx);
-    let Subject::Scene(harbour) = subject(&workspace, cx) else { panic!("a scene is open") };
+    open(&workspace, BinderRef::Document(slug("harbour")), cx);
+    let Subject::Document(harbour) = subject(&workspace, cx) else { panic!("a scene is open") };
     assert_eq!(harbour.time, TimeShown::Undated);
     let based_on: Vec<_> = harbour.based_on.iter().map(|(target, ..)| target.clone()).collect();
     assert_eq!(based_on, vec![BinderRef::Entity(slug("mara-voss")), BinderRef::Fact(slug("owes"))]);
@@ -229,14 +229,14 @@ fn records_and_entities_show_what_refers_to_them(cx: &mut TestAppContext) {
 fn editing_a_scenes_time_and_threads(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     let inspector = workspace.read_with(cx, |ws, _| ws.inspector.clone());
-    let mut meta = workspace.read_with(cx, |ws, _| ws.project.scene(&slug("untitled-scene")).unwrap().meta().clone());
+    let mut meta = workspace.read_with(cx, |ws, _| ws.project.document(&slug("untitled-scene")).unwrap().meta().clone());
     meta.time = Some(crate::story::time_text::parse("after born + 1w", &Default::default(), |_| false).unwrap());
     meta.threads = vec![slug("smuggling")];
-    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta.clone())));
+    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::DocumentMetaChanged(meta.clone())));
     cx.run_until_parked();
 
     // Resolved at once, before it's written.
-    let Subject::Scene(info) = subject(&workspace, cx) else { panic!("a scene is open") };
+    let Subject::Document(info) = subject(&workspace, cx) else { panic!("a scene is open") };
     assert_eq!(info.time, TimeShown::Own("8 January 1158 – 7 January 1159".into()), "a year, a week later");
     assert_eq!(info.meta.threads, vec![slug("smuggling")]);
     save(cx);
@@ -251,9 +251,9 @@ fn editing_a_scenes_time_and_threads(cx: &mut TestAppContext) {
 
     // A time that doesn't resolve says why.
     meta.time = Some(TimeSpec { calendar: Some(slug("nowhere")), ..TimeSpec::at("1182") });
-    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta.clone())));
+    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::DocumentMetaChanged(meta.clone())));
     cx.run_until_parked();
-    let Subject::Scene(info) = subject(&workspace, cx) else { panic!("a scene is open") };
+    let Subject::Document(info) = subject(&workspace, cx) else { panic!("a scene is open") };
     assert!(matches!(&info.time, TimeShown::Wrong(why) if why.contains("nowhere")), "{:?}", info.time);
 }
 
@@ -269,7 +269,7 @@ fn a_scene_selected_in_a_story_view_is_inspected_and_edited(cx: &mut TestAppCont
     // from the start.
     let first = view.read_with(cx, |view, _| view.selected()).expect("a row is selected");
     let shown = match subject(&workspace, cx) {
-        Subject::Scene(info) => BinderRef::Scene(info.meta.id),
+        Subject::Document(info) => BinderRef::Document(info.meta.id),
         Subject::Record(info) => info.target,
         _ => panic!("the selected row is inspected"),
     };
@@ -279,13 +279,13 @@ fn a_scene_selected_in_a_story_view_is_inspected_and_edited(cx: &mut TestAppCont
     cx.run_until_parked();
     assert!(matches!(subject(&workspace, cx), Subject::Record(info) if info.title == "Mara is born"));
 
-    view.update(cx, |_, cx| cx.emit(StoryEvent::Selected(Some(BinderRef::Scene(slug("harbour"))))));
+    view.update(cx, |_, cx| cx.emit(StoryEvent::Selected(Some(BinderRef::Document(slug("harbour"))))));
     cx.run_until_parked();
-    let Subject::Scene(info) = subject(&workspace, cx) else { panic!("the selected scene") };
+    let Subject::Document(info) = subject(&workspace, cx) else { panic!("the selected scene") };
     let mut meta = info.meta.clone();
     meta.time = Some(TimeSpec::at("1182-02"));
     let inspector = workspace.read_with(cx, |ws, _| ws.inspector.clone());
-    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta)));
+    inspector.update(cx, |_, cx| cx.emit(InspectorEvent::DocumentMetaChanged(meta)));
     cx.run_until_parked();
     save(cx);
     assert!(fs::read_to_string(root.join(HARBOUR)).unwrap().contains("at: 1182-02"));
@@ -301,14 +301,14 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
     assert!(stale_marks(&workspace, cx).is_empty());
 
     // Editing Harbour makes Mara and the fact stale; Arrival's event isn't.
-    open(&workspace, BinderRef::Scene(slug("harbour")), cx);
+    open(&workspace, BinderRef::Document(slug("harbour")), cx);
     edit_scene("Rain. ", cx);
     assert_eq!(stale_marks(&workspace, cx), ["entity:mara-voss", "fact:owes"]);
     workspace.read_with(cx, |ws, _| {
         assert_eq!(ws.stale_ids.get(&BinderRef::View(StoryView::Knowledge).id()), Some(&1), "Knowledge Matrix counts it");
         assert_eq!(ws.stale_ids.get(&binder::CODEX.id()), Some(&2), "and the Codex row counts both the entity and fact");
     });
-    let Subject::Scene(info) = subject(&workspace, cx) else { panic!("a scene is open") };
+    let Subject::Document(info) = subject(&workspace, cx) else { panic!("a scene is open") };
     assert!(info.based_on.iter().all(|(.., stale)| *stale), "marked in the scene's inspector");
 
     // The entity sheet says so, and its Mark up to date clears it.
@@ -317,15 +317,15 @@ fn stale_marks_follow_scene_edits_and_mark_up_to_date(cx: &mut TestAppContext) {
         Doc::Entity(sheet) => sheet.clone(),
         _ => panic!("a sheet is open"),
     });
-    let stale = sheet.read_with(cx, |sheet, _| sheet.stale_scenes().to_vec());
+    let stale = sheet.read_with(cx, |sheet, _| sheet.stale_documents().to_vec());
     assert_eq!(stale.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["Harbour"]);
     let Subject::Entity(info) = subject(&workspace, cx) else { panic!("an entity is open") };
     assert_eq!(info.stale.len(), 1);
     sheet.update(cx, |_, cx| cx.emit(crate::sheet::EntitySheetEvent::MarkUpToDate(slug("mara-voss"))));
     cx.run_until_parked();
     assert_eq!(stale_marks(&workspace, cx), ["fact:owes"]);
-    assert!(sheet.read_with(cx, |sheet, _| sheet.stale_scenes().is_empty()));
-    let hash = workspace.read_with(cx, |ws, _| ws.project.scene_hash(&slug("harbour")).unwrap());
+    assert!(sheet.read_with(cx, |sheet, _| sheet.stale_documents().is_empty()));
+    let hash = workspace.read_with(cx, |ws, _| ws.project.document_hash(&slug("harbour")).unwrap());
     assert!(fs::read_to_string(root.join(MARA)).unwrap().contains(&hash), "restamped");
 
     // Editing the sheet afterwards keeps the new hashes (and makes it the writer's).
@@ -367,9 +367,9 @@ fn an_unchanged_stale_set_leaves_the_marks_alone(cx: &mut TestAppContext) {
 fn review_lists_stale_records_and_f7_opens_them(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     assert!(review_rows(&workspace, cx).is_empty());
-    open(&workspace, BinderRef::Scene(slug("harbour")), cx);
+    open(&workspace, BinderRef::Document(slug("harbour")), cx);
     edit_scene("Rain. ", cx);
-    open(&workspace, BinderRef::Scene(slug("untitled-scene")), cx);
+    open(&workspace, BinderRef::Document(slug("untitled-scene")), cx);
     edit_scene("Fog. ", cx);
     assert_eq!(review_rows(&workspace, cx), ["stale:entity:arrives", "stale:entity:mara-voss", "stale:fact:owes"]);
     workspace.read_with(cx,|ws,_|{
@@ -392,7 +392,7 @@ fn review_lists_stale_records_and_f7_opens_them(cx: &mut TestAppContext) {
     assert_eq!(open_target(&workspace, cx), Some(BinderRef::Entity(slug("arrives"))));
 
     // A deleted scene: its records say so.
-    workspace.update(cx, |ws, cx| ws.delete_scene(&slug("harbour"), cx));
+    workspace.update(cx, |ws, cx| ws.delete_document(&slug("harbour"), cx));
     cx.run_until_parked();
     workspace.read_with(cx,|ws,_|{
         let stale=ws.story_doc.feedback.rows.last().unwrap().stale.as_ref().unwrap();
@@ -434,7 +434,7 @@ fn staleness_follows_changes_from_outside(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     open(&workspace, BinderRef::Entity(slug("mara-voss")), cx);
     let text = fs::read_to_string(root.join(MARA)).unwrap();
-    let hash = workspace.read_with(cx, |ws, _| ws.project.scene_hash(&slug("harbour")).unwrap());
+    let hash = workspace.read_with(cx, |ws, _| ws.project.document_hash(&slug("harbour")).unwrap());
     fs::write(root.join(MARA), text.replace(&hash, "b3:0000000000000000")).unwrap();
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.run_until_parked();
@@ -443,7 +443,7 @@ fn staleness_follows_changes_from_outside(cx: &mut TestAppContext) {
         Doc::Entity(sheet) => sheet.clone(),
         _ => panic!("a sheet is open"),
     });
-    assert_eq!(sheet.read_with(cx, |sheet, _| sheet.stale_scenes().len()), 1, "the open sheet says so");
+    assert_eq!(sheet.read_with(cx, |sheet, _| sheet.stale_documents().len()), 1, "the open sheet says so");
 }
 
 #[gpui::test]

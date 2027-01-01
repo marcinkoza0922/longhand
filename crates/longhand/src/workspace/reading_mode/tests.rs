@@ -37,7 +37,7 @@ fn reading_mode_only_allows_copying_a_selection(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("reading-progress").is_some());
     let scene = id("untitled-scene");
     assert_eq!(
-        Project::open(&root).unwrap().scene(&scene).unwrap().prose(),
+        Project::open(&root).unwrap().document(&scene).unwrap().prose(),
         "A lamp lit the pier."
     );
     ws.read_with(cx, |ws, _| {
@@ -75,7 +75,7 @@ fn reading_mode_only_allows_copying_a_selection(cx: &mut TestAppContext) {
     assert!(!ws.read_with(cx, |ws, _| ws.in_reading_mode()));
     let project = Project::open(&root).unwrap();
     assert!(project.annotations(&scene).is_empty());
-    assert!(project.scene_review(&scene).is_none());
+    assert!(project.document_review(&scene).is_none());
     cx.simulate_input(" Still lit.");
     cx.run_until_parked();
     ws.read_with(cx, |ws, cx| {
@@ -89,13 +89,13 @@ fn scene_delimiters_jump_targets_and_clamped_single_scene_selections() {
     let mut p = Project::create(dir.path(), "Book").unwrap();
     let scene = id("untitled-scene");
     let first = "red *red*[^n] red.\n\n[^n]: red.";
-    p.save_scene_prose(&scene, first).unwrap();
+    p.save_document_prose(&scene, first).unwrap();
     let ch = p.structure.sections[0].id.clone();
-    let next = p.create_scene(&ch, "Second Scene").unwrap();
-    p.save_scene_prose(&next, "More.").unwrap();
-    let mut meta = p.scene(&next).unwrap().meta().clone();
+    let next = p.append_document(&ch, "Second Scene").unwrap();
+    p.save_document_prose(&next, "More.").unwrap();
+    let mut meta = p.document(&next).unwrap().meta().clone();
     meta.visible_break = true;
-    p.set_scene_meta(meta).unwrap();
+    p.set_document_meta(meta).unwrap();
     let sample = Sample::for_reading(&p, None).unwrap();
     let content = Content::compile(&p, &sample);
     assert_eq!(content.rows.iter().filter(|row| row.text == "⁂").count(), 1);
@@ -145,7 +145,7 @@ fn disk_edit_auto_refreshes_reading_mode(cx: &mut TestAppContext) {
     cx.dispatch_action(ReadingMode);
     cx.run_until_parked();
     let mut other = Project::open(&root).unwrap();
-    other.save_scene_prose(&scene, "Same line. Updated line.").unwrap();
+    other.save_document_prose(&scene, "Same line. Updated line.").unwrap();
     ws.update_in(cx, |ws, window, cx| {
         ws.refresh_from_disk(window, cx);
     });
@@ -167,18 +167,18 @@ fn reads_each_book_from_its_own_place_with_independent_type(cx: &mut TestAppCont
     let mut p = Project::create(dir.path().join("series"), "B").unwrap();
     let a = id("untitled-scene");
     let prose = "Same line.\n\n".repeat(110);
-    p.save_scene_prose(&a, &prose).unwrap();
+    p.save_document_prose(&a, &prose).unwrap();
     p.convert_to_series("First").unwrap();
     let book = p.create_section(&id("manuscript"), "Second", None).unwrap();
     let chapter = p.create_section(&id("chapter"), "Here", Some(&book)).unwrap();
-    let b = p.create_scene(&chapter, "Scene").unwrap();
-    p.save_scene_prose(&b, &prose).unwrap();
+    let b = p.append_document(&chapter, "Scene").unwrap();
+    p.save_document_prose(&b, &prose).unwrap();
     let store = UiStateStore::at(dir.path().join("ui.toml"));
     let mut places = Vec::new();
     for (scene, nav) in [(&a, "space = s"), (&b, "end -")] {
         let (ws, cx) = open_with_root(cx, p.root(), store.clone());
         ws.update_in(cx, |ws, window, cx| {
-            ws.open_item(BinderRef::Scene(scene.clone()), true, window, cx)
+            ws.open_item(BinderRef::Document(scene.clone()), true, window, cx)
         });
         cx.run_until_parked();
         cx.dispatch_action(ReadingMode);
@@ -194,7 +194,7 @@ fn reads_each_book_from_its_own_place_with_independent_type(cx: &mut TestAppCont
     for (scene, (at, size)) in [a, b].into_iter().zip(places) {
         let (ws, cx) = open_with_root(cx, p.root(), store.clone());
         ws.update_in(cx, |ws, window, cx| {
-            ws.open_item(BinderRef::Scene(scene.clone()), true, window, cx)
+            ws.open_item(BinderRef::Document(scene.clone()), true, window, cx)
         });
         cx.run_until_parked();
         cx.dispatch_action(ReadingMode);

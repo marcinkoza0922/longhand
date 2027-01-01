@@ -1,4 +1,4 @@
-//! The inspector's annotation snapshot for a scene
+//! The inspector's annotation snapshot for a document
 //! (`docs/design/file-formats/annotations.md`, "In the app"): open
 //! comments and suggestions in text order, orphans with "Place at selection",
 //! and closed ones (collapsed).
@@ -8,7 +8,7 @@
 
 #[cfg(test)]
 use gpui_kit::*;
-use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
+use longhand_core::annotation::{Annotation, Kind, DocumentAnnotations, Status};
 
 #[cfg(test)]
 use super::Inspector;
@@ -25,9 +25,9 @@ pub enum AnnotationRequest {
     /// Re-anchor it to the editor's selection.
     Place(String),
     Delete(String),
-    /// Open the comparison dialog for a scene cut or named version.
+    /// Open the comparison dialog for a cut or named version.
     PreviewCut(String),
-    /// Permanently delete a scene cut or named version after confirmation.
+    /// Permanently delete a cut or named version after confirmation.
     DeleteCut(String),
 }
 
@@ -49,7 +49,7 @@ pub struct AnnotationRow {
     pub replies: usize,
 }
 
-/// A scene's annotations, sorted into the inspector's sections.
+/// A document's annotations, sorted into the inspector's sections.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AnnotationList {
     /// Open comments and suggestions, in text order.
@@ -58,13 +58,13 @@ pub struct AnnotationList {
     pub orphaned: Vec<AnnotationRow>,
     /// Resolved comments and applied or rejected suggestions.
     pub closed: Vec<AnnotationRow>,
-    /// Scene cuts and named versions, newest first.
+    /// Cuts and named versions, newest first.
     pub cuts: Vec<AnnotationRow>,
 }
 
 impl AnnotationList {
     /// Sort `annotations` (ranges into `text`) into sections.
-    pub fn new(annotations: &SceneAnnotations, text: &str) -> Self {
+    pub fn new(annotations: &DocumentAnnotations, text: &str) -> Self {
         let row = |a: &Annotation, range: Option<&std::ops::Range<usize>>| {
             let quoted = range.and_then(|r| text.get(r.clone())).map(str::to_owned);
             let quoted = quoted
@@ -177,7 +177,7 @@ pub(super) fn kind_label(row: &AnnotationRow) -> &'static str {
 
 #[cfg(test)]
 impl Inspector {
-    /// Show a scene's annotations below its other sections; `None` hides them.
+    /// Show a document's annotations below its other sections; `None` hides them.
     pub fn set_annotations(&mut self, annotations: Option<AnnotationList>, cx: &mut Context<Self>) {
         if self.annotations != annotations {
             self.annotations = annotations;

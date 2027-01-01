@@ -325,7 +325,7 @@ fn progress_opens_from_its_key(cx: &mut TestAppContext) {
     assert!(cx.update(|window, cx| window.has_active_dialog(cx)), "Progress opens as a modal");
     workspace.read_with(cx, |ws, _| {
         assert!(ws.progress_view().is_some());
-        assert!(ws.open_scene_id().is_some(), "the open scene stays in the pane behind the modal");
+        assert!(ws.open_document_id().is_some(), "the open scene stays in the pane behind the modal");
     });
     let data = progress_data(&workspace, cx);
     let p = &data.progress;

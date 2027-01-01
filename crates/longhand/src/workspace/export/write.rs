@@ -26,7 +26,7 @@ impl Workspace {
         if let Some(problem) = self.project.problems.iter().find(|problem| {
             problem.path == self.project.root().join("longhand.toml")
                 || problem.path == self.project.root().join("manuscript/structure.toml")
-                || proof.sample.scenes().any(|scene| self.project.scene_path(&scene.id) == problem.path)
+                || proof.sample.scenes().any(|scene| self.project.document_path(&scene.id) == problem.path)
         }) {
             return self
                 .report(format!("Export stopped. Check {}. {}", problem.path.display(), problem.message).into(), cx);

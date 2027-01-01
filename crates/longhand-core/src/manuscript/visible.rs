@@ -1,4 +1,4 @@
-//! Map visible prose back to exact UTF-8 ranges in a scene. Use the
+//! Map visible prose back to exact UTF-8 ranges in a document. Use the
 //! manuscript parser's own text events, before it merges adjacent runs.
 //! In particular, never find the first occurrence of a selected string.
 
@@ -7,6 +7,7 @@ use std::ops::Range;
 use pulldown_cmark::Event;
 
 use super::{parse, sample};
+use crate::draft::output::{RemovedBytes, mapped_text};
 
 #[derive(Debug)]
 pub struct VisibleParagraph {
@@ -65,8 +66,7 @@ pub struct VisibleScene {
 }
 
 pub fn scene(source: &str) -> VisibleScene {
-    let mut offsets = Vec::new();
-    let prose = crate::draft::output::mapped_text(source, false, Some(&mut offsets));
+    let (prose, offsets) = mapped_text(source, false);
     let mut cut = sample::Cut {
         visible: Some(Vec::new()),
         remaining: usize::MAX,
@@ -74,8 +74,10 @@ pub fn scene(source: &str) -> VisibleScene {
     };
     let content = parse::mapped(&prose, Some(&mut cut));
     let tokens = cut.visible.unwrap_or_default();
+    // Keep paragraphs and tokens in reader coordinates until each visible
+    // piece has been matched to the corresponding text.
     let map = |p: sample::Paragraph| map_paragraph(p, &prose, &tokens, &offsets);
-    let body = sample::paragraphs(&content.blocks, &cut.body, &[])
+    let body = sample::paragraphs(&content.blocks, &cut.body, &RemovedBytes::EMPTY)
         .into_iter()
         .map(map)
         .collect();
@@ -83,7 +85,7 @@ pub fn scene(source: &str) -> VisibleScene {
         .notes
         .iter()
         .zip(cut.notes)
-        .map(|(blocks, ranges)| sample::paragraphs(blocks, &ranges, &[]).into_iter().map(map).collect())
+        .map(|(blocks, ranges)| sample::paragraphs(blocks, &ranges, &RemovedBytes::EMPTY).into_iter().map(map).collect())
         .collect();
     VisibleScene { body, notes }
 }
@@ -132,32 +134,29 @@ fn map_paragraph(
     p: sample::Paragraph,
     prose: &str,
     tokens: &[Fragment],
-    offsets: &[(usize, usize)],
+    offsets: &RemovedBytes,
 ) -> VisibleParagraph {
-    let original = |at: usize, end: bool| {
-        let i = offsets.partition_point(|&(pos, _)| pos < at || (!end && pos == at));
-        at + i.checked_sub(1).and_then(|i| offsets.get(i)).map_or(0, |&(_, n)| n)
-    };
     let mut pieces = Vec::new();
     let mut push = |shown: Range<usize>, range: Range<usize>| {
+        if range.is_empty() {
+            return;
+        }
+        if offsets.is_empty() {
+            pieces.push((shown, range));
+            return;
+        }
+        // Decoded entities and other length-changing tokens are indivisible.
+        if shown.len() != range.len() {
+            pieces.push((shown, offsets.visible_range(range)));
+            return;
+        }
         // Removing a private highlight can join text on either side of
         // both of its delimiters into one Markdown text event.
         let mut start = range.start;
-        let skip = offsets.partition_point(|&(at, _)| at <= range.start);
-        for end in offsets
-            .iter()
-            .skip(skip)
-            .map(|&(at, _)| at)
-            .take_while(|&at| at < range.end && shown.len() == range.len())
-            .chain([range.end])
-        {
+        for end in offsets.boundaries(&range).chain([range.end]) {
             if start < end {
-                let visible = if shown.len() == range.len() {
-                    shown.start + (start - range.start)..shown.start + (end - range.start)
-                } else {
-                    shown.clone()
-                };
-                pieces.push((visible, original(start, false)..original(end, true)));
+                let visible = shown.start + (start - range.start)..shown.start + (end - range.start);
+                pieces.push((visible, offsets.visible_range(start..end)));
             }
             start = end;
         }
@@ -203,6 +202,31 @@ mod tests {
         assert_eq!(&prose[p.source(6..17).unwrap()], "Mára*[^sea] [Mára");
         assert_eq!(&prose[page.notes[0][0].source(0..4).unwrap()], "Same");
         assert!(p.source(2..3).is_none());
+    }
+
+    #[test]
+    fn adjacent_highlights_leave_exact_utf8_selections_in_body_and_notes() {
+        let prose = "à[É]{.run highlight=#FFDDAA}[海]{.run highlight=#AABBCC}岸[^n]\n\n\
+                     [^n]: [œ]{.run highlight=#FFDDAA}[🌊]{.run highlight=#AABBCC}";
+        let page = scene(prose);
+        for (p, expected) in [(&page.body[0], "àÉ海岸"), (&page.notes[0][0], "œ🌊")] {
+            assert_eq!(p.text, expected);
+            for (at, c) in expected.char_indices() {
+                let start = prose.find(c).unwrap();
+                assert_eq!(p.source(at..at + c.len_utf8()), Some(start..start + c.len_utf8()));
+                assert_eq!(p.visible(start), at);
+            }
+        }
+        let both = page.body[0].source("à".len().."àÉ海".len()).unwrap();
+        assert_eq!(&prose[both], "É]{.run highlight=#FFDDAA}[海");
+    }
+
+    #[test]
+    fn a_highlight_inside_a_decoded_entity_keeps_the_entity_whole() {
+        let prose = "&[am]{.run highlight=#FFDDAA}p;";
+        let p = &paragraphs(prose)[0];
+        assert_eq!(p.text, "&");
+        assert_eq!(p.source(0..1), Some(0..prose.len()));
     }
 
     #[test]

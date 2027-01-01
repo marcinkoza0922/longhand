@@ -106,7 +106,7 @@ fn a_scrivener_project_becomes_a_new_project(cx: &mut TestAppContext) {
         assert_eq!(ws.project().title(), "Harbour");
         assert_eq!(ws.project().chapters().count(), plan.chapters.len());
         assert_eq!(ws.info_message(), Some(message));
-        assert!(ws.open_scene_id().is_some(), "its first scene is open");
+        assert!(ws.open_document_id().is_some(), "its first scene is open");
     });
 }
 

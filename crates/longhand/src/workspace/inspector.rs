@@ -1,4 +1,4 @@
-//! The inspector in the workspace: what it shows for the open scene or
+//! The inspector in the workspace: what it shows for the open document or
 //! entity (or the story view's selection), and the edits and requests that
 //! come back from it (`docs/design/ui/README.md#layout`).
 
@@ -8,7 +8,7 @@ use longhand_core::entity::Reference;
 
 use super::{Doc, SaveState, Workspace};
 use crate::binder::BinderRef;
-use crate::inspector::{EntityInfo, InspectorEvent, SceneInfo, SectionInfo, Subject};
+use crate::inspector::{EntityInfo, InspectorEvent, DocumentInfo, SectionInfo, Subject};
 
 impl Workspace {
     pub(super) fn clear_review_hover(&mut self, cx: &mut App) {
@@ -28,7 +28,7 @@ impl Workspace {
         let Some(editor) = self.annotated_editor(cx).or_else(|| self.prose_editor(cx)) else { return };
         let range = match target {
             ReviewTarget::Annotation(id) => editor.read(cx).annotations().range(id),
-            ReviewTarget::Passage(id, ix) => editor.read(cx).finding_passages().iter()
+            ReviewTarget::Passage(id, ix) => editor.read(cx).issue_passages().iter()
                 .find(|p| &p.finding == id && p.passage == *ix)
                 .and_then(|p| p.range.clone()),
             ReviewTarget::Prose(range) => Some(range.clone()),
@@ -60,10 +60,10 @@ impl Workspace {
     pub(super) fn review_mark(&mut self,mark:&crate::editor::ReviewMark,window:&mut Window,cx:&mut Context<Self>){
         use crate::editor::ReviewMark;
         use longhand_core::review::{Document,ReviewKey};
-        let doc=if let Some((id,_))=self.annotated_scene(cx){
+        let doc=if let Some((id,_))=self.annotated_document(cx){
             Document::Scene(id)
         }else{match self.inspected(){
-            Some(BinderRef::Scene(id))=>Document::Scene(id),
+            Some(BinderRef::Document(id))=>Document::Scene(id),
             Some(BinderRef::Entity(id))=>Document::Entry(id),
             _=>return,
         }};
@@ -124,37 +124,37 @@ impl Workspace {
                     all_threads,
                 })
             }),
-            Some(BinderRef::Scene(id)) => self.scene_info(&id, cx).map_or(Subject::None, Subject::Scene),
+            Some(BinderRef::Document(id)) => self.document_info(&id, cx).map_or(Subject::None, Subject::Document),
             Some(BinderRef::Entity(id)) if self.project.entity(&id).is_some() => Subject::Entity(self.entity_info(&id)),
             Some(target @ (BinderRef::Event(_) | BinderRef::Fact(_) | BinderRef::Thread(_))) => {
                 self.record_info(&target, cx).map_or(Subject::None, Subject::Record)
             }
-            Some(BinderRef::Finding(id)) => self.finding_info(&id).map_or(Subject::None, Subject::Finding),
+            Some(BinderRef::Issue(id)) => self.issue_info(&id).map_or(Subject::None, Subject::Issue),
             _ => Subject::None,
         };
         let cards = match &subject {
-            Subject::Scene(info) => crate::codex::cards_for_scene(&self.project, &self.cards, &info.meta.id),
+            Subject::Document(info) => crate::codex::cards_for_document(&self.project, &self.cards, &info.meta.id),
             Subject::None
             | Subject::Section(_)
             | Subject::Entity(_)
             | Subject::Record(_)
-            | Subject::Finding(_) => self.cards.clone(),
+            | Subject::Issue(_) => self.cards.clone(),
         };
         let annotations = self.annotation_list(cx);
         let doc=match &subject{
-            Subject::Scene(info)=>Some(longhand_core::review::Document::Scene(info.meta.id.clone())),
+            Subject::Document(info)=>Some(longhand_core::review::Document::Scene(info.meta.id.clone())),
             Subject::Entity(info)=>Some(longhand_core::review::Document::Entry(info.id.clone())),
-            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => None,
+            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Issue(_) => None,
         };
-        let feedback:Vec<_>=self.story_doc.feedback.rows.iter().filter(|r|r.linked.is_none() && (r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref()) || matches!((&subject,&r.summary.key),(Subject::Scene(info),longhand_core::review::ReviewKey::Issue(id)) if info.findings.iter().any(|p|&p.finding==id)))).cloned().collect();
+        let feedback:Vec<_>=self.story_doc.feedback.rows.iter().filter(|r|r.linked.is_none() && (r.summary.locations.iter().any(|loc|Some(&loc.document)==doc.as_ref()) || matches!((&subject,&r.summary.key),(Subject::Document(info),longhand_core::review::ReviewKey::Issue(id)) if info.findings.iter().any(|p|&p.finding==id)))).cloned().collect();
         let fields=if let Subject::Entity(info)=&subject {
             self.project.entity(&info.id).map(|e|self.project.entity_type_effective_fields(&e.meta().kind).into_iter().map(|f|f.key.clone()).collect()).unwrap_or_default()
         }else{Vec::new()};
         let status=doc.as_ref().and_then(|doc|self.checks.local_status(doc));
         let problems=self.story_doc.feedback.problems.clone();
-        let scene_review = if let Some(longhand_core::review::Document::Scene(id)) = &doc {
-            self.project.scene(id).map(|scene| {
-                let editor = self.annotated_scene(cx).filter(|(active, _)| active == id).map(|(_, editor)| editor);
+        let document_review = if let Some(longhand_core::review::Document::Scene(id)) = &doc {
+            self.project.document(id).map(|scene| {
+                let editor = self.annotated_document(cx).filter(|(active, _)| active == id).map(|(_, editor)| editor);
                 let prose = editor.as_ref().map_or(scene.prose(), |editor| editor.read(cx).text_str());
                 self.project.review_state(id, prose)
             })
@@ -167,7 +167,7 @@ impl Workspace {
         let related = self.related_material(&subject);
         self.inspector.update(cx, |inspector, cx| {
             inspector.set_related(related, cx);
-            inspector.set_scene_review(scene_review);
+            inspector.set_document_review(document_review);
             inspector.set_comparisons(comparisons);
             inspector.set_subject(subject, cards, window, cx);
             inspector.set_ignored_rows(self.story_doc.feedback.ignored.iter()
@@ -176,11 +176,11 @@ impl Workspace {
         });
     }
 
-    pub(super) fn scene_info(&self, id: &Slug, cx: &App) -> Option<SceneInfo> {
-        let scene = self.project.scene(id)?;
+    pub(super) fn document_info(&self, id: &Slug, cx: &App) -> Option<DocumentInfo> {
+        let scene = self.project.document(id)?;
         // Edits not written yet are what the writer sees.
         let meta = self.pane.pending_meta.get(id).unwrap_or(scene.meta()).clone();
-        let story = self.scene_story(id, &meta);
+        let story = self.document_story(id, &meta);
         // Ambiguous names, grouped by name, in the order they first occur.
         // Reuse the open editor's already-computed mentions when inspecting it.
         let mut ambiguous: Vec<(String, Vec<Slug>, usize)> = Vec::new();
@@ -194,7 +194,7 @@ impl Workspace {
             }
         };
         let reused = match self.pane.open.as_ref().map(|open| (&open.target, &open.doc)) {
-            Some((BinderRef::Scene(open), Doc::Scene(editor))) if open == id => {
+            Some((BinderRef::Document(open), Doc::Document(editor))) if open == id => {
                 if let Some((names, found)) = editor.read(cx).ambiguous_mentions() {
                     push_ambiguous(names, found);
                     true
@@ -211,7 +211,7 @@ impl Workspace {
             push_ambiguous(linker.ambiguous(), &found);
         }
         let item = self.project.document_settings(id).map(Box::new);
-        let inherited_author = self.project.inherited_author_for_scene(id);
+        let inherited_author = self.project.inherited_author_for_document(id);
         let location_slug = Slug::new("location").ok();
         let mut locations: Vec<(Slug, String)> = self
             .cards
@@ -220,7 +220,7 @@ impl Workspace {
             .map(|c| (c.id.clone(), c.name.clone()))
             .collect();
         locations.sort_by_cached_key(|(_, name)| name.to_lowercase());
-        Some(SceneInfo {
+        Some(DocumentInfo {
             meta,
             item,
             mentions: self.project.mentions().entities_in(id),
@@ -234,7 +234,7 @@ impl Workspace {
             depicted: story.depicted,
             based_on: story.based_on,
             continuity: story.continuity,
-            findings: self.scene_findings(id,cx),
+            findings: self.document_issues(id,cx),
             scenes: story.scenes,
             calendars: self.cards.calendars.clone(),
         })
@@ -242,22 +242,22 @@ impl Workspace {
 
     pub(super) fn entity_info(&self, id: &Slug) -> EntityInfo {
         let structure = &self.project.structure;
-        let mut mentioned_in = self.project.mentions().scenes_mentioning(id);
-        // Reading order; unplaced scenes last.
+        let mut mentioned_in = self.project.mentions().documents_mentioning(id);
+        // Reading order; unplaced documents last.
         mentioned_in.sort_by_key(|(scene, _)| structure.position(scene).unwrap_or((usize::MAX, usize::MAX)));
-        let mentioned_in = mentioned_in.into_iter().map(|(scene, n)| { let title = self.scene_title(&scene); (scene, title, n) }).collect();
+        let mentioned_in = mentioned_in.into_iter().map(|(scene, n)| { let title = self.document_title(&scene); (scene, title, n) }).collect();
         let mut referenced_by: Vec<_> = self
             .project
             .references_to(id)
             .into_iter()
             .map(|reference| match reference {
                 Reference::ScenePov(scene) => {
-                    let label = format!("POV of {}", self.scene_title(&scene));
-                    (BinderRef::Scene(scene), label, String::new())
+                    let label = format!("POV of {}", self.document_title(&scene));
+                    (BinderRef::Document(scene), label, String::new())
                 }
                 Reference::SceneLocation(scene) => {
-                    let label = format!("Location of {}", self.scene_title(&scene));
-                    (BinderRef::Scene(scene), label, String::new())
+                    let label = format!("Location of {}", self.document_title(&scene));
+                    (BinderRef::Document(scene), label, String::new())
                 }
                 Reference::EntityField { entity, field } => {
                     let name = self.project.entity(&entity).map_or(entity.to_string(), |e| e.meta().name.clone());
@@ -274,7 +274,7 @@ impl Workspace {
                 }
             }
         }
-        let stale = self.stale_scenes(&longhand_core::story::RecordRef::Entity(id.clone()));
+        let stale = self.stale_documents(&longhand_core::story::RecordRef::Entity(id.clone()));
         let provenance = self
             .project
             .entity(id)
@@ -289,10 +289,10 @@ impl Workspace {
         let mut saved = false;
         for (id, meta) in std::mem::take(&mut self.pane.pending_meta) {
             // Deleted since, or under another id.
-            if self.project.scene(&id).is_none() {
+            if self.project.document(&id).is_none() {
                 continue;
             }
-            match self.project.set_scene_meta(meta.clone()) {
+            match self.project.set_document_meta(meta.clone()) {
                 Ok(()) => {
                     saved = true;
                     continue;
@@ -323,12 +323,12 @@ impl Workspace {
             }
             InspectorEvent::OpenRelated(link) => self.open_material(link, window, cx),
             InspectorEvent::RemoveRelated(link) => self.remove_related(link, cx),
-            InspectorEvent::SceneMetaChanged(meta) => {
-                if self.inspected_scene().as_ref() == Some(&meta.id) {
+            InspectorEvent::DocumentMetaChanged(meta) => {
+                if self.inspected_document().as_ref() == Some(&meta.id) {
                     if self.planning.filters.missing_synopsis && self.inspector.read(cx).editing_synopsis(window, cx) {
-                        self.planning.editing_synopsis = Some(crate::manuscript::ItemRef::Scene(meta.id.clone()));
+                        self.planning.editing_synopsis = Some(crate::manuscript::ItemRef::Document(meta.id.clone()));
                     }
-                    self.scene_meta_edited(meta, window, cx);
+                    self.document_meta_edited(meta, window, cx);
                 }
             }
             InspectorEvent::SectionSynopsisChanged { section, synopsis } => {
@@ -412,7 +412,7 @@ impl Workspace {
                 self.open_view(crate::binder::StoryView::Issues,true,window,cx);
                 if let Some(page)=self.issues(){page.update(cx,|page,cx|page.reveal_key(key,window,cx));}
             }
-            InspectorEvent::Finding(action) => self.on_finding_action(action, window, cx),
+            InspectorEvent::Issue(action) => self.on_issue_action(action, window, cx),
             InspectorEvent::Annotation(request) => self.on_annotation_request(request, window, cx),
         }
     }

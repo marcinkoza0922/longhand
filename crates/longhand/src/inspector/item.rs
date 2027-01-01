@@ -114,17 +114,17 @@ impl Fields {
 impl Subject {
     pub(crate) fn item_ref(&self) -> Option<crate::binder::BinderRef> {
         match self {
-            Self::Scene(info) => Some(crate::binder::BinderRef::Scene(info.meta.id.clone())),
+            Self::Document(info) => Some(crate::binder::BinderRef::Document(info.meta.id.clone())),
             Self::Section(info) => Some(crate::binder::BinderRef::Section(info.id.clone())),
-            Self::None | Self::Entity(_) | Self::Record(_) | Self::Finding(_) => None,
+            Self::None | Self::Entity(_) | Self::Record(_) | Self::Issue(_) => None,
         }
     }
 
     fn item(&self) -> Option<&ItemSettings> {
         match self {
-            Self::Scene(info) => info.item.as_deref(),
+            Self::Document(info) => info.item.as_deref(),
             Self::Section(info) => info.item.as_deref(),
-            Self::None | Self::Entity(_) | Self::Record(_) | Self::Finding(_) => None,
+            Self::None | Self::Entity(_) | Self::Record(_) | Self::Issue(_) => None,
         }
     }
 }

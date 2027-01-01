@@ -1,4 +1,4 @@
-//! A scene's tabs (Details, Story, Review) and an entity's sections in the
+//! A document's tabs (Details, Story, Review) and an entry's sections in the
 //! inspector: mentions, ambiguous names, and filterable/capped references.
 
 use std::collections::BTreeMap;
@@ -10,15 +10,15 @@ use gpui_kit::prelude::FluentBuilder as _;
 use longhand_core::Slug;
 
 use super::render::{SectionOpts, section_stack};
-use super::{Colors, EntityInfo, Inspector, InspectorTab, SceneInfo, Section};
+use super::{Colors, EntityInfo, Inspector, InspectorTab, DocumentInfo, Section};
 use crate::binder::BinderRef;
 use crate::empty_state::{Empty, Room};
 
-/// Default row cap for scene mentions before offering "Show all".
-const SCENE_MENTION_LIMIT: usize = 12;
-/// Default row cap for an entity's "Mentioned in" list.
-const ENTITY_MENTION_LIMIT: usize = 10;
-/// Show an inline filter input on entities/records once total rows exceed this.
+/// Default row cap for document mentions before offering "Show all".
+const DOCUMENT_MENTION_LIMIT: usize = 12;
+/// Default row cap for an entry's "Mentioned in" list.
+const ENTRY_MENTION_LIMIT: usize = 10;
+/// Show an inline filter input on entries/records once total rows exceed this.
 pub(super) const FILTER_THRESHOLD: usize = 12;
 
 impl super::Subject {
@@ -26,11 +26,11 @@ impl super::Subject {
         match (self, other) {
             (Self::None, Self::None) => true,
             (Self::Section(a), Self::Section(b)) => a.id == b.id,
-            (Self::Scene(a), Self::Scene(b)) => a.meta.id == b.meta.id,
+            (Self::Document(a), Self::Document(b)) => a.meta.id == b.meta.id,
             (Self::Entity(a), Self::Entity(b)) => a.id == b.id,
             (Self::Record(a), Self::Record(b)) => a.target == b.target,
-            (Self::Finding(a), Self::Finding(b)) => a.id == b.id,
-            (Self::None | Self::Section(_) | Self::Scene(_) | Self::Entity(_) | Self::Record(_) | Self::Finding(_), _) => {
+            (Self::Issue(a), Self::Issue(b)) => a.id == b.id,
+            (Self::None | Self::Section(_) | Self::Document(_) | Self::Entity(_) | Self::Record(_) | Self::Issue(_), _) => {
                 false
             }
         }
@@ -38,21 +38,21 @@ impl super::Subject {
 }
 
 impl Inspector {
-    pub(super) fn render_scene(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_document(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         match self.tab {
-            InspectorTab::Details => self.render_scene_details(info, c, cx),
-            InspectorTab::Story => self.render_scene_story_tab(info, c, cx),
+            InspectorTab::Details => self.render_document_details(info, c, cx),
+            InspectorTab::Story => self.render_document_story_tab(info, c, cx),
             InspectorTab::Review => self.render_review(c,cx),
         }
     }
 
-    fn render_scene_details(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn render_document_details(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let mut sections = vec![self.render_form(info, c, cx)];
         sections.extend(self.related_material(c, cx));
         section_stack(sections, c)
     }
 
-    fn render_scene_story_tab(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn render_document_story_tab(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let mut sections = Vec::new();
         if !info.continuity.facts.is_empty() || !info.continuity.anachronisms.is_empty() {
             sections.push(self.render_continuity(info, c, cx));
@@ -74,11 +74,11 @@ impl Inspector {
                 this.render_ambiguous(info, c, cx)
             }));
         }
-        sections.extend(self.render_scene_story(info, c, cx));
+        sections.extend(self.render_document_story(info, c, cx));
         section_stack(sections, c)
     }
 
-    fn render_mentions(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn render_mentions(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         if info.mentions.is_empty() {
             return Empty::Mentions.render(Room::Section, cx);
         }
@@ -87,7 +87,7 @@ impl Inspector {
         let limit = if expanded {
             total
         } else {
-            SCENE_MENTION_LIMIT.min(total)
+            DOCUMENT_MENTION_LIMIT.min(total)
         };
 
         // Group by top-level Codex type (merging e.g. "Character › Main" and
@@ -119,13 +119,13 @@ impl Inspector {
             }
             body = body.child(group);
         }
-        if total > SCENE_MENTION_LIMIT {
+        if total > DOCUMENT_MENTION_LIMIT {
             body = body.child(self.list_toggle("scene-mentions", total, "entries", c, cx));
         }
         body.into_any_element()
     }
 
-    fn render_ambiguous(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    fn render_ambiguous(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let mut body = v_flex().gap_1p5();
         for (name, candidates, count) in &info.ambiguous {
             let mut line = h_flex()
@@ -234,18 +234,18 @@ impl Inspector {
             let limit = if expanded {
                 total
             } else {
-                ENTITY_MENTION_LIMIT.min(total)
+                ENTRY_MENTION_LIMIT.min(total)
             };
             let rows: Vec<_> = filtered_mentions
                 .iter()
                 .take(limit)
                 .map(|(id, title, count)| {
-                    let target = BinderRef::Scene(id.clone());
+                    let target = BinderRef::Document(id.clone());
                     this.link_row(format!("scene-{id}"), target, title.clone(), Some(times(*count)), c, cx)
                 })
                 .collect();
             let mut list = v_flex().children(rows);
-            if query.is_empty() && total > ENTITY_MENTION_LIMIT {
+            if query.is_empty() && total > ENTRY_MENTION_LIMIT {
                 list = list.child(this.list_toggle("mentioned-in", total, "scenes", c, cx));
             }
             list.into_any_element()

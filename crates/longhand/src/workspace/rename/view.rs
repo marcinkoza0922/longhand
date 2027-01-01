@@ -79,7 +79,7 @@ impl Preview {
         let scenes = review
             .scenes
             .iter()
-            .map(|s| project.scene(&s.id).map(crate::scene_title::label).unwrap_or_else(|| s.id.to_string()))
+            .map(|s| project.document(&s.id).map(crate::scene_title::label).unwrap_or_else(|| s.id.to_string()))
             .collect();
         let active_diffs: Vec<usize> = (0..review.diffs.len())
             .filter(|&d| review.hits.iter().any(|h| h.diff == d))

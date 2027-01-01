@@ -36,9 +36,9 @@ pub(super) fn project(repo: &Repository, files: &Files, id: Uuid) -> Result<()> 
     if project.manifest.format >= crate::manifest::TRANSCRIPT_FORMAT {
         check_transcripts(root, files)?;
     }
-    let (_, suggestions) = project.proposals();
-    if let Some(issue) = project.problems.first().or_else(|| suggestions.first()) {
-        return Err(Error::parse(issue.path.strip_prefix(root).unwrap_or(&issue.path), &issue.message));
+    let (_, suggestion_problems) = project.open_record_suggestions();
+    if let Some(problem) = project.problems.first().or_else(|| suggestion_problems.first()) {
+        return Err(Error::parse(problem.path.strip_prefix(root).unwrap_or(&problem.path), &problem.message));
     }
     snapshot::list(root)?;
     project.check_book_boundaries()?;
@@ -128,8 +128,8 @@ impl Check<'_> {
         Ok(())
     }
 
-    fn scene(&self, owner: &Slug, id: &Slug) -> Result<()> {
-        if self.0.scene(id).is_none() {
+    fn document(&self, owner: &Slug, id: &Slug) -> Result<()> {
+        if self.0.document(id).is_none() {
             return Err(vcs(format!("{owner} refers to missing scene {id}")));
         }
         Ok(())
@@ -143,7 +143,7 @@ impl Check<'_> {
         }
         for relative in time.after.iter().chain(&time.before) {
             if let Some(scene) = &relative.scene {
-                self.scene(owner, scene)?;
+                self.document(owner, scene)?;
             }
             if let Some(event) = &relative.event {
                 self.reference(owner, RecordRef::Event(event.clone()))?;
@@ -177,8 +177,8 @@ impl Check<'_> {
                 self.reference(&t.id, RecordRef::Entity(id.clone()))?;
             }
         }
-        for (id, scene) in p.scenes() {
-            let meta = scene.meta();
+        for (id, document) in p.documents() {
+            let meta = document.meta();
             if let Some(pov) = &meta.pov
                 && pov.as_str() != crate::scene::NARRATOR_ID
             {
@@ -193,7 +193,7 @@ impl Check<'_> {
             if meta.template.is_some() && p.manifest.format < TEMPLATE_FORMAT {
                 return Err(vcs(format!("Scene template in {id} needs format 7")));
             }
-            for span in draft::spans(scene.prose()) {
+            for span in draft::spans(document.prose()) {
                 if p.manifest.format < DRAFT_FORMAT {
                     return Err(vcs(format!("Formatting in {id} needs format 6")));
                 }
@@ -243,7 +243,7 @@ impl Check<'_> {
                 self.reference(id, RecordRef::Thread(thread.clone()))?;
             }
             for scene in &event.depicted_in {
-                self.scene(id, scene)?;
+                self.document(id, scene)?;
             }
             for event in &event.leads_to {
                 self.reference(id, RecordRef::Event(event.clone()))?;
@@ -264,7 +264,7 @@ impl Check<'_> {
                         return Err(vcs(format!("Missing or ambiguous time in {id}")));
                     }
                     if let Some(scene) = &change.at_scene {
-                        self.scene(id, scene)?;
+                        self.document(id, scene)?;
                     }
                     if let Some(event) = &change.at_event {
                         self.reference(id, RecordRef::Event(event.clone()))?;
@@ -272,13 +272,13 @@ impl Check<'_> {
                 }
             }
         }
-        for placed in p.findings() {
-            let finding = placed.finding();
-            for passage in &finding.passages {
-                self.scene(&finding.id, &passage.scene)?;
+        for placed in p.issues() {
+            let issue = placed.issue();
+            for passage in &issue.passages {
+                self.document(&issue.id, &passage.scene)?;
             }
-            for record in finding.record_refs() {
-                self.reference(&finding.id, record)?;
+            for record in issue.record_refs() {
+                self.reference(&issue.id, record)?;
             }
         }
         Ok(())

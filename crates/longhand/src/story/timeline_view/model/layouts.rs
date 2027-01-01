@@ -73,7 +73,7 @@ pub(super) fn reading_layout(
 /// Dated, placed scenes in story order beside themselves in reading order;
 /// then the scenes that can't be paired.
 pub(super) fn both_layout(entries: &[Entry], reading: &[usize], calendars: &longhand_core::story::Calendars) -> Layout {
-    let is_paired = |e: &Entry| e.is_scene() && e.span.is_some() && e.reading.is_some();
+    let is_paired = |e: &Entry| e.is_document() && e.span.is_some() && e.reading.is_some();
     let paired = |i: &usize| entries.get(*i).is_some_and(is_paired);
     let story: Vec<usize> = indices(entries, is_paired).collect();
     let read: Vec<usize> = reading.iter().copied().filter(paired).collect();
@@ -88,7 +88,7 @@ pub(super) fn both_layout(entries: &[Entry], reading: &[usize], calendars: &long
         });
     }
     let scenes = |keep: &dyn Fn(&Entry) -> bool| -> Vec<usize> {
-        let kept = |i: &usize| entries.get(*i).is_some_and(|e| e.is_scene() && keep(e));
+        let kept = |i: &usize| entries.get(*i).is_some_and(|e| e.is_document() && keep(e));
         let in_reading = reading.iter().copied().filter(kept);
         let unplaced = indices(entries, |e| e.reading.is_none()).filter(kept);
         in_reading.chain(unplaced).collect()
@@ -96,7 +96,7 @@ pub(super) fn both_layout(entries: &[Entry], reading: &[usize], calendars: &long
     let undated = scenes(&|e| e.span.is_none() && e.unresolved.is_none());
     let unresolved = scenes(&|e| e.unresolved.is_some());
     let unplaced: Vec<usize> =
-        indices(entries, |e| e.is_scene() && e.span.is_some() && e.reading.is_none()).collect();
+        indices(entries, |e| e.is_document() && e.span.is_some() && e.reading.is_none()).collect();
     push_section(&mut layout, "Undated", &undated);
     push_section(&mut layout, "Unresolved", &unresolved);
     push_section(&mut layout, "Not in reading order", &unplaced);

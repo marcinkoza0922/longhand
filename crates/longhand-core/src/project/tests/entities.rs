@@ -155,9 +155,9 @@ fn change_entity_id_updates_references() {
     set_field(&mut project, &guild, "members", serde_json::json!(["tobin", "mara"]));
     set_field(&mut project, &coat, "owner", serde_json::json!("mara"));
     set_field(&mut project, &port, "within", serde_json::json!("port"));
-    let mut meta = project.scene(&scene).unwrap().meta().clone();
+    let mut meta = project.document(&scene).unwrap().meta().clone();
     meta.pov = Some(mara.clone());
-    project.set_scene_meta(meta).unwrap();
+    project.set_document_meta(meta).unwrap();
 
     assert_eq!(
         project.references_to(&mara),
@@ -176,7 +176,7 @@ fn change_entity_id_updates_references() {
     let reopened = Project::open(project.root()).unwrap();
     assert!(reopened.problems.is_empty(), "{:?}", reopened.problems);
     assert_eq!(reopened.entity(&voss).unwrap().meta().id, voss);
-    assert_eq!(reopened.scene(&scene).unwrap().meta().pov, Some(voss.clone()));
+    assert_eq!(reopened.document(&scene).unwrap().meta().pov, Some(voss.clone()));
     let members = reopened.entity(&guild).unwrap().meta().field("members");
     assert_eq!(members, Some(serde_json::json!(["tobin", "mara-voss"])));
     assert_eq!(reopened.entity(&coat).unwrap().meta().field("owner"), Some(serde_json::json!("mara-voss")));
@@ -195,18 +195,18 @@ fn change_entity_id_checks_every_file_first() {
     let (_dir, mut project) = temp_project();
     let scene = first_scene(&project);
     let mara = project.create_entity(&slug("character"), "Mara").unwrap();
-    let mut meta = project.scene(&scene).unwrap().meta().clone();
+    let mut meta = project.document(&scene).unwrap().meta().clone();
     meta.pov = Some(mara.clone());
-    project.set_scene_meta(meta).unwrap();
-    let scene_path = project.scene_path(&scene);
-    let edited = fs::read_to_string(&scene_path).unwrap() + "Edited elsewhere.\n";
-    fs::write(&scene_path, &edited).unwrap();
+    project.set_document_meta(meta).unwrap();
+    let document_path = project.document_path(&scene);
+    let edited = fs::read_to_string(&document_path).unwrap() + "Edited elsewhere.\n";
+    fs::write(&document_path, &edited).unwrap();
 
     let err = project.change_entity_id(&mara, &slug("mara-voss")).unwrap_err();
     assert!(matches!(err, Error::ChangedOnDisk(_)), "{err}");
     assert!(project.entity(&mara).is_some());
     assert!(project.entity_path(&mara).unwrap().is_file());
-    assert_eq!(fs::read_to_string(&scene_path).unwrap(), edited);
+    assert_eq!(fs::read_to_string(&document_path).unwrap(), edited);
 }
 
 #[test]
@@ -214,7 +214,7 @@ fn delete_entity_removes_file_and_links() {
     let (_dir, mut project) = temp_project();
     let scene = first_scene(&project);
     let mara = entity_with_aliases(&mut project, "character", "Mara Voss", &["Mara"]);
-    project.save_scene_prose(&scene, "Mara waited.").unwrap();
+    project.save_document_prose(&scene, "Mara waited.").unwrap();
     assert_eq!(project.mentions().entities_in(&scene), vec![(mara.clone(), 1)]);
     let path = project.entity_path(&mara).unwrap();
     project.delete_entity(&mara).unwrap();
@@ -231,8 +231,8 @@ fn mention_index_follows_scenes_and_codex() {
     let chapter = project.structure.sections[0].id.clone();
     let scene = first_scene(&project);
     let mara = entity_with_aliases(&mut project, "character", "Mara Voss", &["the captain"]);
-    project.save_scene_prose(&scene, "Mara Voss came in. The captain sat. Tobin didn't.").unwrap();
-    assert_eq!(project.mentions().scenes_mentioning(&mara), vec![(scene.clone(), 2)]);
+    project.save_document_prose(&scene, "Mara Voss came in. The captain sat. Tobin didn't.").unwrap();
+    assert_eq!(project.mentions().documents_mentioning(&mara), vec![(scene.clone(), 2)]);
 
     // A new entity is linked in existing prose at once.
     let tobin = project.create_entity(&slug("character"), "Tobin").unwrap();
@@ -242,7 +242,7 @@ fn mention_index_follows_scenes_and_codex() {
     let mut meta = project.entity(&mara).unwrap().meta().clone();
     meta.aliases.clear();
     project.save_entity(meta, "").unwrap();
-    assert_eq!(project.mentions().scenes_mentioning(&mara), vec![(scene.clone(), 1)]);
+    assert_eq!(project.mentions().documents_mentioning(&mara), vec![(scene.clone(), 1)]);
 
     // Opening builds the index from the files.
     let reopened = Project::open(project.root()).unwrap();
@@ -250,27 +250,27 @@ fn mention_index_follows_scenes_and_codex() {
 
     // Renaming a scene's id moves its counts.
     let dock = slug("dockside");
-    project.change_scene_id(&scene, &dock).unwrap();
+    project.change_document_id(&scene, &dock).unwrap();
     assert!(project.mentions().entities_in(&scene).is_empty());
-    assert_eq!(project.mentions().scenes_mentioning(&tobin), vec![(dock.clone(), 1)]);
+    assert_eq!(project.mentions().documents_mentioning(&tobin), vec![(dock.clone(), 1)]);
 
     // Reloading counts the prose on disk.
-    let path = project.scene_path(&dock);
+    let path = project.document_path(&dock);
     let text = fs::read_to_string(&path).unwrap().replace("Tobin", "Nobody");
     fs::write(&path, text).unwrap();
-    project.reload_scene(&dock).unwrap();
-    assert!(project.mentions().scenes_mentioning(&tobin).is_empty());
+    project.reload_document(&dock).unwrap();
+    assert!(project.mentions().documents_mentioning(&tobin).is_empty());
 
-    let other = project.create_scene(&chapter, "Other").unwrap();
-    project.overwrite_scene_prose(&other, "Tobin.").unwrap();
-    assert_eq!(project.mentions().scenes_mentioning(&tobin), vec![(other.clone(), 1)]);
-    project.delete_scene(&other).unwrap();
-    assert!(project.mentions().scenes_mentioning(&tobin).is_empty());
+    let other = project.append_document(&chapter, "Other").unwrap();
+    project.overwrite_document_prose(&other, "Tobin.").unwrap();
+    assert_eq!(project.mentions().documents_mentioning(&tobin), vec![(other.clone(), 1)]);
+    project.delete_document(&other).unwrap();
+    assert!(project.mentions().documents_mentioning(&tobin).is_empty());
 
     // Renaming an entity's id relinks under the new id.
     let voss = slug("voss");
     project.change_entity_id(&mara, &voss).unwrap();
-    assert_eq!(project.mentions().scenes_mentioning(&voss), vec![(dock.clone(), 1)]);
+    assert_eq!(project.mentions().documents_mentioning(&voss), vec![(dock.clone(), 1)]);
 }
 
 #[test]

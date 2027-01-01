@@ -1,4 +1,4 @@
-//! Drawing the scene editor, text column and mark gutter.
+//! Drawing the prose editor, text column and mark gutter.
 
 use gpui_kit::component::input::Editor;
 use gpui_kit::component::{Size as ComponentSize, v_flex};
@@ -15,12 +15,12 @@ fn inline_vertical_padding() -> f32 {
 }
 
 use super::{
-    GUTTER_RIGHT, ProseKind, SceneEditor, SceneEditorEvent, TEXT_PADDING, images, marks,
+    GUTTER_RIGHT, ProseKind, ProseEditor, ProseEditorEvent, TEXT_PADDING, images, marks,
     paragraph_spacing, prose_column_width, prose_font, prose_size,
 };
 
 
-impl SceneEditor {
+impl ProseEditor {
     pub(crate) fn prepare_panel_reflow(&mut self, width: Pixels, cx: &mut Context<Self>) {
         self.toolbar_width_hint = Some(width);
         self.prepare_zoom(cx);
@@ -35,7 +35,7 @@ impl SceneEditor {
     }
 
     /// Auto-size vertically to full wrapped content inside a parent combined
-    /// view (with Up/Down boundary crossing for multi-scene reading views).
+    /// view (with Up/Down boundary crossing for combined Draft).
     /// Implies `embedded = true`.
     pub fn set_inline(&mut self, inline: bool) {
         self.inline = inline;
@@ -46,7 +46,7 @@ impl SceneEditor {
     }
 
     /// Auto-size vertically to full wrapped content inside a single-document
-    /// container such as an entity sheet (keeps normal Up/Down line movement).
+    /// container such as an entry sheet (keeps normal Up/Down line movement).
     /// Keeps `embedded = true`.
     pub fn set_inline_document(&mut self, inline: bool) {
         self.inline = inline;
@@ -118,18 +118,18 @@ impl SceneEditor {
         match event.keystroke.key.as_str() {
             "up" if self.text.get(..cursor).is_none_or(|before| !before.contains('\n')) => {
                 cx.stop_propagation();
-                cx.emit(SceneEditorEvent::BoundaryUp);
+                cx.emit(ProseEditorEvent::BoundaryUp);
             }
             "down" if self.text.get(cursor..).is_none_or(|after| !after.contains('\n')) => {
                 cx.stop_propagation();
-                cx.emit(SceneEditorEvent::BoundaryDown);
+                cx.emit(ProseEditorEvent::BoundaryDown);
             }
             _ => {}
         }
     }
 }
 
-impl Render for SceneEditor {
+impl Render for ProseEditor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_modal(cx);
         #[expect(clippy::float_cmp, reason = "detects a changed setting: any difference counts")]
@@ -205,7 +205,7 @@ impl Render for SceneEditor {
                 if self.bounded_inline && self.is_focused(window, cx) {
                     self.state.update(cx, |state, cx| state.reveal_cursor(cx));
                 }
-                cx.emit(SceneEditorEvent::HeightChanged);
+                cx.emit(ProseEditorEvent::HeightChanged);
             }
             return v_flex()
                 .w_full()

@@ -1,5 +1,5 @@
 //! Resolving time-spanned Codex entry fields at any point in the story
-//! (scene, event, date, or tick) and detecting anachronistic name mentions.
+//! (document, event, date or tick) and detecting anachronistic name mentions.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -19,9 +19,9 @@ use crate::{Project, Slug};
 /// A point in the story at which to evaluate an entity's time-spanned fields.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StoryPoint {
-    /// A manuscript scene (uses story time if dated, else reading order).
+    /// A document uses story time if dated, otherwise its reading position.
     Scene(Slug),
-    /// A story event (uses story time if dated, else first depicting scene).
+    /// An undated event uses the first document depicting it in reading order.
     Event(Slug),
     /// A specific story-time tick.
     Tick(i64),
@@ -87,8 +87,8 @@ impl ResolvedEntity {
     }
 }
 
-/// A name used in a scene that belongs to a different point in the entity's
-/// timeline (either not yet in effect or already superseded).
+/// A name first used later in the entry's timeline or already superseded
+/// by the time of this document.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NameAnachronism {
     pub entity: Slug,
@@ -103,7 +103,7 @@ pub struct NameAnachronism {
 enum Axis {
     /// Story-time tick (seconds from project epoch).
     Story(i64),
-    /// 0-based reading-order index of a placed scene.
+    /// Zero-based index of a document in reading order.
     Reading(usize),
     /// Could not place the target point on either axis.
     Unplaced,
@@ -219,25 +219,24 @@ pub fn active_names_at(meta: &EntityMeta, resolved: &ResolvedEntity) -> BTreeSet
     out
 }
 
-/// Detect mentions in `scene_id` whose matched name belongs to a different
-/// time span on that entity (too early or already superseded).
-pub fn scene_anachronisms(
+/// Detect mentions that use an entry's name outside its effective span.
+pub fn document_anachronisms(
     project: &Project,
     timeline: &Timeline,
     reading: &[Slug],
-    scene_id: &Slug,
+    document_id: &Slug,
 ) -> Vec<NameAnachronism> {
     if !project.entities().any(|(_, e)| e.meta().changes.iter().any(|c| is_name_field(&c.field))) {
         return Vec::new();
     }
-    let Some(scene) = project.scene(scene_id) else { return Vec::new() };
-    let prose = scene.prose();
-    let overrides = project.annotations(scene_id).link_overrides();
+    let Some(document) = project.document(document_id) else { return Vec::new() };
+    let prose = document.prose();
+    let overrides = project.annotations(document_id).link_overrides();
     let mentions = project.linker().find_with(prose, &overrides);
     if mentions.is_empty() {
         return Vec::new();
     }
-    let point = StoryPoint::Scene(scene_id.clone());
+    let point = StoryPoint::Scene(document_id.clone());
     let mut cache: BTreeMap<Slug, ResolvedEntity> = BTreeMap::new();
     let mut out = Vec::new();
 
@@ -451,11 +450,11 @@ fn target_axis(project: &Project, timeline: &Timeline, reading: &[Slug], point: 
             }
             event_reading_pos(project, reading, event).map_or(Axis::Unplaced, Axis::Reading)
         }
-        StoryPoint::Scene(scene) => {
-            if let Some(span) = timeline.span(&TimeRef::Scene(scene.clone())) {
+        StoryPoint::Scene(id) => {
+            if let Some(span) = timeline.span(&TimeRef::Scene(id.clone())) {
                 return Axis::Story(span.start);
             }
-            reading_pos(reading, scene).map_or(Axis::Unplaced, Axis::Reading)
+            reading_pos(reading, id).map_or(Axis::Unplaced, Axis::Reading)
         }
     }
 }
@@ -482,8 +481,8 @@ fn anchor_position(
     }
 }
 
-fn reading_pos(reading: &[Slug], scene: &Slug) -> Option<usize> {
-    reading.iter().position(|s| s == scene)
+fn reading_pos(reading: &[Slug], document_id: &Slug) -> Option<usize> {
+    reading.iter().position(|id| id == document_id)
 }
 
 fn event_reading_pos(project: &Project, reading: &[Slug], event: &Slug) -> Option<usize> {

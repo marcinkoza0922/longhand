@@ -1,4 +1,4 @@
-//! The scene's Cuts. Write a recoverable copy before removing any prose.
+//! The document's Cuts. Write a recoverable copy before removing any prose.
 //! Restore through the live editor so there is only one save and undo path.
 
 use std::rc::Rc;
@@ -16,7 +16,7 @@ use longhand_core::format::Edit;
 
 use super::Workspace;
 use crate::bottom_panel::diff_view;
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 use crate::editor::annotations::{excerpt, time_label};
 use crate::editor::cuts::Operation;
 use crate::picker::{Picker, PickerItem};
@@ -26,7 +26,7 @@ actions!(workspace, [MoveToCuts, SaveSceneVersion, ShowCuts]);
 /// What the comparison showed. A delayed click must never apply a
 /// comparison to a different draft, even after a change on disk.
 struct Preview {
-    editor: Entity<SceneEditor>,
+    editor: Entity<ProseEditor>,
     cut: Annotation,
     draft: String,
     edit: Result<Edit, &'static str>,
@@ -89,7 +89,7 @@ impl Workspace {
         );
     }
 
-    fn keep_version(editor: &Entity<SceneEditor>, name: &str, cx: &mut Context<Self>) {
+    fn keep_version(editor: &Entity<ProseEditor>, name: &str, cx: &mut Context<Self>) {
         editor.update(cx, |editor, cx| {
             let version = Annotation::version(name, editor.text(cx));
             let at = editor.cursor(cx);
@@ -129,7 +129,7 @@ impl Workspace {
         );
     }
 
-    pub(super) fn preview_cut(&mut self, editor: &Entity<SceneEditor>, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn preview_cut(&mut self, editor: &Entity<ProseEditor>, id: &str, window: &mut Window, cx: &mut Context<Self>) {
         let live = editor.read(cx);
         let Some(cut) = live.annotations().get(id).filter(|_| self.annotated_editor(cx).as_ref() == Some(editor)) else {
             return self.report("The scene or its cuts changed. Open Cuts again.".into(), cx);
@@ -253,7 +253,7 @@ impl Workspace {
 
     pub(super) fn confirm_delete_cut(
         &mut self,
-        editor: &Entity<SceneEditor>,
+        editor: &Entity<ProseEditor>,
         id: &str,
         window: &mut Window,
         cx: &mut Context<Self>,

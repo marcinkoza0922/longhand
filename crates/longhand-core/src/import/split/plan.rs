@@ -113,7 +113,7 @@ struct ChapterAcc {
 /// becomes a chapter of its own, with a warning.
 ///
 /// The lines that start chapters and scenes aren't part of the prose.
-/// Scenes without a heading are titled "<chapter> – <n>", or take the
+/// Scenes without a heading are titled `<chapter> – <n>`, or take the
 /// chapter's title when they're its only scene. Empty scenes, and then
 /// chapters left without scenes, are dropped. Each scene gets the
 /// footnotes it refers to, numbered from 1.

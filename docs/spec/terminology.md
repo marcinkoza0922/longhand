@@ -9,11 +9,12 @@ requirements governing each distinction.
 | Term | Meaning |
 |---|---|
 | Project | The folder containing `longhand.toml`. Its [UUID](project.md#project-001) identifies the project independently of its title. |
-| Manuscript or book | One work in a project. A single work is implicit until [manuscript roles](project.md#project-017) designate explicit boundaries. The Manuscript binder tab shows the tree. |
-| Section | An item in the ordered [structure](project.md#project-010). A section ID identifies a position-bearing item independently of a scene ID. |
+| Manuscript or book | One work in a project. A single work is implicit until [manuscript roles](project.md#project-017) designate explicit boundaries. **New manuscript** creates a folder with this role. |
+| Section | An item in the ordered [structure](project.md#project-010). Its section ID identifies the binder item independently of the document ID. |
 | Folder | A section that can contain other items. Its own title and synopsis can be edited. |
-| Document or file | A prose leaf in the manuscript. The code, file paths and MCP often call its underlying prose record a **scene**. An [unplaced scene](project.md#project-004) has a file and no position. |
+| Document or file | A manuscript prose file (`DocumentFile` in Rust). Its [document ID](project.md#project-007) is the filename stem. An [unplaced document](project.md#project-004) has a file and no binder position. |
 | Hint | A suggested role for [collation](interchange.md#io-009), such as Chapter or Scene. A Book hint alone creates no separate manuscript. |
+| Scene | A collation hint or a unit of the assembled book. [Continue](interchange.md#io-010) lets several documents form one scene. The project format and MCP also use `scene` for a source document, as in `manuscript/scenes/` and a scene ID. |
 | Active draft | The [included, placed documents](project.md#project-013). Exclusion and placement are independent. An excluded document remains editable. |
 | Draft | The [editable view](editor.md#edit-002) of one document or consecutive documents. **Reading mode** presents the assembled book. Draft also names a document status and a manuscript stage in their respective controls. |
 | Scope | The items an operation considers. A folder, a book, a search area, a set of issues and a dataset query can have different scopes. |
@@ -30,7 +31,7 @@ requirements governing each distinction.
 | Anchor | A [passage location](editor.md#edit-014) using quote, context and position within a text slot. A suggestion retains the expected original separately. |
 | Issue | A reported problem with one or more locations. Older code uses “finding”. The **Issues** page also gathers comments, suggestions and automatic checks. |
 | Suggestion | A proposed change, sometimes called a proposal in code. It can target text, record values, a schema or a view. [Deciding it](review.md#review-013) leaves any linked issue independently decidable. |
-| Review | The current item's feedback inspector. Marking a scene reviewed records a separate [progress decision](review.md#review-030). |
+| Review | The current item's feedback inspector. Marking a document reviewed records a separate [progress decision](review.md#review-030). |
 | Reference | In Research, a file represented by a stable item ID once registered. Attachments and [related items](research.md#research-013) identify different relationships to that item. An edition distinguishes particular contents of a reference. |
 
 ## Copies of the work

@@ -129,8 +129,8 @@ title = "Later"
     assert!(written.starts_with("[[section]]\nlevel = \"chapter\"\nid = \"prologue\"\ntitle = \"Prologue\"\n"), "{written}");
     assert!(written.contains("id = \"late\"\nin = \"two\"\n"), "{written}");
     assert_eq!(toml::from_str::<Structure>(&written).unwrap(), structure);
-    assert_eq!(structure.scenes().map(Slug::as_str).collect::<Vec<_>>(), ["a", "c"]);
-    assert_eq!(structure.scenes_in(&slug("two")).map(Slug::as_str).collect::<Vec<_>>(), ["c"]);
+    assert_eq!(structure.documents().map(Slug::as_str).collect::<Vec<_>>(), ["a", "c"]);
+    assert_eq!(structure.documents_in(&slug("two")).map(Slug::as_str).collect::<Vec<_>>(), ["c"]);
     assert_eq!(structure.ancestors(&slug("late"))[0].id, slug("two"));
 }
 
@@ -183,7 +183,7 @@ fn ids_and_scenes_appear_once() {
 fn scenes_step_within_and_across_chapters() {
     let levels = levels("Part Chapter");
     let mut s = read("c1(a b) p1[c2(c)]");
-    let mut step = |scene: &str, up| if s.step_scene(&slug(scene), up, &levels) { show(&s) } else { String::new() };
+    let mut step = |scene: &str, up| if s.step_document(&slug(scene), up, &levels) { show(&s) } else { String::new() };
     assert_eq!(step("b", true), "c1(b a) p1[c2(c)]");
     assert_eq!(step("a", false), "c1(b) p1[c2(a c)]");
     assert_eq!(step("a", true), "c1(b a) p1[c2(c)]");
@@ -304,9 +304,9 @@ fn new_sections_go_by_the_selection() {
 fn deleting_keeps_what_a_section_holds() {
     let delete = |text: &str, id: &str, levels: &Levels| {
         let mut s = read(text);
-        let reading: Vec<Slug> = s.scenes().cloned().collect();
+        let reading: Vec<Slug> = s.documents().cloned().collect();
         s.delete_section(&slug(id), levels).map(|scenes| {
-            assert!(!scenes.is_empty() || s.scenes().eq(&reading), "{}", show(&s));
+            assert!(!scenes.is_empty() || s.documents().eq(&reading), "{}", show(&s));
             (show(&s), scenes.len())
         })
     };

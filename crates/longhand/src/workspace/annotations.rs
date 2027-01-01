@@ -11,7 +11,7 @@ use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind};
 
 use super::{Doc, Workspace};
 use crate::binder::BinderRef;
-use crate::editor::{ProseSelection, SceneEditor};
+use crate::editor::{ProseSelection, ProseEditor};
 use crate::editor::annotations::{
     AddComment, AddProvisionalText, AddSuggestion, AddTodoText, MarkAsProvisional, MarkAsTodo, ReplyToComment, excerpt,
 };
@@ -22,7 +22,7 @@ use crate::manuscript::ManuscriptDoc;
 const QUOTE_CHARS: usize = 60;
 
 struct Passage {
-    editor: Entity<SceneEditor>,
+    editor: Entity<ProseEditor>,
     range: std::ops::Range<usize>,
     source: String,
     quote: String,
@@ -90,15 +90,15 @@ impl Workspace {
         Some(Passage { editor, range, source, quote })
     }
 
-    /// The scene currently taking annotations — either a single open scene or
-    /// the active inline scene in Draft — together with its editor.
-    pub(super) fn annotated_scene(&self, cx: &App) -> Option<(Slug, Entity<SceneEditor>)> {
+    /// The manuscript document taking annotations and its editor. In a
+    /// combined Draft the active child owns the passage.
+    pub(super) fn annotated_document(&self, cx: &App) -> Option<(Slug, Entity<ProseEditor>)> {
         let open = self.pane.open.as_ref()?;
         match &open.doc {
-            Doc::Scene(editor) => Some((open.scene_id()?.clone(), editor.clone())),
+            Doc::Document(editor) => Some((open.document_id()?.clone(), editor.clone())),
             Doc::Manuscript(ManuscriptDoc::Reading(view)) => {
                 let view = view.read(cx);
-                Some((view.active_scene()?.clone(), view.active_editor()?))
+                Some((view.active_document()?.clone(), view.active_editor()?))
             }
             Doc::Entity(_)
             | Doc::Note(_)
@@ -116,13 +116,13 @@ impl Workspace {
         }
     }
 
-    /// The active scene's editor: the only one that takes annotations.
-    pub(super) fn annotated_editor(&self, cx: &App) -> Option<Entity<SceneEditor>> {
-        self.annotated_scene(cx).map(|(_, editor)| editor)
+    /// The editor for annotations on the active manuscript document.
+    pub(super) fn annotated_editor(&self, cx: &App) -> Option<Entity<ProseEditor>> {
+        self.annotated_document(cx).map(|(_, editor)| editor)
     }
 
-    /// The open scene's editor, or a note in the status bar.
-    fn editor_for_annotations(&mut self, cx: &mut Context<Self>) -> Option<Entity<SceneEditor>> {
+    /// Return the active manuscript editor or report its absence in the status bar.
+    fn editor_for_annotations(&mut self, cx: &mut Context<Self>) -> Option<Entity<ProseEditor>> {
         let editor = self.annotated_editor(cx);
         if editor.is_none() {
             self.report("Comments and suggestions belong to scenes: open a scene first.".into(), cx);
@@ -138,7 +138,7 @@ impl Workspace {
         self.schedule_save(window, cx);
     }
 
-    /// The open scene's annotations for the inspector, live from its editor.
+    /// Read the active document's annotations from the live editor for the inspector.
     pub(super) fn annotation_list(&self, cx: &App) -> Option<AnnotationList> {
         let editor = self.annotated_editor(cx)?.read(cx);
         Some(AnnotationList::new(editor.annotations(), &editor.text(cx)))
@@ -163,7 +163,7 @@ impl Workspace {
 
     pub(super) fn on_add_suggestion(&mut self, _: &AddSuggestion, window: &mut Window, cx: &mut Context<Self>) {
         if self.entry_feedback(crate::sheet::FeedbackAction::Suggest,None,window,cx){return;}
-        let Some((_,editor))=self.annotated_scene(cx) else{return};
+        let Some((_,editor))=self.annotated_document(cx) else{return};
         if !editor.read(cx).text_focused(window,cx) && !self.inspector.read(cx).contains_focus(window,cx){return;}
         let range=editor.read(cx).passage_range(cx);
         let Some(source)=editor.read(cx).text(cx).get(range.clone()).map(str::to_owned) else{return};
@@ -272,15 +272,15 @@ impl Workspace {
     }
 
     /// A debugging aid for screenshots (`cargo xtask shot --annotation`),
-    /// where nothing can hover or type: with `LONGHAND_SHOW_ANNOTATION` set
-    /// to an id, show that annotation of the open scene and its card once
-    /// the text is laid out; `issue:<id>` shows a finding's first passage.
+    /// where nothing can hover or type. Set `LONGHAND_SHOW_ANNOTATION` to
+    /// an annotation ID to show its card after layout, or `issue:<id>` to
+    /// open the issue's first located passage.
     pub(super) fn show_annotation_from_env(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(id) = std::env::var("LONGHAND_SHOW_ANNOTATION").ok().filter(|id| !id.is_empty()) else { return };
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(std::time::Duration::from_millis(500)).await;
             this.update_in(cx, |this, window, cx| match BinderRef::parse(&id) {
-                Some(BinderRef::Finding(finding)) => this.open_passage(&finding, None, window, cx),
+                Some(BinderRef::Issue(issue_id)) => this.open_passage(&issue_id, None, window, cx),
                 _ => this.jump_to_annotation(&id, window, cx),
             })
             .ok();

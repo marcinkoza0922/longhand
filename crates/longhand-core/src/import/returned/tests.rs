@@ -27,8 +27,8 @@ fn lines(text: &str) -> Vec<u8> {
 fn setup(text: &str) -> (tempfile::TempDir, Project, Slug) {
     let dir = tempfile::tempdir().unwrap();
     let mut p = Project::create(dir.path(), "Port").unwrap();
-    let id = p.structure.scenes().next().unwrap().clone();
-    p.save_scene_prose(&id, text).unwrap();
+    let id = p.structure.documents().next().unwrap().clone();
+    p.save_document_prose(&id, text).unwrap();
     (dir, p, id)
 }
 
@@ -82,7 +82,7 @@ fn plain_tracked_and_comment_with_one_edit_already_made() {
     let (draft, actual) = record(&p, None);
     assert!(preview(&p, &draft, &actual).items.is_empty());
     let current = sent.replace("door", "gate");
-    p.save_scene_prose(&id, &current).unwrap();
+    p.save_document_prose(&id, &current).unwrap();
     let mut existing = p.annotations(&id);
     let mark = existing.add(Annotation::new(Kind::ReaderHighlight, "human"), Some(0..5), &current);
     p.set_annotations(&id, existing).unwrap();
@@ -108,7 +108,7 @@ fn plain_tracked_and_comment_with_one_edit_already_made() {
     let choices = BTreeMap::from([(0, 0), (1, 0), (3, 0)]);
     assert_eq!(c.bring_into_review(&mut p, &choices).unwrap(), 3);
     let mut p = Project::open(p.root()).unwrap();
-    assert_eq!(p.scene(&id).unwrap().prose(), current);
+    assert_eq!(p.document(&id).unwrap().prose(), current);
     let mut notes = p.annotations(&id);
     assert_eq!(notes.range(&mark), Some(0..5));
     let first = notes.iter().find(|(a, _)| a.author == "reader:Jo").unwrap().0;
@@ -142,7 +142,7 @@ fn plain_tracked_and_comment_with_one_edit_already_made() {
 fn changed_words_block_edits_and_comments_can_be_placed_separately() {
     let (_dir, mut p, id) = setup("The red house.");
     let (draft, _) = record(&p, None);
-    p.save_scene_prose(&id, "The blue house.").unwrap();
+    p.save_document_prose(&id, "The blue house.").unwrap();
     let returned = docx(
         "<w:p><w:r><w:t>The </w:t></w:r><w:commentRangeStart w:id='7'/>
         <w:r><w:t>green</w:t></w:r><w:commentRangeEnd w:id='7'/><w:r><w:t> house.</w:t></w:r></w:p>",
@@ -158,15 +158,15 @@ fn changed_words_block_edits_and_comments_can_be_placed_separately() {
     assert!(c.place_comment(1, place));
     assert_eq!(c.bring_into_review(&mut p, &BTreeMap::from([(1, 0)])).unwrap(), 1);
     assert_eq!(p.annotations(&id).iter().next().unwrap().1, Some(&(4..8)));
-    assert_eq!(p.scene(&id).unwrap().prose(), "The blue house.");
+    assert_eq!(p.document(&id).unwrap().prose(), "The blue house.");
 }
 
 #[test]
 fn repeats_offer_a_choice_and_unmatched_text_and_missing_chapters_never_delete() {
     let (_dir, mut p, id) = setup("Again now.\n\nAgain now.\n\nWe stayed.");
     let chapter = p.create_chapter("South").unwrap();
-    let other = p.create_scene(&chapter, "South").unwrap();
-    p.save_scene_prose(&other, "We stayed.").unwrap();
+    let other = p.append_document(&chapter, "South").unwrap();
+    p.save_document_prose(&other, "We stayed.").unwrap();
     let (draft, _) = record(&p, None);
     let c = preview(&p, &draft, &lines("Again soon.\nAgain now.\nWe stayed.\nUnrelated."));
     assert_eq!(groups(&c), [Group::Ambiguous, Group::Unmatched]);
@@ -181,9 +181,9 @@ fn partial_after_split_and_reorder_requires_confirmation_and_checks_disk() {
     let text = "Early morning.\n\nThe ship came.\n\nBeyond the sample.";
     let (_dir, mut p, id) = setup(text);
     let (draft, _) = record(&p, Some(5));
-    let second = p.split_scene(&id, text.find("The ship").unwrap(), "Later").unwrap();
+    let second = p.split_document(&id, text.find("The ship").unwrap(), "Later").unwrap();
     let chapter = p.structure.sections[0].id.clone();
-    p.place_scene(&second, Some((&chapter, 0))).unwrap();
+    p.place_document(&second, Some((&chapter, 0))).unwrap();
     let returned = lines("Early morning.\nThe ship sailed.");
     let c = preview(&p, &draft, &returned);
     assert_eq!(groups(&c), [Group::Ambiguous]);
@@ -191,9 +191,9 @@ fn partial_after_split_and_reorder_requires_confirmation_and_checks_disk() {
     let choice = BTreeMap::from([(0, 0)]);
     assert_eq!(c.bring_into_review(&mut p, &choice).unwrap(), 1);
     assert_eq!(p.annotations(&second).iter().count(), 1);
-    assert!(p.scene(&second).unwrap().prose().contains("Beyond the sample."));
+    assert!(p.document(&second).unwrap().prose().contains("Beyond the sample."));
     let c = preview(&p, &draft, &lines("Early evening.\nThe ship came."));
-    std::fs::write(p.scene_path(&id), "concurrent edit").unwrap();
+    std::fs::write(p.document_path(&id), "concurrent edit").unwrap();
     assert!(c.bring_into_review(&mut p, &choice).is_err());
     assert!(p.annotations(&id).is_empty());
 }
@@ -205,7 +205,7 @@ fn point_between_paragraphs_and_non_overlapping_writer_change() {
     let c = preview(&p, &draft, &lines("On Monday he walked home.\nExtra line.\nThe end."));
     assert_eq!(groups(&c), [Group::Edit]);
     assert!(c.items[0].places[0].range.is_empty());
-    p.save_scene_prose(&id, "On Tuesday he walked home.\n\nThe end.").unwrap();
+    p.save_document_prose(&id, "On Tuesday he walked home.\n\nThe end.").unwrap();
     assert!(c.bring_into_review(&mut p, &BTreeMap::from([(0, 0)])).is_err());
     let c = preview(&p, &draft, &lines("On Monday he ran home.\nThe end."));
     assert_eq!(groups(&c), [Group::Edit]);
@@ -256,8 +256,8 @@ fn tracked_spans_disambiguate_repeated_words_and_allow_in_word_insertions() {
 fn a_returned_chapter_uses_its_heading_and_mixed_edits_count_once() {
     let (_dir, mut p, _) = setup("The grey fox left.");
     let chapter = p.create_chapter("East").unwrap();
-    let east = p.create_scene(&chapter, "Parade").unwrap();
-    p.save_scene_prose(&east, "The grey fox left.").unwrap();
+    let east = p.append_document(&chapter, "Parade").unwrap();
+    p.save_document_prose(&east, "The grey fox left.").unwrap();
     let (draft, _) = record(&p, None);
     let bytes = docx(
         "<w:p><w:pPr><w:pStyle w:val='Heading1'/></w:pPr><w:r><w:t>East</w:t></w:r></w:p>
@@ -278,7 +278,7 @@ fn a_returned_chapter_uses_its_heading_and_mixed_edits_count_once() {
 fn changed_comment_quote_in_writer_text_and_entirely_inserted_line_are_never_replacements() {
     let (_dir, mut p, id) = setup("A white boat.\n\nCalm night.");
     let (draft, _) = record(&p, None);
-    p.save_scene_prose(&id, "A blue boat.\n\nCalm night.").unwrap();
+    p.save_document_prose(&id, "A blue boat.\n\nCalm night.").unwrap();
     let bytes = docx(
         "<w:p><w:r><w:t>A </w:t></w:r><w:commentRangeStart w:id='2'/>
         <w:r><w:t>white</w:t></w:r><w:commentRangeEnd w:id='2'/><w:r><w:t> boat.</w:t></w:r></w:p>

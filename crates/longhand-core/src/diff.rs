@@ -104,7 +104,7 @@ pub fn scene(old: &str, new: &str) -> Diff {
         if text.is_empty() {
             Some((None, String::new()))
         } else {
-            crate::scene::SceneFile::parts(text)
+            crate::scene::DocumentFile::parts(text)
         }
     };
     let (Some((first, before)), Some((last, after))) = (parts(old), parts(new)) else {
@@ -230,7 +230,7 @@ impl Project {
     /// What accepting a proposal would change: its target as it is now (or
     /// as it was, if it's gone) against the proposed text.
     pub fn proposal_diff(&self, proposal: &RecordSuggestion) -> Diff {
-        let current = self.proposal_current_text(proposal).unwrap_or_else(|| proposal.base.clone());
+        let current = self.record_suggestion_current_text(proposal).unwrap_or_else(|| proposal.base.clone());
         if let Some(id) = proposal.entry_id()
             && let Ok(updated) = self.merge_entry_suggestion(proposal, id) {
             return entity(&current, &updated.to_text());

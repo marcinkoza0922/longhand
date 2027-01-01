@@ -7,6 +7,7 @@ use crate::{Project, Slug, draft::projection::Projection, stats};
 use super::{Input, Link, Query, Scope, Source, story};
 
 pub(super) struct Place<'a> {
+    /// The prose file's ID. Book and chapter identify sections in the structure.
     pub scene: &'a Slug,
     pub book: Option<&'a Slug>,
     pub chapter: Option<&'a Slug>,
@@ -32,26 +33,26 @@ fn places<'a>(p: &'a Project, q: &Query) -> Result<Vec<Place<'a>>, String> {
         if q.source == Source::Sections {
             return Err("Choose a placed book or the project for this dataset.".into());
         }
-        let placed = p.structure.scenes().collect::<BTreeSet<_>>();
-        for (scene, _) in p.scenes().filter(|(id, _)| !placed.contains(id)) {
+        let placed = p.structure.documents().collect::<BTreeSet<_>>();
+        for (id, _) in p.documents().filter(|(id, _)| !placed.contains(id)) {
             out.push(Place {
-                scene, book: None, chapter: None, position: None, start: None, words: p.scene_word_count(scene),
+                scene: id, book: None, chapter: None, position: None, start: None, words: p.document_word_count(id),
             });
         }
         return Ok(out);
     }
     let mut offsets = BTreeMap::<_, (usize, usize)>::new();
-    for chapter in &p.structure.sections {
-        let book = p.manuscript_of(&chapter.id).map(|s| &s.id);
+    for section in &p.structure.sections {
+        let book = p.manuscript_of(&section.id).map(|s| &s.id);
         if q.scope == Scope::CurrentBook && book != q.book.as_ref() {
             continue;
         }
         let (position, start) = offsets.entry(book).or_default();
-        for scene in &chapter.scenes {
-            let words = p.scene_word_count(scene);
-            let chapter_id = p.chapter_place(scene).map(|c| &c.section.id).unwrap_or(&chapter.id);
+        for id in &section.scenes {
+            let words = p.document_word_count(id);
+            let chapter_id = p.chapter_place(id).map(|c| &c.section.id).unwrap_or(&section.id);
             out.push(Place {
-                scene, book, chapter: Some(chapter_id), position: Some(*position), start: Some(*start), words,
+                scene: id, book, chapter: Some(chapter_id), position: Some(*position), start: Some(*start), words,
             });
             *position += 1;
             *start += words;
@@ -68,12 +69,12 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
     match q.source {
         Source::Scenes => {
             for place in places {
-                let Some(scene) = p.scene(place.scene) else {
+                let Some(document) = p.document(place.scene) else {
                     input.warnings.push(format!("Missing scene {}.", place.scene));
                     continue;
                 };
-                let meta = scene.meta();
-                let author = p.effective_author_for_scene(place.scene, None);
+                let meta = document.meta();
+                let author = p.effective_author_for_document(place.scene, None);
                 let values = json!({
                     "scene": place.scene, "book": place.book, "chapter": place.chapter,
                     "pov": meta.pov, "location": meta.location,
@@ -82,7 +83,7 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
                     "title": meta.title, "status": meta.status, "position": place.position,
                     "start_words": place.start, "end_words": place.end(), "words": place.words,
                 });
-                input.add(Link::scene(place.scene, place.scene, None), values)?;
+                input.add(Link::document(place.scene, place.scene, None), values)?;
             }
         }
         Source::Sections => {
@@ -100,7 +101,7 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
                 }
                 let values = json!({
                     "section": section.id, "book": book, "level": section.level, "parent": section.parent,
-                    "title": section.title, "position": index, "scene_count": p.structure.scenes_in(&section.id).count(),
+                    "title": section.title, "position": index, "scene_count": p.structure.documents_in(&section.id).count(),
                     "words": p.section_word_count(&section.id),
                 });
                 input.add(Link::record(&section.id), values)?;
@@ -112,7 +113,7 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
             if !shared {
                 for place in places {
                     ids.extend(p.mentions().entities_in(place.scene).into_iter().map(|(id, _)| id));
-                    ids.extend(p.scene(place.scene).and_then(|s| s.meta().pov.clone()));
+                    ids.extend(p.document(place.scene).and_then(|s| s.meta().pov.clone()));
                 }
             }
             for (id, entity) in p.entities() {
@@ -139,18 +140,18 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
         Source::Threads => story::threads(p, &places, &mut input)?,
         Source::Knowledge => story::knowledge(p, &selected, q.scope, &mut input)?,
         Source::Issues => {
-            for placed in p.findings() {
-                let f = placed.finding();
+            for placed in p.issues() {
+                let issue = placed.issue();
                 let mut seen = BTreeSet::new();
-                let scenes = f.passages.iter().map(|s| &s.scene).filter(|s| seen.insert(*s)).collect::<Vec<_>>();
-                if !shared && !scenes.iter().any(|scene| selected.contains(scene)) {
+                let documents = issue.passages.iter().map(|p| &p.scene).filter(|id| seen.insert(*id)).collect::<Vec<_>>();
+                if !shared && !documents.iter().any(|id| selected.contains(id)) {
                     continue;
                 }
                 let mut seen = BTreeSet::new();
-                let entries = f.entries.iter().map(|e| &e.entry).filter(|id| seen.insert(*id)).collect::<Vec<_>>();
-                input.add(Link::record(&f.id), json!({
-                    "issue": f.id, "scenes": scenes, "entries": entries, "kind": f.kind.key(),
-                    "author": f.author, "status": f.status.key(), "summary": f.summary,
+                let entries = issue.entries.iter().map(|e| &e.entry).filter(|id| seen.insert(*id)).collect::<Vec<_>>();
+                input.add(Link::record(&issue.id), json!({
+                    "issue": issue.id, "scenes": documents, "entries": entries, "kind": issue.kind.key(),
+                    "author": issue.author, "status": issue.status.key(), "summary": issue.summary,
                 }))?;
             }
         }
@@ -158,8 +159,8 @@ pub(super) fn collect(p: &Project, q: &Query) -> Result<Input, String> {
         Source::Reviews => {
             for place in places {
                 if let Some((at, hash)) = p.latest_review(place.scene) {
-                    let changed = hash.and_then(|hash| p.scene(place.scene).map(|s| crate::story::stale::prose_hash(s.prose()) != hash));
-                    input.add(Link::scene(place.scene.to_string(), place.scene, None), json!({
+                    let changed = hash.and_then(|hash| p.document(place.scene).map(|s| crate::story::stale::prose_hash(s.prose()) != hash));
+                    input.add(Link::document(place.scene.to_string(), place.scene, None), json!({
                         "scene": place.scene, "date": at.to_string(), "finished": hash.is_some(), "changed": changed,
                     }))?;
                 }
@@ -177,8 +178,8 @@ fn custom(values: &mut Value, key: &str, value: Option<&Value>) {
 
 fn mentions(p: &Project, places: &[Place], input: &mut Input) -> Result<(), String> {
     for place in places {
-        let Some(scene) = p.scene(place.scene) else { continue };
-        let prose = scene.prose();
+        let Some(document) = p.document(place.scene) else { continue };
+        let prose = document.prose();
         let revision = blake3::hash(prose.as_bytes());
         let projection = Projection::new(prose);
         let starts = word_starts(&projection.text);
@@ -187,7 +188,7 @@ fn mentions(p: &Project, places: &[Place], input: &mut Input) -> Result<(), Stri
             let id = format!("{}/{}-{}", place.scene, hit.range.start, hit.range.end);
             let visible = projection.visible(hit.range.start);
             let offset = place.start.map(|start| start + starts.partition_point(|i| *i < visible));
-            let link = Link::scene(id, place.scene, Some((hit.range.clone(), revision)));
+            let link = Link::document(id, place.scene, Some((hit.range.clone(), revision)));
             input.add(link, json!({
                 "entry": hit.entity, "entry_type": p.entity(&hit.entity).map(|e| &e.meta().kind),
                 "scene": place.scene, "book": place.book, "word_offset": offset, "position": place.position, "passage": prose.get(hit.range),
@@ -197,7 +198,7 @@ fn mentions(p: &Project, places: &[Place], input: &mut Input) -> Result<(), Stri
     Ok(())
 }
 
-/// Same token convention as the outline. Index once per scene, even with thousands of matches.
+/// Same token convention as the outline. Index once per document, even with thousands of matches.
 fn word_starts(text: &str) -> Vec<usize> {
     let mut out = Vec::new();
     let mut word = false;

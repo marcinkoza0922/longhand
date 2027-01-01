@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use gpui_kit::{App, Global};
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct ProseSelection {
@@ -43,7 +43,7 @@ impl ProseSelection {
     }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(crate) fn comment_range(&self, cx: &App) -> Option<Range<usize>> {
         if !self.annotations.enabled() || self.read_only {
             return None;

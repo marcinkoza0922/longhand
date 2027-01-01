@@ -39,7 +39,7 @@ fn applies_chapters_scenes_and_metadata() {
                         title: "Dockside".into(),
                         prose: "The ship came in on the *evening* tide.\n".into(),
                         synopsis: "Mara arrives.".into(),
-                        status: Some(SceneStatus::Revised),
+                        status: Some(DocumentStatus::Revised),
                         extra,
                         notes: Some("Check the tide tables.\n\nAnd the moon.".into()),
                     },
@@ -70,21 +70,21 @@ fn applies_chapters_scenes_and_metadata() {
     let titles: Vec<&str> = chapters.iter().map(|c| c.title.as_str()).collect();
     assert_eq!(titles, vec!["Chapter 1", "Arrival", "Departure"]);
     assert_eq!(chapters[1].id, slug("arrival"));
-    assert_eq!(project.structure.scenes_in(&chapters[1].id).cloned().collect::<Vec<_>>(), vec![slug("dockside"), slug("the-inn")]);
-    assert_eq!(project.structure.scenes_in(&chapters[2].id).cloned().collect::<Vec<_>>(), vec![slug("dawn")]);
+    assert_eq!(project.structure.documents_in(&chapters[1].id).cloned().collect::<Vec<_>>(), vec![slug("dockside"), slug("the-inn")]);
+    assert_eq!(project.structure.documents_in(&chapters[2].id).cloned().collect::<Vec<_>>(), vec![slug("dawn")]);
 
-    let dockside = project.scene(&slug("dockside")).unwrap();
+    let dockside = project.document(&slug("dockside")).unwrap();
     assert_eq!(dockside.prose(), "The ship came in on the *evening* tide.\n");
     let meta = dockside.meta();
     assert_eq!(meta.title, "Dockside");
     assert_eq!(meta.synopsis, "Mara arrives.");
-    assert_eq!(meta.status, SceneStatus::Revised);
+    assert_eq!(meta.status, DocumentStatus::Revised);
     assert_eq!(meta.extra["label"], serde_json::json!("Flashback"));
     assert_eq!(meta.extra["compile"], serde_json::json!(false));
-    let inn = project.scene(&slug("the-inn")).unwrap();
-    assert_eq!(inn.meta().status, SceneStatus::Draft);
+    let inn = project.document(&slug("the-inn")).unwrap();
+    assert_eq!(inn.meta().status, DocumentStatus::Draft);
     assert!(inn.meta().extra.is_empty());
-    assert_eq!(project.scene_word_count(&slug("dockside")), 8);
+    assert_eq!(project.document_word_count(&slug("dockside")), 8);
     // Dockside's imported compile=false keeps its eight words out of the chapter.
     assert_eq!(project.section_word_count(&slug("arrival")), 2);
 
@@ -116,16 +116,16 @@ fn duplicate_titles_get_unique_ids() {
         vec!["chapter-1", "chapter-1-2", "chapter-1-3"]
     );
     assert_eq!(
-        project.structure.scenes_in(&chapters[1].id).cloned().collect::<Vec<_>>(),
+        project.structure.documents_in(&chapters[1].id).cloned().collect::<Vec<_>>(),
         vec![slug("untitled-scene-2"), slug("dockside"), slug("dockside-2")]
     );
     assert_eq!(
-        project.structure.scenes_in(&chapters[2].id).cloned().collect::<Vec<_>>(),
+        project.structure.documents_in(&chapters[2].id).cloned().collect::<Vec<_>>(),
         vec![slug("untitled-scene-3"), slug("scene")]
     );
-    assert_eq!(project.scene(&slug("dockside-2")).unwrap().prose(), "C.\n");
-    assert_eq!(project.scene(&slug("untitled-scene-3")).unwrap().meta().title, "Untitled scene");
-    assert_eq!(project.scene(&slug("scene")).unwrap().meta().title, "!!!");
+    assert_eq!(project.document(&slug("dockside-2")).unwrap().prose(), "C.\n");
+    assert_eq!(project.document(&slug("untitled-scene-3")).unwrap().meta().title, "Untitled scene");
+    assert_eq!(project.document(&slug("scene")).unwrap().meta().title, "!!!");
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn a_bad_plan_writes_nothing() {
     }
     assert_eq!(read(&root.join(crate::structure::STRUCTURE_FILE)), structure);
     assert!(!dir.path().join("escape.md").exists());
-    assert_eq!(Project::open(&root).unwrap().scenes().count(), 1);
+    assert_eq!(Project::open(&root).unwrap().documents().count(), 1);
 }
 
 #[test]
@@ -226,12 +226,12 @@ fn new_project_has_only_the_plan() {
     assert_eq!(project.title(), "Harbour");
     let chapters: Vec<_> = project.chapters().collect();
     assert_eq!(chapters.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), vec!["Arrival", "Chapter 1"]);
-    // The starting chapter and scene are gone, so their ids are free again.
-    assert_eq!(project.structure.scenes_in(&chapters[0].id).cloned().collect::<Vec<_>>(), vec![slug("untitled-scene")]);
+    // The starting chapter and document are gone, so their IDs are free again.
+    assert_eq!(project.structure.documents_in(&chapters[0].id).cloned().collect::<Vec<_>>(), vec![slug("untitled-scene")]);
     assert_eq!(chapters[1].id, slug("chapter-1"));
-    assert_eq!(project.scenes().count(), 2);
-    assert!(project.unplaced_scenes().is_empty());
-    assert_eq!(project.scene(&slug("untitled-scene")).unwrap().prose(), "A.\n");
+    assert_eq!(project.documents().count(), 2);
+    assert!(project.unplaced_documents().is_empty());
+    assert_eq!(project.document(&slug("untitled-scene")).unwrap().prose(), "A.\n");
 }
 
 #[test]
@@ -250,10 +250,10 @@ fn an_import_of_a_split_markdown_manuscript() {
     assert_eq!(summary.message, "Imported 3 scenes from harbour.md");
     let project = Project::open(project.root()).unwrap();
     let chapters: Vec<_> = project.chapters().collect();
-    assert_eq!(project.structure.scenes_in(&chapters[1].id).cloned().collect::<Vec<_>>(), vec![slug("one-1"), slug("one-2")]);
-    assert_eq!(project.scene(&slug("one-1")).unwrap().meta().title, "One – 1");
-    assert_eq!(project.scene(&slug("one-1")).unwrap().prose(), "It rained.[^1]\n\n[^1]: Always.\n");
-    assert_eq!(project.scene(&slug("two")).unwrap().prose(), "Sun.\n");
+    assert_eq!(project.structure.documents_in(&chapters[1].id).cloned().collect::<Vec<_>>(), vec![slug("one-1"), slug("one-2")]);
+    assert_eq!(project.document(&slug("one-1")).unwrap().meta().title, "One – 1");
+    assert_eq!(project.document(&slug("one-1")).unwrap().prose(), "It rained.[^1]\n\n[^1]: Always.\n");
+    assert_eq!(project.document(&slug("two")).unwrap().prose(), "Sun.\n");
 }
 
 #[test]
@@ -308,10 +308,10 @@ fn a_file_can_stay_whole_or_split_without_chapter_folders() {
     let last = project.new_document("Last", Some(&folder), None, None, "Still here.", |_| {}).unwrap();
     apply_at(&mut project, &scenes, "Interview.md", Some(&folder), Some(0)).unwrap();
     let project = Project::open(project.root()).unwrap();
-    let ids = project.structure.scenes_in(&folder).collect::<Vec<_>>();
+    let ids = project.structure.documents_in(&folder).collect::<Vec<_>>();
     assert_eq!(ids.len(), 3);
     assert_eq!(ids[2], &last);
-    assert_eq!(project.scene(&last).unwrap().prose().trim(), "Still here.");
+    assert_eq!(project.document(&last).unwrap().prose().trim(), "Still here.");
     for id in ids {
         let item = project.structure.section_of(id).unwrap();
         assert_eq!(item.parent.as_ref(), Some(&folder));

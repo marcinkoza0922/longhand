@@ -93,7 +93,7 @@ impl OutlineView {
         menu.render(Some(column.label(&self.manuscript).into()), rows, Self::apply_choice, cx)
     }
 
-    /// The scene title is pinned. Move past any hidden columns in one step.
+    /// The document title is pinned. Move past any hidden columns in one step.
     fn neighbor(&self, column: Column, delta: isize) -> Option<Column> {
         let shown: Vec<_> = self.columns().skip(1).collect();
         let at = shown.iter().position(|c| *c == column)?;
@@ -224,13 +224,13 @@ pub(super) fn sorted(
     previous: &[Line],
 ) -> Vec<Line> {
     let parent = |line: &Line| match line {
-        Line::Scene(ix) => book.scenes.get(*ix).and_then(|s| s.parent.as_ref()),
+        Line::Document(ix) => book.scenes.get(*ix).and_then(|s| s.parent.as_ref()),
         Line::Section(ix) => book.sections.get(*ix).and_then(|s| s.parent.as_ref()),
         Line::Unplaced(_) | Line::Gap(_) => None,
     };
     let mut siblings = std::collections::BTreeMap::<_, Vec<Line>>::new();
     for line in rows {
-        if matches!(line, Line::Scene(_) | Line::Section(_)) {
+        if matches!(line, Line::Document(_) | Line::Section(_)) {
             siblings.entry(parent(&line)).or_default().push(line);
         }
     }
@@ -264,12 +264,12 @@ fn sort_group(book: &Manuscript, rows: &mut [Line], sort: Sort) {
     let way = |order: Ordering| if sort.descending { order.reverse() } else { order };
     let text = |text: &str| Some(text.trim().to_lowercase()).filter(|text| !text.is_empty());
     let scene = |line: &Line| match line {
-        Line::Scene(ix) => book.scenes.get(*ix),
+        Line::Document(ix) => book.scenes.get(*ix),
         Line::Section(_) | Line::Gap(_) | Line::Unplaced(_) => None,
     };
     let folder = |line: &Line| match line {
         Line::Section(ix) => book.sections.get(*ix),
-        Line::Scene(_) | Line::Gap(_) | Line::Unplaced(_) => None,
+        Line::Document(_) | Line::Gap(_) | Line::Unplaced(_) => None,
     };
     match sort.column {
         Column::Title => by(rows, |l| scene(l).and_then(|s| text(&s.label)).or_else(|| text(&folder(l)?.title)), way),
@@ -325,18 +325,18 @@ mod tests {
         let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
         let chapter = project.structure.sections[0].id.clone();
         for (title, goal) in [("Arrival", Some(900)), ("Bells", None), ("Coast", Some(400))] {
-            let id = project.create_scene(&chapter, title).unwrap();
-            let mut meta = project.scene(&id).unwrap().meta().clone();
+            let id = project.append_document(&chapter, title).unwrap();
+            let mut meta = project.document(&id).unwrap().meta().clone();
             meta.goal_words = goal;
-            project.set_scene_meta(meta).unwrap();
+            project.set_document_meta(meta).unwrap();
         }
-        project.delete_scene(&Slug::new("untitled-scene").unwrap()).unwrap();
+        project.delete_document(&Slug::new("untitled-scene").unwrap()).unwrap();
         let book = Manuscript::of(&project, &Pending::new());
         let titles = |column, descending| {
             let order = sorted(&book, book.lines.clone(), Sort { column, descending }, None, &[]);
             order.into_iter()
                 .filter_map(|line| match line {
-                    Line::Scene(ix) => Some(book.scenes[ix].meta.title.clone()),
+                    Line::Document(ix) => Some(book.scenes[ix].meta.title.clone()),
                     Line::Section(_) | Line::Gap(_) | Line::Unplaced(_) => None,
                 })
                 .collect::<Vec<_>>()

@@ -119,7 +119,7 @@ pub fn create(dir: &Path) -> Result<Project> {
     for stale in project.stale_records() {
         project.mark_up_to_date(&stale.record)?;
     }
-    let scenes: Vec<_> = project.structure.scenes().cloned().collect();
+    let scenes: Vec<_> = project.structure.documents().cloned().collect();
     for scene in scenes {
         let mut notes = project.annotations(&scene);
         let orphans: Vec<String> = notes.orphans().map(|note| note.id.clone()).collect();

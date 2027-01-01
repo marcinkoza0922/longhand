@@ -39,7 +39,7 @@ impl Source {
                 }
                 name
             }
-            Target::Scene(id, _) => ws.scene_title(id),
+            Target::Scene(id, _) => ws.document_title(id),
         };
         Ok(Self {
             target,
@@ -94,9 +94,9 @@ impl Workspace {
         let mut choices = vec![Choice::new("None", None)];
         choices.extend(
             self.project
-                .findings()
+                .issues()
                 .into_iter()
-                .map(|p| p.finding())
+                .map(|p| p.issue())
                 .filter(|i| i.status.is_open())
                 .map(|i| Choice::new(i.summary.clone(), Some(i.id.to_string()))),
         );
@@ -228,7 +228,7 @@ impl Workspace {
     fn sync_source(&mut self, target: &Target, cx: &mut Context<Self>) {
         if let Target::Scene(id, _) = target {
             for open in self.panes().filter_map(|pane| pane.open.as_ref()) {
-                if let Some(editor) = open.editor_for_scene(id, cx) {
+                if let Some(editor) = open.editor_for_document(id, cx) {
                     let notes = self.project.annotations(id);
                     editor.update(cx, |editor, cx| editor.set_annotations(notes, cx));
                 }
@@ -301,7 +301,7 @@ impl Workspace {
                         uncertain.get(),
                     )
                     .map_err(|e| e.to_string())?;
-                ws.findings_changed(cx);
+                ws.issues_changed(cx);
                 Ok(())
             }),
             window,
@@ -311,9 +311,9 @@ impl Workspace {
     fn add_source(&mut self, source: Source, window: &mut Window, cx: &mut Context<Self>) {
         let (ids, items): (Vec<_>, Vec<_>) = self
             .project
-            .findings()
+            .issues()
             .into_iter()
-            .map(|p| p.finding())
+            .map(|p| p.issue())
             .filter(|i| i.status.is_open())
             .map(|i| (i.id.clone(), PickerItem::new(i.summary.clone()).detail(i.kind.label())))
             .unzip();
@@ -332,7 +332,7 @@ impl Workspace {
                             .add_issue_location(id, &source.target, "")
                             .map_err(|e| e.to_string())
                     }) {
-                        Ok(()) => ws.findings_changed(cx),
+                        Ok(()) => ws.issues_changed(cx),
                         Err(error) => ws.report(error.into(), cx),
                     }
                 })

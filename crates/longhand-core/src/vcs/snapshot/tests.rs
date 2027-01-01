@@ -23,9 +23,9 @@ fn save(vcs: &mut Vcs, name: &str, limits: &Versioning) -> Snapshot {
 #[test]
 fn names_outlive_the_log_and_the_copy_has_its_own_identity_and_history() {
     let (dir, mut project, mut vcs) = setup();
-    let scene = project.structure.scenes().next().unwrap().clone();
+    let scene = project.structure.documents().next().unwrap().clone();
     let prose = "The harbour was quiet.";
-    project.save_scene_prose(&scene, prose).unwrap();
+    project.save_document_prose(&scene, prose).unwrap();
     let mut annotations = project.annotations(&scene);
     let comment = Annotation { body: "Why?".into(), ..Annotation::new(Kind::Comment, AUTHOR_HUMAN) };
     let id = annotations.add(comment, Some(4..11), prose);
@@ -37,7 +37,7 @@ fn names_outlive_the_log_and_the_copy_has_its_own_identity_and_history() {
     assert_eq!(first.commit, second.commit);
     assert!(history::file_at(project.root(), &first.commit, CATALOGUE).unwrap().is_none());
     assert!(compare(project.root(), &first).unwrap().other.is_empty());
-    project.save_scene_prose(&scene, "New draft").unwrap();
+    project.save_document_prose(&scene, "New draft").unwrap();
     project.set_annotations(&scene, Default::default()).unwrap();
     let author = vcs.author("A");
     vcs.commit_all(None, &author, &limits).unwrap();
@@ -56,14 +56,14 @@ fn names_outlive_the_log_and_the_copy_has_its_own_identity_and_history() {
     }
     let copy = open_copy(project.root(), &second, &dir.path().join("earlier")).unwrap();
     assert_ne!(copy.manifest.id, project.manifest.id);
-    assert_eq!(copy.scene(&scene).unwrap().prose(), prose);
+    assert_eq!(copy.document(&scene).unwrap().prose(), prose);
     assert_eq!(copy.annotations(&scene).range(&id), Some(4..11));
     assert_eq!(copy.annotations(&scene).get(&id).unwrap().body, "Why?");
     assert_eq!(remote::remote_url(copy.root()).unwrap(), None);
     assert_eq!(history::log(copy.root(), None, 10).unwrap().commits.len(), 1);
     assert!(list(copy.root()).unwrap().is_empty());
     assert_eq!(history::head_id(project.root()).unwrap(), head.to_string());
-    assert_eq!(Project::open(project.root()).unwrap().scene(&scene).unwrap().prose(), "New draft");
+    assert_eq!(Project::open(project.root()).unwrap().document(&scene).unwrap().prose(), "New draft");
 }
 
 #[test]
@@ -71,18 +71,18 @@ fn groups_in_reading_order_without_marking_every_scene_after_an_insertion_as_mov
     let (_dir, mut project, mut vcs) = setup();
     let one = project.structure.sections[0].id.clone();
     let two = project.create_chapter("South").unwrap();
-    let moved = project.create_scene(&one, "Arrival").unwrap();
-    let changed = project.create_scene(&one, "Market").unwrap();
-    let removed = project.create_scene(&one, "Rain").unwrap();
-    let still = project.create_scene(&two, "River").unwrap();
-    project.save_scene_prose(&moved, "Early").unwrap();
+    let moved = project.append_document(&one, "Arrival").unwrap();
+    let changed = project.append_document(&one, "Market").unwrap();
+    let removed = project.append_document(&one, "Rain").unwrap();
+    let still = project.append_document(&two, "River").unwrap();
+    project.save_document_prose(&moved, "Early").unwrap();
     let draft = save(&mut vcs, "First", &Versioning::default());
-    project.place_scene(&moved, Some((&two, 0))).unwrap();
-    project.save_scene_prose(&moved, "Late").unwrap();
-    project.delete_scene(&removed).unwrap();
-    project.save_scene_prose(&changed, "Empty stalls").unwrap();
-    let z = project.create_scene_at(&one, 0, "Zed").unwrap();
-    let a = project.create_scene(&two, "After").unwrap();
+    project.place_document(&moved, Some((&two, 0))).unwrap();
+    project.save_document_prose(&moved, "Late").unwrap();
+    project.delete_document(&removed).unwrap();
+    project.save_document_prose(&changed, "Empty stalls").unwrap();
+    let z = project.insert_document_at(&one, 0, "Zed").unwrap();
+    let a = project.append_document(&two, "After").unwrap();
     fs::write(project.root().join("notes/other.md"), "a note").unwrap();
     let head = history::head_id(project.root());
     let result = compare(project.root(), &draft).unwrap();
@@ -137,8 +137,8 @@ fn refuses_existing_nested_or_invalid_copies_and_keeps_the_source() {
         std::os::unix::fs::symlink(root, dir.path().join("link")).unwrap();
         assert!(open_copy(root, &draft, &dir.path().join("link/inside")).is_err());
     }
-    let id = project.structure.scenes().next().unwrap();
-    fs::remove_file(project.scene_path(id)).unwrap();
+    let id = project.structure.documents().next().unwrap();
+    fs::remove_file(project.document_path(id)).unwrap();
     let broken = save(&mut vcs, "Missing scene", &Versioning::default());
     let dest = dir.path().join("invalid");
     assert!(open_copy(root, &broken, &dest).is_err());
@@ -165,14 +165,14 @@ fn publishing_after_an_export_keeps_the_original_revision_and_later_edits() {
     let (_dir, mut project, mut vcs) = setup();
     let author = vcs.author("A");
     let limits = Versioning::default();
-    let scene = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&scene, "For Jo").unwrap();
+    let scene = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&scene, "For Jo").unwrap();
     let (mut export, _) = vcs.prepare_snapshot("For Jo", &author, &limits).unwrap();
-    project.save_scene_prose(&scene, "Next draft").unwrap();
+    project.save_document_prose(&scene, "Next draft").unwrap();
     let later = save(&mut vcs, "Second", &limits);
     // Make preparation order distinct even when both snapshots take less than a second.
     export.time = later.time - 1;
-    project.save_scene_prose(&scene, "Still writing").unwrap();
+    project.save_document_prose(&scene, "Still writing").unwrap();
     vcs.record_snapshot(&export, &author, &limits).unwrap();
     let root = project.root();
     let head = history::head_id(root).unwrap();
@@ -183,7 +183,7 @@ fn publishing_after_an_export_keeps_the_original_revision_and_later_edits() {
     };
     assert!(contains(&export.commit, "For Jo"));
     assert!(contains(&head, "Next draft"));
-    assert_eq!(project.scene(&scene).unwrap().prose(), "Still writing");
+    assert_eq!(project.document(&scene).unwrap().prose(), "Still writing");
     assert_eq!(list(root).unwrap(), [(later, true), (export, true)]);
 }
 

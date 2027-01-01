@@ -14,16 +14,16 @@ use crate::{Error, Project, Result, Slug};
 /// What refers to an entity.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct EntityUses {
-    /// Fields of scenes, sheets and story records that name it.
+    /// Fields of documents, sheets and story records that name it.
     pub references: usize,
-    /// Scenes with a passage the writer linked to it.
+    /// Documents with a passage the writer linked to it.
     pub links: usize,
 }
 
 impl Project {
     pub fn entity_uses(&self, id: &Slug) -> EntityUses {
         let story = self.plan_retarget(&StoryTarget::Entity(id.clone()), id).refs.len();
-        EntityUses { references: self.references_to(id).len() + story, links: self.scenes_linking_to(id).len() }
+        EntityUses { references: self.references_to(id).len() + story, links: self.documents_linking_to(id).len() }
     }
 
     /// Make a note an entity of type `kind`, called what its file is, and

@@ -1,11 +1,11 @@
-//! Annotations when their scene is split or joined with another.
+//! Annotations when their document is split or joined with another.
 
 use std::ops::Range;
 
-use super::{Annotation, Line, SceneAnnotations};
+use super::{Annotation, Line, DocumentAnnotations};
 
-impl SceneAnnotations {
-    /// These annotations shared between two scenes: `place` says for each
+impl DocumentAnnotations {
+    /// These annotations shared between two documents: `place` says for each
     /// whether it goes to the second, and its range there. Replies go with
     /// their comment. What has no place (orphans, lines that don't parse)
     /// stays with the first.

@@ -87,14 +87,14 @@ pub struct Entry {
 }
 
 impl Entry {
-    pub fn is_scene(&self) -> bool {
+    pub fn is_document(&self) -> bool {
         matches!(self.item, TimeRef::Scene(_))
     }
 
     pub fn binder_ref(&self) -> BinderRef {
         match &self.item {
             TimeRef::Event(id) => BinderRef::Event(id.clone()),
-            TimeRef::Scene(id) => BinderRef::Scene(id.clone()),
+            TimeRef::Scene(id) => BinderRef::Document(id.clone()),
         }
     }
 }

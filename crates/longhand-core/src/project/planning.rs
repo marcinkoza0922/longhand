@@ -23,7 +23,7 @@ impl Project {
     }
 
     fn verify_plan(&self, p: &RecordSuggestion) -> Result<()> {
-        if self.proposal(&p.id)? != *p {
+        if self.open_record_suggestion(&p.id)? != *p {
             return Err(invalid("The suggestion changed. Review it again."));
         }
         if self.planning_base(&p.target)? != p.base {
@@ -56,7 +56,7 @@ impl Project {
     pub fn validate_planning(&self, plans: &[RecordSuggestion]) -> Result<()> {
         let mut snapshot = Self::saved_snapshot(self.root())?;
         snapshot.stage(plans)?;
-        if snapshot.structure.scenes().ne(self.structure.scenes())
+        if snapshot.structure.documents().ne(self.structure.documents())
             || self.read_current_manifest()?.1.manuscript != self.manifest.manuscript
         {
             return Err(invalid("The manuscript changed. Refresh Review first."));

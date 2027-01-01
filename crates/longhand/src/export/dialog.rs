@@ -9,7 +9,7 @@ use gpui_kit::component::select::{SelectItem, SelectState};
 use gpui_kit::*;
 use longhand_core::export::{Format, ManuscriptFont, ManuscriptOptions, PageSize};
 use longhand_core::levels::Level;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 use longhand_core::Slug;
 
 use super::{HELP, PdfLayout, Request, Summary, Trim, format_from_key, formats, help};
@@ -27,26 +27,26 @@ use presets::Preset;
 use preview::PreviewState;
 
 /// The status filter's choices.
-const FILTERS: [Option<SceneStatus>; 5] =
-    [None, Some(SceneStatus::Outline), Some(SceneStatus::Draft), Some(SceneStatus::Revised), Some(SceneStatus::Final)];
+const FILTERS: [Option<DocumentStatus>; 5] =
+    [None, Some(DocumentStatus::Outline), Some(DocumentStatus::Draft), Some(DocumentStatus::Revised), Some(DocumentStatus::Final)];
 
 #[derive(Clone)]
-struct Filter(Option<SceneStatus>);
+struct Filter(Option<DocumentStatus>);
 
 impl Filter {
-    fn label(min: Option<SceneStatus>) -> &'static str {
+    fn label(min: Option<DocumentStatus>) -> &'static str {
         match min {
-            None | Some(SceneStatus::Idea) => "All scenes",
-            Some(SceneStatus::Outline) => "Outline and up",
-            Some(SceneStatus::Draft) => "Draft and up",
-            Some(SceneStatus::Revised) => "Revised and up",
-            Some(SceneStatus::Final) => "Final only",
+            None | Some(DocumentStatus::Idea) => "All scenes",
+            Some(DocumentStatus::Outline) => "Outline and up",
+            Some(DocumentStatus::Draft) => "Draft and up",
+            Some(DocumentStatus::Revised) => "Revised and up",
+            Some(DocumentStatus::Final) => "Final only",
         }
     }
 }
 
 impl SelectItem for Filter {
-    type Value = Option<SceneStatus>;
+    type Value = Option<DocumentStatus>;
 
     fn title(&self) -> SharedString {
         Self::label(self.0).into()
@@ -92,7 +92,7 @@ pub struct DialogInit {
     pub config: ExportConfig,
     pub state: ExportState,
     /// The project's `[export] include`.
-    pub include: Option<SceneStatus>,
+    pub include: Option<DocumentStatus>,
     pub previews: Vec<Preview>,
     pub active: Option<Slug>,
     pub collation: Option<longhand_core::collation::CollationOverrides>,
@@ -108,7 +108,7 @@ pub struct ExportDialog {
     workspace: WeakEntity<crate::workspace::Workspace>,
     collation: Option<longhand_core::collation::CollationOverrides>,
     state: ExportState,
-    include: Option<SceneStatus>,
+    include: Option<DocumentStatus>,
     preset: Preset,
     include_contact: bool,
     pub(crate) chapters: Entity<InputState>,
@@ -165,7 +165,7 @@ impl ExportDialog {
         let format = state.format.as_deref().and_then(format_from_key).or(formats.first().copied()).unwrap_or(Format::Markdown);
         let filter = cx.new(|cx| {
             let mut select = SelectState::new(FILTERS.map(Filter).to_vec(), None, window, cx);
-            let min = include.filter(|s| *s != SceneStatus::Idea);
+            let min = include.filter(|s| *s != DocumentStatus::Idea);
             select.set_selected_value(&min, window, cx);
             select
         });
@@ -254,7 +254,7 @@ impl ExportDialog {
         cx.notify();
     }
 
-    pub(crate) fn settings_changed(&self, config: &ExportConfig, include: Option<SceneStatus>) -> bool {
+    pub(crate) fn settings_changed(&self, config: &ExportConfig, include: Option<DocumentStatus>) -> bool {
         &self.config != config || self.include != include
     }
 
@@ -298,7 +298,7 @@ impl ExportDialog {
         self.contact.update(cx, |input, cx| input.set_value(lines, window, cx));
     }
 
-    fn min_status(&self, cx: &App) -> Option<SceneStatus> {
+    fn min_status(&self, cx: &App) -> Option<DocumentStatus> {
         self.filter.read(cx).selected_value().copied().flatten()
     }
 

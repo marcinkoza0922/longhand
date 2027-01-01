@@ -13,14 +13,14 @@ use crate::codex::{self as codex_data, Cards};
 use crate::{binder, inspector::Inspector};
 use crate::bottom_panel::BottomPanel;
 use crate::history_view::{self, HistoryView};
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 use crate::ui_state::{BinderTab, UiStateStore};
 use crate::zoom::Zoom;
 use commit::CommitState;
 use doc::{Doc, OpenDoc};
 use save::SaveError;
 
-/// How long typing must pause before the scene is written to disk.
+/// How long typing must pause before an autosave.
 pub(crate) const AUTOSAVE_DELAY: Duration = Duration::from_millis(800);
 /// How long the writer must be idle after editing before Longhand commits.
 const IDLE_COMMIT_DELAY: Duration = Duration::from_secs(5 * 60);
@@ -35,15 +35,15 @@ const BINDER_CONTEXT: &str = "Binder";
 enum SaveState {
     Saved,
     Pending,
-    /// The open scene changed on disk; autosave is paused until the writer
-    /// chooses which version to keep.
+    /// A file changed or disappeared on disk. Pause autosave until the
+    /// writer resolves the conflict or recovers the edits.
     Conflict,
     Failed(SharedString),
 }
 
 /// Lazily built timeline, reading order, and continuity snapshot for the
 /// current project state. Cleared whenever story records, structure, Codex,
-/// or scene metadata change.
+/// or document metadata change.
 pub(super) struct StoryCache {
     pub(super) timeline: longhand_core::story::timeline::Timeline,
     pub(super) reading: Vec<Slug>,
@@ -84,8 +84,8 @@ pub struct Workspace {
     show_binder: bool,
     show_inspector: bool,
     inspector: Entity<Inspector>,
-    review_hover: Option<(longhand_core::review::ReviewKey, WeakEntity<SceneEditor>)>,
-    review_selection: Option<WeakEntity<SceneEditor>>,
+    review_hover: Option<(longhand_core::review::ReviewKey, WeakEntity<ProseEditor>)>,
+    review_selection: Option<WeakEntity<ProseEditor>>,
     /// The inspector shows stale data; refreshed on the next render.
     inspector_dirty: bool,
     /// Under the editor: Review and Diagnostics (`review`).
@@ -104,8 +104,8 @@ pub struct Workspace {
     cards: Cards,
     /// Cached timeline, reading order, and continuity for inspector & sheets.
     story_cache: std::cell::RefCell<Option<Rc<StoryCache>>>,
-    /// Open scene word count last rendered into the status bar and binder.
-    shown_scene_words: std::cell::Cell<Option<usize>>,
+    /// Last word count rendered for the active manuscript document.
+    shown_document_words: std::cell::Cell<Option<usize>>,
     /// Spelling and grammar, built on a background thread; rebuilt when the
     /// Codex or the dictionary changes. `None` until the first build is done.
     checker: Option<Arc<longhand_core::language::Checker>>,
@@ -289,7 +289,7 @@ impl Workspace {
             edit_baselines: BTreeMap::new(),
             cards,
             story_cache: std::cell::RefCell::new(None),
-            shown_scene_words: std::cell::Cell::new(None),
+            shown_document_words: std::cell::Cell::new(None),
             checker: None,
             building_checker: None,
             vcs,
@@ -349,7 +349,7 @@ impl Workspace {
         }
         this.read_session_totals();
         this.update_stale(cx);
-        this.sync_findings(cx);
+        this.sync_issues(cx);
         this.start(start, &restored, window, cx);
         this.show_annotation_from_env(window, cx);
         // After the first item opened, so it shows at once; it gets the
@@ -361,18 +361,18 @@ impl Workspace {
         this
     }
 
-    /// The id of the open scene, if a scene is open.
-    pub(crate) fn open_scene_id(&self) -> Option<&Slug> {
-        self.pane.open.as_ref().and_then(OpenDoc::scene_id)
+    /// ID of the document opened on its own. A combined Draft targets a folder.
+    pub(crate) fn open_document_id(&self) -> Option<&Slug> {
+        self.pane.open.as_ref().and_then(OpenDoc::document_id)
     }
 
-    /// The prose editor of whatever is open (a scene, an entity sheet).
-    pub(crate) fn prose_editor(&self, cx: &App) -> Option<Entity<SceneEditor>> {
+    /// The active prose editor, including entry Notes and note pages.
+    pub(crate) fn prose_editor(&self, cx: &App) -> Option<Entity<ProseEditor>> {
         self.pane.open.as_ref().and_then(|open| open.prose(cx))
     }
 
     /// The prose editors in both panes.
-    fn prose_editors(&self, cx: &App) -> Vec<Entity<SceneEditor>> {
+    fn prose_editors(&self, cx: &App) -> Vec<Entity<ProseEditor>> {
         self.panes().filter_map(|pane| pane.open.as_ref()?.prose(cx)).collect()
     }
 
@@ -392,7 +392,7 @@ impl Workspace {
     }
 
     /// Drop the cached timeline/continuity after any project mutation that
-    /// may affect story order, facts, events, or scene times.
+    /// may affect story order, facts, events, or document times.
     pub(super) fn clear_story_cache(&self) {
         *self.story_cache.borrow_mut() = None;
     }

@@ -44,7 +44,7 @@ fn view_reopens_panels_and_typing_returns_to_the_scene(cx: &mut TestAppContext) 
     cx.simulate_resize(size(px(1280.), px(820.)));
     let editor = app.read_with(cx, |app, cx| {
         let Screen::Workspace(ws) = &app.screen else { panic!("no workspace") };
-        ws.read(cx).scene_editor().unwrap().clone()
+        ws.read(cx).document_editor().unwrap().clone()
     });
     for mouse in [true, false] {
         for (focus, item, selector) in [

@@ -44,7 +44,7 @@ fn refuses_bad_writes_before_writing() {
     assert!(bad_builtin.contains("built-in field `first_name`") && bad_builtin.contains("hidden_fields"), "{bad_builtin}");
 
     assert!(h.err("resolve_annotation", json!({ "scene": "dockside", "id": "zzzz" })).contains("no annotation `zzzz`"));
-    // There's no tool that writes to a scene at all.
+    // No tool writes directly to manuscript prose.
     assert!(h.request("tools/call", json!({ "name": "write_scene", "arguments": {} }))["error"].is_object());
     assert!(h.server.work.paths.is_empty(), "nothing was written");
 }
@@ -112,7 +112,7 @@ fn creates_types_and_proposes_type_changes() {
         "note": "Hide appearance."
     }));
     assert!(hidden.contains("suggestion `p-"), "{hidden}");
-    let char_prop = h.server.project.proposals().0.into_iter().find(|p| p.path == "codex/types/character.toml").unwrap();
+    let char_prop = h.server.project.open_record_suggestions().0.into_iter().find(|p| p.path == "codex/types/character.toml").unwrap();
     assert!(char_prop.proposed.contains("hidden_fields = [\"appearance\"]"), "{}", char_prop.proposed);
     assert!(char_prop.proposed.contains("nickname"), "{}", char_prop.proposed);
     assert!(!char_prop.proposed.contains("Ignored Name"), "{}", char_prop.proposed);

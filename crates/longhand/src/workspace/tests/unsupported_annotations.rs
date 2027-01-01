@@ -23,7 +23,7 @@ fn project(dir: &tempfile::TempDir, extra: &str) -> (PathBuf, Slug) {
     let root = dir.path().join("novel");
     let mut project = Project::create(&root, "Novel").unwrap();
     let scene = Slug::new("untitled-scene").unwrap();
-    project.save_scene_prose(&scene, PROSE).unwrap();
+    project.save_document_prose(&scene, PROSE).unwrap();
     fs::create_dir_all(root.join("annotations")).unwrap();
     fs::write(project.annotations_path(&scene), format!("{OLD}{extra}")).unwrap();
     (root, scene)
@@ -60,7 +60,7 @@ fn old_records_stay_private_through_edits_and_archiving(cx: &mut TestAppContext)
     archive::write(&root, &file, Default::default()).unwrap();
     let copy = Project::open(archive::unpack(&file, &dir.path().join("copy")).unwrap()).unwrap();
     assert!(
-        copy.scene(&scene)
+        copy.document(&scene)
             .unwrap()
             .prose()
             .contains(&format!("Now {PROSE}"))
@@ -108,7 +108,7 @@ fn shortcuts_target_only_the_overlapping_suggestion(cx: &mut TestAppContext) {
     let saved = Project::open(&root).unwrap();
     assert!(
         saved
-            .scene(&scene)
+            .document(&scene)
             .unwrap()
             .prose()
             .contains("The moon was out.")
@@ -116,7 +116,7 @@ fn shortcuts_target_only_the_overlapping_suggestion(cx: &mut TestAppContext) {
     assert!(saved.annotations(&scene).get("changed").is_some());
     run(cx, "ctrl-z ctrl-s");
     let saved = Project::open(&root).unwrap();
-    assert!(saved.scene(&scene).unwrap().prose().contains(PROSE));
+    assert!(saved.document(&scene).unwrap().prose().contains(PROSE));
     assert!(
         saved
             .annotations(&scene)

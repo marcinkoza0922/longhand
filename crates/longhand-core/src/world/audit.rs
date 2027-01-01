@@ -1,6 +1,6 @@
-//! Character travel-continuity audit (`audit_travel`): checks consecutive
-//! dated events/scenes for each character against travel-time floors using
-//! fuzzy `[start, end)` tick intervals.
+//! Compare each character's consecutive appearances in dated events and
+//! documents with the fastest available travel time. Each appearance
+//! spans a `[start, end)` interval of story time.
 
 use std::collections::BTreeMap;
 
@@ -15,15 +15,16 @@ use crate::story::records::Event;
 use crate::story::time::TimeRef;
 use crate::{Project, Slug};
 
-/// Verdict for one character transition between two dated appearances.
+/// Travel between dated appearances allows a one-second tolerance at
+/// each threshold (docs/spec/story.md#story-017).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TravelVerdict {
-    /// `floor > max_elapsed` (impossible even at opposite edges of fuzzy date spans).
+    /// Even the longest possible interval is too short.
     Impossible,
-    /// `min_elapsed < floor <= max_elapsed` (possible only with tight timing inside the date spans).
+    /// Only some departure and arrival times allow the trip.
     Tight,
-    /// `floor <= min_elapsed` (plausible with the fastest available mode).
+    /// Even the shortest interval allows the fastest available mode.
     Plausible,
 }
 
@@ -37,7 +38,7 @@ impl TravelVerdict {
     }
 }
 
-/// One audited character movement from one dated event/scene to the next.
+/// One character's movement between two consecutive dated appearances.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TravelAuditEntry {
     pub character: Slug,
@@ -75,8 +76,8 @@ struct Appearance {
     story_point: StoryPoint,
 }
 
-/// Audit character travel across dated events (and dated scenes with a custom
-/// `location` field) in story order.
+/// Audit travel in story order using event participants and each dated
+/// document's POV character and built-in `location` field.
 ///
 /// If `character_filter` is `Some`, checks only that character.
 /// If `mode_filter` is `Some`, uses only that travel mode (or Vehicle ID);
@@ -112,13 +113,13 @@ pub fn audit_travel(
         }
     }
 
-    // 2. Dated scenes with a POV character and a built-in `location`.
-    for (id, scene) in project.scenes() {
-        let Some(pov) = &scene.meta().pov else { continue };
+    // 2. Dated documents with a POV character and a location.
+    for (id, document) in project.documents() {
+        let Some(pov) = &document.meta().pov else { continue };
         if character_filter.is_some_and(|c| c != pov) {
             continue;
         }
-        let Some(loc) = scene.meta().location.clone() else {
+        let Some(loc) = document.meta().location.clone() else {
             continue;
         };
         let Some(span) = timeline.span(&TimeRef::Scene(id.clone())) else { continue };
@@ -126,7 +127,7 @@ pub fn audit_travel(
             start: span.start,
             end: span.end,
             location: loc,
-            ref_label: format!("scene:{id} ({})", scene.meta().title),
+            ref_label: format!("scene:{id} ({})", document.meta().title),
             story_point: StoryPoint::Scene(id.clone()),
         });
     }

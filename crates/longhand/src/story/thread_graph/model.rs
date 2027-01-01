@@ -83,7 +83,7 @@ impl Model {
         let counts = inputs.lanes.iter().filter_map(|lane| Some((lane.thread.clone()?, lane.members.len()))).collect();
         let loose = book.lines.iter().find_map(|line| match line {
             Line::Unplaced(heading) => Some(heading.scenes),
-            Line::Section(_) | Line::Scene(_) | Line::Gap(_) => None,
+            Line::Section(_) | Line::Document(_) | Line::Gap(_) => None,
         });
         let placed = book.scenes.len().saturating_sub(loose.unwrap_or(0));
         let pacing = threads.keys().map(|id| (id.clone(), Pacing::of(&book, placed, id))).collect();
@@ -100,7 +100,7 @@ impl Model {
         };
         if mode == ThreadMode::Manuscript {
             model.scope_title = scope.and_then(|id| project.structure.section(id)).map(|s| s.title.clone());
-            inputs = model.scene_inputs(project, inputs.lanes);
+            inputs = model.document_inputs(project, inputs.lanes);
         }
         prefs.arrange(&mut inputs.lanes, |id| threads.get(id).map(|t| t.kind));
         model.inputs = inputs;
@@ -171,7 +171,7 @@ impl Model {
         self.years = years;
     }
 
-    fn scene_inputs(&mut self, project: &Project, mut lanes: Vec<LaneSpec>) -> Inputs {
+    fn document_inputs(&mut self, project: &Project, mut lanes: Vec<LaneSpec>) -> Inputs {
         let mut shown: HashMap<&Slug, Vec<&Event>> = HashMap::new();
         for event in project.records::<Event>().values() {
             for id in &event.depicted_in {

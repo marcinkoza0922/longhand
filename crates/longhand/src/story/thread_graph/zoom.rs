@@ -37,7 +37,7 @@ impl ThreadGraph {
         }
     }
 
-    pub(super) fn scene_detail(&mut self, detail: Detail, cx: &mut Context<Self>) {
+    pub(super) fn document_detail(&mut self, detail: Detail, cx: &mut Context<Self>) {
         self.prefs.detail = detail;
         self.hover_cell = None;
         self.relayout();
@@ -95,7 +95,7 @@ impl ThreadGraph {
                 (Detail::Compact, true) | (Detail::Cards, true) => Detail::Cards,
                 (Detail::Compact, false) | (Detail::Overview, false) => Detail::Overview,
             };
-            return self.scene_detail(detail, cx);
+            return self.document_detail(detail, cx);
         }
         let Some(axis) = self.model.graph.axis.clone() else { return };
         let spans = self.model.inputs.sorted_spans();
@@ -121,7 +121,7 @@ impl ThreadGraph {
     /// Fit the dated events to the view's width, from the start.
     pub(super) fn zoom_fit(&mut self, cx: &mut Context<Self>) {
         if self.mode == ThreadMode::Manuscript {
-            return self.scene_detail(Detail::Overview, cx);
+            return self.document_detail(Detail::Overview, cx);
         }
         if !self.to_scale {
             return;
@@ -160,7 +160,7 @@ impl ThreadGraph {
 
     pub(super) fn space_by_words(&mut self, words: bool, cx: &mut Context<Self>) {
         self.prefs.words = words;
-        self.scene_detail(self.prefs.detail, cx);
+        self.document_detail(self.prefs.detail, cx);
     }
 
     pub(super) fn on_zoom_in(&mut self, _: &ZoomIn, _: &mut Window, cx: &mut Context<Self>) {

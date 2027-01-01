@@ -42,7 +42,7 @@ fn note(id: &str, kind: &str, author: &str, quote: &str, hint: usize, extra: &st
 fn project(dir: &tempfile::TempDir) -> PathBuf {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    project.create_scene(&chapter, "Harbour").unwrap();
+    project.append_document(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
     fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(root.join(MARA), MARA_TEXT).unwrap();
@@ -213,7 +213,7 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
     workspace.read_with(cx, |ws, _| {
         let mara = ws.project.entity(&slug("mara-voss")).unwrap();
         assert!(mara.prose().contains("Grey eyes."));
-        assert_eq!(ws.project.proposals().0.len(), 0);
+        assert_eq!(ws.project.open_record_suggestions().0.len(), 0);
         assert!(ws.notice.is_none(), "{:?}", ws.notice);
     });
     assert!(!rows(&workspace, cx).iter().any(|r| r.starts_with("proposal:")));
@@ -221,7 +221,7 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
     propose(&root, "p-2b3c", MARA_TEXT);
     reveal(&workspace,cx,ReviewKey::Record("p-2b3c".into()));
     run(cx, "ctrl-alt-x");
-    assert!(Project::open(&root).unwrap().proposal("p-2b3c").is_err());
+    assert!(Project::open(&root).unwrap().open_record_suggestion("p-2b3c").is_err());
     assert_eq!(fs::read_to_string(root.join(MARA)).unwrap(), text);
 
     reveal(&workspace,cx,ReviewKey::Scene(slug("untitled-scene"),"h1".into()));
@@ -275,7 +275,7 @@ fn accepting_over_a_changed_record_preserves_edits(cx: &mut TestAppContext) {
     );
 
     run(cx, "ctrl-alt-a");
-    assert!(Project::open(&root).unwrap().proposal("p-1a2b").is_ok());
+    assert!(Project::open(&root).unwrap().open_record_suggestion("p-1a2b").is_ok());
     let text = fs::read_to_string(root.join(MARA)).unwrap();
     assert!(text.contains("Edited.") && !text.contains("Grey eyes."), "{text}");
     assert!(workspace.read_with(cx,|ws,_|ws.project.entity(&slug("mara-voss")).unwrap().prose().contains("Edited.")));
@@ -334,20 +334,20 @@ fn a_proposal_for_a_deleted_record_can_only_be_rejected(cx: &mut TestAppContext)
     assert!(root.join(RecordSuggestion::file_path("p-1a2b")).exists());
     assert!(notice(&workspace, cx).unwrap().contains("missing"));
     run(cx, "ctrl-alt-x");
-    assert!(Project::open(&root).unwrap().proposal("p-1a2b").is_err());
+    assert!(Project::open(&root).unwrap().open_record_suggestion("p-1a2b").is_err());
 }
 
 #[gpui::test]
 fn activating_a_note_opens_its_scene_at_it(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup(cx);
     assert_eq!(
-        workspace.read_with(cx, |ws, _| ws.open_scene_id().cloned()),
+        workspace.read_with(cx, |ws, _| ws.open_document_id().cloned()),
         Some(slug("untitled-scene"))
     );
     run(cx, "ctrl-shift-r down down down");
     run(cx, "enter");
     assert_eq!(
-        workspace.read_with(cx, |ws, _| ws.open_scene_id().cloned()),
+        workspace.read_with(cx, |ws, _| ws.open_document_id().cloned()),
         Some(slug("harbour"))
     );
     assert_eq!(
@@ -406,7 +406,7 @@ fn vim_keys_in_review(cx: &mut TestAppContext) {
         ReviewKey::Scene(slug("harbour"), "s2".into())
     );
     run(cx, "G x");
-    assert!(Project::open(&root).unwrap().proposal("p-1a2b").is_err());
+    assert!(Project::open(&root).unwrap().open_record_suggestion("p-1a2b").is_err());
 }
 
 #[gpui::test]

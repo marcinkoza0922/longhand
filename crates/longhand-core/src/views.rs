@@ -52,6 +52,7 @@ pub struct Interaction {
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum Select {
+    /// Saved views and MCP use `open-scene` to open a manuscript document.
     OpenScene,
     OpenPassage,
     OpenRecord,
@@ -325,7 +326,7 @@ impl View {
         let mut tables = BTreeMap::new();
         let mut warnings = Vec::new();
         let mut remaining = MAX_ROWS;
-        let order: BTreeMap<_, _> = project.structure.scenes().enumerate().map(|(i, id)| (id, i)).collect();
+        let order: BTreeMap<_, _> = project.structure.documents().enumerate().map(|(i, id)| (id, i)).collect();
         for (name, q) in self.queries(current) {
             cancelled(cancel)?;
             let mut table = dataset::for_view(project, &q, remaining).map_err(|e| format!("Source {name} · {e}"))?;
@@ -367,8 +368,8 @@ pub fn preview_saved(
     // accepted or conflicting contributions, with a warning for each omission.
     let mut plans = Vec::new();
     for id in pending {
-        match project.proposal(id.as_str()) {
-            Ok(p) if project.proposal_state(&p) == crate::record_suggestion::RecordSuggestionState::Current => plans.push(p),
+        match project.open_record_suggestion(id.as_str()) {
+            Ok(p) if project.record_suggestion_state(&p) == crate::record_suggestion::RecordSuggestionState::Current => plans.push(p),
             Ok(_) => notices.push(format!("Excluded conflicting suggestion {id}.")),
             Err(_) => notices.push(format!("RecordSuggestion {id} is no longer pending. Using saved data.")),
         }

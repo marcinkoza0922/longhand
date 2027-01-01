@@ -6,9 +6,9 @@ use longhand_core::structure::CollationHint;
 use longhand_core::Slug;
 
 use super::super::ItemRef;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
-use super::{Line, Manuscript, SceneRow, SectionRow, ThreadMark};
+use super::{Line, Manuscript, DocumentRow, SectionRow, ThreadMark};
 
 /// Shared for as long as this project is open.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -43,7 +43,7 @@ pub struct Filters {
     pub hints: BTreeSet<HintFilter>,
     pub pov: Option<Slug>,
     pub thread: Option<Slug>,
-    pub status: Option<SceneStatus>,
+    pub status: Option<DocumentStatus>,
     pub missing_synopsis: bool,
 }
 
@@ -66,12 +66,12 @@ impl Filters {
         self != &Self::default()
     }
 
-    pub fn matches(&self, scene: &SceneRow) -> bool {
-        self.matches_hint(scene.hint)
-            && self.pov.as_ref().is_none_or(|id| Some(id) == scene.meta.pov.as_ref())
-            && self.thread.as_ref().is_none_or(|id| scene.threads.iter().any(|t| t.id == *id))
-            && self.status.is_none_or(|status| scene.meta.status == status)
-            && (!self.missing_synopsis || scene.meta.synopsis.trim().is_empty())
+    pub fn matches(&self, document: &DocumentRow) -> bool {
+        self.matches_hint(document.hint)
+            && self.pov.as_ref().is_none_or(|id| Some(id) == document.meta.pov.as_ref())
+            && self.thread.as_ref().is_none_or(|id| document.threads.iter().any(|t| t.id == *id))
+            && self.status.is_none_or(|status| document.meta.status == status)
+            && (!self.missing_synopsis || document.meta.synopsis.trim().is_empty())
     }
 
     pub(in crate::manuscript) fn matches_folder(&self, folder: &SectionRow) -> bool {
@@ -85,7 +85,7 @@ impl Filters {
     }
 }
 
-/// A run of skipped scenes between two matches in the book.
+/// A run of skipped documents between two matches in the book.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Gap {
     pub scenes: usize,
@@ -99,10 +99,10 @@ impl Manuscript {
 
     /// An edit can remove a match. Don't pull the field out from under the
     /// writer while typing, even across autosaves.
-    pub fn visible(&self, scene: &SceneRow, editing: Option<&Slug>) -> bool {
-        Some(scene.id()) == editing
-            || matches!(&self.planning.editing_synopsis, Some(ItemRef::Scene(id)) if id == scene.id())
-            || self.planning.filters.matches(scene)
+    pub fn visible(&self, document: &DocumentRow, editing: Option<&Slug>) -> bool {
+        Some(document.id()) == editing
+            || matches!(&self.planning.editing_synopsis, Some(ItemRef::Document(id)) if id == document.id())
+            || self.planning.filters.matches(document)
     }
 
     pub fn has_unplaced(&self) -> bool {
@@ -110,23 +110,23 @@ impl Manuscript {
     }
 
     pub fn is_unplaced(&self, item: &ItemRef) -> bool {
-        matches!(item, ItemRef::Scene(id) if self.scene(id).is_some_and(|scene| scene.document.is_none()))
+        matches!(item, ItemRef::Document(id) if self.document(id).is_some_and(|row| row.document.is_none()))
     }
 
     pub fn unplaced_lines(&self, editing: Option<&ItemRef>) -> Vec<Line> {
-        let editing_scene = match editing {
-            Some(ItemRef::Scene(id)) => Some(id),
+        let editing_document = match editing {
+            Some(ItemRef::Document(id)) => Some(id),
             Some(ItemRef::Section(_)) | None => None,
         };
         self.scenes.iter().enumerate()
-            .filter(|(_, scene)| scene.document.is_none() && self.visible(scene, editing_scene))
-            .map(|(ix, _)| Line::Scene(ix))
+            .filter(|(_, row)| row.document.is_none() && self.visible(row, editing_document))
+            .map(|(ix, _)| Line::Document(ix))
             .collect()
     }
 
     pub fn match_count(&self, filters: &Filters) -> usize {
         self.sections.iter().filter(|folder| filters.matches_folder(folder)).count()
-            + self.scenes.iter().filter(|scene| scene.document.is_some() && filters.matches(scene)).count()
+            + self.scenes.iter().filter(|row| row.document.is_some() && filters.matches(row)).count()
     }
 
     pub fn filtered_outline(&self, editing: Option<&ItemRef>) -> Vec<Line> {
@@ -160,16 +160,16 @@ impl Manuscript {
                         pending.push((folder.depth, line.clone()));
                     }
                 }
-                Line::Scene(ix) => {
-                    let Some(scene) = self.scenes.get(*ix) else { continue };
-                    let editing_scene = match editing {
-                        Some(ItemRef::Scene(id)) => Some(id),
+                Line::Document(ix) => {
+                    let Some(row) = self.scenes.get(*ix) else { continue };
+                    let editing_document = match editing {
+                        Some(ItemRef::Document(id)) => Some(id),
                         Some(ItemRef::Section(_)) | None => None,
                     };
-                    if !self.visible(scene, editing_scene) {
+                    if !self.visible(row, editing_document) {
                         if seen_document {
                             gap.scenes += 1;
-                            gap.words += scene.words;
+                            gap.words += row.words;
                         }
                         continue;
                     }
@@ -210,12 +210,12 @@ mod tests {
         filters.missing_synopsis = true;
         let editing = ItemRef::Section(slug("b"));
         let items = |lines: Vec<Line>| lines.iter().filter_map(|line| book.line_item(line)).collect::<Vec<_>>();
-        let q = ItemRef::Scene(slug("q"));
+        let q = ItemRef::Document(slug("q"));
         assert_eq!(items(book.filtered_cards(None)), std::slice::from_ref(&q));
         assert_eq!(items(book.filtered_cards(Some(&editing))), [editing.clone(), q.clone()]);
         assert_eq!(items(book.filtered_outline(Some(&editing))), [ItemRef::Section(slug("a")), editing, q]);
         book.planning.filters.missing_synopsis = false;
-        book.planning.filters.status = Some(SceneStatus::Draft);
+        book.planning.filters.status = Some(DocumentStatus::Draft);
         assert_eq!(book.match_count(&book.planning.filters), 1);
     }
 
@@ -229,29 +229,29 @@ mod tests {
             for chapter in part * 4..part * 4 + 4 {
                 let section = project.create_chapter(&format!("Section {chapter}")).unwrap();
                 for n in chapter * 10..chapter * 10 + 10 {
-                    let id = project.create_scene(&section, &format!("Scene {n}")).unwrap();
-                    project.save_scene_prose(&id, "One *two* three.").unwrap();
+                    let id = project.append_document(&section, &format!("Scene {n}")).unwrap();
+                    project.save_document_prose(&id, "One *two* three.").unwrap();
                     if matches!(n, 2 | 5 | 116 | 117 | 119) {
-                        let mut meta = project.scene(&id).unwrap().meta().clone();
-                        meta.status = SceneStatus::Revised;
+                        let mut meta = project.document(&id).unwrap().meta().clone();
+                        meta.status = DocumentStatus::Revised;
                         pending.insert(id.clone(), meta);
                     }
                     if n == 119 {
-                        project.place_scene(&id, None).unwrap();
+                        project.place_document(&id, None).unwrap();
                     }
                 }
             }
         }
         let mut book = Manuscript::of(&project, &pending);
 
-        book.planning.filters.status = Some(SceneStatus::Revised);
+        book.planning.filters.status = Some(DocumentStatus::Revised);
         let listed = book
             .filtered_outline(None)
             .into_iter()
             .map(|line| match line {
                 Line::Section(ix) => book.sections[ix].title.clone(),
                 Line::Unplaced(h) => h.title,
-                Line::Scene(ix) => book.scenes[ix].label.clone(),
+                Line::Document(ix) => book.scenes[ix].label.clone(),
                 Line::Gap(g) => format!("{} skipped, {} words", g.scenes, g.words),
             })
             .collect::<Vec<_>>();
@@ -291,7 +291,7 @@ mod tests {
             .into_iter()
             .map(|line| match line {
                 Line::Section(ix) => book.sections[ix].title.clone(),
-                Line::Scene(ix) => book.scenes[ix].label.clone(),
+                Line::Document(ix) => book.scenes[ix].label.clone(),
                 Line::Unplaced(h) => h.title,
                 Line::Gap(_) => String::new(),
             })

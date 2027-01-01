@@ -4,7 +4,7 @@ use super::*;
 impl Workspace {
     pub(super) fn ignore_note(
         &mut self,
-        editor: &Entity<SceneEditor>,
+        editor: &Entity<ProseEditor>,
         issue: &longhand_core::language::Diagnostic,
         quote: &str,
         revision: &str,

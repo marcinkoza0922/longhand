@@ -122,8 +122,8 @@ fn files_at_a_commit_and_its_changes() {
 #[test]
 fn undoing_an_agent_task() {
     let (_dir, root, mut vcs) = setup();
-    let scene_path = root.join(SCENES_DIR).join("dockside.html");
-    fs::write(&scene_path, "<body><p>The ship came in on the evening tide.</p></body>").unwrap();
+    let document_path = root.join(SCENES_DIR).join("dockside.html");
+    fs::write(&document_path, "<body><p>The ship came in on the evening tide.</p></body>").unwrap();
     fs::create_dir_all(root.join("codex/characters")).unwrap();
     fs::write(root.join("codex/characters/mara.md"), "Mara, as the writer wrote her.").unwrap();
     fs::write(root.join("codex/characters/tom.md"), "Tom.").unwrap();

@@ -1,5 +1,5 @@
-//! Navigation of the combined draft, using list coordinates and the visible
-//! portions of inline editors. A scene jump stays in the reading view.
+//! Navigation in combined Draft uses list coordinates and the visible
+//! portions of inline editors. Jumping to a document keeps Draft open.
 
 use super::{ReadingView, Row};
 use crate::navigation::{Screen, Scroll, line_height, offset, pixels};
@@ -64,23 +64,23 @@ impl ReadingView {
     fn adjacent_start(&self, forward: bool) -> Option<(usize, usize)> {
         let top = self.list.logical_scroll_top().item_ix;
         let ix = self.starts.partition_point(|(row, _)| *row <= top).saturating_sub(1);
-        let (_, scene) = self.starts.get(ix)?;
-        let current = self.scenes.get(*scene)?;
+        let (_, document) = self.starts.get(ix)?;
+        let current = self.documents.get(*document)?;
         let next = if forward { ix + 1 } else { ix.checked_sub(1)? };
-        let (row, scene) = *self.starts.get(next)?;
-        let other = self.scenes.get(scene)?;
-        (current.book == other.book).then_some((row, scene))
+        let (row, document) = *self.starts.get(next)?;
+        let other = self.documents.get(document)?;
+        (current.book == other.book).then_some((row, document))
     }
 
     pub(crate) fn neighbour(&self, forward: bool) -> Option<&Slug> {
-        let (_, scene) = self.adjacent_start(forward)?;
-        self.scenes.get(scene).map(|other| &other.id)
+        let (_, document) = self.adjacent_start(forward)?;
+        self.documents.get(document).map(|other| &other.id)
     }
 
     pub(crate) fn jump(&mut self, forward: bool, cx: &mut Context<Self>) {
         let Some((row, _)) = self.adjacent_start(forward) else { return };
         self.scroll_visit += 1;
-        self.clear_active_scene(cx);
+        self.clear_active_document(cx);
         self.scroll_to_row(row, cx);
     }
 
@@ -116,8 +116,8 @@ impl ReadingView {
             if let Some(lines) = self.text_rows.0.borrow().get(&ix) {
                 let start = screen.top - pixels(viewport.top());
                 rows.extend(lines.iter().map(|line| line.start + start..line.end + start));
-            } else if let Row::Editor { scene } = row
-                && let Some(editor) = self.scenes.get(*scene).and_then(|scene| scene.editor.as_ref())
+            } else if let Row::Editor { document } = row
+                && let Some(editor) = self.documents.get(*document).and_then(|document| document.editor.as_ref())
             {
                 let editor = editor.read(cx);
                 let start = pixels(bounds.top() - viewport.top()) + screen.top;

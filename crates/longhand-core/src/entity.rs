@@ -37,7 +37,7 @@ pub use changes::{
 };
 pub use resolve::{
     NameAnachronism, ResolvedEntity, ResolvedFieldValue, StoryPoint, active_names_at, resolve_entity_at,
-    resolve_entity_at_with, scene_anachronisms,
+    resolve_entity_at_with, document_anachronisms,
 };
 
 pub const CODEX_DIR: &str = "codex";
@@ -299,7 +299,7 @@ pub struct EntityMeta {
     pub aliases: Vec<String>,
     #[serde(default)]
     pub provenance: Provenance,
-    /// Scenes this sheet was derived from, with their hashes then
+    /// Source documents and their prose hashes when this entry was derived
     /// (`docs/design/file-formats/story-records.md`, "Staleness").
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub source_hashes: crate::story::records::SourceHashes,
@@ -431,9 +431,9 @@ impl Provenance {
 /// Something that refers to an entity by id.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Reference {
-    /// A scene whose `pov` is the entity.
+    /// A document whose `pov` refers to the entry.
     ScenePov(Slug),
-    /// A scene whose `location` is the entity.
+    /// A document whose `location` refers to the entry.
     SceneLocation(Slug),
     /// An entity whose `ref` field `field` points to the entity.
     EntityField { entity: Slug, field: String },

@@ -113,7 +113,7 @@ impl ProgressView {
             .when(!self.data.problems.is_empty(), |part| part.child(div().text_xs().text_color(c.danger)
                 .child("Some writing sessions couldn’t be read. Word totals may be incomplete.")));
         let mut column = column.child(heading).child(today_tiles).child(outcomes).child(words);
-        column = column.child(self.scene_reviews(revision, c, cx));
+        column = column.child(self.document_reviews(revision, c, cx));
         if past.clone().next().is_some() {
             column = column.child(section("Recent days", c).children(past.map(|(date, day)| {
                 let counts = day.counts;
@@ -127,7 +127,7 @@ impl ProgressView {
         column
     }
 
-    fn scene_reviews(&self, revision: &Revision, c: Colors, cx: &Context<Self>) -> Div {
+    fn document_reviews(&self, revision: &Revision, c: Colors, cx: &Context<Self>) -> Div {
         let rows = &revision.report.scenes;
         let remaining = rows.iter().filter(|s| s.state == ReviewState::Pending).count();
         let changed = rows.iter().filter(|s| s.state == ReviewState::Changed).count();
@@ -147,7 +147,7 @@ impl ProgressView {
         let done = rows.iter().filter(|r| r.state == ReviewState::Reviewed);
         scenes.children(pending.chain(done).enumerate().map(|(ix, row)| {
             let id = row.scene.clone();
-            let name = self.data.scene_titles.get(id.as_str()).cloned().unwrap_or_else(|| id.to_string());
+            let name = self.data.document_titles.get(id.as_str()).cloned().unwrap_or_else(|| id.to_string());
             let state = match row.state {
                 ReviewState::Pending => "Pending",
                 ReviewState::Reviewed => "Reviewed",
@@ -159,7 +159,7 @@ impl ProgressView {
                 .border_b_1().border_color(c.border).text_sm()
                 .child(div().min_w_0().flex_1().truncate().child(name))
                 .child(div().text_xs().text_color(c.muted).child(status))
-                .on_click(cx.listener(move |_, _, _, cx| cx.emit(StoryEvent::Open(BinderRef::Scene(id.clone())))))
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(StoryEvent::Open(BinderRef::Document(id.clone())))))
         }))
     }
 }

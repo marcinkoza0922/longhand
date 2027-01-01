@@ -467,11 +467,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut p = Project::create(dir.path().join("novel"), "Novel").unwrap();
         let (old, new) = (Slug::new("untitled-scene").unwrap(), Slug::new("port").unwrap());
-        p.save_scene_prose(&old, "One ship.").unwrap();
+        p.save_document_prose(&old, "One ship.").unwrap();
         let mut vcs = Vcs::open_or_init(p.root()).unwrap();
         let author = vcs.author("Writer");
         vcs.commit_all(None, &author, &Default::default()).unwrap();
-        p.change_scene_id(&old, &new).unwrap();
+        p.change_document_id(&old, &new).unwrap();
         vcs.commit_all(None, &author, &Default::default()).unwrap();
         let path = "manuscript/scenes/port.html";
         let doc = HistoryDoc { path: path.into(), label: "Port".into(), kind: DiffKind::Scene };
@@ -487,7 +487,7 @@ mod tests {
         assert!(movement.hunks.is_empty());
         assert_eq!(movement.fields.len(), 1);
         assert!(read(1, Compare::Now).is_empty());
-        p.save_scene_prose(&new, "Two ships.").unwrap();
+        p.save_document_prose(&new, "Two ships.").unwrap();
         let changed = read(1, Compare::Now);
         assert!(changed.fields.is_empty());
         assert!(!changed.hunks.is_empty());

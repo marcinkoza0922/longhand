@@ -22,7 +22,7 @@ pub(crate) struct Highlight {
 pub(super) struct List {
     rows: Vec<Highlight>,
     current: Option<Slug>,
-    scene_only: bool,
+    document_only: bool,
     pub selected: usize,
     scroll: ScrollHandle,
 }
@@ -31,7 +31,7 @@ impl List {
     fn visible(&self) -> impl Iterator<Item = &Highlight> {
         self.rows
             .iter()
-            .filter(|row| !self.scene_only || self.current.as_ref() == Some(&row.scene))
+            .filter(|row| !self.document_only || self.current.as_ref() == Some(&row.scene))
     }
 
     pub fn len(&self) -> usize {
@@ -52,12 +52,12 @@ impl List {
 }
 
 impl BottomPanel {
-    pub(crate) fn set_highlight_scene(&mut self, current: Option<Slug>, cx: &mut Context<Self>) {
+    pub(crate) fn set_highlight_document(&mut self, current: Option<Slug>, cx: &mut Context<Self>) {
         let list = &mut self.highlights;
         if list.current != current {
             list.current = current;
-            list.scene_only &= list.current.is_some();
-            if list.scene_only {
+            list.document_only &= list.current.is_some();
+            if list.document_only {
                 list.select(0, cx);
             }
             cx.notify();
@@ -84,12 +84,12 @@ impl BottomPanel {
 
     pub(super) fn render_highlights(&self, focused: bool, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let list = &self.highlights;
-        let scope = |scene_only, label, cx: &mut Context<Self>| {
-            crate::choice_button::tab(label, label, list.scene_only == scene_only, cx)
-                .disabled(scene_only && list.current.is_none())
+        let scope = |document_only, label, cx: &mut Context<Self>| {
+            crate::choice_button::tab(label, label, list.document_only == document_only, cx)
+                .disabled(document_only && list.current.is_none())
                 .on_click(cx.listener(move |panel, _, window, cx| {
                     panel.focus(window, cx);
-                    panel.highlights.scene_only = scene_only;
+                    panel.highlights.document_only = document_only;
                     panel.highlights.select(0, cx);
                 }))
         };
@@ -157,7 +157,7 @@ impl BottomPanel {
                     let id = id.clone();
                     let quote = quote.clone();
                     let owner = panel.clone();
-                    let remove_scene = scene.clone();
+                    let remove_document = scene.clone();
                     let remove_id = id.clone();
                     menu.item(
                         PopupMenuItem::new("Change highlight color…").on_click(move |_, window, cx| {
@@ -201,7 +201,7 @@ impl BottomPanel {
                                 if let Some(panel) = panel.upgrade() {
                                     panel.update(cx, |_, cx| {
                                         cx.emit(BottomPanelEvent::EditHighlight(
-                                            remove_scene.clone(),
+                                            remove_document.clone(),
                                             remove_id.clone(),
                                             None,
                                         ));

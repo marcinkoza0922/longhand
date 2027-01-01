@@ -1,12 +1,12 @@
 //! Sorting and displaying the inspector’s annotation sections.
-use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, SceneAnnotations, Status};
+use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, Kind, DocumentAnnotations, Status};
 
 use super::AnnotationList;
 
 #[test]
 fn annotations_sort_into_sections() {
     let text = "Mara walked to Dockside. Her hands were cold.";
-    let mut all = SceneAnnotations::default();
+    let mut all = DocumentAnnotations::default();
     let comment = |body: &str| {
         let mut a = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
         a.body = body.into();

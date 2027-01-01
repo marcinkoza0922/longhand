@@ -1,6 +1,5 @@
-//! Structure actions on the binder's selection: new scenes, renaming,
-//! changing IDs, moving and deleting. Those on the manuscript's sections are
-//! in [`super::sections`].
+//! Create documents, rename items, change IDs, move and delete the binder
+//! selection. See [`super::sections`] for manuscript section actions.
 
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariant;
@@ -15,9 +14,9 @@ use crate::manuscript::{ItemRef, ManuscriptDoc};
 use crate::manuscript::corkboard::{reorder::{CardMove, Siblings}};
 
 impl Workspace {
-    /// If the writer is currently in the chapter text editor (`ReadingView`),
-    /// return the enclosing chapter section that holds scenes.
-    fn reading_chapter(&self, cx: &App) -> Option<Slug> {
+    /// Prefer the folder open in Draft, then the active document's parent.
+    /// A binder menu always targets its own row (docs/spec/workspace.md#ui-005).
+    fn draft_folder(&self, cx: &App) -> Option<Slug> {
         if self.context_row.is_some() {
             return None;
         }
@@ -29,34 +28,34 @@ impl Workspace {
         {
             return Some(id.clone());
         }
-        let active = view.read(cx).active_scene()?;
-        self.project.scene_parent(active).map(|s| s.id.clone())
+        let active = view.read(cx).active_document()?;
+        self.project.document_parent(active).map(|s| s.id.clone())
     }
 
-    fn scene_parent_in_draft(&self, cx: &App) -> Option<Slug> {
-        self.reading_chapter(cx).filter(|chapter| {
+    fn draft_folder_in_active_book(&self, cx: &App) -> Option<Slug> {
+        self.draft_folder(cx).filter(|folder| {
             self.project.manuscripts().next().is_none()
-                || self.project.manuscript_of(chapter).is_some_and(|book| Some(&book.id) == self.active_book(cx).as_ref())
+                || self.project.manuscript_of(folder).is_some_and(|book| Some(&book.id) == self.active_book(cx).as_ref())
         })
     }
 
     pub(super) fn creates_scene_immediately(&self, cx: &App) -> bool {
-        self.scene_parent_in_draft(cx).is_some_and(|chapter| crate::manuscript::single_scene_template(&self.project, &chapter))
+        self.draft_folder_in_active_book(cx).is_some_and(|folder| crate::manuscript::single_scene_template(&self.project, &folder))
     }
 
     pub(super) fn on_new_scene(&mut self, _: &NewScene, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(chapter) = self.scene_parent_in_draft(cx) {
+        if let Some(folder) = self.draft_folder_in_active_book(cx) {
             let title = self
                 .project
                 .structure
-                .section(&chapter)
+                .section(&folder)
                 .map_or_else(|| longhand_core::scene::UNTITLED.to_owned(), |s| s.title.clone());
-            let near = chapter.clone();
+            let near = folder.clone();
             self.pick_new_template(Kind::Scene, Some(&near), window, cx, move |ws, choice, window, cx| {
-                let pov = ws.project.initial_pov(&chapter, choice.as_ref());
+                let pov = ws.project.initial_pov(&folder, choice.as_ref());
                 let result = ws.project.create_document(longhand_core::structure::SectionRole::Scene,
-                    &title, Some(&chapter), None, "", |meta| { meta.template = choice; meta.pov = pov; });
-                ws.created_scene(result, window, cx);
+                    &title, Some(&folder), None, "", |meta| { meta.template = choice; meta.pov = pov; });
+                ws.created_document(result, window, cx);
             });
             return;
         }
@@ -65,17 +64,17 @@ impl Workspace {
 
     pub(super) fn on_rename(&mut self, _: &RenameItem, window: &mut Window, cx: &mut Context<Self>) {
         match self.target(cx) {
-            Some(BinderRef::Scene(id)) => {
-                let Some(scene) = self.project.scene(&id) else { return };
+            Some(BinderRef::Document(id)) => {
+                let Some(scene) = self.project.document(&id) else { return };
                 let meta = self.pane.pending_meta.get(&id).unwrap_or(scene.meta());
                 let title = crate::scene_title::field_text(&meta.title).to_owned();
                 let word = self
                     .project
-                    .scene_level(&id)
+                    .document_level(&id)
                     .map_or_else(|| "scene".to_owned(), |l| l.lower());
                 self.prompt(format!("Rename {word}"), "Title (optional)", title, "Rename", move |this, title, _, cx| {
                     this.save_now(cx);
-                    this.project.rename_scene(&id, crate::scene_title::stored(&title)).map_err(|e| e.to_string())?;
+                    this.project.rename_document(&id, crate::scene_title::stored(&title)).map_err(|e| e.to_string())?;
                     this.structure_changed(cx);
                     Ok(())
                 }, window, cx);
@@ -101,11 +100,11 @@ impl Workspace {
     pub(super) fn on_change_id(&mut self, _: &ChangeItemId, window: &mut Window, cx: &mut Context<Self>) {
         let parse = |s: &str| Slug::new(s.trim()).map_err(|e| e.to_string());
         match self.target(cx) {
-            Some(BinderRef::Scene(id)) => {
+            Some(BinderRef::Document(id)) => {
                 let detail = "Scene ID (lowercase letters, digits and hyphens; also the file name)";
                 self.prompt("Change scene ID", detail, id.to_string(), "Change ID", move |this, new, _, cx| {
                     let new = parse(&new)?;
-                    this.change_scene_id(&id, &new, cx).map_err(|e| e.to_string())
+                    this.change_document_id(&id, &new, cx).map_err(|e| e.to_string())
                 }, window, cx);
             }
             Some(BinderRef::Section(id)) => self.change_section_id(id, window, cx),
@@ -118,20 +117,20 @@ impl Workspace {
         }
     }
 
-    pub(super) fn change_scene_id(&mut self, id: &Slug, new: &Slug, cx: &mut Context<Self>) -> longhand_core::Result<()> {
+    pub(super) fn change_document_id(&mut self, id: &Slug, new: &Slug, cx: &mut Context<Self>) -> longhand_core::Result<()> {
         self.before_rename(cx)?;
-        self.project.change_scene_id(id, new)?;
+        self.project.change_document_id(id, new)?;
         if let Some(open) = &mut self.pane.open
-            && open.target == BinderRef::Scene(id.clone())
+            && open.target == BinderRef::Document(id.clone())
         {
-            open.target = BinderRef::Scene(new.clone());
+            open.target = BinderRef::Document(new.clone());
         }
-        self.documents_moved(|item| (item == &BinderRef::Scene(id.clone())).then(|| BinderRef::Scene(new.clone())));
+        self.documents_moved(|item| (item == &BinderRef::Document(id.clone())).then(|| BinderRef::Document(new.clone())));
         self.inspector_dirty = true;
         self.persist_ui_state(cx);
         self.structure_changed(cx);
-        self.select_in_binder(&BinderRef::Scene(new.clone()), cx);
-        self.commit_id_change(id, &BinderRef::Scene(new.clone()), cx);
+        self.select_in_binder(&BinderRef::Document(new.clone()), cx);
+        self.commit_id_change(id, &BinderRef::Document(new.clone()), cx);
         Ok(())
     }
 
@@ -152,8 +151,8 @@ impl Workspace {
         }
         let Some(item) = self.target(cx) else { return };
         let mut order = self.project.structure.clone();
-        let moved = if let BinderRef::Scene(id) = &item {
-            order.step_scene(id, up, self.project.levels())
+        let moved = if let BinderRef::Document(id) = &item {
+            order.step_document(id, up, self.project.levels())
         } else if let BinderRef::Section(id) = &item {
             order.step_section(id, up, self.project.levels())
         } else {
@@ -214,17 +213,17 @@ impl Workspace {
             return self.ask_to_leave(then, window, cx);
         }
         match item {
-            BinderRef::Scene(id) => {
+            BinderRef::Document(id) => {
                 let live_prose = match self.pane.open.as_ref().map(|open| (&open.target, &open.doc)) {
-                    Some((BinderRef::Scene(open), Doc::Scene(editor))) if open == &id => Some(editor.read(cx).text(cx)),
+                    Some((BinderRef::Document(open), Doc::Document(editor))) if open == &id => Some(editor.read(cx).text(cx)),
                     _ => None,
                 };
-                if self.project.is_blank_scene(&id, self.pane.pending_meta.get(&id), live_prose.as_deref()) {
-                    return self.delete_scene(&id, cx);
+                if self.project.is_blank_document(&id, self.pane.pending_meta.get(&id), live_prose.as_deref()) {
+                    return self.delete_document(&id, cx);
                 }
-                let title = format!("Delete the scene “{}”?", self.scene_label(&id));
+                let title = format!("Delete the scene “{}”?", self.document_label(&id));
                 let detail = "Longhand saves the scene and its annotations in project history before removing them.";
-                Self::confirm_delete(title, detail, window, cx, move |ws, _, cx| ws.delete_scene(&id, cx));
+                Self::confirm_delete(title, detail, window, cx, move |ws, _, cx| ws.delete_document(&id, cx));
             }
             BinderRef::Section(id) => {
                 if self.project.is_blank_section(&id) {
@@ -238,7 +237,7 @@ impl Workspace {
             BinderRef::Fact(id) => self.delete_record(RecordKind::Fact, id, window, cx),
             BinderRef::Thread(id) => self.delete_record(RecordKind::Thread, id, window, cx),
             BinderRef::Calendar(id) => self.delete_calendar(id, window, cx),
-            BinderRef::Finding(id) => self.ask_to_delete_finding(id, window, cx),
+            BinderRef::Issue(id) => self.ask_to_delete_issue(id, window, cx),
             BinderRef::Note(path) | BinderRef::NoteFolder(path) => self.ask_to_delete_note(path, window, cx),
             BinderRef::Research(path) => self.ask_to_remove_research(path, false, window, cx),
             BinderRef::ResearchFolder(path) => self.ask_to_remove_research(path, true, window, cx),
@@ -247,13 +246,13 @@ impl Workspace {
         }
     }
 
-    pub(super) fn delete_scene(&mut self, id: &Slug, cx: &mut Context<Self>) {
-        // Commit first, so the scene can be restored from history.
-        let Some(change) = self.commit_before_deleting(&BinderRef::Scene(id.clone()), cx) else { return };
-        if self.open_scene_id() == Some(id) {
+    pub(super) fn delete_document(&mut self, id: &Slug, cx: &mut Context<Self>) {
+        // Checkpoint first so History can restore the document.
+        let Some(change) = self.commit_before_deleting(&BinderRef::Document(id.clone()), cx) else { return };
+        if self.open_document_id() == Some(id) {
             self.close_open(cx);
         }
-        match self.project.delete_scene(id) {
+        match self.project.delete_document(id) {
             Ok(()) => {
                 self.structure_changed(cx);
                 self.record_change(change, cx);
@@ -268,7 +267,7 @@ impl Workspace {
         self.language_changed(cx);
         self.notice = None;
         self.refresh_sheet_targets(cx);
-        // The chapter being read is gone.
+        // Close the folder view if the folder is gone.
         if let Some(section @ BinderRef::Section(_)) = self.pane.target()
             && !self.exists(section)
         {
@@ -288,7 +287,7 @@ impl Workspace {
     fn card_section(&self, item: &ItemRef) -> Option<Slug> {
         let order = &self.project.structure;
         match item {
-            ItemRef::Scene(id) => Some(order.section_of(id)?.id.clone()),
+            ItemRef::Document(id) => Some(order.section_of(id)?.id.clone()),
             ItemRef::Section(id) => Some(order.section(id)?.id.clone()),
         }
     }

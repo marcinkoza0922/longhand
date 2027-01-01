@@ -23,7 +23,7 @@ fn closed_scene_recolor_survives_reopening_and_stays_private(cx: &mut TestAppCon
     cx.run_until_parked();
     ws.update(cx, |ws, cx| {
         ws.close_open(cx);
-        let scene = ws.project.structure.scenes().next().unwrap().clone();
+        let scene = ws.project.structure.documents().next().unwrap().clone();
         let notes = ws.project.annotations(&scene);
         let id = notes.iter().next().unwrap().0.id.clone();
         ws.bottom_panel.update(cx, |_, cx| {
@@ -42,7 +42,7 @@ fn closed_scene_recolor_survives_reopening_and_stays_private(cx: &mut TestAppCon
     cx.run_until_parked();
     assert_eq!(cx.update(|_, cx| Screen::current(cx).colors), ["#123456"]);
     let project = longhand_core::Project::open(&root).unwrap();
-    let scene = project.structure.scenes().next().unwrap();
+    let scene = project.structure.documents().next().unwrap();
     let notes = project.annotations(scene);
     assert_eq!(
         notes.iter().next().unwrap().0.highlight_color(),

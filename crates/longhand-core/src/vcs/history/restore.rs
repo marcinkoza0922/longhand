@@ -8,16 +8,16 @@ use crate::entity::{EntityFile, EntityMeta};
 use crate::fsutil::{checked_path, write_atomic, write_checked};
 use crate::items::{ItemPath, records::Index};
 use crate::note::{Note, NotePath};
-use crate::scene::{SceneFile, SceneMeta};
+use crate::scene::{DocumentFile, DocumentMeta};
 use crate::{Error, Result, Slug};
 
 fn stem(path: &str) -> Option<Slug> {
     Slug::new(Path::new(path).file_stem()?.to_str()?).ok()
 }
 
-fn scene(text: &str, path: &str) -> Option<SceneFile> {
+fn scene(text: &str, path: &str) -> Option<DocumentFile> {
     let id = stem(path)?;
-    let scene = SceneFile::parse(Path::new(path), text, || SceneMeta::new(id.clone(), "")).ok()?;
+    let scene = DocumentFile::parse(Path::new(path), text, || DocumentMeta::new(id.clone(), "")).ok()?;
     (scene.meta().id == id).then_some(scene)
 }
 
@@ -41,7 +41,7 @@ pub fn under_current_id(bytes: &[u8], old: &str, current: &str) -> Option<String
     let id = stem(current)?;
     if current.starts_with("manuscript/scenes/") {
         let mut doc = scene(text, old)?;
-        doc.set_meta(SceneMeta { id, ..doc.meta().clone() }).ok()?;
+        doc.set_meta(DocumentMeta { id, ..doc.meta().clone() }).ok()?;
         Some(doc.to_text())
     } else if current.starts_with("codex/") && current.ends_with(".md") {
         let mut doc = entity(text, old)?;

@@ -1,7 +1,6 @@
-//! The scene parser behind [`super::parse`]: Longhand's Markdown dialect
-//! (`docs/design/file-formats/scenes.md#markdown-dialect`) read with
-//! pulldown-cmark, plus two small passes for the Pandoc syntax pulldown-cmark
-//! doesn't know.
+//! [`super::parse()`] uses pulldown-cmark to read document prose in
+//! Longhand's Markdown dialect (`docs/design/file-formats/scenes.md#markdown-dialect`).
+//! Two extra passes handle the Pandoc syntax pulldown-cmark doesn't know.
 //!
 //! 1. **Fenced divs.** A first parse finds code and HTML blocks; outside
 //!    them, matching `::: class` … `:::` lines (at the top level or inside

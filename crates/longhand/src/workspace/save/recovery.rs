@@ -12,7 +12,7 @@ use gpui_kit::*;
 use longhand_core::Slug;
 use longhand_core::entity::EntityFile;
 use longhand_core::note::Note;
-use longhand_core::scene::{SceneFile, SceneMeta};
+use longhand_core::scene::{DocumentFile, DocumentMeta};
 use longhand_core::story::records::to_toml;
 
 use super::{Doc, SaveState, Workspace};
@@ -21,20 +21,20 @@ use crate::story::AnyRecord;
 
 pub(in crate::workspace) struct Missing {
     pub(in crate::workspace) name: String,
-    scenes: BTreeMap<Slug, SceneFile>,
+    documents: BTreeMap<Slug, DocumentFile>,
     note: Option<Note>,
 }
 
 impl Workspace {
-    fn edited_scenes(&self, cx: &App) -> BTreeSet<Slug> {
-        let mut scenes = self.pane.pending_meta.keys().cloned().collect::<BTreeSet<_>>();
+    fn edited_document_ids(&self, cx: &App) -> BTreeSet<Slug> {
+        let mut ids = self.pane.pending_meta.keys().cloned().collect::<BTreeSet<_>>();
         if let Some(open) = &self.pane.open {
-            scenes.extend(open.scene_id().cloned());
+            ids.extend(open.document_id().cloned());
             if let Doc::Manuscript(ManuscriptDoc::Reading(view)) = &open.doc {
-                scenes.extend(view.read(cx).dirty_editors().into_iter().map(|(id, _)| id));
+                ids.extend(view.read(cx).dirty_editors().into_iter().map(|(id, _)| id));
             }
         }
-        scenes
+        ids
     }
 
     /// The watcher and the save timer can run in either order.
@@ -54,10 +54,10 @@ impl Workspace {
         {
             return false;
         }
-        let scenes = self.edited_scenes(cx);
-        let missing_scene = scenes.iter().find(|id| {
-            self.project.scene(id).is_none()
-                || matches!(self.project.scene_path(id).try_exists(), Ok(false))
+        let document_ids = self.edited_document_ids(cx);
+        let missing_document = document_ids.iter().find(|id| {
+            self.project.document(id).is_none()
+                || matches!(self.project.document_path(id).try_exists(), Ok(false))
         });
         let missing_file = matches!(
             open.doc,
@@ -66,7 +66,7 @@ impl Workspace {
             || self.history_item(&open.target).is_some_and(|doc| {
                 matches!(self.project.root().join(doc.path).try_exists(), Ok(false))
             }));
-        if !missing_file && missing_scene.is_none() {
+        if !missing_file && missing_document.is_none() {
             return false;
         }
         let name = self
@@ -74,9 +74,9 @@ impl Workspace {
             .unwrap_or_else(|| open.target.id().to_string());
         self.pane.missing = Some(Missing {
             name,
-            scenes: scenes
+            documents: document_ids
                 .into_iter()
-                .filter_map(|id| self.project.scene(&id).cloned().map(|file| (id, file)))
+                .filter_map(|id| self.project.document(&id).cloned().map(|file| (id, file)))
                 .collect(),
             note: open
                 .note_path()
@@ -137,15 +137,15 @@ impl Workspace {
                 file.sync_all()
             }
         };
-        for id in self.edited_scenes(cx) {
-            let mut file = match missing.scenes.get(&id).or_else(|| self.project.scene(&id)) {
+        for id in self.edited_document_ids(cx) {
+            let mut file = match missing.documents.get(&id).or_else(|| self.project.document(&id)) {
                 Some(file) => file.clone(),
-                None => SceneFile::new(SceneMeta::new(id.clone(), id.to_string()), "")?,
+                None => DocumentFile::new(DocumentMeta::new(id.clone(), id.to_string()), "")?,
             };
             if let Some(meta) = self.pane.pending_meta.get(&id) {
                 file.set_meta(meta.clone())?;
             }
-            if let Some(editor) = open.editor_for_scene(&id, cx) {
+            if let Some(editor) = open.editor_for_document(&id, cx) {
                 let editor = editor.read(cx);
                 let prose = editor.text_str();
                 file.set_prose(prose);
@@ -186,7 +186,7 @@ impl Workspace {
                 };
                 write(&format!("{id}.toml"), &text)?;
             }
-            Doc::Scene(_)
+            Doc::Document(_)
             | Doc::Manuscript(_)
             | Doc::Timeline(_)
             | Doc::Knowledge(_)

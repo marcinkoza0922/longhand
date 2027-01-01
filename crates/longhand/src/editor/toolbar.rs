@@ -20,7 +20,7 @@ use gpui_kit::*;
 use longhand_core::draft::{Properties, edit::Change};
 
 use super::{
-    InsertImage, InsertSceneBreak, SceneEditor, ToggleBold, ToggleItalic, ToggleQuote, draft::*,
+    InsertImage, InsertSceneBreak, ProseEditor, ToggleBold, ToggleItalic, ToggleQuote, draft::*,
     prose_font, prose_size,
 };
 
@@ -89,7 +89,7 @@ fn text_color_button(ink: &str, name: &str, cx: &App) -> Button {
         )
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Keep the prose selection highlighted while a toolbar popup or input
     /// holds keyboard focus.
     pub(super) fn keep_selection_with(&self, focus: Option<FocusHandle>, cx: &mut App) {
@@ -146,8 +146,8 @@ impl SceneEditor {
     }
 
     pub(crate) fn toolbar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let scene = self.title.is_some() || self.inline_boundaries;
-        if !scene {
+        let manuscript = self.title.is_some() || self.inline_boundaries;
+        if !manuscript {
             return self.formatting_toolbar(f32::INFINITY, window, cx);
         }
         self.toolbar_motion.sample(window, cx);
@@ -193,8 +193,8 @@ impl SceneEditor {
     fn formatting_toolbar(&mut self, available: f32, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let compact = available < 51.;
         let focus = self.state.read(cx).focus_handle(cx);
-        let scene = self.title.is_some() || self.inline_boundaries;
-        // Avoid parsing the scene again on unrelated redraws (e.g. hover).
+        let manuscript = self.title.is_some() || self.inline_boundaries;
+        // Avoid parsing the document again on unrelated redraws (e.g. hover).
         if self.toolbar_state.is_none() {
             self.toolbar_state = Some(self.current_format(cx));
         }
@@ -208,7 +208,7 @@ impl SceneEditor {
             let v = self.toolbar_state.as_ref().expect("computed above").value("size");
             if v.is_empty() { size.trim_end_matches('0').trim_end_matches('.').to_owned() } else { v.to_owned() }
         };
-        if scene {
+        if manuscript {
             self.sync_font_picker(&active_font, window, cx);
             self.sync_size_input(&active_size, window, cx);
         }
@@ -227,14 +227,14 @@ impl SceneEditor {
             .gap_px()
             .child(toggle("fmt-bold", "bold", IconName::Bold, "Bold", &ToggleBold))
             .child(toggle("fmt-italic", "italic", IconName::Italic, "Italic", &ToggleItalic))
-            .when(scene, |row| {
+            .when(manuscript, |row| {
                 row.child(toggle("fmt-underline", "underline", IconName::Underline, "Underline", &ToggleUnderline))
                     .child(toggle("fmt-strike", "strike", IconName::Strikethrough, "Strikethrough", &ToggleStrike))
                     .child(toggle("fmt-caps", "caps", IconName::CaseUpper, "Small caps", &ToggleSmallCaps))
             });
         let inserts = group(cx)
             .child(button("fmt-quote", IconName::TextQuote, "Block quote", &ToggleQuote, &focus, cx))
-            .when(scene, |row| {
+            .when(manuscript, |row| {
                 row.child(button(
                     "fmt-image",
                     IconName::Image,
@@ -264,7 +264,7 @@ impl SceneEditor {
             .border_b_1()
             .border_color(cx.theme().border)
             .bg(cx.theme().sidebar);
-        if !scene {
+        if !manuscript {
             return bar.child(emphasis).child(inserts);
         }
         let menu = |id, key, trigger: Button| {
@@ -375,7 +375,7 @@ impl SceneEditor {
     }
 }
 
-fn apply(item: PopupMenuItem, editor: &Entity<SceneEditor>, change: Change) -> PopupMenuItem {
+fn apply(item: PopupMenuItem, editor: &Entity<ProseEditor>, change: Change) -> PopupMenuItem {
     let editor = editor.downgrade();
     item.on_click(move |_, w, cx| {
         let Some(editor) = editor.upgrade() else { return };
@@ -396,9 +396,9 @@ pub(super) fn swatch_item(label: &str, ink: Hsla) -> PopupMenuItem {
     .accessibility_label(label.to_owned())
 }
 
-fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &App) -> PopupMenu {
-    let scene = editor.read(cx);
-    let Some(current) = &scene.toolbar_state else { return menu };
+fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<ProseEditor>, cx: &App) -> PopupMenu {
+    let state = editor.read(cx);
+    let Some(current) = &state.toolbar_state else { return menu };
     let selected = match current.value(key) {
         "" if key == "color" => "auto",
         value => value,
@@ -425,7 +425,7 @@ fn choices(mut menu: PopupMenu, key: &str, editor: &Entity<SceneEditor>, cx: &Ap
             .menu_with_check("Align right", selected == "right", Box::new(AlignRight))
             .menu_with_check("Justify", selected == "justify", Box::new(Justify)),
         "style" => {
-            let styles = &scene.styles;
+            let styles = &state.styles;
             let body = styles.get("body").map_or("Body", |s| s.name.as_str());
             menu = menu.menu_with_check(
                 body.to_owned(),

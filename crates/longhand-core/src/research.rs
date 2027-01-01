@@ -2,7 +2,7 @@
 //! way (`docs/design/version-control/milestone-9.md#adding-images`).
 //!
 //! Files are always copied, never moved. Images can be converted to WebP or
-//! JPEG and scaled down first ([`probe`], [`convert`]); [`replace_in_place`]
+//! JPEG and scaled down first ([`probe`], [`convert()`]). [`replace_in_place`]
 //! shrinks an image already in the project.
 
 mod browse;

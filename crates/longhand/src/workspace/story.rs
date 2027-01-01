@@ -112,7 +112,7 @@ impl Workspace {
             StoryEvent::Open(_)
             | StoryEvent::OpenToSide(_)
             | StoryEvent::OpenPassage(_)
-            | StoryEvent::OpenScene { .. }
+            | StoryEvent::OpenDocument { .. }
             | StoryEvent::MountEditor { .. }
             | StoryEvent::NewChildSection { .. }
             | StoryEvent::ScopeSection(_)
@@ -128,16 +128,16 @@ impl Workspace {
             | StoryEvent::SaveFact(_)
             | StoryEvent::MarkUpToDate(_)
             | StoryEvent::ReviewFact(_)
-            | StoryEvent::SceneMeta(_)
-            | StoryEvent::BatchSceneMeta(_)
-            | StoryEvent::PlaceScene { .. }
-            | StoryEvent::PlaceScenes { .. }
+            | StoryEvent::DocumentMeta(_)
+            | StoryEvent::BatchDocumentMeta(_)
+            | StoryEvent::PlaceDocument { .. }
+            | StoryEvent::PlaceDocuments { .. }
             | StoryEvent::ReorderCards(_)
-            | StoryEvent::InsertScene { .. }
-            | StoryEvent::DuplicateScene(_)
-            | StoryEvent::PickForScene(_)
+            | StoryEvent::InsertDocument { .. }
+            | StoryEvent::DuplicateDocument(_)
+            | StoryEvent::PickForDocument(_)
             | StoryEvent::OutlineThread(_)
-            | StoryEvent::FilterScenes(_)
+            | StoryEvent::FilterDocuments(_)
             | StoryEvent::ChooseTime
             | StoryEvent::SetStage(..)
             | StoryEvent::ProgressFeedback(..)
@@ -149,7 +149,7 @@ impl Workspace {
             StoryEvent::Open(item) => self.open_item(item.clone(), true, window, cx),
             StoryEvent::OpenToSide(item) => self.open_to_side(item.clone(), window, cx),
             StoryEvent::OpenPassage(id) => self.open_passage(id, None, window, cx),
-            StoryEvent::OpenScene { scene, at } => self.edit_while_reading(scene, *at, window, cx),
+            StoryEvent::OpenDocument { scene, at } => self.edit_while_reading(scene, *at, window, cx),
             StoryEvent::MountEditor { scene, at } => {
                 if let Some(crate::manuscript::ManuscriptDoc::Reading(view)) = self.manuscript().cloned() {
                     self.mount_inline_editor(&view, scene, *at, window, cx);
@@ -213,7 +213,7 @@ impl Workspace {
             }
             StoryEvent::Selected(selection) => {
                 if self.pane.story_selection != *selection {
-                    // Edits to the scene shown before are written first.
+                    // Edits to the document shown before are written first.
                     self.save_now(cx);
                     self.pane.story_selection = selection.clone();
                     self.follow_in_binder(selection.as_ref(), cx);
@@ -232,39 +232,39 @@ impl Workspace {
             StoryEvent::MarkUpToDate(record) => self.mark_up_to_date(record.clone(), cx),
             StoryEvent::ReviewFact(id) => self.review_fact(id, window, cx),
             StoryEvent::Create(create) => self.create_for(create, window, cx),
-            StoryEvent::SceneMeta(meta) => {
+            StoryEvent::DocumentMeta(meta) => {
                 self.inspector_dirty = true;
-                self.scene_meta_edited(meta, window, cx);
+                self.document_meta_edited(meta, window, cx);
             }
-            StoryEvent::BatchSceneMeta(metas) => {
+            StoryEvent::BatchDocumentMeta(metas) => {
                 self.inspector_dirty = true;
                 for meta in metas {
-                    self.scene_meta_edited(meta, window, cx);
+                    self.document_meta_edited(meta, window, cx);
                 }
             }
-            StoryEvent::PlaceScene { scene, section, at } => {
+            StoryEvent::PlaceDocument { scene, section, at } => {
                 let landing = Landing::Scene { section: section.clone(), at: *at };
-                self.land(&BinderRef::Scene(scene.clone()), landing, window, cx);
+                self.land(&BinderRef::Document(scene.clone()), landing, window, cx);
             }
-            StoryEvent::PlaceScenes { scenes, section, at } => {
-                self.place_scenes(scenes, section, *at, window, cx);
+            StoryEvent::PlaceDocuments { scenes, section, at } => {
+                self.place_documents(scenes, section, *at, window, cx);
             }
             StoryEvent::ReorderCards(movement) => self.reorder_cards(movement, window, cx),
-            StoryEvent::InsertScene { section, at } => {
+            StoryEvent::InsertDocument { section, at } => {
                 self.insert_scene_at(section, *at, window, cx);
             }
-            StoryEvent::DuplicateScene(scene) => {
-                self.duplicate_scene(scene, cx);
+            StoryEvent::DuplicateDocument(scene) => {
+                self.duplicate_document(scene, cx);
             }
             StoryEvent::ChooseTime => self.choose_event_time(window, cx),
-            StoryEvent::PickForScene(what) => self.pick_for_scene(*what, window, cx),
+            StoryEvent::PickForDocument(what) => self.pick_for_document(*what, window, cx),
             StoryEvent::OutlineThread(id) => {
                 let mut filters = self.planning.filters.clone();
                 filters.thread = Some(id.clone());
-                self.filter_scenes(filters, cx);
+                self.filter_documents(filters, cx);
                 self.switch_manuscript(crate::binder::ManuscriptView::Outline, window, cx);
             }
-            StoryEvent::FilterScenes(filters) => self.filter_scenes(filters.clone(), cx),
+            StoryEvent::FilterDocuments(filters) => self.filter_documents(filters.clone(), cx),
             StoryEvent::SetStage(book, stage) => self.set_stage(book.as_ref(), *stage, cx),
             StoryEvent::ProgressSnapshot => {
                 self.close_progress_modal(window, cx);
@@ -294,7 +294,7 @@ impl Workspace {
         }
     }
 
-    /// After story records, scenes' times or threads, or the Codex changed:
+    /// After story records, documents' times or threads, or the Codex changed:
     /// refresh the binder, the inspector, Review and the open view or
     /// sheet.
     pub(super) fn story_changed(&mut self, cx: &mut Context<Self>) {
@@ -309,7 +309,7 @@ impl Workspace {
             _ => self.refresh_open_view(cx),
         }
         self.refresh_sheet_knowledge(cx);
-        self.sync_findings(cx);
+        self.sync_issues(cx);
         self.inspector_dirty = true;
         self.review_dirty = true;
         self.update_stale(cx);
@@ -322,7 +322,7 @@ impl Workspace {
         let (record_sheet, calendar) = match &self.pane.open.as_ref()?.doc {
             Doc::Record(sheet) => (Some(sheet.clone()), None),
             Doc::Calendar(editor) => (None, Some(editor.clone())),
-            Doc::Scene(_)
+            Doc::Document(_)
             | Doc::Entity(_)
             | Doc::Note(_)
             | Doc::Timeline(_)
@@ -386,7 +386,7 @@ impl Workspace {
         let record = match &self.pane.open.as_ref()?.doc {
             Doc::Record(sheet) => Some(sheet.read(cx).record(cx)),
             Doc::Calendar(_) => None,
-            Doc::Scene(_)
+            Doc::Document(_)
             | Doc::Entity(_)
             | Doc::Note(_)
             | Doc::Timeline(_)

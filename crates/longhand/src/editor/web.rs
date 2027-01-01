@@ -4,7 +4,7 @@ use std::ops::Range;
 use gpui_kit::component::input::InputHitArea;
 use gpui_kit::*;
 use longhand_core::markdown::{spans_with_web, web::Format};
-use super::SceneEditor;
+use super::ProseEditor;
 use longhand_core::note::bookmark::browser_url;
 #[cfg(test)] use longhand_core::note::bookmark::LIMIT;
 
@@ -32,7 +32,7 @@ pub(super) enum WebAction {
     Edit,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn scan_web(&mut self) {
         let format = if matches!(self.kind, super::ProseKind::PlainText) {
             Format::Literal

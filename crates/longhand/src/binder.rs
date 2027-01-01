@@ -18,13 +18,13 @@ pub const MANUSCRIPT: BinderRef = BinderRef::Group("manuscript");
 pub const UNPLACED: BinderRef = BinderRef::Group("unplaced");
 pub const CODEX: BinderRef = BinderRef::Group("codex");
 pub const CALENDARS: BinderRef = BinderRef::Group("calendars");
-/// Loose notes: what fits nowhere else, as the writer likes it.
+/// Research shares the Notes tab but has its own tree.
 pub const RESEARCH: BinderRef = BinderRef::Group("research");
 pub const NOTES: BinderRef = BinderRef::Group("notes");
 pub const EDITORIAL: BinderRef = BinderRef::Group("editorial");
 
-/// Visual divider inside the Codex separating user-defined entity types from
-/// built-in world records (Events, Facts, Calendars).
+/// The World divider separates Codex types (including Events) from
+/// Timeline, Knowledge Matrix and Calendars.
 pub const CODEX_RECORDS_DIVIDER: &str = "divider:codex-records";
 /// The row of the line that sets Notes apart from the sections above it.
 pub const NOTES_DIVIDER: &str = "divider:notes";
@@ -37,8 +37,8 @@ pub enum Section {
 }
 
 impl Section {
-    /// The section that the row with this id is part of the structure of,
-    /// which colors its icon. Scenes and entries keep the ordinary color, so lists
+    /// The binder section whose color this row's icon uses.
+    /// Documents and entries keep the ordinary color, so lists
     /// stay easy to read (`docs/design/sections/README.md`, "The binder").
     pub fn of_row(id: &SharedString) -> Option<Self> {
         if [MANUSCRIPT, UNPLACED].iter().any(|row| row.id() == *id) {
@@ -79,10 +79,9 @@ pub fn items_for_tab(
     }
 }
 
-/// Build the full binder tree for `project` (used when filtering across all
-/// sections, and in tests). With a `filter`, only items whose title (or an
-/// entity's alias) fuzzy-matches it are shown, with the groups they're in,
-/// all expanded; a matching section or entity type shows all of its items.
+/// Build the full tree for cross-tab filtering and tests. Show matches on
+/// titles and entry aliases with their ancestors expanded. A matching
+/// folder or Codex type brings all its children into view.
 pub fn items(
     project: &Project,
     filter: &str,
@@ -100,30 +99,30 @@ pub fn items(
 }
 
 fn manuscript_roots(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Vec<TreeItem> {
-    let mut sections = Vec::new();
+    let mut rows = Vec::new();
     if filtering {
         for view in ManuscriptView::ALL {
             if hit(view.label()) || view.keywords().iter().copied().any(hit) {
-                sections.push(TreeItem::new(BinderRef::Manuscript(view).id(), view.label()));
+                rows.push(TreeItem::new(BinderRef::Manuscript(view).id(), view.label()));
             }
         }
     }
-    sections.extend(section_items(project, filtering, hit));
+    rows.extend(section_items(project, filtering, hit));
     // An explicit manuscript takes the place of the single novel's row.
     // Its peers share the same depth, including folders of manuscripts.
     let mut roots = if project.manuscripts().next().is_some() {
-        sections
-    } else if !filtering || !sections.is_empty() {
-        vec![TreeItem::new(MANUSCRIPT.id(), "Manuscript").expanded(true).children(sections)]
+        rows
+    } else if !filtering || !rows.is_empty() {
+        vec![TreeItem::new(MANUSCRIPT.id(), "Manuscript").expanded(true).children(rows)]
     } else {
         Vec::new()
     };
 
     let unplaced: Vec<_> = project
-        .unplaced_scenes()
+        .unplaced_documents()
         .into_iter()
-        .filter(|id| !filtering || hit(&scene_title(project, id)))
-        .map(|id| scene_item(project, id))
+        .filter(|id| !filtering || hit(&document_label(project, id)))
+        .map(|id| document_item(project, id))
         .collect();
     if !unplaced.is_empty() {
         roots.push(TreeItem::new(UNPLACED.id(), "Unplaced scenes").expanded(true).children(unplaced));
@@ -155,15 +154,15 @@ fn notes_and_research_roots(
     roots
 }
 
-fn scene_title(project: &Project, id: &Slug) -> String {
-    project.scene(id).map(crate::scene_title::label).unwrap_or_else(|| format!("{id} (missing)"))
+fn document_label(project: &Project, id: &Slug) -> String {
+    project.document(id).map(crate::scene_title::label).unwrap_or_else(|| format!("{id} (missing)"))
 }
 
-fn scene_item(project: &Project, id: &Slug) -> TreeItem {
-    TreeItem::new(BinderRef::Scene(id.clone()).id(), scene_title(project, id))
+fn document_item(project: &Project, id: &Slug) -> TreeItem {
+    TreeItem::new(BinderRef::Document(id.clone()).id(), document_label(project, id))
 }
 
-/// The manuscript's sections, each with the scenes and the sections in it.
+/// Build folder and document rows from the manuscript structure.
 fn section_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool) -> Vec<TreeItem> {
     let sections = &project.structure.sections;
     let parents = project.structure.parents();
@@ -177,16 +176,18 @@ fn section_items(project: &Project, filtering: bool, hit: &dyn Fn(&str) -> bool)
     }
     let levels = project.levels();
     for (ix, (section, (parent, all))) in sections.iter().zip(parents.into_iter().zip(shown)).enumerate().rev() {
+        // A document has one row keyed by its prose ID. Its section ID
+        // identifies the placement (docs/spec/project.md#project-011).
         if section.is_file(levels)
             && let [scene_id] = section.scenes.as_slice()
         {
-            if all || hit(&scene_title(project, scene_id)) {
-                made.entry(parent).or_default().push(scene_item(project, scene_id));
+            if all || hit(&document_label(project, scene_id)) {
+                made.entry(parent).or_default().push(document_item(project, scene_id));
             }
             continue;
         }
-        let scenes = section.scenes.iter().filter(|id| all || hit(&scene_title(project, id)));
-        let mut children: Vec<TreeItem> = scenes.map(|id| scene_item(project, id)).collect();
+        let documents = section.scenes.iter().filter(|id| all || hit(&document_label(project, id)));
+        let mut children: Vec<TreeItem> = documents.map(|id| document_item(project, id)).collect();
         children.extend(made.remove(&Some(ix)).unwrap_or_default().into_iter().rev());
         if all || !children.is_empty() {
             let row = TreeItem::new(BinderRef::Section(section.id.clone()).id(), section.title.clone());
@@ -201,8 +202,8 @@ fn counted(name: &str, n: usize) -> String {
     if n == 0 { name.to_owned() } else { format!("{name} ({n})") }
 }
 
-/// Build a binder tree row for a Codex type and recursively its subtypes and
-/// direct entries.
+/// Keep a Codex type visible if it has entries anywhere in its subtree
+/// or the binder should also show it when empty.
 pub(crate) fn visible_type(project: &Project, kind: &Slug, everything: bool) -> bool {
     project.entity_type(kind).is_some_and(|ty| everything || ty.is_shown_when_empty(kind)
         || !project.entities_in_subtree(kind).is_empty())
@@ -226,7 +227,7 @@ fn codex_type_item(
     let label = counted(&display, total_entries);
     let all = !filtering || parent_matched || hit(&ty.name) || hit(ty.plural.as_str());
     let shown = |e: &EntityFile| hit(&e.meta().name) || e.meta().aliases.iter().any(|a| hit(a));
-    let entity_item =
+    let entry_item =
         |e: &EntityFile| TreeItem::new(BinderRef::Entity(e.meta().id.clone()).id(), e.meta().name.clone());
 
     let mut children = Vec::new();
@@ -235,9 +236,9 @@ fn codex_type_item(
             children.push(item);
         }
     }
-    for entity in project.binder_entries(kind) {
-        if all || shown(entity) {
-            children.push(entity_item(entity));
+    for entry in project.binder_entries(kind) {
+        if all || shown(entry) {
+            children.push(entry_item(entry));
         }
     }
     let expanded = if is_subtype { true } else { filtering };
@@ -414,7 +415,7 @@ mod tests {
             NOTES,
             EDITORIAL,
             BinderRef::Note(NotePath::new("type:a.md").unwrap()),
-            BinderRef::Scene(slug("one")),
+            BinderRef::Document(slug("one")),
             BinderRef::Entity(slug("mara")),
         ] {
             assert_eq!(section(row.clone()), None, "{row:?}");

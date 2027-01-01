@@ -14,17 +14,17 @@ use super::Corkboard;
 use super::menus::{build_pov_menu, build_status_menu, build_threads_menu};
 use super::options::status_color;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
-use crate::manuscript::model::{SceneRow, SceneSignals};
+use crate::manuscript::model::{DocumentRow, DocumentSignals};
 use crate::story::StoryEvent;
-use crate::story::colors::finding_color;
+use crate::story::colors::issue_color;
 
 /// Quiet editorial/continuity badges shown in the card header when non-zero.
-pub(super) fn render_signals(id: &Slug, signals: SceneSignals, cx: &App) -> Option<AnyElement> {
+pub(super) fn render_signals(id: &Slug, signals: DocumentSignals, cx: &App) -> Option<AnyElement> {
     if !signals.any() {
         return None;
     }
     let theme = cx.theme();
-    let f_color = finding_color(cx);
+    let f_color = issue_color(cx);
     let stale_color = crate::theme::semantic_color("thread-7", cx);
     let mut parts = Vec::new();
     if signals.findings > 0 {
@@ -69,7 +69,7 @@ pub(super) fn render_signals(id: &Slug, signals: SceneSignals, cx: &App) -> Opti
 impl Corkboard {
     /// Card footer: clickable POV line, clickable Status badge pill, clickable
     /// Thread dots, and right-aligned word count / goal.
-    pub(super) fn render_foot(&self, scene: &SceneRow, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_foot(&self, scene: &DocumentRow, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme();
         let muted = theme.muted_foreground;
         let id = scene.id().clone();
@@ -194,9 +194,9 @@ impl Corkboard {
             .into_any_element()
     }
 
-    /// Compact batch action bar shown above the board whenever 2+ scene cards are selected.
+    /// Compact batch action bar shown above the board whenever 2+ document cards are selected.
     pub(super) fn render_selection_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.selected_scenes.len() < 2 {
+        if self.selected_documents.len() < 2 {
             return None;
         }
         let theme = cx.theme();
@@ -205,13 +205,13 @@ impl Corkboard {
             .scenes
             .iter()
             .map(|s| s.id().clone())
-            .filter(|id| self.selected_scenes.contains(id))
+            .filter(|id| self.selected_documents.contains(id))
             .collect();
         let count = targets.len();
         let board = cx.entity().downgrade();
         let (b_st, t_st) = (board.clone(), targets.clone());
         let (b_pov, t_pov, pov_choices) = (board.clone(), targets.clone(), self.manuscript.pov_choices.clone());
-        let (b_mv, t_mv, chapters) = (board, targets, self.manuscript.chapter_targets.clone());
+        let (b_mv, t_mv, folders) = (board, targets, self.manuscript.destination_folders.clone());
 
         Some(
             h_flex()
@@ -243,7 +243,7 @@ impl Corkboard {
                         .dropdown_caret(true)
                         .dropdown_menu(move |menu, _, _| build_pov_menu(menu, &t_pov, &pov_choices, None, b_pov.clone())),
                 )
-                .when(!chapters.is_empty(), |bar| {
+                .when(!folders.is_empty(), |bar| {
                     bar.child(
                         Button::new("batch-move")
                             .xsmall()
@@ -251,12 +251,12 @@ impl Corkboard {
                             .label("Move to")
                             .dropdown_caret(true)
                             .dropdown_menu(move |mut menu, _, _| {
-                                for (sec_id, title) in &chapters {
+                                for (sec_id, title) in &folders {
                                     let (b, t, dest) = (b_mv.clone(), t_mv.clone(), sec_id.clone());
                                     menu = menu.item(PopupMenuItem::new(title.clone()).on_click(move |_, _, cx| {
                                         b.update(cx, |this, cx| {
-                                            let at = this.scenes_of(&dest).filter(|s| !t.contains(s)).count();
-                                            cx.emit(StoryEvent::PlaceScenes {
+                                            let at = this.documents_of(&dest).filter(|s| !t.contains(s)).count();
+                                            cx.emit(StoryEvent::PlaceDocuments {
                                                 scenes: t.clone(),
                                                 section: dest.clone(),
                                                 at,
@@ -276,9 +276,9 @@ impl Corkboard {
                         .ghost()
                         .label("Clear selection")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.selected_scenes.clear();
-                            if let Some(crate::manuscript::ItemRef::Scene(id)) = &this.selected {
-                                this.selected_scenes.insert(id.clone());
+                            this.selected_documents.clear();
+                            if let Some(crate::manuscript::ItemRef::Document(id)) = &this.selected {
+                                this.selected_documents.insert(id.clone());
                             }
                             cx.notify();
                         })),

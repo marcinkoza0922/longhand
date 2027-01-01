@@ -39,7 +39,7 @@ fn tasks_commit_the_writers_changes_then_the_agents() {
 
     simulate_write(&mut h, "codex/characters/tobin.md", "---\nid: tobin\ntype: character\nname: Tobin\nprovenance: agent\n---\n\nA boatman.\n", "Updated character tobin");
     simulate_write(&mut h, "suggestions/p-0002.toml", "id = 'p-0002'\n", "Proposed a change to character mara-voss (p-0002)");
-    // Meanwhile the writer edits a scene: not the agent's to commit.
+    // The writer's document edit stays out of the agent's commit.
     fs::write(h.root.join("notes/ideas.md"), "A lighthouse, and a storm.").unwrap();
     h.server.tick(Instant::now() + Duration::from_secs(3600));
     assert_eq!(git_log(&h.root).len(), commits + 1, "no idle commit during a task");

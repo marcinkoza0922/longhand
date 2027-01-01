@@ -1,7 +1,7 @@
 //! A title field edits only the writer's title. Navigation can show a
 //! short excerpt in its place without writing it to the project.
 
-use longhand_core::scene::{SceneFile, UNTITLED};
+use longhand_core::scene::{DocumentFile, UNTITLED};
 
 pub fn field_text(title: &str) -> &str {
     if title == UNTITLED { "" } else { title }
@@ -12,7 +12,7 @@ pub fn stored(text: &str) -> &str {
     if title.is_empty() { UNTITLED } else { title }
 }
 
-pub fn label(scene: &SceneFile) -> String {
+pub fn label(scene: &DocumentFile) -> String {
     display(&scene.meta().title, scene.prose())
 }
 

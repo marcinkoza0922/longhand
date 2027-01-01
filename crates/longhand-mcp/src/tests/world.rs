@@ -19,7 +19,7 @@ fn travel_deletions_wait_for_review_and_recheck_disk() {
         h.ok(tool, input.clone());
         let request = json!({"id":input["id"],"delete":true});
         let response = h.ok(tool, request.clone());
-        let p = h.server.project.proposals().0.pop().unwrap();
+        let p = h.server.project.open_record_suggestions().0.pop().unwrap();
         assert!(response.contains(&format!("record:{}", p.id)));
         let path = h.root.join(&p.path);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), p.base);
@@ -31,7 +31,7 @@ fn travel_deletions_wait_for_review_and_recheck_disk() {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), changed);
         std::fs::write(&path, &p.base).unwrap();
         h.ok(tool, request.clone());
-        let accepted = h.server.project.proposals().0.pop().unwrap();
+        let accepted = h.server.project.open_record_suggestions().0.pop().unwrap();
         h.server.project.accept_reviewed(&accepted).unwrap();
         assert!(!path.exists());
         h.err(tool, request);

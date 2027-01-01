@@ -4,7 +4,7 @@ use super::*;
 use crate::draft::{Properties, Style};
 use crate::export::{self, ManuscriptOptions};
 use crate::manuscript::{Book, BookOptions};
-use crate::scene::SceneStatus;
+use crate::scene::DocumentStatus;
 use crate::structure::schema::LevelChange;
 use crate::templates::{Heading, Kind, NumberStyle, Template};
 
@@ -50,10 +50,10 @@ fn chapter_numbers_use_the_template_style_without_rewriting_titles() {
 fn roman_headings_follow_book_order_after_reopening_and_moving() {
     let (_dir, mut p) = temp_project();
     let scene = p.create_chapter_with_scene("The quay", None, Kind::Chapter, None).unwrap();
-    p.save_scene_prose(&scene, "A ship.").unwrap();
-    let mut meta = p.scene(&scene).unwrap().meta().clone();
-    meta.status = SceneStatus::Final;
-    p.set_scene_meta(meta).unwrap();
+    p.save_document_prose(&scene, "A ship.").unwrap();
+    let mut meta = p.document(&scene).unwrap().meta().clone();
+    meta.status = DocumentStatus::Final;
+    p.set_document_meta(meta).unwrap();
     let t = Template {
         heading: Heading::Custom,
         custom: "Chapter {number}".into(),
@@ -62,7 +62,7 @@ fn roman_headings_follow_book_order_after_reopening_and_moving() {
     };
     define(&mut p, Kind::Chapter, t);
     let mut p = Project::open(p.root()).unwrap();
-    let options = BookOptions { min_status: Some(SceneStatus::Final) };
+    let options = BookOptions { min_status: Some(DocumentStatus::Final) };
     let book = Book::from_project(&p, None, &options).unwrap();
     assert_eq!(book.chapters[0].title, "The quay");
     assert_eq!(book.chapters[0].heading(), "Chapter II", "the first chapter was filtered out");
@@ -98,41 +98,41 @@ fn mixed_povs_filter_before_resolving_the_opening_and_incoming_breaks() {
     define(&mut p, Kind::Chapter, t);
     define(&mut p, Kind::Scene, Template { marker: Some("◆ ◆ ◆".into()), pov: Some(emma), ..named("emma") });
     let first = first_scene(&p);
-    p.save_scene_prose(&first, "An earlier opening.").unwrap();
-    let mut meta = p.scene(&first).unwrap().meta().clone();
-    meta.status = SceneStatus::Idea;
+    p.save_document_prose(&first, "An earlier opening.").unwrap();
+    let mut meta = p.document(&first).unwrap().meta().clone();
+    meta.status = DocumentStatus::Idea;
     meta.pov = Some(michael);
-    p.set_scene_meta(meta).unwrap();
+    p.set_document_meta(meta).unwrap();
     for (i, (body, status)) in [
-        ("The window.\n\n***\n\nStill light.", SceneStatus::Final),
-        ("Cut the middle.", SceneStatus::Draft),
-        ("", SceneStatus::Final),
-        ("Finally.", SceneStatus::Final),
-        ("", SceneStatus::Final),
+        ("The window.\n\n***\n\nStill light.", DocumentStatus::Final),
+        ("Cut the middle.", DocumentStatus::Draft),
+        ("", DocumentStatus::Final),
+        ("Finally.", DocumentStatus::Final),
+        ("", DocumentStatus::Final),
     ]
     .into_iter()
     .enumerate()
     {
         let choice = (i == 0 || i == 3).then(|| slug("emma"));
         let key = p.create_scene_from_template(&chapter, i + 1, choice).unwrap();
-        p.save_scene_prose(&key, body).unwrap();
-        let mut meta = p.scene(&key).unwrap().meta().clone();
+        p.save_document_prose(&key, body).unwrap();
+        let mut meta = p.document(&key).unwrap().meta().clone();
         meta.status = status;
-        p.set_scene_meta(meta).unwrap();
+        p.set_document_meta(meta).unwrap();
     }
     let hidden = p.create_chapter("Secret").unwrap();
-    let secret = p.create_scene(&hidden, "Hidden").unwrap();
-    p.save_scene_prose(&secret, "There.").unwrap();
-    let mut meta = p.scene(&secret).unwrap().meta().clone();
-    meta.status = SceneStatus::Final;
-    p.set_scene_meta(meta).unwrap();
+    let secret = p.append_document(&hidden, "Hidden").unwrap();
+    p.save_document_prose(&secret, "There.").unwrap();
+    let mut meta = p.document(&secret).unwrap().meta().clone();
+    meta.status = DocumentStatus::Final;
+    p.set_document_meta(meta).unwrap();
     define(&mut p, Kind::Chapter, Template { heading: Heading::Hidden, ..named("quiet") });
     p.assign_template(Kind::Chapter, &hidden, Some(slug("quiet"))).unwrap();
     let p = Project::open(p.root()).unwrap();
     let all = Book::from_project(&p, None, &BookOptions::default()).unwrap();
     assert_eq!(all.chapters[0].heading(), "Michael · 1 · The letter");
     assert!(export::markdown(&all).contains("Middle"));
-    let book = Book::from_project(&p, None, &BookOptions { min_status: Some(SceneStatus::Final) }).unwrap();
+    let book = Book::from_project(&p, None, &BookOptions { min_status: Some(DocumentStatus::Final) }).unwrap();
     assert_eq!(book.chapters[0].heading(), "Emma · 1 · The letter");
     assert_eq!(book.chapters[1].heading(), "");
     assert_eq!(book.chapters[1].navigation(), "Secret");
@@ -175,12 +175,12 @@ fn changing_templates_does_not_reassign_a_character_or_touch_text_and_annotation
     define(&mut p, Kind::Chapter, c);
     let id = p.create_chapter_with_scene("Letter", None, Kind::Chapter, Some(slug("numbered"))).unwrap();
     let prose = "The first line.\n\nNext line.";
-    p.save_scene_prose(&id, prose).unwrap();
+    p.save_document_prose(&id, prose).unwrap();
     let mut notes = p.annotations(&id);
     notes.add(crate::annotation::Annotation::new(crate::annotation::Kind::Comment, "human"), Some(0..3), prose);
     p.set_annotations(&id, notes).unwrap();
     let notes = fs::read(p.annotations_path(&id)).unwrap();
-    let html = fs::read(p.scene_path(&id)).unwrap();
+    let html = fs::read(p.document_path(&id)).unwrap();
     let mut renamed = scene_template;
     renamed.name = "Evening".into();
     renamed.pov = None;
@@ -188,24 +188,24 @@ fn changing_templates_does_not_reassign_a_character_or_touch_text_and_annotation
     let chapter = slug("letter");
     p.step_section(&chapter, true).unwrap();
     let mut p = Project::open(p.root()).unwrap();
-    assert_eq!(fs::read(p.scene_path(&id)).unwrap(), html);
+    assert_eq!(fs::read(p.document_path(&id)).unwrap(), html);
     assert_eq!(fs::read(p.annotations_path(&id)).unwrap(), notes);
-    assert_eq!(p.scene(&id).unwrap().meta().pov, Some(emma.clone()));
-    assert_eq!(p.scene(&id).unwrap().meta().template, Some(slug("emma")));
+    assert_eq!(p.document(&id).unwrap().meta().pov, Some(emma.clone()));
+    assert_eq!(p.document(&id).unwrap().meta().template, Some(slug("emma")));
     assert_eq!(p.chapter_template(p.structure.section(&chapter).unwrap()).first_scene, Some(slug("emma")));
     let book = Book::from_project(&p, None, &BookOptions::default()).unwrap();
     assert_eq!(book.chapters[0].heading(), "1\nLetter");
-    let new = p.split_scene(&id, prose.find("Next").unwrap(), "Next").unwrap();
-    assert_eq!(p.scene(&new).unwrap().meta().template, Some(slug("emma")));
+    let new = p.split_document(&id, prose.find("Next").unwrap(), "Next").unwrap();
+    assert_eq!(p.document(&new).unwrap().meta().template, Some(slug("emma")));
     p.assign_template(Kind::Scene, &new, None).unwrap();
-    p.merge_scenes(&id, &new, false).unwrap();
+    p.merge_documents(&id, &new, false).unwrap();
     assert_eq!(p.template_uses(Kind::Scene, &slug("emma")).len(), 2);
     p.replace_template(Kind::Scene, &slug("emma"), &slug("default")).unwrap();
     p.replace_template(Kind::Chapter, &slug("numbered"), &slug("default")).unwrap();
     let p = Project::open(p.root()).unwrap();
     assert!(p.problems.is_empty(), "{:?}", p.problems);
-    assert_eq!(p.scene(&id).unwrap().meta().template, Some(slug("default")));
-    assert_eq!(p.scene(&id).unwrap().meta().pov, Some(emma));
+    assert_eq!(p.document(&id).unwrap().meta().template, Some(slug("default")));
+    assert_eq!(p.document(&id).unwrap().meta().pov, Some(emma));
     assert_eq!(p.structure.section(&chapter).unwrap().template, Some(slug("default")));
     assert_eq!(p.manifest.format, 7);
 }
@@ -240,15 +240,15 @@ fn per_book_availability_import_defaults_and_cross_book_moves() {
     assert_eq!(p.manifest.format, 7);
     assert_eq!(p.templates(Kind::Scene, Some(&first)).len(), 2);
     assert_eq!(p.templates(Kind::Scene, Some(&second)).len(), 1);
-    assert_eq!(p.scene(&slug("home")).unwrap().meta().pov, Some(pov));
-    let scene = p.structure.scenes_in(&first).next().unwrap().clone();
-    p.save_scene_prose(&scene, "Storm.").unwrap();
+    assert_eq!(p.document(&slug("home")).unwrap().meta().pov, Some(pov));
+    let scene = p.structure.documents_in(&first).next().unwrap().clone();
+    p.save_document_prose(&scene, "Storm.").unwrap();
     p.assign_template(Kind::Scene, &scene, Some(slug("default"))).unwrap();
-    p.place_scene(&scene, Some((&slug("arrival"), 1))).unwrap();
+    p.place_document(&scene, Some((&slug("arrival"), 1))).unwrap();
     let book = Book::from_project(&p, Some(&second), &BookOptions::default()).unwrap();
     assert_eq!(book.chapters[0].heading(), "1");
     assert!(export::markdown(&book).contains("Sea"));
-    assert_eq!(p.scene(&scene).unwrap().meta().template, Some(slug("default")));
+    assert_eq!(p.document(&scene).unwrap().meta().template, Some(slug("default")));
     p.replace_template(Kind::Scene, &slug("emma"), &slug("default")).unwrap();
     assert_eq!(p.templates(Kind::Scene, Some(&second))[0].id, slug("default"));
     p.change_levels(&LevelChange::Manuscript { level: slug("manuscript"), on: false }).unwrap();
@@ -263,20 +263,20 @@ fn missing_templates_are_reported_and_survive_saves_and_reordering() {
     let chapter = slug("chapter-1");
     p.create_chapter("Second").unwrap();
     p.assign_template(Kind::Chapter, &chapter, Some(slug("default"))).unwrap();
-    let mut meta = p.scene(&first).unwrap().meta().clone();
+    let mut meta = p.document(&first).unwrap().meta().clone();
     meta.template = Some(slug("missing"));
-    p.set_scene_meta(meta).unwrap();
+    p.set_document_meta(meta).unwrap();
     let path = p.root().join(STRUCTURE_FILE);
     let text = fs::read_to_string(&path).unwrap();
     fs::write(path, text.replace("template = \"default\"", "template = \"unknown\"")).unwrap();
     let mut p = Project::open(p.root()).unwrap();
     assert_eq!(p.problems.len(), 2, "{:?}", p.problems);
     p.step_section(&chapter, false).unwrap();
-    p.save_scene_prose(&first, "[Still here]{.run bold=yes}").unwrap();
+    p.save_document_prose(&first, "[Still here]{.run bold=yes}").unwrap();
     let p = Project::open(p.root()).unwrap();
     assert_eq!(p.manifest.format, 7);
     assert_eq!(p.structure.section(&chapter).unwrap().template, Some(slug("unknown")));
-    assert_eq!(p.scene(&first).unwrap().meta().template, Some(slug("missing")));
+    assert_eq!(p.document(&first).unwrap().meta().template, Some(slug("missing")));
     let manifest = fs::read_to_string(p.root().join(MANIFEST_FILE)).unwrap();
     assert!(
         Project::open(p.root()).unwrap().write_manifest_text(&manifest.replace("format = 7", "format = 6")).is_err()
@@ -289,19 +289,19 @@ fn entity_id_changes_retarget_new_scene_defaults_and_explicit_povs() {
     let emma = p.create_entity(&slug("character"), "Emma").unwrap();
     define(&mut p, Kind::Scene, Template { pov: Some(emma.clone()), ..Template::default() });
     let chapter = slug("chapter-1");
-    let before = p.create_scene(&chapter, "Before").unwrap();
+    let before = p.append_document(&chapter, "Before").unwrap();
     let new = slug("emma-bell");
     p.change_entity_id(&emma, &new).unwrap();
     let mut p = Project::open(p.root()).unwrap();
-    let after = p.create_scene(&chapter, "After").unwrap();
+    let after = p.append_document(&chapter, "After").unwrap();
     for scene in [before, after] {
-        assert_eq!(p.scene(&scene).unwrap().meta().pov.as_ref(), Some(&new));
+        assert_eq!(p.document(&scene).unwrap().meta().pov.as_ref(), Some(&new));
     }
-    let mut meta = p.scene(&slug("after")).unwrap().meta().clone();
+    let mut meta = p.document(&slug("after")).unwrap().meta().clone();
     meta.pov = None;
-    p.set_scene_meta(meta).unwrap();
+    p.set_document_meta(meta).unwrap();
     p.assign_template(Kind::Scene, &slug("after"), Some(slug("default"))).unwrap();
-    assert!(p.scene(&slug("after")).unwrap().meta().pov.is_none());
+    assert!(p.document(&slug("after")).unwrap().meta().pov.is_none());
 }
 
 #[test]
@@ -347,14 +347,14 @@ fn definition_edits_keep_comments_and_reject_concurrent_replacements() {
     assert!(fs::read_to_string(&path).unwrap().contains("name = \"Blank\" # an ornament"));
     let a = p.create_scene_from_template(&chapter, 1, Some(slug("space"))).unwrap();
     let b = p.create_scene_from_template(&chapter, 2, Some(slug("space"))).unwrap();
-    p.save_scene_prose(&a, "End.").unwrap();
-    p.save_scene_prose(&b, "Start.").unwrap();
+    p.save_document_prose(&a, "End.").unwrap();
+    p.save_document_prose(&b, "Start.").unwrap();
     let book = Book::from_project(&p, None, &BookOptions::default()).unwrap();
     assert_eq!(export::markdown(&book).matches("&nbsp;").count(), 1);
-    let original = fs::read(p.scene_path(&a)).unwrap();
-    fs::write(p.scene_path(&b), "<body><p>Elsewhere</p></body>").unwrap();
+    let original = fs::read(p.document_path(&a)).unwrap();
+    fs::write(p.document_path(&b), "<body><p>Elsewhere</p></body>").unwrap();
     assert!(matches!(p.replace_template(Kind::Scene, &slug("space"), &slug("default")), Err(Error::ChangedOnDisk(_))));
-    assert_eq!(fs::read(p.scene_path(&a)).unwrap(), original);
+    assert_eq!(fs::read(p.document_path(&a)).unwrap(), original);
     assert_eq!(p.templates(Kind::Scene, None).len(), 2);
     let new = fs::read_to_string(&path).unwrap().replace("Blank", "Another");
     fs::write(&path, &new).unwrap();

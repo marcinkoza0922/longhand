@@ -22,13 +22,13 @@ struct Links {
 impl Links {
     fn check(&self, project: &Project, scene: &Slug, prose: &str) {
         assert!(project.problems.is_empty(), "{:?}", project.problems);
-        assert_eq!(project.scene(scene).unwrap().prose(), prose);
-        assert_eq!(project.scene(scene).unwrap().meta().id, *scene);
+        assert_eq!(project.document(scene).unwrap().prose(), prose);
+        assert_eq!(project.document(scene).unwrap().meta().id, *scene);
         assert_eq!(
             project.annotations(scene).range(&self.comment),
             Some(self.passage.clone())
         );
-        let issue = project.finding(&self.issue).unwrap();
+        let issue = project.issue(&self.issue).unwrap();
         let passages: Vec<_> = issue
             .passages()
             .map(|(passage, range)| (&passage.scene, range))
@@ -51,12 +51,12 @@ proptest! {
     fn flashback_moves_the_reader_but_not_dated_knowledge(year in 1..=9000) {
         let (_dir, mut p) = temp_project();
         let reveal = first_scene(&p);
-        let chapter = p.scene_parent(&reveal).unwrap().id.clone();
-        let flashback = p.create_scene(&chapter, "Flashback").unwrap();
+        let chapter = p.document_parent(&reveal).unwrap().id.clone();
+        let flashback = p.append_document(&chapter, "Flashback").unwrap();
         for (scene, date) in [(&reveal, year + 1), (&flashback, year)] {
-            let mut meta = p.scene(scene).unwrap().meta().clone();
+            let mut meta = p.document(scene).unwrap().meta().clone();
             meta.time = Some(TimeSpec::at(format!("{date}-01-01")));
-            p.set_scene_meta(meta).unwrap();
+            p.set_document_meta(meta).unwrap();
         }
         let mara = p.create_entity(&slug("character"), "Mara").unwrap();
         let id = p.create_record::<Fact>("The secret").unwrap();
@@ -71,7 +71,7 @@ proptest! {
         p.save_record(fact).unwrap();
         for moved in [false, true] {
             if moved {
-                assert!(p.step_scene(&flashback, true).unwrap());
+                assert!(p.step_document(&flashback, true).unwrap());
             }
             let saved = Project::open(p.root()).unwrap();
             let timeline = saved.timeline();
@@ -95,12 +95,12 @@ proptest! {
         let scene = first_scene(&p);
         let mara = p.create_entity(&slug("character"), "Mara").unwrap();
         let port = p.create_entity(&slug("location"), "Harbour").unwrap();
-        let mut meta = p.scene(&scene).unwrap().meta().clone();
+        let mut meta = p.document(&scene).unwrap().meta().clone();
         meta.pov = Some(mara.clone());
-        p.set_scene_meta(meta).unwrap();
+        p.set_document_meta(meta).unwrap();
         for n in [count, revised] {
             let prose = vec!["Mara sails"; n].join(" ");
-            p.save_scene_prose(&scene, &prose).unwrap();
+            p.save_document_prose(&scene, &prose).unwrap();
             let mut notes = p.annotations(&scene);
             let mut link = Annotation::new(Kind::Link, "human");
             link.target = Some(port.clone());
@@ -109,9 +109,9 @@ proptest! {
             p.set_annotations(&scene, notes).unwrap();
             let saved = Project::open(p.root()).unwrap();
             for project in [&p, &saved] {
-                assert_eq!(project.scene_word_count(&scene), n * 2);
-                assert_eq!(project.mentions().scenes_mentioning(&mara), [(scene.clone(), n)]);
-                assert_eq!(project.mentions().scenes_mentioning(&port), [(scene.clone(), 1)]);
+                assert_eq!(project.document_word_count(&scene), n * 2);
+                assert_eq!(project.mentions().documents_mentioning(&mara), [(scene.clone(), n)]);
+                assert_eq!(project.mentions().documents_mentioning(&port), [(scene.clone(), 1)]);
             }
             let mut notes = p.annotations(&scene);
             notes.remove(&id);
@@ -130,12 +130,12 @@ proptest! {
 fn change_id(prefix: &str, quote: &str, suffix: &str) -> (Slug, Slug) {
     let (_dir, mut p) = temp_project();
     let old = first_scene(&p);
-    let chapter = p.scene_parent(&old).unwrap().id.clone();
-    let other = p.create_scene(&chapter, "Other").unwrap();
+    let chapter = p.document_parent(&old).unwrap().id.clone();
+    let other = p.append_document(&chapter, "Other").unwrap();
     let prose = format!("At {prefix} {quote} by {suffix} the sea.");
     let start = prose.find(quote).unwrap();
     let passage = start..start + quote.len();
-    p.save_scene_prose(&old, &prose).unwrap();
+    p.save_document_prose(&old, &prose).unwrap();
     let mut notes = p.annotations(&old);
     let comment = notes.add(
         Annotation::new(Kind::Comment, "human"),
@@ -144,7 +144,7 @@ fn change_id(prefix: &str, quote: &str, suffix: &str) -> (Slug, Slug) {
     );
     p.set_annotations(&old, notes).unwrap();
     let issue = p
-        .create_finding(
+        .create_issue(
             IssueKind::Contradiction,
             "Check this",
             "human",
@@ -172,21 +172,21 @@ fn change_id(prefix: &str, quote: &str, suffix: &str) -> (Slug, Slug) {
     };
     let mut p = Project::open(p.root()).unwrap();
     links.check(&p, &old, &prose);
-    let before = fs::read(p.scene_path(&old)).unwrap();
-    let unaffected = fs::read(p.scene_path(&other)).unwrap();
-    assert!(p.change_scene_id(&old, &other).is_err());
+    let before = fs::read(p.document_path(&old)).unwrap();
+    let unaffected = fs::read(p.document_path(&other)).unwrap();
+    assert!(p.change_document_id(&old, &other).is_err());
     let mut p = Project::open(p.root()).unwrap();
     links.check(&p, &old, &prose);
-    assert_eq!(fs::read(p.scene_path(&old)).unwrap(), before);
-    assert_eq!(fs::read(p.scene_path(&other)).unwrap(), unaffected);
+    assert_eq!(fs::read(p.document_path(&old)).unwrap(), before);
+    assert_eq!(fs::read(p.document_path(&other)).unwrap(), unaffected);
 
     let new = slug("crossing");
-    p.change_scene_id(&old, &new).unwrap();
+    p.change_document_id(&old, &new).unwrap();
     let p = Project::open(p.root()).unwrap();
     links.check(&p, &new, &prose);
     assert_eq!(p.reading_order(), [new, other.clone()]);
-    assert!(!p.scene_path(&old).exists() && !p.annotations_path(&old).exists());
-    assert_eq!(fs::read(p.scene_path(&other)).unwrap(), unaffected);
+    assert!(!p.document_path(&old).exists() && !p.annotations_path(&old).exists());
+    assert_eq!(fs::read(p.document_path(&other)).unwrap(), unaffected);
     let target = p
         .record::<Event>(&event)
         .unwrap()

@@ -1,4 +1,4 @@
-//! Staleness: records whose source scenes changed, list_stale, updating
+//! Staleness: records whose source documents changed, list_stale, updating
 //! them, and how story writes are committed.
 
 use std::fs;
@@ -53,13 +53,13 @@ fn the_staleness_loop() {
     );
     assert!(!h.ok("list_suggestions", json!({"mine":true})).contains("record:"));
 
-    // The writer revises a scene: the records based on it go stale.
+    // Revising a document makes the records based on it stale.
     revise_scene(&h, "the-audience", "The Admiral did not look up.");
     let stale = h.ok("list_stale", json!({}));
     assert!(stale.contains("## Scene `the-audience` (The Audience): changed\n\n- event `the-audience-held`, \"The Admiral receives Mara\" (provenance `confirmed`): upsert_event"), "{stale}");
     assert!(h.ok("get_timeline", json!({})).contains("**stale**: scene `the-audience` changed"));
-    // A proposal for it, then taking the change back with the new sources:
-    // the proposal is withdrawn and the sources written.
+    // Reverting a suggested change while updating the sources withdraws
+    // the suggestion and saves the sources.
     let proposed = h.ok(
         "upsert_event",
         json!({ "id": "the-audience-held", "title": "The Admiral snubs Mara", "sources": ["the-audience"] }),
@@ -75,7 +75,7 @@ fn the_staleness_loop() {
     assert_eq!(h.server.project.record_suggestion(&id).unwrap().status, longhand_core::record_suggestion::Decision::Rejected);
     assert!(h.ok("list_stale", json!({})).starts_with("No stale records"));
 
-    // A deleted scene: dropped from the sources when named.
+    // Naming a deleted document drops it from the sources.
     h.ok("upsert_fact", json!({ "id": "tobin-owes-the-guild", "sources": ["untitled-scene"] }));
     fs::remove_file(h.root.join("manuscript/scenes/untitled-scene.html")).unwrap();
     let stale = h.ok("list_stale", json!({}));
@@ -84,7 +84,7 @@ fn the_staleness_loop() {
     let dropped = h.ok("upsert_fact", json!({ "id": "tobin-owes-the-guild", "sources": ["untitled-scene"] }));
     assert!(dropped.contains("Dropped `untitled-scene` from its sources (deleted scenes)."), "{dropped}");
     assert!(!file(&h, "codex/facts/tobin-owes-the-guild.toml").contains("untitled-scene"));
-    // A scene that's neither a scene nor a source is a mistake.
+    // Once dropped, the deleted document's ID is no longer a valid source.
     assert!(
         h.err("upsert_fact", json!({ "id": "tobin-owes-the-guild", "sources": ["untitled-scene"] }))
             .contains("no scene `untitled-scene`")

@@ -1,14 +1,13 @@
-//! `manuscript/structure.toml`: the manuscript's sections (its parts and
-//! chapters, or whatever levels the writer's schema has) and the order of
-//! the scenes in them.
+//! `manuscript/structure.toml` stores the binder tree as a flat list of
+//! sections. Folders group items. Each document names one prose file by
+//! its document ID. Older sections can name several files directly.
 //!
 //! Order lives here and never in filenames, so reordering touches one file.
 //! The file is a flat list where each section names the one it is `in`
 //! (`docs/design/sections/manuscript-levels.md`). [`Structure`] keeps that
-//! list in reading order: a section, then everything in it, then the next.
+//! list in reading order, visiting each item before its descendants.
 //!
-//! [`moves`] adds, moves and deletes sections as the schema ([`Levels`])
-//! allows; [`schema`] changes the schema, and the sections with it.
+//! [`moves`] edits the tree. [`schema`] handles changes to legacy [`Levels`].
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -35,7 +34,7 @@ pub const STRUCTURE_FILE: &str = "manuscript/structure.toml";
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(from = "File")]
 pub struct Structure {
-    /// Every section of every level, in reading order.
+    /// All binder items in reading order, including excluded subtrees.
     #[serde(rename = "section", skip_serializing_if = "Vec::is_empty")]
     pub sections: Vec<Section>,
 }
@@ -59,7 +58,8 @@ impl From<File> for Structure {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Section {
-    /// Legacy Format 10 role. Read for backward compatibility; new items use `hint`.
+    /// Format 10 item role. New manuscripts still use the Manuscript role
+    /// to mark a separate work. Ordinary folders and documents use hints.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<SectionRole>,
     /// Excluded from the active draft (inherited by descendants).
@@ -74,9 +74,10 @@ pub struct Section {
     pub show_in_contents: bool,
     /// Field definition target (`folder` or `document` on new items). Also supplies defaults for legacy sections.
     pub level: Slug,
+    /// Stable ID of the binder item, independent of any prose file ID.
     pub id: Slug,
-    /// The section it is in, as the file says: it may name one that isn't
-    /// there. [`Structure::parents`] has what it comes to.
+    /// Parent section ID as written, even when the parent is missing.
+    /// [`Structure::parents`] resolves these references for traversal.
     #[serde(default, rename = "in", skip_serializing_if = "Option::is_none")]
     pub parent: Option<Slug>,
     pub title: String,
@@ -84,11 +85,12 @@ pub struct Section {
     pub synopsis: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template: Option<Slug>,
+    /// Prose file IDs placed directly here, in reading order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scenes: Vec<Slug>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub threads: Vec<Slug>,
-    /// Optional author override for this folder and its descendants.
+    /// Optional author override for this item and its descendants.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
 }
@@ -123,8 +125,7 @@ impl Opening {
     }
 }
 
-/// Something in `structure.toml` that the schema doesn't allow. The section
-/// is shown where the file has it, marked.
+/// A structural problem reported against an item that remains in the tree.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Mistake {
     pub section: Slug,
@@ -144,37 +145,37 @@ impl Structure {
         self.sections.iter().position(|s| &s.id == id)
     }
 
-    /// The section that holds `scene` itself, if any.
-    pub fn section_of(&self, scene: &Slug) -> Option<&Section> {
-        self.sections.iter().find(|s| s.scenes.contains(scene))
+    /// Look up a prose file's placement by document ID. Normally this returns
+    /// the document itself. Legacy files can share a containing section.
+    pub fn section_of(&self, document_id: &Slug) -> Option<&Section> {
+        self.sections.iter().find(|s| s.scenes.contains(document_id))
     }
 
-    /// All placed scenes, in reading order.
-    pub fn scenes(&self) -> impl Iterator<Item = &Slug> {
+    /// All placed prose file IDs in reading order, including excluded items.
+    pub fn documents(&self) -> impl Iterator<Item = &Slug> {
         self.sections.iter().flat_map(|s| s.scenes.iter())
     }
 
-    /// Where `scene` is placed: `(index in sections, index within it)`.
-    /// Positions sort in reading order.
-    pub fn position(&self, scene: &Slug) -> Option<(usize, usize)> {
+    /// The pair of indices into `sections` and the section's `scenes` list.
+    /// Positions sort in reading order even for legacy multi-file sections.
+    pub fn position(&self, document_id: &Slug) -> Option<(usize, usize)> {
         self.sections
             .iter()
             .enumerate()
-            .find_map(|(ix, section)| section.scenes.iter().position(|s| s == scene).map(|s| (ix, s)))
+            .find_map(|(ix, section)| section.scenes.iter().position(|s| s == document_id).map(|at| (ix, at)))
     }
 
-    /// Chapter files and folders in reading order. Older items without
-    /// roles retain the chapter behavior of their level.
+    /// Documents and folders treated as chapters, in reading order.
     pub fn chapters<'a>(&'a self, levels: &'a Levels) -> impl Iterator<Item = &'a Section> {
         self.sections.iter().filter(|s| s.is_chapter(levels))
     }
 
-    /// Upgrade a legacy `structure.toml` where a container section (e.g.
-    /// `Chapter` under `Part › Chapter › Scene`) holds `scenes` directly into
-    /// child leaf sections of its `in_book = false` leaf level.
+    /// Give each directly placed file its own document when a legacy
+    /// container has a nonprinting leaf level directly below it. This keeps
+    /// the original headings (docs/spec/project.md#project-012).
     pub fn normalize_legacy(&mut self, levels: &Levels) -> bool {
         let mut changed = false;
-        let mut ids = self.clone();
+        let mut reserved_sections = self.clone();
         let mut out = Vec::with_capacity(self.sections.len());
         for mut section in std::mem::take(&mut self.sections) {
             let direct_leaf = (section.role.is_none() && !levels.is_leaf(&section.level) && !section.scenes.is_empty())
@@ -185,30 +186,30 @@ impl Structure {
                 let moved = std::mem::take(&mut section.scenes);
                 let parent_id = section.id.clone();
                 out.push(section);
-                for scene_id in moved {
-                    let id = if ids.section(&scene_id).is_none() {
-                        scene_id.clone()
+                for document_id in moved {
+                    let section_id = if reserved_sections.section(&document_id).is_none() {
+                        document_id.clone()
                     } else {
-                        ids.new_id(scene_id.as_str(), &leaf.id)
+                        reserved_sections.new_id(document_id.as_str(), &leaf.id)
                     };
-                    let leaf_sec = Section {
+                    let document = Section {
                         role: None,
                         excluded: false,
                         hint: None,
                         opening: Default::default(),
                         show_in_contents: true,
                         level: leaf.id.clone(),
-                        id,
+                        id: section_id,
                         parent: Some(parent_id.clone()),
-                        title: scene_id.to_string(),
+                        title: document_id.to_string(),
                         synopsis: String::new(),
                         template: None,
-                        scenes: vec![scene_id],
+                        scenes: vec![document_id],
                         threads: Vec::new(),
                         author: None,
                     };
-                    ids.sections.push(leaf_sec.clone());
-                    out.push(leaf_sec);
+                    reserved_sections.sections.push(document.clone());
+                    out.push(document);
                 }
             } else {
                 out.push(section);
@@ -295,8 +296,8 @@ impl Structure {
         path
     }
 
-    /// The scenes of section `id` and of everything in it.
-    pub fn scenes_in(&self, id: &Slug) -> impl Iterator<Item = &Slug> {
+    /// IDs of the prose files in this subtree, including excluded items.
+    pub fn documents_in(&self, id: &Slug) -> impl Iterator<Item = &Slug> {
         let range = self.subtree(id).unwrap_or_default();
         self.sections.get(range).unwrap_or_default().iter().flat_map(|s| &s.scenes)
     }
@@ -314,8 +315,8 @@ impl Structure {
         }
     }
 
-    /// Take `scene` out of its section, also removing that section if it is a
-    /// leaf-level text-file section left with no scenes.
+    /// Remove a file's placement and drop the document if it is now empty.
+    /// A legacy section with other files keeps its place.
     pub fn unplace_with_levels(&mut self, scene: &Slug, levels: &Levels) -> bool {
         let Some((ix, s)) = self.position(scene) else { return false };
         let drop_section = if let Some(section) = self.sections.get_mut(ix) {
@@ -331,7 +332,8 @@ impl Structure {
         true
     }
 
-    /// Check that section ids are unique and that no scene is placed twice.
+    /// Each section ID and each placed document ID must be unique within its
+    /// own namespace (docs/spec/project.md#project-008).
     pub fn validate(&self) -> Result<()> {
         let mut sections = HashSet::new();
         let mut scenes = HashSet::new();
@@ -355,9 +357,9 @@ impl Structure {
         self.tree_mistakes(levels)
     }
 
-    /// Put the list in reading order, keeping the order of the sections in
-    /// the same one. If some are inside each other, the first of them stands
-    /// on its own with the rest in it.
+    /// Restore preorder while preserving sibling order. For traversal,
+    /// treat the first item in each parent cycle as a root. Keep the
+    /// original parent IDs so the writer can repair them.
     fn arrange(&mut self) {
         let mut first: HashMap<&Slug, usize> = HashMap::new();
         for (ix, section) in self.sections.iter().enumerate() {

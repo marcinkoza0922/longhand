@@ -6,21 +6,21 @@ use super::*;
 #[test]
 fn a_scene_edited_outside_is_reloaded_and_its_annotations_follow() {
     let (_dir, mut project, scene, mara) = project_with_content();
-    replace_in(&project.scene_path(&scene), "Mara Voss came", "At dusk, Mara Voss came");
+    replace_in(&project.document_path(&scene), "Mara Voss came", "At dusk, Mara Voss came");
 
     let changes = project.refresh();
-    assert_eq!(changes.scenes, [scene.clone()].into());
+    assert_eq!(changes.documents, [scene.clone()].into());
     assert!(changes.annotations.is_empty(), "the annotations file didn't change: {changes:?}");
-    let prose = project.scene(&scene).unwrap().prose().to_owned();
+    let prose = project.document(&scene).unwrap().prose().to_owned();
     assert!(prose.starts_with("At dusk, Mara"));
-    assert_eq!(project.scene_word_count(&scene), 19);
+    assert_eq!(project.document_word_count(&scene), 19);
     let set = project.annotations(&scene);
     let range = set.iter().next().unwrap().1.unwrap().clone();
     assert_eq!(&prose[range], "evening tide", "re-attached to the new prose");
-    assert_eq!(project.mentions().scenes_mentioning(&mara), [(scene.clone(), 1)]);
+    assert_eq!(project.mentions().documents_mentioning(&mara), [(scene.clone(), 1)]);
 
     // Saving from here is no conflict: the project holds what's on disk.
-    project.save_scene_prose(&scene, &format!("{prose} The end.")).unwrap();
+    project.save_document_prose(&scene, &format!("{prose} The end.")).unwrap();
     assert!(project.refresh().is_empty());
 }
 
@@ -33,20 +33,20 @@ fn scenes_added_and_removed_outside() {
     fs::write(project.annotations_path(&slug("harbour")), notes).unwrap();
 
     let changes = project.refresh();
-    assert_eq!(changes.scenes, [slug("harbour")].into());
+    assert_eq!(changes.documents, [slug("harbour")].into());
     assert_eq!(changes.annotations, [slug("harbour")].into());
-    assert_eq!(project.scene(&slug("harbour")).unwrap().meta().title, "Harbour");
+    assert_eq!(project.document(&slug("harbour")).unwrap().meta().title, "Harbour");
     assert_eq!(project.annotations(&slug("harbour")).range("x1"), Some(4..8));
-    assert_eq!(project.unplaced_scenes(), [&slug("harbour")]);
+    assert_eq!(project.unplaced_documents(), [&slug("harbour")]);
 
-    fs::remove_file(project.scene_path(&scene)).unwrap();
+    fs::remove_file(project.document_path(&scene)).unwrap();
     let changes = project.refresh();
-    assert_eq!(changes.scenes, [scene.clone()].into());
+    assert_eq!(changes.documents, [scene.clone()].into());
     assert_eq!(changes.annotations, [scene.clone()].into());
-    assert!(project.scene(&scene).is_none());
+    assert!(project.document(&scene).is_none());
     assert!(!project.annotations(&scene).is_empty());
     assert!(project.annotations(&scene).iter().all(|(_, range)| range.is_none()));
-    assert_eq!(problems_for(&project, &project.scene_path(&scene)).len(), 1, "structure.toml still lists it");
+    assert_eq!(problems_for(&project, &project.document_path(&scene)).len(), 1, "structure.toml still lists it");
     let notes = project.annotations_path(&scene);
     assert_eq!(problems_for(&project, &notes).len(), 1, "{:?}", project.problems);
 }
@@ -61,7 +61,7 @@ fn entities_added_changed_and_removed_outside() {
     let changes = project.refresh();
     assert_eq!(changes.entities, [slug("reyes")].into());
     assert_eq!(project.entity(&slug("reyes")).unwrap().meta().name, "Reyes");
-    assert_eq!(project.mentions().scenes_mentioning(&slug("reyes")), [(scene.clone(), 1)], "the linker knows the name");
+    assert_eq!(project.mentions().documents_mentioning(&slug("reyes")), [(scene.clone(), 1)], "the linker knows the name");
 
     // Prose only.
     replace_in(&reyes_path, "Old.", "Older.");
@@ -78,7 +78,7 @@ fn entities_added_changed_and_removed_outside() {
     fs::remove_file(&reyes_path).unwrap();
     assert_eq!(project.refresh().entities, [slug("reyes")].into());
     assert!(project.entity(&slug("reyes")).is_none());
-    assert!(project.mentions().scenes_mentioning(&slug("reyes")).is_empty());
+    assert!(project.mentions().documents_mentioning(&slug("reyes")).is_empty());
 }
 
 #[test]
@@ -173,16 +173,16 @@ fn types_structure_and_manifest() {
 #[test]
 fn proposals_only_set_the_flag() {
     let (_dir, mut project) = temp_project();
-    assert!(!project.refresh().proposals);
+    assert!(!project.refresh().record_suggestions);
     let dir = project.root().join(crate::record_suggestion::SUGGESTIONS_DIR);
     fs::write(dir.join(".p-1.toml.123.tmp"), "half written").unwrap();
-    assert!(!project.refresh().proposals, "temp files don't count");
+    assert!(!project.refresh().record_suggestions, "temp files don't count");
     fs::write(dir.join("p-1.toml"), "id = \"p-1\"").unwrap();
     let changes = project.refresh();
-    assert_eq!(changes, ExternalChanges { proposals: true, ..Default::default() });
-    assert!(!project.refresh().proposals);
+    assert_eq!(changes, ExternalChanges { record_suggestions: true, ..Default::default() });
+    assert!(!project.refresh().record_suggestions);
     fs::remove_file(dir.join("p-1.toml")).unwrap();
-    assert!(project.refresh().proposals);
+    assert!(project.refresh().record_suggestions);
 }
 
 #[test]

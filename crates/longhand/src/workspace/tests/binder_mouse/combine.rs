@@ -1,15 +1,15 @@
 //! Combining binder rows with the mouse and undoing with the keyboard.
 
 use super::*;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 #[gpui::test]
 fn status_is_chosen_once_and_conflicts_still_allow_grouping(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     workspace.update(cx, |ws, _| {
-        let mut meta = ws.project.scene(&slug("a2")).unwrap().meta().clone();
-        meta.status = SceneStatus::Final;
-        ws.project.set_scene_meta(meta).unwrap();
+        let mut meta = ws.project.document(&slug("a2")).unwrap().meta().clone();
+        meta.status = DocumentStatus::Final;
+        ws.project.set_document_meta(meta).unwrap();
     });
     drag_and_drop("scene:a2", "scene:a1", 0.5, cx);
     click("combine-Append", cx);
@@ -18,15 +18,15 @@ fn status_is_chosen_once_and_conflicts_still_allow_grouping(cx: &mut TestAppCont
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, _| {
-        assert_eq!(ws.project.scene(&slug("a1")).unwrap().meta().status, SceneStatus::Final);
+        assert_eq!(ws.project.document(&slug("a1")).unwrap().meta().status, DocumentStatus::Final);
     });
     cx.simulate_keystrokes("ctrl-z");
     cx.run_until_parked();
     workspace.update(cx, |ws, _| {
         for (id, pov) in [("a1", "mara"), ("a2", "tobin")] {
-            let mut meta = ws.project.scene(&slug(id)).unwrap().meta().clone();
+            let mut meta = ws.project.document(&slug(id)).unwrap().meta().clone();
             meta.pov = Some(slug(pov));
-            ws.project.set_scene_meta(meta).unwrap();
+            ws.project.set_document_meta(meta).unwrap();
         }
     });
     drag_and_drop("scene:a2", "scene:a1", 0.5, cx);

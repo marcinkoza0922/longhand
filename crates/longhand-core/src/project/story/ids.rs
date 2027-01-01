@@ -1,6 +1,6 @@
-//! Changing ids: every reference to a scene, entity, event, thread or
-//! calendar from story records, scenes, sections, sheets, calendars,
-//! findings and the manifest (`docs/design/file-formats/story-records.md`, "Ids").
+//! Changing ids: every reference to a document, entity, event, thread or
+//! calendar from story records, documents, sections, sheets, calendars,
+//! issues and the manifest (`docs/design/file-formats/story-records.md`, "Ids").
 //!
 //! A change is planned first ([`Project::plan_retarget`]: what every
 //! referring record becomes), checked against the disk, and only then
@@ -14,14 +14,14 @@ use crate::issue::PlacedIssue;
 use crate::fsutil::write_atomic;
 use crate::manifest::{MANIFEST_FILE, TimelineSettings};
 use crate::note::NotePath;
-use crate::project::{no_entity, no_scene};
-use crate::scene::SceneMeta;
+use crate::project::{no_entity, no_document};
+use crate::scene::DocumentMeta;
 use crate::story::records::{Event, Fact, RecordKind, Thread};
 use crate::{Project, Result, Slug};
 
 mod helpers;
 use helpers::{
-    retarget_entity, retarget_epoch, retarget_fact, retarget_finding, retarget_scene, retarget_slugs,
+    retarget_entity, retarget_epoch, retarget_fact, retarget_issue, retarget_document, retarget_slugs,
     retarget_thread,
 };
 
@@ -33,15 +33,15 @@ pub(crate) struct Retarget {
     pub events: Vec<Event>,
     pub facts: Vec<Fact>,
     pub threads: Vec<Thread>,
-    /// Scenes' new frontmatter.
-    pub scenes: Vec<SceneMeta>,
+    /// Documents' new frontmatter.
+    pub documents: Vec<DocumentMeta>,
     pub section_threads: Vec<(Slug, Vec<Slug>)>,
     /// Entities' new frontmatter.
     pub entities: Vec<EntityMeta>,
     /// Calendars' new text.
     pub calendars: Vec<(Slug, String)>,
     pub timeline: Option<TimelineSettings>,
-    pub findings: Vec<PlacedIssue>,
+    pub issues: Vec<PlacedIssue>,
     /// The references found, one per field of each thing.
     pub refs: BTreeSet<StoryReference>,
 }
@@ -62,11 +62,11 @@ impl Retarget {
         value.try_into().ok()
     }
 
-    /// The new frontmatter of the scene being renamed, if it refers to
+    /// The new frontmatter of the document being renamed, if it refers to
     /// itself.
-    pub fn take_scene(&mut self, id: &Slug) -> Option<SceneMeta> {
-        let at = self.scenes.iter().position(|m| &m.id == id)?;
-        Some(self.scenes.remove(at))
+    pub fn take_document(&mut self, id: &Slug) -> Option<DocumentMeta> {
+        let at = self.documents.iter().position(|m| &m.id == id)?;
+        Some(self.documents.remove(at))
     }
 
     /// The new frontmatter of the entity being renamed, if it refers to itself.
@@ -125,7 +125,7 @@ impl Project {
         plan
     }
 
-    /// Work out what every story record, scene, section, sheet, calendar and the
+    /// Work out what every story record, document, section, sheet, calendar and the
     /// manifest become when `target`'s id becomes `new`.
     pub(crate) fn plan_retarget(&self, target: &StoryTarget, new: &Slug) -> Retarget {
         let mut plan = self.sheet_links(Some(target), target.id(), new);
@@ -155,21 +155,21 @@ impl Project {
                 }
             }
         }
-        for (id, scene) in &self.scenes {
+        for (id, scene) in &self.documents {
             let mut meta = scene.meta().clone();
-            let fields = retarget_scene(&mut meta, target, new);
+            let fields = retarget_document(&mut meta, target, new);
             if !fields.is_empty() {
                 plan.refs.extend(fields.into_iter().map(|field| StoryReference::Scene { scene: id.clone(), field }));
-                plan.scenes.push(meta);
+                plan.documents.push(meta);
             }
         }
-        for (id, placed) in self.placed_findings() {
+        for (id, placed) in self.placed_issues() {
             let mut placed = placed.clone();
             let mut fields = Vec::new();
-            placed.edit(|finding| fields = retarget_finding(finding, target, new));
+            placed.edit(|finding| fields = retarget_issue(finding, target, new));
             if !fields.is_empty() {
                 plan.refs.extend(fields.into_iter().map(|field| StoryReference::Issue { finding: id.clone(), field }));
-                plan.findings.push(placed);
+                plan.issues.push(placed);
             }
         }
         if let StoryTarget::Calendar(old) = target {
@@ -220,7 +220,7 @@ impl Project {
         for thread in &plan.threads {
             self.check_record_on_disk::<Thread>(&thread.id)?;
         }
-        for meta in &plan.scenes {
+        for meta in &plan.documents {
             self.check_unchanged_on_disk(&meta.id)?;
         }
         for meta in &plan.entities {
@@ -229,8 +229,8 @@ impl Project {
         for (id, _) in &plan.calendars {
             self.check_calendar_on_disk(id)?;
         }
-        for placed in &plan.findings {
-            self.check_finding_on_disk(&placed.finding().id)?;
+        for placed in &plan.issues {
+            self.check_issue_on_disk(&placed.issue().id)?;
         }
         Ok(())
     }
@@ -266,10 +266,10 @@ impl Project {
             self.put_record(thread)?;
             written += 1;
         }
-        for meta in plan.scenes {
+        for meta in plan.documents {
             let id = meta.id.clone();
-            let path = self.scene_path(&id);
-            let scene = self.scenes.get_mut(&id).ok_or_else(|| no_scene(&id))?;
+            let path = self.document_path(&id);
+            let scene = self.documents.get_mut(&id).ok_or_else(|| no_document(&id))?;
             scene.set_meta(meta)?;
             write_atomic(&path, scene.to_text().as_bytes())?;
             written += 1;
@@ -286,8 +286,8 @@ impl Project {
         if had_entities {
             self.rebuild_events();
         }
-        for placed in plan.findings {
-            self.write_finding(placed)?;
+        for placed in plan.issues {
+            self.write_issue(placed)?;
             written += 1;
         }
         let calendars_changed = !plan.calendars.is_empty();

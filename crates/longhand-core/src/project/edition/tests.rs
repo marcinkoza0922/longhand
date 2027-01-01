@@ -60,7 +60,7 @@ fn print_mapping_precedes_direct_formatting_and_keeps_highlights_private() {
     properties.set("font", "Old");
     properties.set("highlight", "#ABCDEF");
     p.set_style("letter", draft::Style { name: "Letter".into(), paragraph: true, properties }).unwrap();
-    p.save_scene_prose(&id, prose).unwrap();
+    p.save_document_prose(&id, prose).unwrap();
     let original = Sample::new(&p, None, &Selection::default()).unwrap();
     let mut edition = Edition::default();
     edition.styles.insert("letter".into(), PrintStyle { reset: false, font: "New".into(), size: "14".into() });
@@ -72,7 +72,7 @@ fn print_mapping_precedes_direct_formatting_and_keeps_highlights_private() {
     assert!(!text.contains("ABCDEF"));
     assert_eq!(copy.chapters, original.chapters);
     assert_eq!(original, Sample::new(&p, None, &Selection::default()).unwrap());
-    assert_eq!(p.scene(&id).unwrap().prose(), prose);
+    assert_eq!(p.document(&id).unwrap().prose(), prose);
 }
 
 #[test]

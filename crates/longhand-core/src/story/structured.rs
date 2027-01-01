@@ -315,7 +315,7 @@ pub fn validity_at_point(
         }
         return ValidityStatus::Active;
     }
-    // Undated scene/event fallback: compare in reading order.
+    // For an undated document or event, compare in reading order.
     let Some(target_pos) = point_reading_pos(project, reading, point) else {
         return ValidityStatus::Active;
     };
@@ -350,7 +350,7 @@ pub fn format_span_label(project: &Project, valid: Option<&FactSpan>) -> Option<
 pub fn format_anchor(project: &Project, anchor: &SpanAnchor) -> String {
     match anchor {
         SpanAnchor::Start => "start".into(),
-        SpanAnchor::Scene(id) => project.scene(id).map_or_else(|| id.to_string(), |s| s.meta().title.clone()),
+        SpanAnchor::Scene(id) => project.document(id).map_or_else(|| id.to_string(), |s| s.meta().title.clone()),
         SpanAnchor::Event(id) => project.record::<Event>(id).map_or_else(|| id.to_string(), |e| e.title.clone()),
         SpanAnchor::Date { at, calendar } => project
             .calendars()

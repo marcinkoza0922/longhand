@@ -79,7 +79,7 @@ fn pane_motion_closing_left_keeps_the_right_passage(cx: &mut TestAppContext) {
     let mut novel = super::super::manuscript::start(cx, &[("harbour", &prose)]);
     novel.workspace.update_in(novel.cx, |ws, window, cx| ws.open_to_side(scene("harbour"), window, cx));
     novel.cx.run_until_parked();
-    let editor = novel.workspace.read_with(novel.cx, |ws, _| ws.scene_editor().unwrap().clone());
+    let editor = novel.workspace.read_with(novel.cx, |ws, _| ws.document_editor().unwrap().clone());
     editor.update(novel.cx, |editor, cx| {
         editor.state().update(cx, |state, cx| state.set_selected_range(0..0, cx));
         editor.set_scroll_y(-1900., cx);

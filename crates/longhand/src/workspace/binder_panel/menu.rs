@@ -52,8 +52,8 @@ impl RowMenu {
                 .and_then(|item| ws.schema_for(item))
                 .map(|(_, name)| format!("Edit {} fields…", name.to_lowercase()))
                 .unwrap_or_else(|| "Edit fields…".into());
-            let placed = matches!(&parsed, Some(BinderRef::Scene(id)) if ws.project.structure.section_of(id).is_some());
-            let document = matches!(&parsed, Some(BinderRef::Scene(id)) if ws.project.document_settings(id).is_some());
+            let placed = matches!(&parsed, Some(BinderRef::Document(id)) if ws.project.structure.section_of(id).is_some());
+            let document = matches!(&parsed, Some(BinderRef::Document(id)) if ws.project.document_settings(id).is_some());
             let (codex_type_name, is_event_type) = match &parsed {
                 Some(BinderRef::EntityType(id)) => {
                     (ws.project.entity_type(id).map(|t| t.name.clone()), ws.project.is_event_type(id))
@@ -69,8 +69,8 @@ impl RowMenu {
                 schema,
                 placed,
                 document,
-                visible_break: matches!(&parsed, Some(BinderRef::Scene(id))
-                    if ws.project.scene(id).is_some_and(|s| s.meta().visible_break)),
+                visible_break: matches!(&parsed, Some(BinderRef::Document(id))
+                    if ws.project.document(id).is_some_and(|s| s.meta().visible_break)),
                 codex_type_name,
                 is_event_type,
                 calendar_renamable,
@@ -153,7 +153,7 @@ fn row_menu(
             .menu("Open", Box::new(OpenItem))
             .separator()
             .menu("Remove from project…", Box::new(DeleteItem)),
-        Some(BinderRef::Scene(_)) => {
+        Some(BinderRef::Document(_)) => {
             let menu = menu.menu("Rename…", Box::new(RenameItem));
             let menu = if ctx.document { menu.menu("Item settings…", Box::new(EditItemSettings)) } else { menu };
             let menu = menu.menu("Move to…", Box::new(MoveTo));
@@ -244,7 +244,7 @@ fn row_menu(
             (true, false) => menu.menu("Rename…", Box::new(RenameItem)),
             (false, false) => menu.menu("Open", Box::new(OpenItem)),
         },
-        Some(BinderRef::Finding(_)) => menu
+        Some(BinderRef::Issue(_)) => menu
             .menu("Dismiss…", Box::new(DismissFinding))
             .menu("Resolve", Box::new(ResolveFinding))
             .menu("Reopen", Box::new(ReopenFinding))

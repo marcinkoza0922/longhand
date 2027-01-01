@@ -55,7 +55,7 @@ fn properties(spans: &[Span], at: usize) -> Properties {
 }
 
 // Each table is sorted by source offset. Visit only this paragraph's
-// markers, even when a long imported scene has thousands of styles.
+// markers, even when a long imported document has thousands of styles.
 fn within<'a, T>(items: &'a [T], p: &Range<usize>, start: impl Fn(&T) -> usize) -> &'a [T] {
     let from = items.partition_point(|i| start(i) < p.start);
     let to = items.partition_point(|i| start(i) < p.end);
@@ -136,7 +136,7 @@ pub fn sample(text: &str, selection: Range<usize>, styles: &Styles) -> Vec<Run> 
     sample_runs(text, selection, styles, &runs(text, styles)).into_owned()
 }
 
-/// Sample an already resolved scene as the selection moves. A caret can
+/// Sample an already resolved document as the selection moves. A caret can
 /// touch the end of a run, while a selection must overlap its text.
 pub fn sample_runs<'a>(
     text: &str,

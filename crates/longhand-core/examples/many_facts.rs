@@ -80,7 +80,7 @@ fn main() {
         }
         who.push(id.to_string());
     }
-    let scenes: Vec<Slug> = project.structure.scenes().cloned().collect();
+    let scenes: Vec<Slug> = project.structure.documents().cloned().collect();
     let events: Vec<Slug> = project.records::<Event>().keys().cloned().collect();
     assert!(!scenes.is_empty(), "the project needs placed scenes");
 

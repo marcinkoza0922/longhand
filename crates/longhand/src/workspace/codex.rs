@@ -103,7 +103,7 @@ impl Workspace {
                 EntitySheetEvent::ReviewMark(mark)=>this.review_mark(mark,window,cx),
                 EntitySheetEvent::Review(field)=>this.show_entry_review(field.clone(),window,cx),
                 EntitySheetEvent::Feedback(action,key)=>{this.entry_feedback(*action,Some(key.clone()),window,cx);}
-                EntitySheetEvent::Finding(request)=>this.on_finding_request(request,window,cx),
+                EntitySheetEvent::Issue(request)=>this.on_issue_request(request,window,cx),
                 EntitySheetEvent::FeedbackChanged=>this.review_changed(cx),
                 EntitySheetEvent::Changed => {
                     this.invalidate_checks(&longhand_core::review::Document::Entry(sheet.read(cx).id().clone()),cx);
@@ -219,7 +219,7 @@ impl Workspace {
         self.install_visit(OpenDoc { target, doc: Doc::Entity(sheet), _subscription: subscription }, arrival, window, cx);
     }
 
-    /// A scene or section may have moved, gone or changed its ID. Update
+    /// A document or section may have moved, gone or changed its ID. Update
     /// pickers in both panes and follow rewritten IDs on saved sheets.
     pub(super) fn refresh_sheet_targets(&self, cx: &mut Context<Self>) {
         use super::doc::NoteDoc;
@@ -258,7 +258,7 @@ impl Workspace {
                     .map_or_else(|| id.to_string(), |e| e.title.clone()),
                 longhand_core::entity::StoryPoint::Scene(id) => self
                     .project
-                    .scene(id)
+                    .document(id)
                     .map_or_else(|| id.to_string(), |s| s.meta().title.clone()),
                 longhand_core::entity::StoryPoint::Tick(t) => format!("tick {t}"),
                 longhand_core::entity::StoryPoint::Date { at, calendar } => self

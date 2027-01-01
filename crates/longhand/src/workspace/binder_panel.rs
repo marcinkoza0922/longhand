@@ -49,10 +49,10 @@ impl Workspace {
         {
             return;
         }
-        // Scenes, entities, notes and research open as the selection moves; entity types
-        // open with Enter, since they are folders to move through.
+        // Preview documents, entries, notes and references as selection moves.
+        // Codex types open on Enter so the writer can navigate through them.
         match selected {
-            Some(BinderRef::Scene(id)) => self.open_scene(id, false, window, cx),
+            Some(BinderRef::Document(id)) => self.open_document(id, false, window, cx),
             Some(BinderRef::Entity(id)) => self.open_entity(id, false, window, cx),
             Some(BinderRef::Research(path)) => self.select_research(path, false, true, window, cx),
             Some(BinderRef::Note(path)) => self.open_note(path, false, window, cx),
@@ -123,7 +123,7 @@ impl Workspace {
         }
     }
 
-    /// Select the first scene, entity or note in the binder, if the filter left any.
+    /// Select the first enabled leaf left by the binder filter.
     fn select_first_binder_match(&mut self, cx: &mut Context<Self>) {
         self.binder.update(cx, |tree, cx| {
             let skip = |e: &TreeEntry| e.is_folder() || e.is_disabled();
@@ -223,7 +223,7 @@ impl Workspace {
     pub(super) fn select_in_current_tab(&self, item: &BinderRef, cx: &mut Context<Self>) {
         let id = match item {
             BinderRef::View(binder::StoryView::Progress | binder::StoryView::Issues)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History
@@ -235,7 +235,7 @@ impl Workspace {
             BinderRef::Manuscript(_) if self.binder.read(cx).index_of(&item.id()).is_none() => binder::MANUSCRIPT.id(),
             BinderRef::Group(_)
             | BinderRef::Section(_)
-            | BinderRef::Scene(_)
+            | BinderRef::Document(_)
             | BinderRef::EntityType(_)
             | BinderRef::Entity(_)
             | BinderRef::View(binder::StoryView::Timeline | binder::StoryView::Knowledge)
@@ -274,7 +274,7 @@ impl Workspace {
     /// See `docs/spec/workspace.md#ui-006` for Delete with no valid target.
     pub(super) fn target(&self, cx: &App) -> Option<BinderRef> {
         // Threads can select items with no visible binder row. Never fall back
-        // to the chapter that scopes the graph (docs/spec/story.md#story-008).
+        // to the folder that scopes the graph (docs/spec/story.md#story-008).
         if !self.binder_active && self.context_row.is_none()
             && matches!(self.manuscript(), Some(crate::manuscript::ManuscriptDoc::Threads(_)))
         {
@@ -286,7 +286,7 @@ impl Workspace {
         if self.binder_active {
             return None;
         }
-        if self.manuscript().is_some_and(|doc| doc.has_scenes()) {
+        if self.manuscript().is_some_and(|doc| doc.is_corkboard_or_outline()) {
             return self.pane.story_selection.clone();
         }
         self.pane.target().cloned()

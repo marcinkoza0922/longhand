@@ -182,7 +182,7 @@ impl Pairs<'_> {
     }
 
     /// A completely new paragraph needs two consecutive sent neighbours
-    /// still together in the same scene. Never extend a truncated sample.
+    /// still together in the same document. Never extend a truncated sample.
     fn insertion(&self, i: usize, line: &Line, doc: &Return) -> Item {
         let (author, date) = attribution(line, &(0..line.text.len()), &doc.editor);
         let mut item = Item {

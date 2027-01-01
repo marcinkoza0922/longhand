@@ -25,7 +25,7 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    project.create_scene(&chapter, "Harbour").unwrap();
+    project.append_document(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
     let (workspace, cx) = open_with_root(cx, &root, UiStateStore::none());
     (dir, root, workspace, cx)
@@ -36,8 +36,8 @@ fn go_to(workspace: &Entity<Workspace>, item: BinderRef, cx: &mut VisualTestCont
     cx.run_until_parked();
 }
 
-fn open_scene(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
-    workspace.read_with(cx, |ws, _| ws.open_scene_id().map(|id| id.to_string()).unwrap_or_default())
+fn open_document(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> String {
+    workspace.read_with(cx, |ws, _| ws.open_document_id().map(|id| id.to_string()).unwrap_or_default())
 }
 
 fn asking(cx: &mut VisualTestContext) -> bool {
@@ -74,9 +74,9 @@ fn change_outside(root: &Path) {
 /// Type a synopsis for `id` in the inspector.
 fn edit_synopsis(workspace: &Entity<Workspace>, id: &str, synopsis: &str, cx: &mut VisualTestContext) {
     workspace.update(cx, |ws, cx| {
-        let mut meta = ws.project.scene(&slug(id)).unwrap().meta().clone();
+        let mut meta = ws.project.document(&slug(id)).unwrap().meta().clone();
         meta.synopsis = synopsis.into();
-        ws.inspector.update(cx, |_, cx| cx.emit(InspectorEvent::SceneMetaChanged(meta)));
+        ws.inspector.update(cx, |_, cx| cx.emit(InspectorEvent::DocumentMetaChanged(meta)));
     });
     cx.run_until_parked();
 }
@@ -86,10 +86,10 @@ fn leaving_a_document_in_conflict_asks_first(cx: &mut TestAppContext) {
     let (_dir, root, workspace, cx) = setup(cx);
     cx.simulate_input("Mine.");
     change_outside(&root);
-    go_to(&workspace, BinderRef::Scene(slug("harbour")), cx);
+    go_to(&workspace, BinderRef::Document(slug("harbour")), cx);
 
     assert!(asking(cx), "asks before dropping the edits");
-    assert_eq!(open_scene(&workspace, cx), "untitled-scene");
+    assert_eq!(open_document(&workspace, cx), "untitled-scene");
     press("escape", cx);
     assert!(!asking(cx));
     assert_eq!(editor_text(&workspace, cx), "Mine.", "still there");
@@ -98,9 +98,9 @@ fn leaving_a_document_in_conflict_asks_first(cx: &mut TestAppContext) {
     // Keep mine settles it, and then nothing is asked.
     workspace.update(cx, |ws, cx| ws.keep_open(cx));
     assert!(read(&root).contains("Mine.</p>"));
-    go_to(&workspace, BinderRef::Scene(slug("harbour")), cx);
+    go_to(&workspace, BinderRef::Document(slug("harbour")), cx);
     assert!(!asking(cx));
-    assert_eq!(open_scene(&workspace, cx), "harbour");
+    assert_eq!(open_document(&workspace, cx), "harbour");
 }
 
 #[gpui::test]
@@ -109,11 +109,11 @@ fn discarding_the_edits_opens_what_was_asked_for(cx: &mut TestAppContext) {
     cx.simulate_input("Mine.");
     change_outside(&root);
     workspace.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
-    go_to(&workspace, BinderRef::Scene(slug("harbour")), cx);
+    go_to(&workspace, BinderRef::Document(slug("harbour")), cx);
     assert!(asking(cx));
     press("enter", cx);
     assert!(!asking(cx));
-    assert_eq!(open_scene(&workspace, cx), "harbour");
+    assert_eq!(open_document(&workspace, cx), "harbour");
     assert!(saved(&workspace, cx));
     assert!(read(&root).contains("Theirs.\n</p>"), "their version is left alone");
 }
@@ -177,7 +177,7 @@ fn scenes_edited_from_a_story_view_conflict_too(cx: &mut TestAppContext) {
         go_to(&workspace, BinderRef::View(StoryView::Timeline), cx);
         workspace.update_in(cx, |ws, window, cx| {
             let view = ws.pane.open.as_ref().unwrap().doc.entity_id();
-            let scene = BinderRef::Scene(slug("untitled-scene"));
+            let scene = BinderRef::Document(slug("untitled-scene"));
             ws.on_story_event(view, &StoryEvent::Selected(Some(scene)), window, cx);
         });
         edit_synopsis(&workspace, "untitled-scene", "Mara arrives.", cx);
@@ -190,7 +190,7 @@ fn scenes_edited_from_a_story_view_conflict_too(cx: &mut TestAppContext) {
         assert!(saved(&workspace, cx));
         let text = read(&root);
         let reopened = Project::open(&root).unwrap();
-        assert_eq!(reopened.scene(&slug("untitled-scene")).unwrap().prose(), "Theirs.\n");
+        assert_eq!(reopened.document(&slug("untitled-scene")).unwrap().prose(), "Theirs.\n");
         assert_eq!(text.contains("Mara arrives."), keep, "{text}");
     }
 }

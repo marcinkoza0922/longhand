@@ -15,7 +15,7 @@ use longhand_core::draft::{PARAGRAPH, Properties, Style, Styles, edit::Change};
 use super::Workspace;
 use crate::color_picker::{Choice, Picker, Sample, Target};
 use crate::editor::{
-    SceneEditor,
+    ProseEditor,
     draft::{self, Screen},
 };
 
@@ -43,7 +43,7 @@ impl Workspace {
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
         for pane in self.panes() {
             let Some(open) = &pane.open else { continue };
-            if let super::Doc::Scene(editor) = &open.doc {
+            if let super::Doc::Document(editor) = &open.doc {
                 editor.update(cx, |e, cx| e.set_styles(&styles, cx));
             }
             if let super::Doc::Manuscript(doc) = &open.doc {
@@ -54,7 +54,7 @@ impl Workspace {
 
     pub(super) fn draft_dialog(
         &mut self,
-        editor: Entity<SceneEditor>,
+        editor: Entity<ProseEditor>,
         key: &'static str,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -74,9 +74,9 @@ impl Workspace {
                 let mut uses = self.project.style_uses(id);
                 for pane in self.panes() {
                     if let Some(open) = &pane.open
-                        && let (crate::binder::BinderRef::Scene(scene), super::Doc::Scene(editor)) =
+                        && let (crate::binder::BinderRef::Document(scene), super::Doc::Document(editor)) =
                             (&open.target, &open.doc)
-                        && let Some(file) = self.project.scene(scene)
+                        && let Some(file) = self.project.document(scene)
                     {
                         uses = uses.saturating_sub(longhand_core::draft::uses(file.prose(), id))
                             + longhand_core::draft::uses(&editor.read(cx).text(cx), id);
@@ -166,7 +166,7 @@ struct Panel {
     picking: Option<(&'static str, Entity<Picker>)>,
     upgrade: bool,
     owner: WeakEntity<Workspace>,
-    editor: Entity<SceneEditor>,
+    editor: Entity<ProseEditor>,
     styles: Styles,
     counts: BTreeMap<String, usize>,
     fields: BTreeMap<&'static str, Entity<InputState>>,
@@ -381,7 +381,7 @@ mod colors;
 impl Workspace {
     fn pick_color(
         &self,
-        editor: Entity<SceneEditor>,
+        editor: Entity<ProseEditor>,
         key: &'static str,
         initial: &BTreeMap<&'static str, String>,
         words: String,
@@ -439,9 +439,9 @@ impl Workspace {
         });
     }
 
-    fn has_color_target(&self, editor: &Entity<SceneEditor>, cx: &App) -> bool {
+    fn has_color_target(&self, editor: &Entity<ProseEditor>, cx: &App) -> bool {
         self.panes().any(|pane| match pane.open.as_ref().map(|open| &open.doc) {
-            Some(super::Doc::Scene(scene)) => scene == editor,
+            Some(super::Doc::Document(scene)) => scene == editor,
             Some(super::Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view))) =>
                 view.read(cx).mounted_editors().any(|(_, scene)| scene == editor),
             _ => false,

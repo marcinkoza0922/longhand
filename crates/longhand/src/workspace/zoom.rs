@@ -58,7 +58,7 @@ impl Workspace {
                     | super::Doc::Note(super::doc::NoteDoc::Fields { sheet, .. }) => {
                         sheet.update(cx, |sheet, cx| sheet.scale_scroll(ratio, cx));
                     }
-                    super::Doc::Scene(_)
+                    super::Doc::Document(_)
                     | super::Doc::Note(super::doc::NoteDoc::Text(_))
                     | super::Doc::Research(_)
                     | super::Doc::Timeline(_)

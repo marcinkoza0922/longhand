@@ -91,8 +91,8 @@ fn matching_case_rules() {
 fn results_group_by_document_with_snippets() {
     let mut corpus = Corpus::default();
     let long = format!("{} the Gull sailed. {}", "word ".repeat(20), "more ".repeat(30));
-    corpus.docs.push(Doc::scene(Slug::new("a").unwrap(), "A", "One", "No match here."));
-    corpus.docs.push(Doc::scene(
+    corpus.docs.push(Doc::document(Slug::new("a").unwrap(), "A", "One", "No match here."));
+    corpus.docs.push(Doc::document(
         Slug::new("b").unwrap(),
         "B",
         "One",
@@ -116,8 +116,8 @@ fn results_group_by_document_with_snippets() {
 #[test]
 fn listing_stops_at_the_limit_but_counting_doesnt() {
     let mut corpus = Corpus::default();
-    corpus.docs.push(Doc::scene(Slug::new("a").unwrap(), "A", "One", "e ".repeat(MAX_HITS)));
-    corpus.docs.push(Doc::scene(Slug::new("b").unwrap(), "B", "One", "e e"));
+    corpus.docs.push(Doc::document(Slug::new("a").unwrap(), "A", "One", "e ".repeat(MAX_HITS)));
+    corpus.docs.push(Doc::document(Slug::new("b").unwrap(), "B", "One", "e e"));
     let results = search(&corpus, &Query::new("e", Options::default()).unwrap());
     assert_eq!(results.listed(), MAX_HITS);
     assert_eq!((results.total, results.total_docs), (MAX_HITS + 2, 2));
@@ -128,7 +128,7 @@ fn listing_stops_at_the_limit_but_counting_doesnt() {
 #[test]
 fn applying_checks_the_text_is_still_there() {
     let query = Query::new("cat", Options::default()).unwrap();
-    let doc = Doc::scene(Slug::new("a").unwrap(), "A", "One", "Cat and cat.");
+    let doc = Doc::document(Slug::new("a").unwrap(), "A", "One", "Cat and cat.");
     let edits = plan_doc(&doc, &query, "dog");
     let mut text = "Cat and cat.".to_owned();
     let refs: Vec<&Replacement> = edits.iter().collect();

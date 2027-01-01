@@ -53,7 +53,7 @@ impl Workspace {
                 }
                 EntitySheetEvent::ReviewMark(_) | EntitySheetEvent::Review(_)
                 | EntitySheetEvent::Feedback(..)
-                | EntitySheetEvent::Finding(_)
+                | EntitySheetEvent::Issue(_)
                 | EntitySheetEvent::FeedbackChanged
                 | EntitySheetEvent::Changed
                 | EntitySheetEvent::EditStarted

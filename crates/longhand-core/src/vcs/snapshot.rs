@@ -17,7 +17,7 @@ use crate::{Error, Result};
 mod compare;
 mod copy;
 pub mod submission;
-pub use compare::{Comparison, SceneChange, compare, uncommitted};
+pub use compare::{Comparison, DocumentChange, compare, uncommitted};
 pub(super) use compare::{stationary, place};
 pub use copy::{open_copy, open_revision};
 

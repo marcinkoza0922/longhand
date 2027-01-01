@@ -1,5 +1,5 @@
-//! The formatted prose editor. HTML scenes use a reversible Markdown buffer
-//! internally. Plain text notes keep literal punctuation.
+//! The formatted prose editor uses a reversible Markdown buffer for
+//! manuscript HTML. Plain text notes keep literal punctuation.
 //! See `docs/design/editor/README.md`.
 //! Hidden markers are *inline tokens*: atomic ranges drawn by our own (empty)
 //! element, which the cursor steps over in one keypress and backspace
@@ -65,6 +65,8 @@ mod wrap;
 
 pub use visibility::MarkSettings;
 
+// Existing keymaps refer to both this context and the `scene_editor`
+// action namespace, including when ProseEditor is used for notes.
 pub const CONTEXT: &str = "SceneEditor";
 
 use derived::longhand_core_position;
@@ -102,15 +104,15 @@ pub enum ReviewMark {
     Check(longhand_core::language::Diagnostic),
 }
 
-pub enum SceneEditorEvent {
+pub enum ProseEditorEvent {
     Review(ReviewMark),
-    /// A change in the separate title field at the top of a scene.
+    /// A change in the separate title field at the top of a document.
     TitleChanged(String),
     /// The text changed.
     Changed,
     /// The selection moved; word counts for the selection may differ.
     SelectionChanged,
-    /// The writer asked to open a linked entity (`GoToEntity`, or a click
+    /// The writer asked to open a linked entry (`GoToEntity`, or a click
     /// on a hover card), here or in the other pane.
     OpenEntity { id: longhand_core::Slug, to_side: bool },
     /// Annotations changed without the text changing (a comment was added,
@@ -121,8 +123,8 @@ pub enum SceneEditorEvent {
     Create(crate::create::Create),
     /// The writer asked to make a name in the text another name of an entry.
     AddAlias(longhand_core::Slug, String),
-    /// The writer acted on a finding's card.
-    Finding(findings::FindingRequest),
+    /// The writer acted on an issue's card.
+    Issue(findings::IssueRequest),
     /// The writer asked to accept a word as spelled right in this project.
     AddToDictionary(String),
     /// The writer asked to add a word to a Language entry's lexicon.
@@ -139,7 +141,7 @@ pub enum SceneEditorEvent {
     BoundaryDown,
 }
 
-impl SceneEditorEvent {
+impl ProseEditorEvent {
     /// The writer asked for something, so they are in this editor: not a
     /// change, which can also come from outside it.
     pub fn is_request(&self) -> bool {
@@ -147,22 +149,22 @@ impl SceneEditorEvent {
             Self::Changed | Self::SelectionChanged | Self::AnnotationsChanged | Self::DiagnosticsChanged | Self::Focused
             | Self::HeightChanged | Self::BoundaryUp | Self::BoundaryDown => false,
             Self::Review(_) | Self::TitleChanged(_) | Self::OpenEntity { .. } | Self::Create(_) | Self::AddAlias(..)
-            | Self::Finding(_) | Self::AddToDictionary(_) | Self::AddToLanguageLexicon(_)
+            | Self::Issue(_) | Self::AddToDictionary(_) | Self::AddToLanguageLexicon(_)
             | Self::IgnoreHere { .. }
             | Self::IgnoreDiagnostic { .. } => true,
         }
     }
 }
-/// What the editor needs to link entity names
+/// What the editor needs to link entry names
 /// (`docs/design/editor/entity-links.md`).
 #[derive(Clone)]
 pub struct Links {
     pub linker: std::rc::Rc<longhand_core::mentions::Linker>,
     pub cards: crate::codex::Cards,
-    /// An entity not to link: the one whose sheet this editor shows.
+    /// An entry not to link: the one whose sheet this editor shows.
     pub exclude: Option<longhand_core::Slug>,
 }
-pub struct SceneEditor {
+pub struct ProseEditor {
     state: Entity<EditorState>,
     suggesting: Option<suggesting::Mode>,
     /// The one collection `restyle` fills: Markdown, links, annotations and
@@ -211,8 +213,8 @@ pub struct SceneEditor {
     paragraph_spacing: f32,
     annotations: annotations::AnnotationLayer,
     cuts: cuts::CutHistory,
-    /// The findings' passages in the scene (`findings`).
-    findings: findings::FindingLayer,
+    /// Issue passages in this document (`findings`).
+    findings: findings::IssueLayer,
     /// Restores feedback locations and proofreading decisions on undo.
     feedback_history: feedback_history::FeedbackHistory,
     /// The text an edit the editor made itself ([`Self::apply`]) applies
@@ -221,7 +223,7 @@ pub struct SceneEditor {
     formatting: bool,
     diagnostics: diagnostics::DiagnosticLayer,
     /// When embedded inside a document that draws its own sheet backdrop and
-    /// top formatting toolbar (e.g. an entity sheet), skip drawing them here.
+    /// top formatting toolbar (e.g. an entry sheet), skip drawing them here.
     embedded: bool,
     sheet_offset: Pixels,
     pub(crate) initial_toolbar_width: Pixels,
@@ -260,8 +262,8 @@ pub struct SceneEditor {
     _subscriptions: Vec<Subscription>,
 }
 
-impl EventEmitter<SceneEditorEvent> for SceneEditor {}
-impl SceneEditor {
+impl EventEmitter<ProseEditorEvent> for ProseEditor {}
+impl ProseEditor {
     pub fn new(prose: &str, kind: ProseKind, window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::new_with(prose, kind, window, cx, |_, _, _| {})
     }
@@ -314,7 +316,7 @@ impl SceneEditor {
             cx.subscribe(&state, |this, _, event: &InputEditsEvent, cx| this.text_edited(event, cx)),
             cx.subscribe_in(&state, window, |this, _, event: &InputEvent, window, cx| match event {
                 InputEvent::Change => { this.text_changed(cx); this.apply_pending_style(window, cx); }
-                InputEvent::Focus => cx.emit(SceneEditorEvent::Focused),
+                InputEvent::Focus => cx.emit(ProseEditorEvent::Focused),
                 InputEvent::Blur | InputEvent::PressEnter { .. } => {}
             }),
             cx.subscribe_in(&state, window, |this, _, event: &gpui_base::input::InputPreEdit, window, cx| {
@@ -374,7 +376,7 @@ impl SceneEditor {
             paragraph_spacing: paragraph_spacing(cx),
             annotations: annotations::AnnotationLayer::default(),
             cuts: cuts::CutHistory::default(),
-            findings: findings::FindingLayer::default(),
+            findings: findings::IssueLayer::default(),
             feedback_history: Default::default(),
             edit_base: None,
             formatting: false,

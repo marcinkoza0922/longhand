@@ -122,8 +122,8 @@ impl EntitySheet {
             .get(ix)
             .and_then(|f| fields::get(&self.meta, &f.def.key))
             .and_then(|v| serde_json::from_value::<TimeSpec>(v).ok());
-        let is_scene = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
-        let mut spec = crate::story::time_text::parse(trimmed, &self.cards.calendars, is_scene)?;
+        let is_document = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
+        let mut spec = crate::story::time_text::parse(trimmed, &self.cards.calendars, is_document)?;
         if let Some(prev) = existing {
             spec.extra = prev.extra;
         }
@@ -177,8 +177,8 @@ impl EntitySheet {
         if self.is_time_field(ix) {
             let Some(field) = self.fields.get(ix) else { return };
             let Control::Line(input) = &field.control else { return };
-            let is_scene = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
-            let (input, text) = (input.clone(), crate::story::time_text::format(time, is_scene));
+            let is_document = |id: &str| self.story.scenes.iter().any(|(s, _)| s == id);
+            let (input, text) = (input.clone(), crate::story::time_text::format(time, is_document));
             input.update(cx, |input, cx| input.replace_all(text, window, cx));
             return;
         }

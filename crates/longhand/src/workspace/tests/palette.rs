@@ -78,7 +78,7 @@ fn scene_commands_open_and_focus_the_inspector_fields(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
     workspace.read_with(cx, |ws, cx| {
-        let meta = ws.inspector.read(cx).scene_meta().unwrap();
+        let meta = ws.inspector.read(cx).document_meta().unwrap();
         assert_eq!(meta.synopsis, "Rain.");
         assert_eq!(meta.status.label(), "Revised");
     });

@@ -32,7 +32,7 @@ impl Corkboard {
         cx.emit(StoryEvent::ScopeSection(Some(section.clone())));
     }
 
-    /// A section with the same reading width and text treatment as a scene.
+    /// A folder with the same reading width and text treatment as a document.
     pub(super) fn render_section_card(&self, section: &SectionRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
         let (muted, radius, primary, border_col, drag_border, bg, list_active) = {
             let theme = cx.theme();

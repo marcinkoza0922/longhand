@@ -41,7 +41,7 @@ fn mixed_issue_discussion_and_linked_changes_survive_reopening() {
     let record = h
         .server
         .project
-        .proposals()
+        .open_record_suggestions()
         .0
         .into_iter()
         .find(|p| p.issue == Some(id.clone()))
@@ -51,7 +51,7 @@ fn mixed_issue_discussion_and_linked_changes_survive_reopening() {
     h.ok("add_annotation",json!({"kind":"suggestion","scene":scene,"quote":"nobody","position":"after","replacement":" at all","issue":id}));
     h.ok("end_task", json!({}));
     let changes = writer.refresh();
-    assert!(changes.entry_feedback.contains(&entry) && changes.findings.contains(&id) && changes.proposals);
+    assert!(changes.entry_feedback.contains(&entry) && changes.issues.contains(&id) && changes.record_suggestions);
     let linked = h.ok("list_suggestions", json!({"issue":id}));
     let issues = h.ok("list_issues", json!({"scene":scene}));
     let annotations = h.ok("list_annotations", json!({"scene":scene}));
@@ -70,13 +70,13 @@ fn mixed_issue_discussion_and_linked_changes_survive_reopening() {
         h.err("update_issue", json!({"id":id,"withdraw":true}))
             .contains("Reply instead")
     );
-    assert_eq!(writer.scene(&scene).unwrap().prose(), PROSE);
+    assert_eq!(writer.document(&scene).unwrap().prose(), PROSE);
     let mut meta = writer.entity(&entry).unwrap().meta().clone();
     meta.set_field("summary", Some(json!("Writer's edit")));
     let prose = writer.entity(&entry).unwrap().prose().to_owned();
     writer.save_entity(meta, &prose).unwrap();
-    writer.accept_proposal(&record.id).unwrap();
-    writer.set_finding_status(&id, IssueStatus::Resolved, None).unwrap();
+    writer.accept_record_suggestion(&record.id).unwrap();
+    writer.set_issue_status(&id, IssueStatus::Resolved, None).unwrap();
     let accepted = h.ok("list_suggestions", json!({"status":"accepted","entry":entry}));
     assert!(accepted.contains(&record.id));
     assert!(
@@ -92,8 +92,8 @@ fn mixed_issue_discussion_and_linked_changes_survive_reopening() {
         reopened.entity(&entry).unwrap().meta().field("role"),
         Some(json!("rival"))
     );
-    assert_eq!(reopened.finding(&id).unwrap().finding().replies.len(), 1);
-    assert_eq!(reopened.scene(&scene).unwrap().prose(), PROSE);
+    assert_eq!(reopened.issue(&id).unwrap().issue().replies.len(), 1);
+    assert_eq!(reopened.document(&scene).unwrap().prose(), PROSE);
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn entry_threads_and_explicit_suggestions_have_independent_owners() {
         "upsert_entry",
         json!({"type":"character","id":"tobin","prose":"A sailor."}),
     );
-    assert_eq!(h.server.project.proposals().0.len(), 2);
+    assert_eq!(h.server.project.open_record_suggestions().0.len(), 2);
     h.request("initialize", json!({"clientInfo":{"name":"Reader"}}));
     h.ok(
         "add_annotation",
@@ -206,7 +206,7 @@ fn dismissal_tracks_the_value_at_decision_and_protects_writer_attachments() {
     meta.set_field("role", Some(json!("rival")));
     writer.save_entity(meta.clone(), "Notes").unwrap();
     writer
-        .set_finding_status(&id, IssueStatus::Dismissed, Some("Intentional"))
+        .set_issue_status(&id, IssueStatus::Dismissed, Some("Intentional"))
         .unwrap();
     assert!(h.err("add_issue", issue.clone()).contains("Intentional"));
     meta.set_field("role", Some(json!("ally")));
@@ -274,7 +274,7 @@ fn stage_guidance_tracks_the_saved_scope_and_preserves_writer_files() {
 #[test]
 fn typed_feedback_uses_the_same_key_and_preserves_unchanged_prose() {
     let mut h = Harness::new();
-    let scene = slug("dockside");
+    let document = slug("dockside");
     let entry = slug("mara-voss");
     h.ok(
         "add_annotation",
@@ -294,7 +294,7 @@ fn typed_feedback_uses_the_same_key_and_preserves_unchanged_prose() {
     assert!(listed.contains(&key) && h.ok("list_suggestions", json!({"entry":entry})).contains(&key));
     h.ok("resolve_annotation", json!({"entry":entry,"id":local}));
     assert!(h.ok("list_suggestions", json!({"status":"rejected"})).contains(&key));
-    assert_eq!(h.server.project.scene(&scene).unwrap().prose(), PROSE);
+    assert_eq!(h.server.project.document(&document).unwrap().prose(), PROSE);
     assert!(
         h.server
             .project
@@ -365,11 +365,11 @@ fn documented_eye_color_example_uses_an_inherited_field() {
             "prose":"She returned to Calder."
         }),
     );
-    let scene = h.server.project.structure.sections[0].id.clone();
-    let arrival = h.server.project.create_scene(&scene, "Arrival").unwrap();
+    let section = h.server.project.structure.sections[0].id.clone();
+    let arrival = h.server.project.append_document(&section, "Arrival").unwrap();
     h.server
         .project
-        .save_scene_prose(&arrival, "He noticed her blue eyes.")
+        .save_document_prose(&arrival, "He noticed her blue eyes.")
         .unwrap();
     h.ok(
         "add_issue",
@@ -378,7 +378,7 @@ fn documented_eye_color_example_uses_an_inherited_field() {
             "locations":[{"scene":"arrival","quote":"her blue eyes"},{"entry":"mara","slot":"field","key":"eye_color"}]
         }),
     );
-    let issue = h.server.project.findings()[0].finding().id.clone();
+    let issue = h.server.project.issues()[0].issue().id.clone();
     h.ok(
         "add_annotation",
         json!({

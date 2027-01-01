@@ -12,7 +12,7 @@ mod threads;
 
 use gpui::{Entity, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
 use longhand_core::manifest::StartupOpen;
-use longhand_core::scene::{SceneMeta, SceneStatus};
+use longhand_core::scene::{DocumentMeta, DocumentStatus};
 use longhand_core::{Project, Slug};
 
 use super::{init, open_with_root as open};
@@ -25,7 +25,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn scene(id: &str) -> BinderRef {
-    BinderRef::Scene(slug(id))
+    BinderRef::Document(slug(id))
 }
 
 pub(super) struct Novel<'a> {
@@ -78,13 +78,13 @@ impl Novel<'_> {
     }
 
     pub(super) fn order(&mut self) -> Vec<String> {
-        self.workspace.read_with(self.cx, |ws, _| ws.project.structure.scenes().map(ToString::to_string).collect())
+        self.workspace.read_with(self.cx, |ws, _| ws.project.structure.documents().map(ToString::to_string).collect())
     }
 
-    pub(super) fn meta(&mut self, id: &str) -> SceneMeta {
+    pub(super) fn meta(&mut self, id: &str) -> DocumentMeta {
         self.workspace.update(self.cx, |ws, cx| ws.save_now(cx));
         self.cx.run_until_parked();
-        self.workspace.read_with(self.cx, |ws, _| ws.project.scene(&slug(id)).unwrap().meta().clone())
+        self.workspace.read_with(self.cx, |ws, _| ws.project.document(&slug(id)).unwrap().meta().clone())
     }
 }
 
@@ -100,11 +100,11 @@ pub(super) fn start<'a>(cx: &'a mut TestAppContext, prose: &[(&str, &str)]) -> N
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let first = project.structure.sections[0].id.clone();
-    project.create_scene(&first, "Harbour").unwrap();
+    project.append_document(&first, "Harbour").unwrap();
     let second = project.create_section(&slug("chapter"), "Chapter 2", None).unwrap();
-    project.create_scene(&second, "Storm").unwrap();
+    project.append_document(&second, "Storm").unwrap();
     for (id, text) in prose {
-        project.save_scene_prose(&slug(id), text).unwrap();
+        project.save_document_prose(&slug(id), text).unwrap();
     }
     let root = project.root().to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
@@ -259,7 +259,7 @@ fn edits_the_outlines_cells(cx: &mut TestAppContext) {
     assert_eq!(novel.meta("harbour").title, "The quay");
     assert_eq!(novel.meta("harbour").status, status, "Enter accepts the current status");
     novel.keys("space down enter");
-    assert_ne!(novel.meta("harbour").status, SceneStatus::default(), "picked from the list");
+    assert_ne!(novel.meta("harbour").status, DocumentStatus::default(), "picked from the list");
     novel.keys("right right right space");
     novel.type_text("x12");
     assert!(novel.meta("harbour").goal_words.is_none(), "not a number");
@@ -321,7 +321,7 @@ fn the_inspector_and_the_views_show_the_same(cx: &mut TestAppContext) {
     novel.keys("enter");
     assert_eq!(novel.meta("harbour").title, "Quay");
     novel.keys("ctrl-3");
-    let inspected = novel.workspace.read_with(novel.cx, |ws, _| ws.inspected_scene());
+    let inspected = novel.workspace.read_with(novel.cx, |ws, _| ws.inspected_document());
     assert_eq!(inspected, Some(slug("harbour")));
 }
 

@@ -22,7 +22,7 @@ fn fit_and_word_spacing_include_filtered_scenes_and_resize(cx: &mut TestAppConte
             Some((0, 4, Gap {
                 scenes: 3,
                 words: ["the-lantern", "the-passenger-list", "the-crossing"]
-                    .iter().map(|id| project.scene_word_count(&slug(id))).sum(),
+                    .iter().map(|id| project.document_word_count(&slug(id))).sum(),
             }))
         );
         let subplot = &v.model.pacing[&slug("smuggling-ring")];
@@ -69,7 +69,7 @@ fn saved_preferences_follow_ids_and_keep_events_separate(cx: &mut TestAppContext
         v.prefs.words = true;
         v.prefs.pins.push(slug("smuggling-ring"));
         v.prefs.gutter = 276.;
-        v.scene_detail(Detail::Overview, cx);
+        v.document_detail(Detail::Overview, cx);
         v.view_state()
     });
     let again = cx.update(|_, cx| {
@@ -97,7 +97,7 @@ fn a_long_book_fits_and_the_navigator_and_gutter_drag_independently(cx: &mut Tes
     let chapter = project.structure.sections[0].id.clone();
     project.set_section_threads(&chapter, vec![id]).unwrap();
     for ix in 2..=120 {
-        project.create_scene(&chapter, &format!("Scene {ix}")).unwrap();
+        project.append_document(&chapter, &format!("Scene {ix}")).unwrap();
     }
     let (view, cx) = cx.add_window_view(|window, cx| ThreadGraph::new(&project, window, cx));
     cx.update(|window, cx| view.update(cx, |v, cx| v.focus(window, cx)));
@@ -138,7 +138,7 @@ fn unplaced_scenes_are_visible_but_have_no_pacing_distance() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = longhand_core::sample::create(&dir.path().join("Harbour")).unwrap();
     let loose = slug("the-lantern");
-    project.place_scene(&loose, None).unwrap();
+    project.place_document(&loose, None).unwrap();
     let model = Model::build(
         &project,
         ThreadMode::Manuscript,
@@ -154,7 +154,7 @@ fn unplaced_scenes_are_visible_but_have_no_pacing_distance() {
     assert_eq!(report.since.scenes, 1);
     assert_eq!(report.longest, Some((2, 5, Gap {
         scenes: 2,
-        words: project.scene_word_count(&slug("the-summer-house")) + project.scene_word_count(&slug("the-audience")),
+        words: project.document_word_count(&slug("the-summer-house")) + project.document_word_count(&slug("the-audience")),
     })));
     let node = model.graph.find(&loose, Some(&id)).unwrap();
     assert!(!model.graph.edges.iter().any(|edge| edge.kind == EdgeKind::Thread && edge.to == node));

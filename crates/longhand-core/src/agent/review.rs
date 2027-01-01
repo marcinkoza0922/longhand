@@ -39,7 +39,7 @@ impl Project {
         match (document, slot) {
             (Document::Scene(id), None) => {
                 self.check_review_target(id)?;
-                let text = self.scene(id).ok_or_else(|| invalid("Missing scene."))?.prose();
+                let text = self.document(id).ok_or_else(|| invalid("Missing scene."))?.prose();
                 let range = locate_quote(text, quote, paragraph, occurrence).map_err(invalid)?;
                 Ok(Target::Scene(id.clone(), range))
             }
@@ -79,10 +79,10 @@ impl Project {
 
     pub fn agent_resolve_feedback(&mut self, agent: &Agent, document: &Document, id: &str) -> Result<PathBuf> {
         let (notes, key, path) = match document {
-            Document::Scene(scene) => (
-                self.saved_annotations(scene),
-                ReviewKey::Scene(scene.clone(), id.into()),
-                self.annotations_path(scene),
+            Document::Scene(document_id) => (
+                self.saved_annotations(document_id),
+                ReviewKey::Scene(document_id.clone(), id.into()),
+                self.annotations_path(document_id),
             ),
             Document::Entry(entry) => (
                 self.entry_annotations(entry)

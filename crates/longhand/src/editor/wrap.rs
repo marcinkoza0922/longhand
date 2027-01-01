@@ -4,7 +4,7 @@
 use gpui_kit::*;
 use longhand_core::format::Edit;
 
-use super::SceneEditor;
+use super::ProseEditor;
 use super::modal::Mode;
 use crate::config::Config;
 
@@ -18,7 +18,7 @@ fn wrap_pair(key_char: &str, autocorrect: bool) -> Option<(&'static str, &'stati
     }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Wrap a non-empty prose selection when the writer types `"`, `'`, `(` or
     /// `[` (curly quotes when `[editor] autocorrect` is on). Runs in the
     /// capture phase before the text input replaces the selection.

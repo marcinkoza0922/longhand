@@ -1,5 +1,5 @@
 //! Compare a returned Word document with a recorded submission and the
-//! writer's live scenes. Building the preview never writes to the project.
+//! writer's live documents. Building the preview never writes to the project.
 
 mod align;
 mod compare;
@@ -93,7 +93,7 @@ fn identity(note: &Annotation) -> Option<&str> {
 
 fn imported(project: &Project) -> BTreeSet<String> {
     let mut keys = BTreeSet::new();
-    for (id, _) in project.scenes() {
+    for (id, _) in project.documents() {
         for (note, _) in project.annotations(id).iter() {
             if let Some(key) = identity(note) {
                 keys.insert(key.to_owned());
@@ -117,16 +117,16 @@ impl Current {
                 continue;
             }
             for id in &section.scenes {
-                let Some(scene) = project.scene(id) else { continue };
-                let label = format!("{} · {} ({id})", section.title, scene.meta().title);
-                scenes.insert(id.clone(), Scene { label, prose: scene.prose().to_owned(), paragraphs: Vec::new() });
+                let Some(document) = project.document(id) else { continue };
+                let label = format!("{} · {} ({id})", section.title, document.meta().title);
+                scenes.insert(id.clone(), Scene { label, prose: document.prose().to_owned(), paragraphs: Vec::new() });
             }
         }
         Ok(Self { root: project.root().to_owned(), draft, scenes, known: imported(project) })
     }
 
-    pub fn live(&mut self, scene: &Slug, text: String) {
-        if let Some(s) = self.scenes.get_mut(scene) {
+    pub fn live(&mut self, document: &Slug, text: String) {
+        if let Some(s) = self.scenes.get_mut(document) {
             s.prose = text;
         }
     }

@@ -7,7 +7,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{SceneEditor, button, control, group};
+use super::{ProseEditor, button, control, group};
 use crate::editor::annotations::{AddComment, AddProvisionalText, AddTodoText, MarkAsProvisional, MarkAsTodo};
 use crate::editor::annotations::AddSuggestion;
 use crate::workspace::{NewFinding,AddToFinding};
@@ -18,7 +18,7 @@ const SUGGEST: (&str, &dyn Action) = ("Suggest change…", &AddSuggestion);
 const REPORT: (&str, &dyn Action) = ("Report issue…", &NewFinding);
 const ADD: (&str, &dyn Action) = ("Add to issue…", &AddToFinding);
 
-impl SceneEditor {
+impl ProseEditor {
     pub(in crate::editor) fn feedback_menu(&self, prose: crate::editor::ProseSelection) -> Vec<(SharedString, Box<dyn Action>)> {
         let entry = self.suggesting_in_entry();
         let passage = (prose.scene || entry) && prose.nonblank;

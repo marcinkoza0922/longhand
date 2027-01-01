@@ -55,12 +55,12 @@ fn html_to_office_and_back_to_html() {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("book"), "Book").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    let scene = project.structure.scenes().next().unwrap().clone();
+    let document = project.structure.documents().next().unwrap().clone();
     project
-        .save_scene_prose(&scene, "An *evening* & a **day**.[^a]\n\n[^a]: A note.")
+        .save_document_prose(&document, "An *evening* & a **day**.[^a]\n\n[^a]: A note.")
         .unwrap();
     project
-        .create_scene_with(&chapter, 1, "Next", "The next scene.\n\nEND", |_| {})
+        .insert_document_with(&chapter, 1, "Next", "The next scene.\n\nEND", |_| {})
         .unwrap();
     let source = Project::open(project.root()).unwrap();
     let book = Book::from_project(&source, None, &BookOptions::default()).unwrap();
@@ -78,17 +78,17 @@ fn html_to_office_and_back_to_html() {
         assert_eq!(chapters.len(), 1, "{name} {plan:?}");
         let last = chapters.last().unwrap();
         assert_eq!(last.title, "Chapter 1", "{name} {plan:?}");
-        let scenes: Vec<_> = reopened.structure.scenes_in(&last.id).cloned().collect();
-        assert_eq!(scenes.len(), 2, "{name} {plan:?}");
-        let first = &scenes[0];
-        let html = std::fs::read_to_string(reopened.scene_path(first)).unwrap();
+        let documents: Vec<_> = reopened.structure.documents_in(&last.id).cloned().collect();
+        assert_eq!(documents.len(), 2, "{name} {plan:?}");
+        let first = &documents[0];
+        let html = std::fs::read_to_string(reopened.document_path(first)).unwrap();
         assert!(
             html.contains("<em>evening</em> &amp; a <strong>day</strong>"),
             "{name} {html}"
         );
         assert!(html.contains("<aside data-note=\"1\">A note."), "{name} {html}");
         assert_eq!(
-            reopened.scene(&scenes[1]).unwrap().prose().trim(),
+            reopened.document(&documents[1]).unwrap().prose().trim(),
             "The next scene.\n\nEND",
             "{name}"
         );

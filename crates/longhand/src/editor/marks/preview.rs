@@ -9,7 +9,7 @@ use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, StyledExt as _, 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
-use super::{Mark, MarkKind, SceneEditor, capitalize, summary};
+use super::{Mark, MarkKind, ProseEditor, capitalize, summary};
 use crate::editor::annotations::{AnnotationLayer, excerpt};
 use crate::editor::links::Target;
 use crate::editor::diagnostics;
@@ -45,7 +45,7 @@ impl Hover {
         own.start < group.end && group.start < own.end
     }
 
-    pub(super) fn tooltip(&self, editor: &WeakEntity<SceneEditor>, window: &mut Window, cx: &mut App) -> AnyView {
+    pub(super) fn tooltip(&self, editor: &WeakEntity<ProseEditor>, window: &mut Window, cx: &mut App) -> AnyView {
         let editor = editor.clone();
         let target = self.clone();
         Tooltip::element(move |_, cx| {
@@ -66,7 +66,7 @@ impl Hover {
     }
 }
 
-pub(super) fn hover_listener(editor: WeakEntity<SceneEditor>, target: Hover) -> impl Fn(&bool, &mut Window, &mut App) {
+pub(super) fn hover_listener(editor: WeakEntity<ProseEditor>, target: Hover) -> impl Fn(&bool, &mut Window, &mut App) {
     move |active, _, cx| {
         // The pane may already have closed.
         editor
@@ -81,7 +81,7 @@ pub(super) fn hover_listener(editor: WeakEntity<SceneEditor>, target: Hover) -> 
     }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     fn gutter_list(&self, marks: &[Mark], cx: &App) -> Div {
         let theme = cx.theme();
         v_flex()
@@ -106,7 +106,7 @@ impl SceneEditor {
     fn gutter_card(&self, mark: &Mark) -> Option<Target> {
         match mark.kind {
             MarkKind::Grammar | MarkKind::Spelling => self.diagnostic_target_at(mark.range.start),
-            MarkKind::Finding(..) => self.finding_target_at(mark.range.start),
+            MarkKind::Issue(..) => self.issue_target_at(mark.range.start),
             MarkKind::Closed => None,
             MarkKind::Comment | MarkKind::Suggestion | MarkKind::Reminder | MarkKind::Todo
             | MarkKind::Provisional => {
@@ -206,7 +206,7 @@ impl SceneEditor {
                 }
                 Some(excerpt(&note.body, 120))
             }
-            MarkKind::Finding(kind, _) => {
+            MarkKind::Issue(kind, _) => {
                 let (_, _, card) = self.findings.open().find(|(_, r, card)| *r == range && card.kind == kind)?;
                 *title = kind.label().to_owned();
                 Some(excerpt(&card.summary, 120))

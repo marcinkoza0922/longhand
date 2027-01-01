@@ -39,7 +39,7 @@ const DIALECT: &[&str] = &[
 ];
 
 fn scene_prose(file: &str) -> String {
-    longhand_core::scene::SceneFile::parse(std::path::Path::new("seed.html"), file, || unreachable!())
+    longhand_core::scene::DocumentFile::parse(std::path::Path::new("seed.html"), file, || unreachable!())
         .expect("valid sample scene").prose().to_owned()
 }
 

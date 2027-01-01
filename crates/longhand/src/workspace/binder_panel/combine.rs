@@ -9,7 +9,7 @@ use gpui_kit::component::{ActiveTheme as _, WindowExt as _, v_flex};
 use gpui_kit::*;
 use longhand_core::manuscript::visible;
 use longhand_core::note::NotePath;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 use longhand_core::vcs::{binder::Edit, history};
 use longhand_core::{Project, Result, Slug};
 
@@ -39,7 +39,7 @@ struct Preview {
     title: String,
     text: Vec<String>,
     details: String,
-    statuses: Vec<SceneStatus>,
+    statuses: Vec<DocumentStatus>,
     conflict: Option<String>,
     originals: Vec<String>,
 }
@@ -57,19 +57,19 @@ impl Files {
 
     fn originals(&self, project: &Project) -> Option<Vec<String>> {
         match self {
-            Self::Documents(ids, _) => ids.iter().map(|id| project.scene(id).map(|s| s.to_text())).collect(),
+            Self::Documents(ids, _) => ids.iter().map(|id| project.document(id).map(|s| s.to_text())).collect(),
             Self::Notes(paths, _) => paths.iter().map(|p| project.note(p).map(|n| n.to_text())).collect(),
         }
     }
 
-    fn apply(&self, project: &mut Project, choice: Choice, status: SceneStatus) -> Result<BinderRef> {
+    fn apply(&self, project: &mut Project, choice: Choice, status: DocumentStatus) -> Result<BinderRef> {
         let prepend = choice == Choice::Prepend;
         match self {
             Self::Documents(ids, folder) => {
                 if choice == Choice::Group && let [target, dragged] = ids.as_slice() {
                     return project.group_documents(target, Some(dragged)).map(BinderRef::Section);
                 }
-                project.combine_documents(ids, folder.as_ref(), prepend, status).map(BinderRef::Scene)
+                project.combine_documents(ids, folder.as_ref(), prepend, status).map(BinderRef::Document)
             }
             Self::Notes(paths, folder) => {
                 if choice == Choice::Group && let [target, dragged] = paths.as_slice() {
@@ -103,7 +103,7 @@ impl Workspace {
     }
 
     pub(in crate::workspace) fn combine_drop(&mut self, target: &BinderRef, dragged: &BinderRef, window: &mut Window, cx: &mut Context<Self>) {
-        let files = if let (BinderRef::Scene(a), BinderRef::Scene(b)) = (target, dragged) {
+        let files = if let (BinderRef::Document(a), BinderRef::Document(b)) = (target, dragged) {
             Files::Documents(vec![a.clone(), b.clone()], None)
         } else if let (BinderRef::Note(a), BinderRef::Note(b)) = (target, dragged) {
             Files::Notes(vec![a.clone(), b.clone()], None)
@@ -128,7 +128,7 @@ impl Workspace {
                     details.push("Only the opening of the first file will apply. Any opening inside the merged text will be lost.".into());
                 }
                 for id in ids {
-                    if let Some(scene) = project.scene(id) && !statuses.contains(&scene.meta().status) {
+                    if let Some(scene) = project.document(id) && !statuses.contains(&scene.meta().status) {
                         statuses.push(scene.meta().status);
                     }
                 }
@@ -150,7 +150,7 @@ impl Workspace {
                     }
                     Err(error) => conflict = Some(error.to_string()),
                 }
-                ids.iter().filter_map(|id| project.scene(id)).map(|scene| {
+                ids.iter().filter_map(|id| project.document(id)).map(|scene| {
                     visible::paragraphs(scene.prose()).into_iter().map(|p| p.text).collect::<Vec<_>>().join("\n\n")
                 }).collect()
             }
@@ -183,7 +183,7 @@ impl Workspace {
         });
     }
 
-    fn apply_combination(&mut self, preview: &Preview, choice: Choice, status: SceneStatus, window: &mut Window, cx: &mut Context<Self>) {
+    fn apply_combination(&mut self, preview: &Preview, choice: Choice, status: DocumentStatus, window: &mut Window, cx: &mut Context<Self>) {
         if !self.save_all_to_leave(cx) || preview.files.originals(&self.project).as_ref() != Some(&preview.originals) {
             return self.report("The files changed. Open the preview again.".into(), cx);
         }
@@ -209,9 +209,9 @@ impl Workspace {
         let removed = if let BinderRef::NoteFolder(path) = &original { Some(path.to_project()) } else { None };
         let created = if let BinderRef::NoteFolder(path) = &result { Some(path.to_project()) } else { None };
         let planning = self.is_manuscript_selection(&original) && choice != Choice::Group;
-        if let (Files::Documents(ids, _), BinderRef::Scene(_)) = (&preview.files, &result) {
+        if let (Files::Documents(ids, _), BinderRef::Document(_)) = (&preview.files, &result) {
             self.documents_moved(|item| {
-                let BinderRef::Scene(id) = item else { return None };
+                let BinderRef::Document(id) = item else { return None };
                 (ids.contains(id) && item != &result).then(|| result.clone())
             });
         }
@@ -226,8 +226,8 @@ impl Workspace {
         }
         self.structure_changed(cx);
         self.notes_changed(cx);
-        if planning && let BinderRef::Scene(id) = &result {
-            self.reveal_created_scene(id, cx);
+        if planning && let BinderRef::Document(id) = &result {
+            self.reveal_created_document(id, cx);
             self.pane.story_selection = self.view_selection(cx);
             self.select_open_in_binder(cx);
         } else {

@@ -8,7 +8,7 @@ use gpui::{
     VisualTestContext, point, px, size,
 };
 
-use super::super::{SceneEditor, ProseKind};
+use super::super::{ProseEditor, ProseKind};
 use crate::config::{Config, EditorConfig, KeymapConfig, Preset};
 
 /// Forty short paragraphs: far more than the window shows.
@@ -20,7 +20,7 @@ fn editor(
     cx: &mut TestAppContext,
     preset: Preset,
     typewriter: bool,
-) -> (Entity<SceneEditor>, &mut VisualTestContext) {
+) -> (Entity<ProseEditor>, &mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config {
@@ -31,7 +31,7 @@ fn editor(
         crate::app::init_with(config, None, cx);
     });
     let text = long_text();
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(&text, ProseKind::PlainText, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new(&text, ProseKind::PlainText, window, cx));
     cx.simulate_resize(size(px(900.), px(600.)));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
@@ -55,7 +55,7 @@ fn keys(cx: &mut VisualTestContext, keys: &str) {
 
 /// Where the cursor's row is from the top of the viewport, as a fraction
 /// of its height, and the line height.
-fn caret_at(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> (f32, Pixels) {
+fn caret_at(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> (f32, Pixels) {
     editor.read_with(cx, |e, cx| {
         let geometry = e.state.read(cx).prepaint_caret_geometry().expect("laid out");
         let viewport = geometry.input_bounds();
@@ -64,20 +64,20 @@ fn caret_at(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> (f32, P
     })
 }
 
-fn scroll_y(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> f64 {
+fn scroll_y(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> f64 {
     editor.read_with(cx, |e, cx| e.state.read(cx).scroll_y_f64())
 }
 
 /// The cursor's row is at the middle: its top within a row of it.
 #[track_caller]
-fn assert_centered(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) {
+fn assert_centered(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) {
     let (at, line_height) = caret_at(editor, cx);
     let height = editor.read_with(cx, |e, cx| e.state.read(cx).prepaint_caret_geometry().unwrap().input_bounds().size.height);
     let row = line_height / height;
     assert!((0.5 - row..=0.5 + row / 2.).contains(&at), "the cursor's row is at {at:.3} of the height, not the middle");
 }
 
-fn offset_of(editor: &Entity<SceneEditor>, needle: &str, cx: &mut VisualTestContext) -> usize {
+fn offset_of(editor: &Entity<ProseEditor>, needle: &str, cx: &mut VisualTestContext) -> usize {
     editor.read_with(cx, |e, cx| e.text(cx).find(needle).unwrap())
 }
 

@@ -26,13 +26,13 @@ impl OutlineView {
                     s.depth,
                 )
             }
-            Line::Scene(index) => {
+            Line::Document(index) => {
                 let s = book.scenes.get(*index)?;
                 (
-                    ItemRef::Scene(s.id().clone()),
+                    ItemRef::Document(s.id().clone()),
                     &s.label,
                     &s.meta.synopsis,
-                    self.overview.scene(book, s),
+                    self.overview.document(book, s),
                     s.words,
                     None,
                     s.depth,
@@ -42,7 +42,7 @@ impl OutlineView {
         };
         let (key, id) = match &target {
             ItemRef::Section(id) => (format!("section-{id}"), id),
-            ItemRef::Scene(id) => (id.to_string(), id),
+            ItemRef::Document(id) => (id.to_string(), id),
         };
         let selected = self.selected.as_ref() == Some(&target);
         let editing = self.editing.as_ref().filter(|e| e.target == target);
@@ -113,7 +113,7 @@ impl OutlineView {
             .when(!compact, |d| d.children(summary));
         let delete_id = match &target {
             ItemRef::Section(_) => key.clone(),
-            ItemRef::Scene(_) => format!("scene-{key}"),
+            ItemRef::Document(_) => format!("scene-{key}"),
         };
         let actions = h_flex()
             .flex_none()

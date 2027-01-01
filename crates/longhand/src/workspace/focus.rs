@@ -210,7 +210,7 @@ impl Workspace {
 
     fn tell_focus_mode(&self, on: bool, cx: &mut Context<Self>) {
         match self.pane.open.as_ref().map(|open| &open.doc) {
-            Some(Doc::Scene(editor)) => editor.update(cx, |editor, cx| editor.set_focus_mode(on, cx)),
+            Some(Doc::Document(editor)) => editor.update(cx, |editor, cx| editor.set_focus_mode(on, cx)),
             Some(Doc::Entity(sheet) | Doc::Note(NoteDoc::Fields { sheet, .. })) => {
                 sheet.update(cx, |sheet, cx| sheet.set_focus_mode(on, cx));
             }

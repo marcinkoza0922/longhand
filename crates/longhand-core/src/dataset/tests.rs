@@ -63,7 +63,7 @@ fn harbour_positions_survive_filtering_and_totals_survive_a_move() {
     assert_eq!(gaps.rows[2].values["value"], 119);
     assert_eq!(gaps.rows[3].values["value"], 82);
     assert_eq!(gaps.rows[3].sources[0].id, "the-crossing");
-    p.place_scene(&slug("the-summer-house"), Some((&slug("the-admiralty"), 2))).unwrap();
+    p.place_document(&slug("the-summer-house"), Some((&slug("the-admiralty"), 2))).unwrap();
     assert_eq!(table(&p, &q).rows[3].values["value"], 0);
     let after = table(&p, &mara());
     assert_ne!(t.revision, after.revision);
@@ -118,7 +118,7 @@ fn missing_is_distinct_from_zero_and_empty_sets_do_not_invent_a_measurement() {
 fn unplaced_has_no_coordinates_and_a_series_needs_an_explicit_book() {
     let root = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(root.path()).unwrap();
-    p.place_scene(&slug("the-letter"), None).unwrap();
+    p.place_document(&slug("the-letter"), None).unwrap();
     p.convert_to_series("Harbour").unwrap();
     assert!(query(&p, &mara(), &Page::default()).is_err());
     let book = p.manuscripts().next().unwrap().id.clone();
@@ -162,9 +162,9 @@ fn list_expansion_is_explicit_and_shared_records_link_back_once() {
 fn built_in_scene_location_and_author_columns_work() {
     let root = tempfile::tempdir().unwrap();
     let mut p = crate::sample::create(root.path()).unwrap();
-    let mut meta = p.scene(&slug("the-letter")).unwrap().meta().clone();
+    let mut meta = p.document(&slug("the-letter")).unwrap().meta().clone();
     meta.author = Some("Guest Author".into());
-    p.set_scene_meta(meta).unwrap();
+    p.set_document_meta(meta).unwrap();
     let q = Query { source: Source::Scenes, ..Query::default() };
     let t = table(&p, &q);
     assert!(t.columns.iter().any(|c| c.key == "location"));
@@ -179,12 +179,12 @@ fn reopened_reviews_link_to_the_saved_scene_without_writes() {
     let mut p = crate::sample::create(root.path()).unwrap();
     let scene = slug("the-letter");
     let now = jiff::Timestamp::now();
-    p.set_scene_review(&scene, true, now).unwrap();
+    p.set_document_review(&scene, true, now).unwrap();
     let q = Query { source: Source::Reviews, ..Query::default() };
     assert_eq!(table(&p, &q).rows[0].values["changed"], false);
-    p.save_scene_prose(&scene, "Same *word* twice. Same word again.").unwrap();
+    p.save_document_prose(&scene, "Same *word* twice. Same word again.").unwrap();
     assert_eq!(table(&p, &q).rows[0].values["changed"], true);
-    p.set_scene_review(&scene, false, now).unwrap();
+    p.set_document_review(&scene, false, now).unwrap();
     let t = table(&p, &q);
     assert_eq!(t.total_rows, 1);
     assert_eq!(t.rows[0].values["finished"], false);
@@ -206,11 +206,11 @@ proptest::proptest! {
         let root = tempfile::tempdir().unwrap();
         let mut project = Project::create(root.path(), "Test").unwrap();
         let chapter = project.chapters().next().unwrap().id.clone();
-        let initial = project.structure.scenes().next().unwrap().clone();
+        let initial = project.structure.documents().next().unwrap().clone();
         let mut expected = Vec::new();
         for (i, &count) in counts.iter().enumerate() {
-            let id = if i == 0 { initial.clone() } else { project.create_scene(&chapter, "Again").unwrap() };
-            project.save_scene_prose(&id, &vec!["sea"; count].join(" ")).unwrap();
+            let id = if i == 0 { initial.clone() } else { project.append_document(&chapter, "Again").unwrap() };
+            project.save_document_prose(&id, &vec!["sea"; count].join(" ")).unwrap();
             expected.push((id.to_string(), count));
         }
         let project = Project::open(root.path()).unwrap();

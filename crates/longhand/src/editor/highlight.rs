@@ -14,7 +14,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::annotation::{HighlightChange, HighlightColor};
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 actions!(scene_editor, [ToggleHighlighter, ToggleHighlight, ChooseHighlightColor]);
 
@@ -41,7 +41,7 @@ pub(crate) fn ink(color: HighlightColor, cx: &App) -> Hsla {
     }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn highlight_controls(
         &self,
         focus: FocusHandle,
@@ -117,7 +117,7 @@ impl SceneEditor {
     }
 }
 
-/// The mounted scenes of one Draft share the switch. Each
+/// The mounted documents of one Draft share the switch. Each
 /// stroke belongs to the editor where the press landed.
 pub(super) struct Tool {
     quick: Option<Entity<Picker>>,
@@ -135,7 +135,7 @@ impl Tool {
     }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(crate) fn share_highlighter(&mut self, active: Entity<bool>, cx: &mut Context<Self>) {
         cx.observe(&active, |_, _, cx| cx.notify()).detach();
         self.highlighter.active = active;

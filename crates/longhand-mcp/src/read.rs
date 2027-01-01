@@ -8,7 +8,7 @@ use std::ops::Range;
 
 use longhand_core::annotation::{Annotation, Kind, Status};
 use longhand_core::entity::{EntityFile, Provenance};
-use longhand_core::scene::SceneFile;
+use longhand_core::scene::DocumentFile;
 use longhand_core::{Project, Slug};
 use serde::Serialize;
 
@@ -26,16 +26,16 @@ pub use overview::project_info;
 
 // ---- Helpers -------------------------------------------------------------
 
-/// Placed scenes in reading order, then unplaced ones.
+/// Placed documents in reading order, then unplaced ones.
 pub fn reading_order(project: &Project) -> Vec<Slug> {
-    let mut out: Vec<Slug> = project.structure.scenes().filter(|s| project.scene(s).is_some()).cloned().collect();
-    out.extend(project.unplaced_scenes().into_iter().cloned());
+    let mut out: Vec<Slug> = project.structure.documents().filter(|s| project.document(s).is_some()).cloned().collect();
+    out.extend(project.unplaced_documents().into_iter().cloned());
     out
 }
 
-pub fn find_scene<'a>(project: &'a Project, id: &Slug) -> Result<&'a SceneFile, String> {
-    project.scene(id).ok_or_else(|| {
-        let ids: Vec<Slug> = project.scenes().map(|(id, _)| id.clone()).collect();
+pub fn find_document<'a>(project: &'a Project, id: &Slug) -> Result<&'a DocumentFile, String> {
+    project.document(id).ok_or_else(|| {
+        let ids: Vec<Slug> = project.documents().map(|(id, _)| id.clone()).collect();
         format!("there's no scene `{id}`.{} list_structure lists them all.", did_you_mean(id, &ids))
     })
 }

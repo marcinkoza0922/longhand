@@ -5,7 +5,9 @@ use crate::{Error, Project, Result, Slug};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ItemSettings {
+    /// The binder item's section ID.
     pub id: Slug,
+    /// The prose file's document ID when the item represents one document.
     pub document: Option<Slug>,
     pub title: String,
     pub hint: Option<CollationHint>,
@@ -17,7 +19,8 @@ pub struct ItemSettings {
 }
 
 impl Project {
-    /// A legacy scene inside a shared section must never edit its parent.
+    /// Only a document with its own section can edit binder settings.
+    /// A file in a shared legacy section would change its siblings too.
     pub fn document_settings(&self, scene: &Slug) -> Option<ItemSettings> {
         let section = self.structure.section_of(scene)?;
         if !section.is_file(self.levels()) || section.scenes.len() != 1 {
@@ -33,7 +36,7 @@ impl Project {
             _ => None,
         };
         let title = match &document {
-            Some(scene) => self.scene(scene)?.meta().title.clone(),
+            Some(scene) => self.document(scene)?.meta().title.clone(),
             None => section.title.clone(),
         };
         Some(ItemSettings {
@@ -92,8 +95,8 @@ impl Project {
     }
 
     fn rename_with_settings(&mut self, id: &Slug, title: &str, next: Structure) -> Result<()> {
-        let path = self.scene_path(id);
-        let scene = self.scene(id).ok_or_else(|| super::no_scene(id))?;
+        let path = self.document_path(id);
+        let scene = self.document(id).ok_or_else(|| super::no_document(id))?;
         let original = scene.file_text().into_owned();
         let mut updated = scene.clone();
         let mut meta = updated.meta().clone();
@@ -107,7 +110,7 @@ impl Project {
             crate::fsutil::write_checked(&path, Some(&text), &original)?;
             return Err(error);
         }
-        self.scenes.insert(id.clone(), updated);
+        self.documents.insert(id.clone(), updated);
         Ok(())
     }
 }

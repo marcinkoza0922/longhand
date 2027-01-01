@@ -6,54 +6,54 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 
 use super::Corkboard;
 use crate::binder::BinderRef;
 use crate::inspector::STATUSES;
 use crate::manuscript::ItemRef;
-use crate::manuscript::model::{SceneRow, SectionRow, ThreadMark};
+use crate::manuscript::model::{DocumentRow, SectionRow, ThreadMark};
 use crate::story::StoryEvent;
 
-/// Snapshot of corkboard data needed to build a scene's context menu without
+/// Snapshot of corkboard data needed to build a document's context menu without
 /// holding a borrow on `App` while `PopupMenu::submenu` mutates `cx`.
-pub(super) struct SceneMenuData {
+pub(super) struct DocumentMenuData {
     targets: Vec<Slug>,
     pov_choices: Vec<(Slug, String)>,
     all_threads: Vec<ThreadMark>,
-    chapters: Vec<(Slug, String)>,
+    folders: Vec<(Slug, String)>,
     section_pos: Option<usize>,
     show_in_folder: bool,
 }
 
 impl Corkboard {
-    pub(super) fn scene_menu_data(&self, scene: &SceneRow) -> SceneMenuData {
+    pub(super) fn document_menu_data(&self, scene: &DocumentRow) -> DocumentMenuData {
         let id = scene.id();
         let section_pos = scene
             .section
             .as_ref()
-            .and_then(|sec| self.scenes_of(sec).position(|other| other == id));
-        SceneMenuData {
+            .and_then(|sec| self.documents_of(sec).position(|other| other == id));
+        DocumentMenuData {
             targets: self.target_scenes(id),
             pov_choices: self.manuscript.pov_choices.clone(),
             all_threads: self.manuscript.all_threads.clone(),
-            chapters: self.manuscript.chapter_targets.clone(),
+            folders: self.manuscript.destination_folders.clone(),
             section_pos,
-            show_in_folder: self.can_show_in_folder(&ItemRef::Scene(id.clone())),
+            show_in_folder: self.can_show_in_folder(&ItemRef::Document(id.clone())),
         }
     }
 
-    /// Context menu when right-clicking a scene card (handles single or multi-select).
-    pub(super) fn build_scene_context_menu(
-        data: SceneMenuData,
-        scene: &SceneRow,
+    /// Context menu when right-clicking a document card (handles single or multi-select).
+    pub(super) fn build_document_context_menu(
+        data: DocumentMenuData,
+        scene: &DocumentRow,
         mut menu: PopupMenu,
         window: &mut Window,
         cx: &mut Context<PopupMenu>,
         board: WeakEntity<Self>,
     ) -> PopupMenu {
         let id = scene.id().clone();
-        let SceneMenuData { targets, pov_choices, all_threads, chapters, section_pos, show_in_folder } = data;
+        let DocumentMenuData { targets, pov_choices, all_threads, folders, section_pos, show_in_folder } = data;
         let multi = targets.len() > 1;
         let current_status = scene.meta.status;
         let current_pov = scene.meta.pov.clone();
@@ -67,18 +67,18 @@ impl Corkboard {
             let open_id = id.clone();
             menu = menu.item(
                 PopupMenuItem::new("Open scene").icon(IconName::FileText).on_click(move |_, _, cx| {
-                    b.update(cx, |_, cx| cx.emit(StoryEvent::Open(BinderRef::Scene(open_id.clone())))).ok();
+                    b.update(cx, |_, cx| cx.emit(StoryEvent::Open(BinderRef::Document(open_id.clone())))).ok();
                 }),
             );
             let b = board.clone();
             let side_id = id.clone();
             menu = menu.item(
                 PopupMenuItem::new("Open to the side").icon(IconName::Columns2).on_click(move |_, _, cx| {
-                    b.update(cx, |_, cx| cx.emit(StoryEvent::OpenToSide(BinderRef::Scene(side_id.clone())))).ok();
+                    b.update(cx, |_, cx| cx.emit(StoryEvent::OpenToSide(BinderRef::Document(side_id.clone())))).ok();
                 }),
             );
             if show_in_folder {
-                menu = menu.item(folder_action(board.clone(), ItemRef::Scene(id.clone())));
+                menu = menu.item(folder_action(board.clone(), ItemRef::Document(id.clone())));
             }
             menu = menu.separator();
             let b = board.clone();
@@ -86,7 +86,7 @@ impl Corkboard {
             menu = menu.item(
                 PopupMenuItem::new("Edit title").icon(IconName::Pencil).on_click(move |_, window, cx| {
                     b.update(cx, |this, cx| {
-                        this.select(Some(ItemRef::Scene(t_id.clone())), cx);
+                        this.select(Some(ItemRef::Document(t_id.clone())), cx);
                         this.edit_title(window, cx);
                     })
                     .ok();
@@ -97,7 +97,7 @@ impl Corkboard {
             menu = menu.item(
                 PopupMenuItem::new("Edit synopsis").icon(IconName::SquarePen).on_click(move |_, window, cx| {
                     b.update(cx, |this, cx| {
-                        this.select(Some(ItemRef::Scene(s_id.clone())), cx);
+                        this.select(Some(ItemRef::Document(s_id.clone())), cx);
                         this.edit_synopsis(window, cx);
                     })
                     .ok();
@@ -132,13 +132,13 @@ impl Corkboard {
                 let (b1, s1) = (board.clone(), sec.clone());
                 menu = menu.item(
                     PopupMenuItem::new("Insert scene before").icon(IconName::Plus).on_click(move |_, _, cx| {
-                        b1.update(cx, |_, cx| cx.emit(StoryEvent::InsertScene { section: s1.clone(), at: pos })).ok();
+                        b1.update(cx, |_, cx| cx.emit(StoryEvent::InsertDocument { section: s1.clone(), at: pos })).ok();
                     }),
                 );
                 let (b2, s2) = (board.clone(), sec);
                 menu = menu.item(
                     PopupMenuItem::new("Insert scene after").icon(IconName::Plus).on_click(move |_, _, cx| {
-                        b2.update(cx, |_, cx| cx.emit(StoryEvent::InsertScene { section: s2.clone(), at: pos + 1 }))
+                        b2.update(cx, |_, cx| cx.emit(StoryEvent::InsertDocument { section: s2.clone(), at: pos + 1 }))
                             .ok();
                     }),
                 );
@@ -147,17 +147,17 @@ impl Corkboard {
             let dup_id = id.clone();
             menu = menu.item(
                 PopupMenuItem::new("Duplicate scene").icon(IconName::Copy).on_click(move |_, _, cx| {
-                    b.update(cx, |_, cx| cx.emit(StoryEvent::DuplicateScene(dup_id.clone()))).ok();
+                    b.update(cx, |_, cx| cx.emit(StoryEvent::DuplicateDocument(dup_id.clone()))).ok();
                 }),
             );
         }
 
-        if !chapters.is_empty() {
+        if !folders.is_empty() {
             let b = board.clone();
             let move_targets = targets.clone();
             let cur = current_section;
             menu = menu.submenu("Move to chapter", window, cx, move |mut sub, _, _| {
-                for (sec_id, title) in &chapters {
+                for (sec_id, title) in &folders {
                     let b = b.clone();
                     let move_targets = move_targets.clone();
                     let dest = sec_id.clone();
@@ -165,17 +165,17 @@ impl Corkboard {
                     sub = sub.item(
                         PopupMenuItem::new(title.clone()).checked(here).disabled(here).on_click(move |_, _, cx| {
                             b.update(cx, |this, cx| {
-                                let at = this.scenes_of(&dest).filter(|s| !move_targets.contains(s)).count();
+                                let at = this.documents_of(&dest).filter(|s| !move_targets.contains(s)).count();
                                 if move_targets.len() == 1 {
                                     if let Some(first) = move_targets.first() {
-                                        cx.emit(StoryEvent::PlaceScene {
+                                        cx.emit(StoryEvent::PlaceDocument {
                                             scene: first.clone(),
                                             section: dest.clone(),
                                             at,
                                         });
                                     }
                                 } else {
-                                    cx.emit(StoryEvent::PlaceScenes {
+                                    cx.emit(StoryEvent::PlaceDocuments {
                                         scenes: move_targets.clone(),
                                         section: dest.clone(),
                                         at,
@@ -196,7 +196,7 @@ impl Corkboard {
             let del_id = id;
             menu = menu.item(
                 PopupMenuItem::new("Delete").icon(IconName::Trash).danger().on_click(move |_, _, cx| {
-                    b.update(cx, |_, cx| cx.emit(StoryEvent::DeleteItem(BinderRef::Scene(del_id.clone())))).ok();
+                    b.update(cx, |_, cx| cx.emit(StoryEvent::DeleteItem(BinderRef::Document(del_id.clone())))).ok();
                 }),
             );
         } else {
@@ -204,7 +204,7 @@ impl Corkboard {
             menu = menu.item(
                 PopupMenuItem::new("Clear selection").on_click(move |_, _, cx| {
                     b.update(cx, |this, cx| {
-                        this.selected_scenes.clear();
+                        this.selected_documents.clear();
                         cx.notify();
                     })
                     .ok();
@@ -299,7 +299,7 @@ fn folder_action(board: WeakEntity<Corkboard>, item: ItemRef) -> PopupMenuItem {
 pub(super) fn build_status_menu(
     mut menu: PopupMenu,
     targets: &[Slug],
-    current: Option<SceneStatus>,
+    current: Option<DocumentStatus>,
     board: WeakEntity<Corkboard>,
 ) -> PopupMenu {
     for status in STATUSES {

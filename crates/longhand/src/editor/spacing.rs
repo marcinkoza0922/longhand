@@ -3,7 +3,7 @@
 //!
 //! The spacer provider handles three kinds of space:
 //!
-//! - **Scene title.** Whole rows above the first
+//! - **Document title.** Whole rows above the first
 //!   line make room for the heading (`title`). Focus mode leaves them out.
 //! - **Paragraph spacing.** A blank line between two paragraphs is drawn
 //!   `[prose] paragraph_spacing` rows tall (a [`LineHeight`]; rows of

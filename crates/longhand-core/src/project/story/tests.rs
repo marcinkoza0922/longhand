@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::*;
 use crate::entity::Provenance;
-use crate::scene::SceneMeta;
+use crate::scene::DocumentMeta;
 use crate::story::knowledge::Order;
 use crate::story::records::{Anchor, Change, CharacterStates, KnowledgeState, ThreadKind};
 use crate::story::stale::{StaleReason, StaleRecord, prose_hash};
@@ -24,8 +24,8 @@ fn project() -> (tempfile::TempDir, Project) {
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
     for (title, prose) in [("Dockside", "The ship came in."), ("The Letter", "She opened it at last.")] {
-        let id = project.create_scene(&chapter, title).unwrap();
-        project.save_scene_prose(&id, prose).unwrap();
+        let id = project.append_document(&chapter, title).unwrap();
+        project.save_document_prose(&id, prose).unwrap();
     }
     project.create_entity(&slug("character"), "Mara Voss").unwrap();
     project.create_entity(&slug("character"), "Tobin").unwrap();
@@ -73,9 +73,9 @@ fn after_scene(id: &str) -> TimeSpec {
 }
 
 fn set_scene_time(project: &mut Project, scene: &str, time: TimeSpec) {
-    let mut meta: SceneMeta = project.scene(&slug(scene)).unwrap().meta().clone();
+    let mut meta: DocumentMeta = project.document(&slug(scene)).unwrap().meta().clone();
     meta.time = Some(time);
-    project.set_scene_meta(meta).unwrap();
+    project.set_document_meta(meta).unwrap();
 }
 
 const CALDER: &str = "# The reckoning of Port Calder.\nname = \"Calder Reckoning\"\nepoch_label = \"AC\"\n\n[[month]]\nname = \"Thaw\"\ndays = 30\n";

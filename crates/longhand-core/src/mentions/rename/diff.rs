@@ -225,7 +225,7 @@ pub fn format_field_value(project: &Project, kind: FieldKind, val: &Value) -> St
         FieldKind::Quantity => format_quantity_value(val),
         FieldKind::Bool => if val.as_bool() == Some(true) { "Yes".into() } else { "No".into() },
         FieldKind::Ref => format_ref_value(project, val, |id| project.entity(id).map(|e| e.meta().name.clone())),
-        FieldKind::Scene => format_ref_value(project, val, |id| project.scene(id).map(|s| s.meta().title.clone())),
+        FieldKind::Scene => format_ref_value(project, val, |id| project.document(id).map(|s| s.meta().title.clone())),
         FieldKind::Section => format_ref_value(project, val, |id| {
             project.structure.section(id).map(|s| s.title.clone())
         }),

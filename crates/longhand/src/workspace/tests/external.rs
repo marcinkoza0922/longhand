@@ -77,7 +77,7 @@ fn save_state(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Stri
 /// The open scene's annotations in the editor: `(author, body, status)`.
 fn editor_notes(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Vec<(String, String, Status)> {
     workspace.read_with(cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().read(cx);
+        let editor = ws.document_editor().unwrap().read(cx);
         editor.annotations().iter().map(|(a, _)| (a.author.clone(), a.body.clone(), a.status)).collect()
     })
 }
@@ -85,7 +85,7 @@ fn editor_notes(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> Ve
 /// Comment on `range` in the open scene's editor, as the writer would.
 fn comment_in_editor(workspace: &Entity<Workspace>, range: std::ops::Range<usize>, body: &str, cx: &mut VisualTestContext) {
     workspace.update(cx, |ws, cx| {
-        let editor = ws.scene_editor().unwrap().clone();
+        let editor = ws.document_editor().unwrap().clone();
         let mut annotation = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
         annotation.body = body.into();
         editor.update(cx, |editor, cx| editor.add_annotation(annotation, Some(range), cx));
@@ -179,7 +179,7 @@ fn the_open_scene_edited_outside(cx: &mut TestAppContext) {
     set_cursor(&workspace, 10, cx);
     fs::write(root.join(SCENE), format!("<html><head><template id='longhand'>id: untitled-scene\ntitle: Untitled scene\n</template></head><body><p>{PROSE} Then rain.\n</p></body></html>")).unwrap();
     refresh(&workspace, cx);
-    let text = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).text(cx));
+    let text = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).text(cx));
     assert_eq!(text, format!("{PROSE} Then rain.\n"));
     assert_eq!(cursor(&workspace, cx), 10);
 
@@ -212,7 +212,7 @@ fn an_annotation_added_outside_merges_with_unsaved_ones(cx: &mut TestAppContext)
             ("human".into(), "Full name?".into(), Status::Open)
         ]
     );
-    let range = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).annotations().range("ag01"));
+    let range = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).annotations().range("ag01"));
     assert_eq!(range, Some(15..23), "placed in the prose");
 
     // Saved: both in the file, and nothing more to merge.
@@ -243,7 +243,7 @@ fn an_annotation_added_outside_merges_with_unsaved_ones(cx: &mut TestAppContext)
     refresh(&workspace, cx);
     let notes = editor_notes(&workspace, cx);
     assert_eq!(notes[0].2, Status::Resolved, "{resolved}");
-    let range = workspace.read_with(cx, |ws, cx| ws.scene_editor().unwrap().read(cx).annotations().range("ag01"));
+    let range = workspace.read_with(cx, |ws, cx| ws.document_editor().unwrap().read(cx).annotations().range("ag01"));
     assert_eq!(range, Some(19..27));
 }
 

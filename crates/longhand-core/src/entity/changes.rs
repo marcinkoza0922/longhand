@@ -32,7 +32,7 @@ pub enum ChangeAnchor {
     },
     /// A story event ID.
     Event { event: Slug },
-    /// A manuscript scene ID.
+    /// The prose file ID, stored as `scene` even when the section ID differs.
     Scene { scene: Slug },
 }
 
@@ -45,8 +45,8 @@ impl ChangeAnchor {
         Self::Event { event }
     }
 
-    pub fn scene(scene: Slug) -> Self {
-        Self::Scene { scene }
+    pub fn document(document_id: Slug) -> Self {
+        Self::Scene { scene: document_id }
     }
 
     pub fn kind_label(&self) -> &'static str {
@@ -66,7 +66,7 @@ impl ChangeAnchor {
     }
 
     /// Human-readable label for this anchor using the project's calendars,
-    /// events, and scenes.
+    /// events and documents.
     pub fn display(&self, project: &Project) -> String {
         match self {
             Self::Date { at, calendar } => match project.calendars().span(at, calendar.as_ref()) {
@@ -80,7 +80,7 @@ impl ChangeAnchor {
                 .record::<crate::story::Event>(event)
                 .map_or_else(|| format!("{event} (missing event)"), |e| e.title.clone()),
             Self::Scene { scene } => project
-                .scene(scene)
+                .document(scene)
                 .map_or_else(|| format!("{scene} (missing scene)"), |s| s.meta().title.clone()),
         }
     }
@@ -387,7 +387,7 @@ pub fn is_name_field(field: &str) -> bool {
     matches!(field, NAME_KEY | FIRST_NAME_KEY | LAST_NAME_KEY | super::ALIASES_KEY)
 }
 
-/// Retarget a single `ChangeAnchor` when a calendar, event, or scene ID changes.
+/// Retarget a single `ChangeAnchor` when a calendar, event or document ID changes.
 pub fn retarget_anchor(
     anchor: &mut ChangeAnchor,
     old_calendar: Option<&Slug>,

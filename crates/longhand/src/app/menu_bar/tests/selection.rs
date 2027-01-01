@@ -4,12 +4,12 @@ use gpui::{Entity, Modifiers, TestAppContext, VisualTestContext, px, size};
 use gpui_kit::component::WindowExt as _;
 
 use super::{LonghandApp, Preset, Screen, enabled, novel, open, open_menu};
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 
-fn editor(app: &Entity<LonghandApp>, cx: &mut VisualTestContext) -> Entity<SceneEditor> {
+fn editor(app: &Entity<LonghandApp>, cx: &mut VisualTestContext) -> Entity<ProseEditor> {
     app.read_with(cx, |app, cx| {
         let Screen::Workspace(ws) = &app.screen else { panic!("no workspace") };
-        ws.read(cx).scene_editor().unwrap().clone()
+        ws.read(cx).document_editor().unwrap().clone()
     })
 }
 
@@ -19,7 +19,7 @@ fn click(name: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
-fn select(editor: &Entity<SceneEditor>, range: std::ops::Range<usize>, cx: &mut VisualTestContext) {
+fn select(editor: &Entity<ProseEditor>, range: std::ops::Range<usize>, cx: &mut VisualTestContext) {
     editor.update(cx, |editor, cx| editor.state().update(cx, |s, cx| s.set_selected_range(range, cx)));
     cx.run_until_parked();
 }

@@ -1,11 +1,11 @@
 //! Pickers: a fuzzy-filtered list in a dialog (`docs/design/ui/keymaps.md`).
 //!
-//! One component serves the command palette, the scene and entity pickers,
-//! and the questions a command asks ("Move scene to chapter…"). The opener
+//! One component serves the command palette, document and Codex entry
+//! pickers, and choices such as a destination folder for a move. The opener
 //! supplies the items, most relevant first, and what to do with the one the
 //! writer picks. Where the writer can make what is picked from, the picker
 //! can make one of what they typed ([`Create`]). Matching and ranking are
-//! ours ([`find`], [`crate::fuzzy`]); GPUI Kit's `Command` component only
+//! ours ([`mod@find`], [`crate::fuzzy`]); GPUI Kit's `Command` component only
 //! draws the list and handles the keys ([`render`]).
 
 use std::rc::Rc;

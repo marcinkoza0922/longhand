@@ -18,27 +18,27 @@ fn scenes_written_another_way_can_be_saved() {
     for (what, text) in ODD_SCENES {
         let (_dir, project) = temp_project();
         let id = slug("loose");
-        let path = project.scene_path(&id);
+        let path = project.document_path(&id);
         fs::write(&path, text).unwrap();
         let open = || Project::open(project.root()).unwrap();
 
         let mut prose = open();
-        prose.save_scene_prose(&id, "It sailed.").unwrap_or_else(|e| panic!("{what}: {e}"));
-        prose.save_scene_prose(&id, "It sailed again.").unwrap_or_else(|e| panic!("{what}, again: {e}"));
-        assert_eq!(open().scene(&id).unwrap().prose(), "It sailed again.", "{what}");
+        prose.save_document_prose(&id, "It sailed.").unwrap_or_else(|e| panic!("{what}: {e}"));
+        prose.save_document_prose(&id, "It sailed again.").unwrap_or_else(|e| panic!("{what}, again: {e}"));
+        assert_eq!(open().document(&id).unwrap().prose(), "It sailed again.", "{what}");
 
         fs::write(&path, text).unwrap();
         let mut meta = open();
-        meta.rename_scene(&id, "Dockside").unwrap_or_else(|e| panic!("{what}: {e}"));
-        assert_eq!(open().scene(&id).unwrap().meta().title, "Dockside", "{what}");
+        meta.rename_document(&id, "Dockside").unwrap_or_else(|e| panic!("{what}: {e}"));
+        assert_eq!(open().document(&id).unwrap().meta().title, "Dockside", "{what}");
 
         // A change made by someone else is still noticed, also after a reload.
         fs::write(&path, text).unwrap();
         let mut project = open();
         fs::write(&path, text.replace("</p>", " More.</p>")).unwrap();
-        assert!(matches!(project.save_scene_prose(&id, "Mine."), Err(Error::ChangedOnDisk(_))), "{what}");
-        project.reload_scene(&id).unwrap();
-        project.save_scene_prose(&id, "Mine.").unwrap_or_else(|e| panic!("{what}, reloaded: {e}"));
+        assert!(matches!(project.save_document_prose(&id, "Mine."), Err(Error::ChangedOnDisk(_))), "{what}");
+        project.reload_document(&id).unwrap();
+        project.save_document_prose(&id, "Mine.").unwrap_or_else(|e| panic!("{what}, reloaded: {e}"));
     }
 }
 
@@ -65,7 +65,7 @@ fn copied_scene() -> (tempfile::TempDir, Project) {
     let (dir, project) = temp_project();
     let text = "<html><head><template id='longhand'>id: a\ntitle: A\nthreads:\n- storm\n</template></head><body><p>The ship came in.\n</p></body></html>";
     for id in ["a", "b"] {
-        fs::write(project.scene_path(&slug(id)), text).unwrap();
+        fs::write(project.document_path(&slug(id)), text).unwrap();
     }
     let project = Project::open(project.root()).unwrap();
     (dir, project)
@@ -75,17 +75,17 @@ fn copied_scene() -> (tempfile::TempDir, Project) {
 fn a_scene_with_anothers_id_keeps_its_own_file() {
     let (_dir, mut project) = copied_scene();
     let (a, b) = (slug("a"), slug("b"));
-    let before = fs::read_to_string(project.scene_path(&a)).unwrap();
+    let before = fs::read_to_string(project.document_path(&a)).unwrap();
     let reported = |p: &Project| p.problems.iter().filter(|p| p.message.contains("using b")).count();
     assert_eq!(reported(&project), 1, "{:?}", project.problems);
 
-    let mut meta = project.scene(&b).unwrap().meta().clone();
+    let mut meta = project.document(&b).unwrap().meta().clone();
     assert_eq!(meta.id, b);
     meta.synopsis = "Arrival.".into();
-    project.set_scene_meta(meta).unwrap();
-    assert_eq!(fs::read_to_string(project.scene_path(&a)).unwrap(), before, "a is left alone");
+    project.set_document_meta(meta).unwrap();
+    assert_eq!(fs::read_to_string(project.document_path(&a)).unwrap(), before, "a is left alone");
     let reopened = Project::open(project.root()).unwrap();
-    assert_eq!(reopened.scene(&b).unwrap().meta().synopsis, "Arrival.");
+    assert_eq!(reopened.document(&b).unwrap().meta().synopsis, "Arrival.");
     assert_eq!(reported(&reopened), 0, "writing b's details corrects its id");
 }
 
@@ -93,20 +93,20 @@ fn a_scene_with_anothers_id_keeps_its_own_file() {
 fn a_scene_given_anothers_id_outside_the_app_keeps_its_own_file() {
     let (_dir, mut project) = temp_project();
     let chapter = project.structure.sections[0].id.clone();
-    let b = project.create_scene(&chapter, "B").unwrap();
+    let b = project.append_document(&chapter, "B").unwrap();
     project.refresh();
-    let path = project.scene_path(&b);
+    let path = project.document_path(&b);
     let text = "<html><head><template id='longhand'>id: untitled-scene\ntitle: B, changed\n</template></head><body><p>The ship came in.\n</p></body></html>";
 
     fs::write(&path, text).unwrap();
     project.refresh();
-    assert_eq!(project.scene(&b).unwrap().meta().title, "B, changed");
-    assert_eq!(project.scene(&b).unwrap().meta().id, b, "read again by refresh");
+    assert_eq!(project.document(&b).unwrap().meta().title, "B, changed");
+    assert_eq!(project.document(&b).unwrap().meta().id, b, "read again by refresh");
 
-    project.reload_scene(&b).unwrap();
-    assert_eq!(project.scene(&b).unwrap().meta().id, b, "read again by reload");
+    project.reload_document(&b).unwrap();
+    assert_eq!(project.document(&b).unwrap().meta().id, b, "read again by reload");
     // Saving the prose isn't a conflict, and leaves the metadata as it was.
-    project.save_scene_prose(&b, "It sailed.\n").unwrap();
+    project.save_document_prose(&b, "It sailed.\n").unwrap();
     let saved = fs::read_to_string(&path).unwrap();
     assert!(saved.contains("id: untitled-scene") && saved.contains("<p>It sailed."), "{saved}");
 }
@@ -116,15 +116,15 @@ fn a_new_scene_doesnt_take_the_id_of_a_missing_one() {
     let (_dir, project) = temp_project();
     let chapter = project.chapters().next().unwrap().id.clone();
     let gone = first_scene(&project);
-    fs::remove_file(project.scene_path(&gone)).unwrap();
+    fs::remove_file(project.document_path(&gone)).unwrap();
 
     let mut project = Project::open(project.root()).unwrap();
-    let new = project.create_scene(&chapter, "Untitled scene").unwrap();
+    let new = project.append_document(&chapter, "Untitled scene").unwrap();
     assert_eq!(new.as_str(), "untitled-scene-2");
-    assert!(project.change_scene_id(&new, &gone).is_err(), "its id can't be taken either");
+    assert!(project.change_document_id(&new, &gone).is_err(), "its id can't be taken either");
     project.create_chapter("Chapter 2").unwrap();
     let reopened = Project::open(project.root()).unwrap();
-    assert_eq!(reopened.structure.scenes_in(&chapter).cloned().collect::<Vec<_>>(), [gone, new]);
+    assert_eq!(reopened.structure.documents_in(&chapter).cloned().collect::<Vec<_>>(), [gone, new]);
 }
 
 #[test]

@@ -14,12 +14,12 @@ use longhand_core::story::stale::StaleReason;
 use super::{Doc, Workspace, binder_ref, record_ref};
 use crate::binder::BinderRef;
 use crate::story::issues_view::StaleItem;
-use crate::inspector::StaleScene;
+use crate::inspector::StaleDocument;
 
 impl Workspace {
     /// Recompute the stale records; if the set changed, the binder's marks,
     /// the inspector, Review and the open entity sheet follow. Cheap enough
-    /// to call after every save (a hash per source scene).
+    /// to call after every save (a hash per source document).
     pub(in crate::workspace) fn update_stale(&mut self, cx: &mut Context<Self>) {
         let stale = self.project.stale_records();
         if stale == self.stale {
@@ -60,17 +60,17 @@ impl Workspace {
     pub(in crate::workspace) fn push_sheet_staleness(&mut self, cx: &mut Context<Self>) {
         let Some(Doc::Entity(sheet)) = self.pane.open.as_ref().map(|open| &open.doc) else { return };
         let sheet = sheet.clone();
-        let stale = self.stale_scenes(&RecordRef::Entity(sheet.read(cx).id().clone()));
+        let stale = self.stale_documents(&RecordRef::Entity(sheet.read(cx).id().clone()));
         sheet.update(cx, |sheet, cx| sheet.set_stale(stale, cx));
     }
 
-    /// The scenes that make a record stale, by title.
-    pub(in crate::workspace) fn stale_scenes(&self, record: &RecordRef) -> Vec<StaleScene> {
+    /// The documents that make a record stale, by title.
+    pub(in crate::workspace) fn stale_documents(&self, record: &RecordRef) -> Vec<StaleDocument> {
         let Some(stale) = self.stale.iter().find(|s| &s.record == record) else { return Vec::new() };
         (stale.scenes.iter())
-            .map(|(id, reason)| StaleScene {
+            .map(|(id, reason)| StaleDocument {
                 id: id.clone(),
-                title: self.scene_title(id),
+                title: self.document_title(id),
                 missing: *reason == StaleReason::Missing,
             })
             .collect()
@@ -78,7 +78,7 @@ impl Workspace {
 
     pub(in crate::workspace) fn review_hashes(&self,record:&RecordRef)->Vec<(Slug, Option<String>, String)> {
         self.project.source_hashes_of(record).into_iter().flatten()
-            .map(|(id,old)|(id.clone(),self.project.scene_hash(id),old.clone())).collect()
+            .map(|(id,old)|(id.clone(),self.project.document_hash(id),old.clone())).collect()
     }
 
     /// Review's Stale section: each stale record, entities first, then
@@ -92,7 +92,7 @@ impl Workspace {
                     name,
                     kind,
                     target,
-                    scenes: self.stale_scenes(&stale.record),
+                    scenes: self.stale_documents(&stale.record),
                     hashes: self.review_hashes(&stale.record),
                 }
             })

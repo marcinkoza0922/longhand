@@ -182,7 +182,7 @@ impl Project {
     }
 
     /// Validate a list of time-spanned [`crate::entity::FieldChange`] items
-    /// against `ty` and the project's calendars/events/scenes.
+    /// against `ty` and the project's calendars/events/documents.
     pub(crate) fn check_entity_changes(
         &self,
         ty: &EntityType,
@@ -251,7 +251,7 @@ impl Project {
                 }
             }
             crate::entity::ChangeAnchor::Scene { scene } => {
-                if self.scene(scene).is_some() {
+                if self.document(scene).is_some() {
                     Ok(())
                 } else {
                     Err(format!("there's no scene {scene}"))

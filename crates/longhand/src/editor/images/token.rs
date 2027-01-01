@@ -6,13 +6,13 @@ use gpui_kit::*;
 use longhand_core::markdown::images::{ImageSpanKind, find_images};
 use longhand_core::num::LossyFrom;
 
-use super::super::SceneEditor;
+use super::super::ProseEditor;
 use super::super::style::{TOKEN_INLINE_IMAGE, prose_size, render_token};
 use super::CachedMedia;
 
 /// Build the token renderer that handles inline images alongside standard Markdown tokens.
 pub(crate) fn render_token_with_images(
-    editor: WeakEntity<SceneEditor>,
+    editor: WeakEntity<ProseEditor>,
 ) -> impl Fn(&InlineTokenContext, &mut Window, &mut App) -> AnyElement + 'static {
     move |token, window, cx| {
         if token.token().id().as_ref() != TOKEN_INLINE_IMAGE {
@@ -24,7 +24,7 @@ pub(crate) fn render_token_with_images(
 
 fn render_inline_image_token(
     token: &InlineTokenContext,
-    editor: &WeakEntity<SceneEditor>,
+    editor: &WeakEntity<ProseEditor>,
     cx: &mut App,
 ) -> AnyElement {
     let raw = token.token().text().as_ref();

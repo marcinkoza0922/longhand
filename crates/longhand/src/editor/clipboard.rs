@@ -1,4 +1,4 @@
-//! Paste into a scene using the clipboard's formatted representation when
+//! Paste into a document using the clipboard's formatted representation when
 //! available. Notes, fields and multiple cursors keep GPUI's rules.
 
 use gpui_base::input::{Copy, Cut, Paste};
@@ -6,7 +6,7 @@ use gpui_kit::*;
 use longhand_core::format::prose;
 use longhand_core::import::clipboard;
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 const INTERNAL: &str = "longhand/markdown:";
 
@@ -38,7 +38,7 @@ pub(crate) fn copied(text: String) -> ClipboardItem {
     ClipboardItem::new_string_with_metadata(text, INTERNAL.into())
 }
 
-impl SceneEditor {
+impl ProseEditor {
     /// Snapshot the visible selection for a formatting preview.
     pub(crate) fn formatting_sample(&self, cx: &App) -> String {
         let range = self.state.read(cx).selected_range();
@@ -49,7 +49,7 @@ impl SceneEditor {
         if range.is_empty() {
             return String::new();
         }
-        let text = if self.formatted_scene() {
+        let text = if self.has_title_field() {
             visible_text(&self.text, range, &self.concealed)
         } else {
             self.text.get(range).unwrap_or_default().to_owned()
@@ -57,10 +57,10 @@ impl SceneEditor {
         text.lines().take(2).collect::<Vec<_>>().join("\n").chars().take(160).collect()
     }
 
-    /// Use the scene's parsed markers, since a selection can end just
+    /// Use the document's parsed markers, since a selection can end just
     /// after a hard break or partway through an emphasized phrase.
     pub(super) fn copied_selection(&self, range: std::ops::Range<usize>, source: String) -> ClipboardItem {
-        if !self.formatted_scene() {
+        if !self.has_title_field() {
             return copied(source);
         }
         let plain = visible_text(&self.text, range, &self.concealed);
@@ -77,7 +77,7 @@ impl SceneEditor {
     }
 
     fn clipboard_target(&self, window: &Window, cx: &App) -> bool {
-        self.formatted_scene() && self.text_focused(window, cx) && self.state.read(cx).selections().len() == 1
+        self.has_title_field() && self.text_focused(window, cx) && self.state.read(cx).selections().len() == 1
     }
 
     fn copy_prose(&mut self, cut: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -134,7 +134,7 @@ impl SceneEditor {
     ) {
         let Some(item) = cx.read_from_clipboard() else { return };
         let Some(plain) = item.text() else { return };
-        if !self.formatted_scene() {
+        if !self.has_title_field() {
             return paste(self, plain, window, cx);
         }
         if let Some(source) = item.metadata().and_then(|s| s.strip_prefix(INTERNAL)) {

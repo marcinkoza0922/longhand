@@ -3,7 +3,7 @@
 use gpui_kit::*;
 use longhand_core::annotation::Kind;
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 fn default_true() -> bool {
     true
@@ -33,7 +33,7 @@ impl MarkSettings {
     pub fn quiet() -> Self {
         Self { clean_page: true, ..Default::default() }
     }
-    pub fn findings(self) -> bool {
+    pub fn issues(self) -> bool {
         !self.clean_page && !self.hide_findings
     }
 
@@ -66,20 +66,20 @@ impl MarkSettings {
             "workspace::ToggleCommentMarks" => self.annotation(&Kind::Comment),
             "workspace::ToggleSuggestionMarks" => self.annotation(&Kind::Suggestion),
             "workspace::ToggleDiagnosticMarks" => self.diagnostics(),
-            "workspace::ToggleFindingMarks" => self.findings(),
+            "workspace::ToggleFindingMarks" => self.issues(),
             _ => false,
         }
     }
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub fn set_mark_settings(&mut self, marks: MarkSettings, cx: &mut Context<Self>) {
         if self.visibility == marks {
             return;
         }
         self.visibility = marks;
         self.hide_card(cx);
-        self.sync_finding_marks(cx);
+        self.sync_issue_marks(cx);
         self.sync_annotation_marks(cx);
         self.sync_diagnostic_marks(cx);
         self.restyle(cx);

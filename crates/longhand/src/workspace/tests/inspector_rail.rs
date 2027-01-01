@@ -34,7 +34,7 @@ fn shown(workspace: &Entity<Workspace>, cx: &mut VisualTestContext) -> bool {
 }
 
 fn scene() -> BinderRef {
-    BinderRef::Scene(Slug::new("untitled-scene").unwrap())
+    BinderRef::Document(Slug::new("untitled-scene").unwrap())
 }
 
 #[gpui::test]

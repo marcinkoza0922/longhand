@@ -1,12 +1,12 @@
-//! Three-way merge of a scene's annotations, for when the file changed on
+//! Three-way merge of a document's annotations, for when the file changed on
 //! disk while Longhand held its own version (`docs/design/agents/conflicts.md`).
 
 use std::collections::HashSet;
 use std::ops::Range;
 
-use super::{Anchor, Annotation, Line, SceneAnnotations};
+use super::{Anchor, Annotation, Line, DocumentAnnotations};
 
-impl SceneAnnotations {
+impl DocumentAnnotations {
     pub(crate) fn conflicts(&self, base: &Self, theirs: &Self) -> bool {
         base.items.iter().chain(&self.items).any(|item| {
             let old = base.get(&item.id);
@@ -39,9 +39,9 @@ impl SceneAnnotations {
     /// - Replies whose comment the merge deleted are deleted with it.
     /// - The result keeps the order of `theirs`, the file on disk; what only
     ///   ours has goes at the end. Unparsed lines are taken from `theirs`.
-    pub fn merge(&mut self, base: &SceneAnnotations, theirs: &SceneAnnotations, prose: &str) {
+    pub fn merge(&mut self, base: &DocumentAnnotations, theirs: &DocumentAnnotations, prose: &str) {
         let ours = std::mem::take(self);
-        let mut out = SceneAnnotations::default();
+        let mut out = DocumentAnnotations::default();
         let contains = |set: &Self, id: &str| set.ignored.iter().any(|i| i.id == id);
         out.ignored.extend(ours.ignored.iter().filter(|i| !contains(base, &i.id) || contains(theirs, &i.id)).cloned());
         out.ignored.extend(theirs.ignored.iter().filter(|i| !contains(base, &i.id) && !contains(&ours, &i.id)).cloned());

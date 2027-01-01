@@ -3,7 +3,7 @@
 use super::super::StoryTarget;
 use crate::entity::{EntityMeta, EntityType, FieldKind};
 use crate::issue::Issue;
-use crate::scene::SceneMeta;
+use crate::scene::DocumentMeta;
 use crate::story::records::{Change, CharacterStates, Fact, RecordRef, SourceHashes, Thread};
 use crate::story::structured::{FactObject, SpanAnchor};
 use crate::story::time::TimeSpec;
@@ -26,7 +26,7 @@ pub(super) fn retarget_option(slot: &mut Option<Slug>, old: &Slug, new: &Slug) -
     slot.as_mut().is_some_and(|slot| retarget_slug(slot, old, new))
 }
 
-/// Move a scene's hash to its new id.
+/// Move a document's hash to its new id.
 fn retarget_hashes(hashes: &mut SourceHashes, old: &Slug, new: &Slug) -> bool {
     match hashes.remove(old) {
         Some(hash) => {
@@ -37,7 +37,7 @@ fn retarget_hashes(hashes: &mut SourceHashes, old: &Slug, new: &Slug) -> bool {
     }
 }
 
-/// A time's `calendar`, or the event or scene of its `after`/`before`.
+/// A time's `calendar`, or the event or document of its `after`/`before`.
 fn retarget_time(spec: &mut Option<TimeSpec>, target: &StoryTarget, new: &Slug) -> bool {
     let Some(spec) = spec else { return false };
     let relatives = [spec.after.as_mut(), spec.before.as_mut()].into_iter().flatten();
@@ -182,7 +182,7 @@ pub(super) fn retarget_thread(thread: &mut Thread, target: &StoryTarget, new: &S
     fields.0
 }
 
-pub(super) fn retarget_scene(meta: &mut SceneMeta, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
+pub(super) fn retarget_document(meta: &mut DocumentMeta, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
     let mut fields = Fields(Vec::new());
     match target {
         StoryTarget::Thread(old) => fields.hit("threads", retarget_slugs(&mut meta.threads, old, new)),
@@ -194,8 +194,8 @@ pub(super) fn retarget_scene(meta: &mut SceneMeta, target: &StoryTarget, new: &S
     fields.0
 }
 
-/// A finding's passages in a scene, or the records it names.
-pub(super) fn retarget_finding(finding: &mut Issue, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
+/// An issue's passages in a document, or the records it names.
+pub(super) fn retarget_issue(finding: &mut Issue, target: &StoryTarget, new: &Slug) -> Vec<&'static str> {
     let mut fields = Fields(Vec::new());
     let (old, record): (&Slug, fn(Slug) -> RecordRef) = match target {
         StoryTarget::Scene(old) => {

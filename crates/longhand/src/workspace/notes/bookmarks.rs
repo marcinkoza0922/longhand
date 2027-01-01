@@ -157,7 +157,7 @@ impl Workspace {
         &self,
         path: &NotePath,
         source: &Bookmark,
-        editor: &Entity<SceneEditor>,
+        editor: &Entity<ProseEditor>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let path = path.clone();

@@ -61,14 +61,14 @@ fn check(p: &Project, version: u32, prose: &str) {
     } else {
         assert_eq!(p.reading_order(), [slug("tide"), slug("return")]);
     }
-    assert_eq!(p.scene(&slug("tide")).unwrap().prose(), prose);
-    assert_eq!(p.scene(&slug("return")).unwrap().prose(), "Home.");
+    assert_eq!(p.document(&slug("tide")).unwrap().prose(), prose);
+    assert_eq!(p.document(&slug("return")).unwrap().prose(), "Home.");
     assert_eq!(
         p.structure.section(&slug("pier")).unwrap().title,
         "The Pier"
     );
     assert_eq!(
-        p.scene_manuscript(&slug("tide")).map(|book| &book.id),
+        p.document_manuscript(&slug("tide")).map(|book| &book.id),
         (version == 5).then(|| slug("north")).as_ref()
     );
 }
@@ -162,7 +162,7 @@ fn check_feature(p: &Project, version: u32) {
                 .unwrap();
             assert_eq!(fields.first().unwrap().key, "weather");
             assert_eq!(
-                p.scene(&slug("tide"))
+                p.document(&slug("tide"))
                     .unwrap()
                     .meta()
                     .extra
@@ -206,9 +206,9 @@ fn prose_edits_keep_metadata_and_version() {
         let root = dir.path();
         let mut p = Project::open(root).unwrap();
         let scene = slug("tide");
-        let path = p.scene_path(&scene);
+        let path = p.document_path(&scene);
         let before = fs::read_to_string(&path).unwrap();
-        p.save_scene_prose(&scene, "Blue water. Wind rises.")
+        p.save_document_prose(&scene, "Blue water. Wind rises.")
             .unwrap();
         let after = fs::read_to_string(path).unwrap();
         assert_eq!(
@@ -249,7 +249,7 @@ fn exclusion_raises_only_older_manifests() {
             let p = Project::open(root).unwrap();
             assert_eq!(p.manifest.format, version.max(11));
             assert!(p.reading_order().is_empty());
-            assert_eq!(p.scene(&slug("tide")).unwrap().prose(), "Blue water.");
+            assert_eq!(p.document(&slug("tide")).unwrap().prose(), "Blue water.");
         }
     }
 }

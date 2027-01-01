@@ -68,7 +68,7 @@ fn palette_save_is_independent_of_the_pending_passage(cx: &mut TestAppContext) {
     assert_eq!(cx.update(|_, cx| crate::editor::highlight::pen(cx)), pen);
     assert_eq!(cx.update(|_, cx| Screen::current(cx).colors), ["#123456"]);
     let project = Project::open(&root).unwrap();
-    let scene = project.structure.scenes().next().unwrap();
+    let scene = project.structure.documents().next().unwrap();
     assert_eq!(
         project
             .annotations(scene)
@@ -180,7 +180,7 @@ fn keyboard(preset: crate::config::Preset, cx: &mut TestAppContext) {
     assert_eq!(editor_text(&ws, cx), "Dear Mara");
     assert_eq!(
         ws.read_with(cx, |ws, cx| ws
-            .scene_editor()
+            .document_editor()
             .unwrap()
             .read(cx)
             .selection(cx)),
@@ -270,7 +270,7 @@ fn page_commands_keep_the_selection_and_switch_only_adaptive_ink(cx: &mut TestAp
     select(&ws, 6..10, cx);
     let snapshot = |cx: &mut gpui::VisualTestContext| {
         ws.read_with(cx, |ws, cx| {
-            let editor = ws.scene_editor().unwrap().read(cx);
+            let editor = ws.document_editor().unwrap().read(cx);
             assert_eq!(editor.selection(cx), 6..10);
             assert_eq!(
                 document::resolve("#244989", false, cx).unwrap().to_hex(),
@@ -323,7 +323,7 @@ fn a_saved_highlight_and_the_pen_follow_the_writing_page(cx: &mut TestAppContext
     cx.simulate_keystrokes("ctrl-s");
     cx.run_until_parked();
     let project = Project::open(&root).unwrap();
-    let scene = project.structure.scenes().next().unwrap();
+    let scene = project.structure.documents().next().unwrap();
     let mark = project
         .annotations(scene)
         .iter()

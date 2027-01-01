@@ -4,7 +4,7 @@ use super::*;
 use crate::color_picker::{Choice, Custom, Picker, Sample, Target};
 use gpui_kit::component::popover::Popover;
 
-impl SceneEditor {
+impl ProseEditor {
     pub(super) fn color_menu(&self, ink: &str, cx: &Context<Self>) -> Popover {
         let editor = cx.weak_entity();
         let name = match ink {

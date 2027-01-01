@@ -3,7 +3,7 @@ use super::*;
 use crate::story::issues_view::Group;
 use longhand_core::{
     Slug,
-    annotation::{Annotation, SceneAnnotations, Status},
+    annotation::{Annotation, DocumentAnnotations, Status},
     language::Diagnostic,
     review::{Location, Summary},
 };
@@ -62,7 +62,7 @@ fn row(doc: &Document, id: &str, kind: Kind, at: usize) -> Row {
 fn mixed_review_prefers_live_marks_and_counts_parents_once() {
     let scene = Slug::new("scene").unwrap();
     let doc = Document::Scene(scene.clone());
-    let mut notes = SceneAnnotations::default();
+    let mut notes = DocumentAnnotations::default();
     let text = "one two three four";
     let first = notes.add(Annotation::new(Mark::Comment, "me"), Some(0..3), text);
     let mut reply = Annotation::new(Mark::Comment, "reader");
@@ -108,7 +108,7 @@ fn mixed_review_prefers_live_marks_and_counts_parents_once() {
     let passages = [6, 1]
         .into_iter()
         .enumerate()
-        .map(|(passage, offset)| ScenePassageRow {
+        .map(|(passage, offset)| DocumentPassageRow {
             finding: Slug::new("issue").unwrap(),
             passage,
             offset: Some(offset),

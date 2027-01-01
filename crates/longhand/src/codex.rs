@@ -186,7 +186,7 @@ pub fn cards(project: &Project) -> Cards {
 
 /// Cards resolved as of `scene_id` (using story time when dated, else reading
 /// order). Entries without timed changes reuse `base` directly in O(1).
-pub fn cards_for_scene(project: &Project, base: &Cards, scene_id: &Slug) -> Cards {
+pub fn cards_for_document(project: &Project, base: &Cards, scene_id: &Slug) -> Cards {
     let any_timed = project.entities().any(|(_, e)| !e.meta().changes.is_empty());
     if !any_timed {
         return base.clone();

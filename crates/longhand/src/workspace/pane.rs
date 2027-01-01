@@ -43,13 +43,13 @@ pub(super) struct Pane {
     pub(super) recording_slot: std::sync::Arc<std::sync::Mutex<()>>,
     pub(super) navigation: navigation::Measurements,
     pub(super) open: Option<OpenDoc>,
-    /// Editing one scene on the reading page. The page keeps its own scroll.
+    /// Return target when a document opens separately from a combined Draft.
     pub(super) reading: Option<BinderRef>,
     pub(super) save_state: SaveState,
     pub(super) pending_save: Option<Task<()>>,
-    /// Scene metadata edited in the inspector, by scene, written with the
-    /// next save and kept in this pane until that succeeds.
-    pub(super) pending_meta: std::collections::BTreeMap<longhand_core::Slug, longhand_core::scene::SceneMeta>,
+    /// Pending metadata by document ID. Keep it in this pane until saved,
+    /// even if the inspector selection changes (docs/spec/workspace.md#ui-006).
+    pub(super) pending_meta: std::collections::BTreeMap<longhand_core::Slug, longhand_core::scene::DocumentMeta>,
     pub(super) missing: Option<super::save::recovery::Missing>,
     /// What is selected in the open story view; the inspector shows it.
     pub(super) story_selection: Option<BinderRef>,
@@ -293,7 +293,7 @@ impl Workspace {
             }
         }
         if !self.flush_typing(cx) { return; }
-        let from = self.scene_at(cx);
+        let from = self.document_at(cx);
         let splitting = self.beside.is_none();
         if !splitting {
             self.switch_pane(window, cx);
@@ -309,8 +309,8 @@ impl Workspace {
         if splitting && self.is_open(&item) {
             self.start_pane_motion(true, true, window, cx);
         }
-        if self.is_open(&item) && let (Some(scene), Some(doc)) = (from, self.manuscript()) {
-            doc.reveal(&scene, cx);
+        if self.is_open(&item) && let (Some(document_id), Some(doc)) = (from, self.manuscript()) {
+            doc.reveal(&document_id, cx);
             self.pane.story_selection = self.view_selection(cx);
             self.select_open_in_binder(cx);
             self.inspector_dirty = true;

@@ -8,7 +8,7 @@ use super::{
     groups::{self, Fold, Groups, Item},
 };
 mod status;
-use status::scene_status;
+use status::document_status;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _, StyledExt as _,
@@ -96,8 +96,8 @@ impl Review {
 }
 
 impl Inspector {
-    pub(crate) fn set_scene_review(&mut self, state: Option<ReviewState>) {
-        self.scene_review = state;
+    pub(crate) fn set_document_review(&mut self, state: Option<ReviewState>) {
+        self.document_review = state;
     }
 
     pub(crate) fn set_review_field(&mut self, field: Option<String>, cx: &mut Context<Self>) {
@@ -147,9 +147,9 @@ impl Inspector {
     pub(super) fn group_review(&mut self) {
         self.review.motion.clear();
         let (doc, passages) = match &self.subject {
-            Subject::Scene(info) => (Document::Scene(info.meta.id.clone()), info.findings.as_slice()),
+            Subject::Document(info) => (Document::Scene(info.meta.id.clone()), info.findings.as_slice()),
             Subject::Entity(info) => (Document::Entry(info.id.clone()), &[][..]),
-            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Finding(_) => {
+            Subject::None | Subject::Section(_) | Subject::Record(_) | Subject::Issue(_) => {
                 return;
             }
         };
@@ -196,10 +196,10 @@ impl Inspector {
 
     pub(super) fn render_review(&mut self, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         let mut rows = Vec::new();
-        if let Some(state) = self.scene_review
-            && matches!(self.subject, Subject::Scene(_))
+        if let Some(state) = self.document_review
+            && matches!(self.subject, Subject::Document(_))
         {
-            rows.push(scene_status(state, cx));
+            rows.push(document_status(state, cx));
         }
         if let Some(field) = &self.review_field {
             rows.push(

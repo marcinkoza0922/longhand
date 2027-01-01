@@ -101,7 +101,7 @@ impl OutlineView {
 
     pub fn can_show_selected(&self) -> bool {
         let parent = match self.selected.as_ref() {
-            Some(ItemRef::Scene(id)) => self.manuscript.scene(id).filter(|s| s.document.is_some()).map(|s| &s.parent),
+            Some(ItemRef::Document(id)) => self.manuscript.document(id).filter(|s| s.document.is_some()).map(|s| &s.parent),
             Some(ItemRef::Section(id)) => self.manuscript.section(id).map(|s| &s.parent),
             None => None,
         };

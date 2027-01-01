@@ -12,7 +12,7 @@ use gpui::{AppContext as _, Entity, Modifiers, TestAppContext, VisualTestContext
 use longhand_core::language::{Diagnostic, DiagnosticKind, Fix};
 
 use super::super::marks::{Mark, MarkKind};
-use super::super::{SceneEditor, SceneEditorEvent, ProseKind};
+use super::super::{ProseEditor, ProseEditorEvent, ProseKind};
 use super::{CHECK_DELAY, Lint};
 use crate::config::{Config, KeymapConfig, Preset};
 use crate::editor::links::Target;
@@ -47,7 +47,7 @@ impl Lint for Fake {
 }
 
 struct Setup<'a> {
-    editor: Entity<SceneEditor>,
+    editor: Entity<ProseEditor>,
     cx: &'a mut VisualTestContext,
     calls: Arc<AtomicUsize>,
 }
@@ -65,7 +65,7 @@ fn setup<'a>(cx: &'a mut TestAppContext, preset: Preset, text: &str) -> Setup<'a
     let (_, cx) = cx.add_window_view({
         let (slot, text) = (slot.clone(), text.to_owned());
         move |window, cx| {
-            let editor = cx.new(|cx| SceneEditor::new(&text, ProseKind::PlainText, window, cx));
+            let editor = cx.new(|cx| ProseEditor::new(&text, ProseKind::PlainText, window, cx));
             *slot.borrow_mut() = Some(editor.clone());
             gpui_kit::base::Root::new(editor, window, cx)
         }
@@ -130,12 +130,12 @@ impl Setup<'_> {
         let seen = Rc::new(RefCell::new(Vec::new()));
         let sink = seen.clone();
         self.cx.update(|_, cx| {
-            cx.subscribe(&self.editor, move |_, event: &SceneEditorEvent, _| match event {
-                SceneEditorEvent::AddToDictionary(word) => sink.borrow_mut().push(format!("add {word}")),
-                SceneEditorEvent::IgnoreDiagnostic { rule, text } => {
+            cx.subscribe(&self.editor, move |_, event: &ProseEditorEvent, _| match event {
+                ProseEditorEvent::AddToDictionary(word) => sink.borrow_mut().push(format!("add {word}")),
+                ProseEditorEvent::IgnoreDiagnostic { rule, text } => {
                     sink.borrow_mut().push(format!("ignore {rule}:{text}"))
                 }
-                SceneEditorEvent::AnnotationsChanged => sink.borrow_mut().push("annotations".into()),
+                ProseEditorEvent::AnnotationsChanged => sink.borrow_mut().push("annotations".into()),
                 _ => {}
             })
             .detach()

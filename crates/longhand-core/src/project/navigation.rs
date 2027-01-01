@@ -19,12 +19,13 @@ pub fn neighbours<'a, T: PartialEq>(order: impl IntoIterator<Item = &'a T>, curr
 }
 
 impl Project {
-    /// Include excluded scenes. An explicit series has no implicit book.
-    pub fn scene_neighbours(&self, current: &Slug) -> (Option<&Slug>, Option<&Slug>) {
-        if let Some(book) = self.scene_manuscript(current) {
-            neighbours(self.structure.scenes_in(&book.id), current)
+    /// Navigate within one manuscript, including excluded documents.
+    /// Once manuscripts are explicit, items outside them have no neighbours.
+    pub fn document_neighbours(&self, current: &Slug) -> (Option<&Slug>, Option<&Slug>) {
+        if let Some(book) = self.document_manuscript(current) {
+            neighbours(self.structure.documents_in(&book.id), current)
         } else if self.manuscripts().next().is_none() {
-            neighbours(self.structure.scenes(), current)
+            neighbours(self.structure.documents(), current)
         } else {
             (None, None)
         }
@@ -86,19 +87,19 @@ mod tests {
         let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
         let first = Slug::new("untitled-scene").unwrap();
         let chapter = project.create_chapter("Second").unwrap();
-        let next = project.create_scene(&chapter, "Arrival").unwrap();
-        assert_eq!(project.scene_neighbours(&first), (None, Some(&next)));
-        assert_eq!(project.scene_neighbours(&next), (Some(&first), None));
+        let next = project.append_document(&chapter, "Arrival").unwrap();
+        assert_eq!(project.document_neighbours(&first), (None, Some(&next)));
+        assert_eq!(project.document_neighbours(&next), (Some(&first), None));
         project.convert_to_series("Novel").unwrap();
         let book = project.create_section(&Slug::new("manuscript").unwrap(), "Sequel", None).unwrap();
         let sequel = project.create_section(&Slug::new("chapter").unwrap(), "Opening", Some(&book)).unwrap();
-        let other = project.create_scene(&sequel, "Departure").unwrap();
-        assert_eq!(project.scene_neighbours(&next), (Some(&first), None));
-        assert_eq!(project.scene_neighbours(&other), (None, None));
+        let other = project.append_document(&sequel, "Departure").unwrap();
+        assert_eq!(project.document_neighbours(&next), (Some(&first), None));
+        assert_eq!(project.document_neighbours(&other), (None, None));
         project.move_section(&chapter, Some(&book)).unwrap();
-        assert_eq!(project.scene_neighbours(&first), (None, None));
-        assert_eq!(project.scene_neighbours(&next), (Some(&other), None));
-        assert_eq!(project.scene_neighbours(&other), (None, Some(&next)));
+        assert_eq!(project.document_neighbours(&first), (None, None));
+        assert_eq!(project.document_neighbours(&next), (Some(&other), None));
+        assert_eq!(project.document_neighbours(&other), (None, Some(&next)));
     }
 
     #[test]

@@ -1,10 +1,6 @@
-//! The Story document in the workspace
-//! (`docs/design/ui/views/story-switcher.md`): one document with five views
-//! (the timeline, the knowledge matrix, the threads, the findings and
-//! Progress), the dropdown between them, and what the writer left in each.
-//!
-//! Each view is a document of its own here (`BinderRef::View`), kept by
-//! [`Views`].
+//! Story views in the workspace (`docs/design/ui/views/story-switcher.md`).
+//! [`Views`] keeps each open view's state, including Issues. Progress
+//! opens separately in a dialog.
 
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -132,13 +128,13 @@ impl Workspace {
             Doc::Issues(v) => v.update(cx, |view, cx| view.update_model(self.story_doc.feedback.clone(), cx)),
             Doc::Progress(_) => self.refresh_progress(cx),
             Doc::Manuscript(doc) => {
-                // A chapter can have got another id.
+                // A folder's ID can change while its Draft is open.
                 if let (BinderRef::Section(id), ManuscriptDoc::Reading(v)) = (&open.target, doc) {
                     v.update(cx, |v, _| v.set_section(id.clone()));
                 }
                 doc.project_changed(&self.project, &self.pane.pending_meta, &self.planning, &open.target, cx);
             }
-            Doc::Scene(_)
+            Doc::Document(_)
             | Doc::Entity(_)
             | Doc::Note(_)
             | Doc::Record(_)
@@ -156,7 +152,7 @@ impl Workspace {
             Doc::Knowledge(v) => v.read(cx).selected(),
             Doc::Issues(_) => None,
             Doc::Manuscript(doc) => doc.selected(cx),
-            Doc::Scene(_)
+            Doc::Document(_)
             | Doc::Entity(_)
             | Doc::Note(_)
             | Doc::Record(_)
@@ -242,7 +238,7 @@ impl Workspace {
     }
 
     /// Open Issues with one issue selected.
-    pub(super) fn open_finding(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_issue(&mut self, id: Slug, focus: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.open_view(StoryView::Issues, focus, window, cx);
         let Some(Doc::Issues(view)) = self.pane.open.as_ref().map(|open| &open.doc) else { return };
         view.update(cx, |view, cx| view.reveal(&id, window, cx));

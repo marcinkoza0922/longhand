@@ -16,7 +16,7 @@ fn slug(s: &str) -> Slug {
 }
 
 fn scene(id: &str) -> BinderRef {
-    BinderRef::Scene(slug(id))
+    BinderRef::Document(slug(id))
 }
 
 fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspace>, &mut VisualTestContext) {
@@ -24,8 +24,8 @@ fn setup(cx: &mut TestAppContext) -> (tempfile::TempDir, PathBuf, Entity<Workspa
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    project.create_scene(&chapter, "Harbour").unwrap();
-    project.create_scene(&chapter, "Storm").unwrap();
+    project.append_document(&chapter, "Harbour").unwrap();
+    project.append_document(&chapter, "Storm").unwrap();
     project.create_entity(&slug("character"), "Mara").unwrap();
     let root = project.root().to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
@@ -115,8 +115,8 @@ fn what_is_gone_is_skipped_and_what_moved_followed(cx: &mut TestAppContext) {
     go(&workspace, scene("harbour"), cx);
     go(&workspace, scene("storm"), cx);
     workspace.update(cx, |ws, cx| {
-        ws.change_scene_id(&slug("untitled-scene"), &slug("arrival"), cx).unwrap();
-        ws.project.delete_scene(&slug("harbour")).unwrap();
+        ws.change_document_id(&slug("untitled-scene"), &slug("arrival"), cx).unwrap();
+        ws.project.delete_document(&slug("harbour")).unwrap();
     });
     cx.run_until_parked();
     keys(cx, "alt-left");
@@ -173,7 +173,7 @@ fn in_modal_keymap(preset: crate::config::Preset, cx: &mut TestAppContext) {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    project.create_scene(&chapter, "Harbour").unwrap();
+    project.append_document(&chapter, "Harbour").unwrap();
     let root = project.root().to_path_buf();
     let (workspace, cx) = open(cx, &root, UiStateStore::none());
     go(&workspace, scene("harbour"), cx);

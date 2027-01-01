@@ -5,7 +5,7 @@ use longhand_core::Slug;
 use longhand_core::note::{NoteMeta, NotePath};
 
 use crate::binder::BinderRef;
-use crate::editor::SceneEditor;
+use crate::editor::ProseEditor;
 use crate::manual::view::ManualView;
 use crate::manuscript::ManuscriptDoc;
 use crate::progress::ProgressView;
@@ -18,7 +18,7 @@ use crate::story::timeline_view::TimelineView;
 
 /// What the editor area shows.
 pub(super) enum Doc {
-    Scene(Entity<SceneEditor>),
+    Document(Entity<ProseEditor>),
     Entity(Entity<EntitySheet>),
     Note(NoteDoc),
     Research(Entity<super::research::ResearchView>),
@@ -34,7 +34,7 @@ pub(super) enum Doc {
     History(Entity<crate::history_view::HistoryView>),
     /// Goals, words a day and sessions (`progress`).
     Progress(Entity<ProgressView>),
-    /// The corkboard, the outline or the pages to read (`manuscript`).
+    /// Draft, Corkboard, Outline or Threads (`manuscript`).
     Manuscript(ManuscriptDoc),
     /// A manuscript being imported: the split view (`import`).
     Import(Entity<crate::import::view::ImportView>),
@@ -44,7 +44,7 @@ impl Doc {
     /// The entity that draws it.
     pub(super) fn entity_id(&self) -> EntityId {
         match self {
-            Self::Scene(v) | Self::Note(NoteDoc::Text(v)) => v.entity_id(),
+            Self::Document(v) | Self::Note(NoteDoc::Text(v)) => v.entity_id(),
             Self::Entity(v) | Self::Note(NoteDoc::Fields { sheet: v, .. }) => v.entity_id(),
             Self::Research(v) => v.entity_id(),
             Self::Timeline(v) => v.entity_id(),
@@ -68,19 +68,19 @@ pub(super) struct OpenDoc {
 }
 
 impl OpenDoc {
-    pub(super) fn scene_id(&self) -> Option<&Slug> {
+    pub(super) fn document_id(&self) -> Option<&Slug> {
         match (&self.target, &self.doc) {
-            (BinderRef::Scene(id), Doc::Scene(_)) => Some(id),
+            (BinderRef::Document(id), Doc::Document(_)) => Some(id),
             _ => None,
         }
     }
 
-    /// A scene can be open on its own or mounted inside Draft.
-    pub(super) fn editor_for_scene(&self, id: &Slug, cx: &App) -> Option<Entity<SceneEditor>> {
+    /// A document can be open on its own or mounted in a combined Draft.
+    pub(super) fn editor_for_document(&self, id: &Slug, cx: &App) -> Option<Entity<ProseEditor>> {
         if let Doc::Manuscript(ManuscriptDoc::Reading(view)) = &self.doc {
             return view.read(cx).mounted_editor(id);
         }
-        self.scene_id().filter(|scene| *scene == id)?;
+        self.document_id().filter(|document_id| *document_id == id)?;
         self.prose(cx)
     }
 
@@ -91,16 +91,16 @@ impl OpenDoc {
     pub(super) fn sheet(&self) -> Option<&Entity<EntitySheet>> {
         match &self.doc {
             Doc::Entity(sheet) | Doc::Note(NoteDoc::Fields { sheet, .. }) => Some(sheet),
-            Doc::Scene(_) | Doc::Note(NoteDoc::Text(_)) | Doc::Manuscript(_) | Doc::Timeline(_)
+            Doc::Document(_) | Doc::Note(NoteDoc::Text(_)) | Doc::Manuscript(_) | Doc::Timeline(_)
             | Doc::Knowledge(_) | Doc::Issues(_) | Doc::Record(_) | Doc::Calendar(_) | Doc::Research(_)
             | Doc::Manual(_) | Doc::History(_) | Doc::Progress(_) | Doc::Import(_) => None,
         }
     }
 
-    /// The prose editor: a scene's, or the body of an entity sheet or a note.
-    pub(super) fn prose(&self, cx: &App) -> Option<Entity<SceneEditor>> {
+    /// The active manuscript editor, entry Notes editor or note body.
+    pub(super) fn prose(&self, cx: &App) -> Option<Entity<ProseEditor>> {
         match &self.doc {
-            Doc::Scene(editor) => Some(editor.clone()),
+            Doc::Document(editor) => Some(editor.clone()),
             Doc::Entity(sheet) => Some(sheet.read(cx).body().clone()),
             Doc::Note(note) => Some(note.body(cx)),
             Doc::Manuscript(ManuscriptDoc::Reading(view)) => view.read(cx).active_editor(),
@@ -121,7 +121,7 @@ impl OpenDoc {
 /// An open note (`notes`).
 pub(super) enum NoteDoc {
     /// The whole file.
-    Text(Entity<SceneEditor>),
+    Text(Entity<ProseEditor>),
     /// A note with a template: its fields above the prose, on a sheet.
     Fields {
         sheet: Entity<EntitySheet>,
@@ -132,7 +132,7 @@ pub(super) enum NoteDoc {
 
 impl NoteDoc {
     /// The prose editor.
-    pub(super) fn body(&self, cx: &App) -> Entity<SceneEditor> {
+    pub(super) fn body(&self, cx: &App) -> Entity<ProseEditor> {
         match self {
             Self::Text(editor) => editor.clone(),
             Self::Fields { sheet, .. } => sheet.read(cx).body().clone(),

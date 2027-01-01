@@ -50,14 +50,14 @@ impl Workspace {
 
     pub(super) fn history_item(&self, target: &BinderRef) -> Option<HistoryDoc> {
         let (path, kind) = match target {
-            BinderRef::Scene(id) => (self.project.scene_path(id), DiffKind::Scene),
+            BinderRef::Document(id) => (self.project.document_path(id), DiffKind::Scene),
             BinderRef::Entity(id) => (self.project.entity_path(id)?, DiffKind::Entity),
             BinderRef::EntityType(id) => (self.project.entity_type_path(id), DiffKind::Lines),
             BinderRef::Calendar(id) => (self.project.calendar_path(id), DiffKind::Lines),
             BinderRef::Event(id) => (self.project.entity_path(id)?, DiffKind::Entity),
             BinderRef::Fact(id) => (self.record_path(RecordKind::Fact, id), DiffKind::Record),
             BinderRef::Thread(id) => (self.record_path(RecordKind::Thread, id), DiffKind::Record),
-            BinderRef::Finding(id) => (self.project.finding_path(id), DiffKind::Record),
+            BinderRef::Issue(id) => (self.project.issue_path(id), DiffKind::Record),
             BinderRef::Note(path) if path.is_plain_text() => (self.project.note_file(path), DiffKind::Lines),
             BinderRef::Note(path) => (self.project.note_file(path), DiffKind::Entity),
             BinderRef::Research(path) => (self.project.root().join(path), DiffKind::Research),
@@ -69,13 +69,13 @@ impl Workspace {
         let relative = path.strip_prefix(self.project.root()).ok()?;
         let path = relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
         let kind_label = match target {
-            BinderRef::Scene(_) => "Scene",
+            BinderRef::Document(_) => "Scene",
             BinderRef::Entity(_) => "Entry",
             BinderRef::EntityType(_) | BinderRef::Calendar(_) => "",
             BinderRef::Event(_) => "Event",
             BinderRef::Fact(_) => "Fact",
             BinderRef::Thread(_) => "Thread",
-            BinderRef::Finding(_) => "Issue",
+            BinderRef::Issue(_) => "Issue",
             BinderRef::Note(_) => "Note",
             BinderRef::Research(_) => "Research",
             BinderRef::NoteFolder(_) | BinderRef::ResearchFolder(_) => "",
@@ -342,7 +342,7 @@ impl Workspace {
             (!stem.contains('/')).then(|| Slug::new(stem).ok()).flatten()
         };
         if let Some(id) = in_dir(SCENES_DIR, ".html").or_else(|| in_dir(longhand_core::annotation::ANNOTATIONS_DIR, ".jsonl")) {
-            self.project.scene(&id).map(|_| BinderRef::Scene(id))
+            self.project.document(&id).map(|_| BinderRef::Document(id))
         } else if let Some(id) = in_dir(TYPES_DIR, ".toml") {
             self.project.entity_type(&id).map(|_| BinderRef::EntityType(id))
         } else if let Some(id) = in_dir(CALENDARS_DIR, ".toml") {
@@ -354,7 +354,7 @@ impl Workspace {
         } else if let Some(id) = in_dir(RecordKind::Thread.dir(), ".toml") {
             self.project.record::<longhand_core::story::Thread>(&id).map(|_| BinderRef::Thread(id))
         } else if let Some(id) = in_dir(longhand_core::issue::ISSUES_DIR, ".toml") {
-            self.project.finding(&id).map(|_| BinderRef::Finding(id))
+            self.project.issue(&id).map(|_| BinderRef::Issue(id))
         } else if path.starts_with("research/") {
             let item = BinderRef::Research(path.to_owned());
             self.exists(&item).then_some(item)

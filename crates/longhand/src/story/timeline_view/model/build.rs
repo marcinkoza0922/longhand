@@ -61,9 +61,9 @@ impl Data {
                     (event.title.clone(), event.time.as_ref(), None, event.participants.clone(), threads, stale)
                 }
                 TimeRef::Scene(id) => {
-                    let Some(scene) = project.scene(id) else { continue };
+                    let Some(scene) = project.document(id) else { continue };
                     let meta = scene.meta();
-                    let (mut threads, inherited, derived) = project.scene_effective_threads(id);
+                    let (mut threads, inherited, derived) = project.document_effective_threads(id);
                     threads.extend(inherited);
                     threads.extend(derived);
                     threads.retain(|t| thread_order.contains_key(t));
@@ -170,7 +170,7 @@ impl Data {
 )]
 fn mark_shifts(entries: &mut [Entry]) {
     let scenes: Vec<(usize, usize)> = (entries.iter().enumerate())
-        .filter(|(_, e)| e.is_scene() && e.span.is_some())
+        .filter(|(_, e)| e.is_document() && e.span.is_some())
         .filter_map(|(i, e)| Some((i, e.reading?)))
         .collect();
     let n = scenes.len();

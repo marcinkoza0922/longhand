@@ -4,7 +4,7 @@
 //! to another command; what a new binding would take from other commands;
 //! and the edits to `keymap.toml` that Remove and Reset make.
 //!
-//! Built from the same [`layers`](super::layers) as the keymap itself, for
+//! Built from the same [`layers`] as the keymap itself, for
 //! any preset, so the preset being edited need not be the active one.
 
 use std::collections::HashMap;

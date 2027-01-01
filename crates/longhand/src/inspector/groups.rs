@@ -1,7 +1,7 @@
-//! Local Review groups. The workspace supplies the project snapshot and live
-//! scene ranges. The inspector only orders the items visible in its document.
+//! Review groups for the current document or Codex entry. Live annotation
+//! and issue ranges take precedence over the workspace's saved locations.
 
-use super::{AnnotationList, AnnotationRow, PassagePlace, ScenePassageRow};
+use super::{AnnotationList, AnnotationRow, PassagePlace, DocumentPassageRow};
 use crate::story::issues_view::Row;
 use longhand_core::{
     annotation::Kind as Mark,
@@ -30,7 +30,7 @@ pub(super) struct Item {
     pub key: ReviewKey,
     pub saved: Option<Rc<Row>>,
     pub mark: Option<AnnotationRow>,
-    pub passages: Vec<ScenePassageRow>,
+    pub passages: Vec<DocumentPassageRow>,
     pub location: Option<usize>,
     order: (usize, usize),
 }
@@ -68,12 +68,12 @@ pub(super) fn group(
     fields: &[String],
     rows: &[Rc<Row>],
     notes: Option<&AnnotationList>,
-    passages: &[ScenePassageRow],
+    passages: &[DocumentPassageRow],
 ) -> Groups {
     let mut groups = Groups::new();
     let mut seen = HashSet::new();
     let mut live = HashMap::new();
-    if let (Document::Scene(scene), Some(list)) = (doc, notes) {
+    if let (Document::Scene(document_id), Some(list)) = (doc, notes) {
         for mark in list
             .open
             .iter()
@@ -81,12 +81,12 @@ pub(super) fn group(
             .chain(&list.closed)
             .chain(&list.cuts)
         {
-            live.insert(ReviewKey::Scene(scene.clone(), mark.id.clone()), mark);
+            live.insert(ReviewKey::Scene(document_id.clone(), mark.id.clone()), mark);
         }
     }
-    let mut findings: HashMap<_, Vec<_>> = HashMap::new();
+    let mut issue_passages: HashMap<_, Vec<_>> = HashMap::new();
     for p in passages {
-        findings
+        issue_passages
             .entry(ReviewKey::Issue(p.finding.clone()))
             .or_default()
             .push(p.clone());
@@ -103,7 +103,7 @@ pub(super) fn group(
             .enumerate()
             .filter(|(_, loc)| &loc.document == doc && field.is_none_or(|f| loc.field.as_deref() == Some(f)))
             .peekable();
-        let passages = findings.remove(key).unwrap_or_default();
+        let passages = issue_passages.remove(key).unwrap_or_default();
         if local.peek().is_none() && passages.is_empty() {
             continue;
         }
@@ -149,7 +149,7 @@ pub(super) fn group(
     }
     // Draft marks, link overrides and cuts have no Issues row. Keep their
     // editor order, including ties, even before a new comment is indexed.
-    if let (Document::Scene(scene), Some(list)) = (doc, notes) {
+    if let (Document::Scene(document_id), Some(list)) = (doc, notes) {
         for mark in list
             .open
             .iter()
@@ -157,7 +157,7 @@ pub(super) fn group(
             .chain(&list.closed)
             .chain(&list.cuts)
         {
-            let key = ReviewKey::Scene(scene.clone(), mark.id.clone());
+            let key = ReviewKey::Scene(document_id.clone(), mark.id.clone());
             if live.remove(&key).is_none() {
                 continue;
             }

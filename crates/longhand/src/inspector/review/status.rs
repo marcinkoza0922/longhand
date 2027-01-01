@@ -1,4 +1,4 @@
-//! Scene review status and navigation controls.
+//! Document review status and navigation controls.
 
 use crate::progress::revision::{FinishSceneReview, NextSceneReview, ReopenSceneReview};
 use gpui_kit::assets::IconName;
@@ -11,7 +11,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::stats::revision::ReviewState;
 
-pub(super) fn scene_status(state: ReviewState, cx: &App) -> AnyElement {
+pub(super) fn document_status(state: ReviewState, cx: &App) -> AnyElement {
     let theme = cx.theme();
     let (label, icon, color) = match state {
         ReviewState::Pending => ("Pending", IconName::Circle, theme.muted_foreground),

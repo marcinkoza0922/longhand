@@ -11,7 +11,7 @@ use crate::{Project, Slug};
 pub(super) fn events(p: &Project, selected: &BTreeSet<&Slug>, shared: bool, input: &mut Input) -> Result<(), String> {
     let timeline = p.timeline();
     for (id, event) in p.records::<Event>() {
-        if !shared && !event.depicted_in.iter().any(|scene| selected.contains(scene)) {
+        if !shared && !event.depicted_in.iter().any(|id| selected.contains(id)) {
             continue;
         }
         let span = timeline.span(&TimeRef::Event(id.clone()));
@@ -28,19 +28,19 @@ pub(super) fn threads(p: &Project, places: &[Place], input: &mut Input) -> Resul
     let threads = p.records::<Thread>();
     let mut previous = BTreeMap::<_, &Place>::new();
     for place in places {
-        if p.scene(place.scene).is_none() {
+        if p.document(place.scene).is_none() {
             continue;
         }
-        let (direct, inherited, derived) = p.scene_effective_threads(place.scene);
+        let (direct, inherited, derived) = p.document_effective_threads(place.scene);
         let ids: BTreeSet<_> = direct.iter().chain(&inherited).chain(&derived).collect();
         for id in ids {
             let Some((id, thread)) = threads.get_key_value(id) else { continue };
             let last = previous.insert((place.book, id), place);
             let words = last.and_then(Place::end).zip(place.start).map(|(a, b)| b.saturating_sub(a));
-            let scenes = last.and_then(|s| s.position).zip(place.position).map(|(a, b)| b.saturating_sub(a + 1));
-            input.add(Link::scene(format!("{id}/{}", place.scene), place.scene, None), json!({
+            let documents = last.and_then(|s| s.position).zip(place.position).map(|(a, b)| b.saturating_sub(a + 1));
+            input.add(Link::document(format!("{id}/{}", place.scene), place.scene, None), json!({
                 "thread": id, "scene": place.scene, "book": place.book, "title": thread.title,
-                "position": place.position, "gap_words": words, "gap_scenes": scenes,
+                "position": place.position, "gap_words": words, "gap_scenes": documents,
             }))?;
         }
     }
@@ -53,16 +53,16 @@ pub(super) fn knowledge(p: &Project, selected: &BTreeSet<&Slug>, scope: Scope, i
         for states in &fact.states {
             for (index, change) in states.changes.iter().enumerate() {
                 let step = knowledge.change_step(id, &states.who, index);
-                let scene = match step.and_then(|i| knowledge.steps.get(i)) {
-                    Some(Step::Scene(scene)) => Some(scene),
+                let document_id = match step.and_then(|i| knowledge.steps.get(i)) {
+                    Some(Step::Scene(id)) => Some(id),
                     Some(Step::Start | Step::Event(_) | Step::Date { .. }) | None => change.at_scene.as_ref(),
                 };
-                if scope != Scope::Project && !(scene.is_some_and(|id| selected.contains(id))
+                if scope != Scope::Project && !(document_id.is_some_and(|id| selected.contains(id))
                     || (scope == Scope::CurrentBook && step == Some(0))) {
                     continue;
                 }
                 input.add(Link::record(format!("{id}/{}/{index}", states.who)), json!({
-                    "fact": id, "who": states.who, "scene": scene, "event": change.at_event,
+                    "fact": id, "who": states.who, "scene": document_id, "event": change.at_event,
                     "step": step, "state": change.state.key(), "source": change.source,
                 }))?;
             }

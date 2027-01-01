@@ -34,9 +34,9 @@ fn scene(id: &str, time: Option<&str>) -> Scene {
 
 fn timeline(events: Vec<(Slug, Event)>, scenes: &[Scene], reading: &[&str]) -> Timeline {
     let events: BTreeMap<Slug, Event> = events.into_iter().collect();
-    let scenes: Vec<SceneTime<'_>> = scenes
+    let scenes: Vec<DocumentTime<'_>> = scenes
         .iter()
-        .map(|s| SceneTime { id: &s.id, title: &s.title, time: s.time.as_ref(), threads: &s.threads, pov: None })
+        .map(|s| DocumentTime { id: &s.id, title: &s.title, time: s.time.as_ref(), threads: &s.threads, pov: None })
         .collect();
     let reading: Vec<Slug> = reading.iter().map(|s| slug(s)).collect();
     Timeline::build(&Calendars::default(), &events, &scenes, &reading)

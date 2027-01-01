@@ -1,4 +1,4 @@
-//! Tests for scene tabs, section collapse persistence, continuity relevance
+//! Tests for document tabs, section collapse persistence, continuity relevance
 //! filtering, custom fields layout, and large-list capping/filtering.
 
 use std::rc::Rc;
@@ -9,14 +9,14 @@ use longhand_core::entity::Provenance;
 use longhand_core::story::continuity::Answer;
 use longhand_core::story::records::KnowledgeState;
 
-use super::super::continuity::{FactRow, SceneContinuity, StateRow};
+use super::super::continuity::{FactRow, DocumentContinuity, StateRow};
 use super::super::{EntityInfo, Inspector, InspectorEvent, InspectorTab, NextTab, PreviousTab, Subject};
 use super::{cards, click, last_event, redraw, scene, setup, slug};
 use crate::binder::BinderRef;
 
 #[gpui::test]
 fn scene_tabs_switch_by_click_and_actions(cx: &mut TestAppContext) {
-    let (inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    let (inspector, cx, events) = setup(cx, Subject::Document(scene("dockside", "Dockside")));
     redraw(cx);
     assert_eq!(inspector.read_with(cx, |i, _| i.tab()), InspectorTab::Details);
     assert!(cx.debug_bounds("inspector-synopsis").is_some(), "Details tab shows the scene form");
@@ -58,7 +58,7 @@ fn scene_tabs_switch_by_click_and_actions(cx: &mut TestAppContext) {
 fn section_collapse_overrides_round_trip_and_based_on_defaults_collapsed(cx: &mut TestAppContext) {
     let mut info = scene("dockside", "Dockside");
     info.based_on = vec![(BinderRef::Entity(slug("mara-voss")), "Mara Voss".into(), "Character".into(), false)];
-    let (inspector, cx, events) = setup(cx, Subject::Scene(info.clone()));
+    let (inspector, cx, events) = setup(cx, Subject::Document(info.clone()));
     click(cx, "inspector-tab-story");
     redraw(cx);
 
@@ -83,7 +83,7 @@ fn section_collapse_overrides_round_trip_and_based_on_defaults_collapsed(cx: &mu
 #[gpui::test]
 fn continuity_filters_to_relevant_facts_until_expanded(cx: &mut TestAppContext) {
     let mut info = scene("dockside", "Dockside");
-    info.continuity = Rc::new(SceneContinuity {
+    info.continuity = Rc::new(DocumentContinuity {
         summary: String::new(),
         anachronisms: Vec::new(),
         facts: vec![
@@ -121,7 +121,7 @@ fn continuity_filters_to_relevant_facts_until_expanded(cx: &mut TestAppContext) 
             },
         ],
     });
-    let (_inspector, cx, _) = setup(cx, Subject::Scene(info));
+    let (_inspector, cx, _) = setup(cx, Subject::Document(info));
     click(cx, "inspector-tab-story");
     redraw(cx);
 

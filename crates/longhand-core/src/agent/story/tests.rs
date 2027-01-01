@@ -13,19 +13,21 @@ use crate::story::records::{KnowledgeState, READER, ThreadKind};
 use crate::story::time::TimeSpec;
 use crate::{Error, Project};
 
+mod suggestions;
+
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }
 
-/// A project with scenes `dockside` and `the-letter` (with prose), the
+/// A project with documents `dockside` and `the-letter` (with prose), the
 /// characters `mara-voss` and `tobin`, and the location `harbour`.
 fn project() -> (tempfile::TempDir, Project) {
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.structure.sections[0].id.clone();
     for (title, prose) in [("Dockside", "The ship came in."), ("The Letter", "She opened it at last.")] {
-        let id = project.create_scene(&chapter, title).unwrap();
-        project.save_scene_prose(&id, prose).unwrap();
+        let id = project.append_document(&chapter, title).unwrap();
+        project.save_document_prose(&id, prose).unwrap();
     }
     project.create_entity(&slug("character"), "Mara Voss").unwrap();
     project.create_entity(&slug("character"), "Tobin").unwrap();
@@ -93,7 +95,7 @@ fn creates_an_event_as_agent() {
     assert_eq!(event.participants, [slug("mara-voss"), slug("tobin")], "deduplicated");
     assert_eq!(event.location, Some(slug("harbour")));
     assert_eq!(event.provenance, Provenance::Agent);
-    let hash = project.scene_hash(&slug("dockside")).unwrap();
+    let hash = project.document_hash(&slug("dockside")).unwrap();
     assert_eq!(event.source_hashes, [(slug("dockside"), hash)].into(), "a missing scene isn't stamped");
     let reopened = Project::open(project.root()).unwrap();
     assert_eq!(reopened.record::<Event>(&id), Some(event));
@@ -348,19 +350,19 @@ fn the_writers_records_get_proposals_that_add_up() {
     let WriteOutcome::Proposed { proposal, path, .. } = outcome else { panic!("{outcome:?}") };
     assert_eq!(path, PathBuf::from(format!("suggestions/{proposal}.toml")));
     assert_eq!(file(&project, "codex/events/arrival.md"), before, "the record is untouched");
-    let p = project.proposal(&proposal).unwrap();
+    let p = project.open_record_suggestion(&proposal).unwrap();
     assert_eq!((p.target.clone(), p.path.as_str(), p.note.as_str()), (Target::Event(id.clone()), "codex/events/arrival.md", "Scene 1 says dusk."));
     assert_eq!(p.author, "agent:claude");
     assert_eq!(p.task.as_deref(), Some("Timeline pass"));
-    assert_eq!(project.proposal_state(&p), RecordSuggestionState::Current);
+    assert_eq!(project.record_suggestion_state(&p), RecordSuggestionState::Current);
     assert!(p.proposed.contains("provenance: human"), "the proposal keeps provenance");
 
-    // A second write builds on the first, in the same proposal.
+    // A second write builds on the first, in the same suggestion.
     let outcome = project.agent_upsert_record(&claude(), event(Some("arrival"), json!({ "participants": ["mara-voss"] })));
     assert!(matches!(&outcome, Ok(WriteOutcome::Proposed { proposal: p2, .. }) if p2 == &proposal), "{outcome:?}");
-    assert_eq!(project.proposals().0.len(), 1);
+    assert_eq!(project.open_record_suggestions().0.len(), 1);
     let proposed = crate::project::story::events::event_from_entity(&crate::entity::EntityFile::parse(
-        std::path::Path::new("codex/events/arrival.md"), &project.proposal(&proposal).unwrap().proposed,
+        std::path::Path::new("codex/events/arrival.md"), &project.open_record_suggestion(&proposal).unwrap().proposed,
         || crate::entity::EntityMeta::new(slug("arrival"), slug("event"), "Arrival"),
     ).unwrap());
     assert_eq!((proposed.summary.as_str(), proposed.participants.as_slice()), ("At dusk.", &[slug("mara-voss")][..]));
@@ -370,7 +372,7 @@ fn the_writers_records_get_proposals_that_add_up() {
     // Taking every change back withdraws it.
     let back = event(Some("arrival"), json!({ "participants": null, "summary": null }));
     assert_eq!(project.agent_upsert_record(&claude(), back).unwrap(), WriteOutcome::Unchanged { id: id.clone() });
-    assert!(project.proposals().0.is_empty());
+    assert!(project.open_record_suggestions().0.is_empty());
 
     // Confirmed records too.
     make_human::<Event>(&mut project, "arrival", Provenance::Confirmed);
@@ -387,32 +389,32 @@ fn accepting_a_record_proposal_keeps_id_and_provenance() {
     change.sources = vec![slug("dockside")];
     let WriteOutcome::Proposed { proposal, .. } = project.agent_upsert_record(&claude(), change).unwrap() else { panic!() };
 
-    let diff = project.proposal_diff(&project.proposal(&proposal).unwrap());
+    let diff = project.proposal_diff(&project.open_record_suggestion(&proposal).unwrap());
     let keys: Vec<&str> = diff.fields.iter().map(|f| f.key.as_str()).collect();
     assert_eq!(keys, ["kind"], "provenance and source_hashes left out; summary by line");
     assert_eq!(diff.hunks.len(), 1);
 
-    project.accept_proposal(&proposal).unwrap();
+    project.accept_record_suggestion(&proposal).unwrap();
     let thread = project.record::<Thread>(&id).unwrap();
     assert_eq!((thread.kind, thread.summary.as_str()), (ThreadKind::Main, "Who Mara's father is."));
     assert_eq!(thread.provenance, Provenance::Confirmed);
     assert!(thread.source_hashes.contains_key(&slug("dockside")), "the proposal carried the hashes");
-    assert!(project.proposals().0.is_empty());
+    assert!(project.open_record_suggestions().0.is_empty());
 
-    // A proposal that changes the id, or whose record is gone, isn't accepted.
+    // A suggestion that changes the id, or whose record is gone, isn't accepted.
     let WriteOutcome::Proposed { proposal, .. } =
         project.agent_upsert_record(&claude(), input(RecordKind::Thread, Some("main"), json!({ "title": "Main plot" }))).unwrap()
     else {
         panic!()
     };
-    let mut p = project.proposal(&proposal).unwrap();
+    let mut p = project.open_record_suggestion(&proposal).unwrap();
     p.proposed = p.proposed.replace("id = \"main\"", "id = \"other\"");
     fs::write(project.root().join(RecordSuggestion::file_path(&proposal)), p.to_toml().unwrap()).unwrap();
-    let error = message(project.accept_proposal(&proposal));
+    let error = message(project.accept_record_suggestion(&proposal));
     assert!(error.contains("changes the id"), "{error}");
     project.delete_record::<Thread>(&id).unwrap();
-    assert!(project.accept_proposal(&proposal).is_err());
-    assert_eq!(project.proposals().0.len(), 1, "a refused proposal stays");
+    assert!(project.accept_record_suggestion(&proposal).is_err());
+    assert_eq!(project.open_record_suggestions().0.len(), 1, "a refused proposal stays");
 }
 
 // ---- Sources ------------------------------------------------------------------------
@@ -430,36 +432,36 @@ fn sources_alone_are_written_in_place_on_the_writers_records() {
     let record = project.record::<Event>(&id).unwrap();
     assert_eq!(record.provenance, Provenance::Confirmed, "provenance stays");
     assert_eq!(record.source_hashes.len(), 2);
-    assert!(project.proposals().0.is_empty());
+    assert!(project.open_record_suggestions().0.is_empty());
     assert_eq!(project.agent_upsert_record(&claude(), sourced.clone()).unwrap(), WriteOutcome::Unchanged { id: id.clone() });
 
-    // A scene that changed is restamped; one that's gone is dropped; the
+    // A document that changed is restamped; one that's gone is dropped; the
     // others stay.
-    project.save_scene_prose(&dockside, "The ship came in late.").unwrap();
-    project.delete_scene(&letter).unwrap();
+    project.save_document_prose(&dockside, "The ship came in late.").unwrap();
+    project.delete_document(&letter).unwrap();
     assert_eq!(project.stale_records().len(), 1);
     project.agent_upsert_record(&claude(), sourced).unwrap();
     let record = project.record::<Event>(&id).unwrap();
-    assert_eq!(record.source_hashes, [(dockside.clone(), project.scene_hash(&dockside).unwrap())].into());
+    assert_eq!(record.source_hashes, [(dockside.clone(), project.document_hash(&dockside).unwrap())].into());
     assert!(project.stale_records().is_empty());
 
-    // With another change, the hashes go in the proposal.
-    project.save_scene_prose(&dockside, "Later still.").unwrap();
+    // With another change, the hashes go in the suggestion.
+    project.save_document_prose(&dockside, "Later still.").unwrap();
     let mut change = event(Some("arrival"), json!({ "summary": "Late." }));
     change.sources = vec![dockside.clone()];
     let WriteOutcome::Proposed { proposal, .. } = project.agent_upsert_record(&claude(), change).unwrap() else { panic!() };
     let proposed = crate::project::story::events::event_from_entity(&crate::entity::EntityFile::parse(
-        std::path::Path::new("codex/events/arrival.md"), &project.proposal(&proposal).unwrap().proposed,
+        std::path::Path::new("codex/events/arrival.md"), &project.open_record_suggestion(&proposal).unwrap().proposed,
         || crate::entity::EntityMeta::new(slug("arrival"), slug("event"), "Arrival"),
     ).unwrap());
-    assert_eq!(proposed.source_hashes[&dockside], project.scene_hash(&dockside).unwrap());
+    assert_eq!(proposed.source_hashes[&dockside], project.document_hash(&dockside).unwrap());
     assert_ne!(project.record::<Event>(&id).unwrap().source_hashes[&dockside], proposed.source_hashes[&dockside]);
-    // Taking the change back, with sources: the proposal goes, the hashes are written.
+    // Taking the change back, with sources: the suggestion goes, the hashes are written.
     let mut back = event(Some("arrival"), json!({ "summary": null }));
     back.sources = vec![dockside.clone()];
     let outcome = project.agent_upsert_record(&claude(), back).unwrap();
     assert!(matches!(outcome, WriteOutcome::Updated { .. }), "{outcome:?}");
-    assert!(project.proposals().0.is_empty());
+    assert!(project.open_record_suggestions().0.is_empty());
     assert!(project.stale_records().is_empty());
 }
 
@@ -474,7 +476,7 @@ fn entities_take_sources_too() {
     };
     // A new entity is stamped.
     project.agent_upsert_entity(&claude(), entity(None, Some("Reyes"), json!({}))).unwrap();
-    let hash = project.scene_hash(&dockside).unwrap();
+    let hash = project.document_hash(&dockside).unwrap();
     assert_eq!(project.entity(&slug("reyes")).unwrap().meta().source_hashes[&dockside], hash);
 
     // The writer's entity: sources alone are written in place.
@@ -483,15 +485,15 @@ fn entities_take_sources_too() {
     assert!(matches!(outcome, WriteOutcome::Updated { .. }), "{outcome:?}");
     let meta = project.entity(&mara).unwrap().meta();
     assert_eq!((meta.provenance, meta.source_hashes.get(&dockside)), (Provenance::Human, Some(&hash)));
-    assert!(project.proposals().0.is_empty());
+    assert!(project.open_record_suggestions().0.is_empty());
     let reopened = Project::open(project.root()).unwrap();
     assert_eq!(reopened.entity(&mara).unwrap().meta().source_hashes[&dockside], hash);
-    // Anything else is a proposal carrying them.
-    project.save_scene_prose(&dockside, "Changed.").unwrap();
+    // Anything else is a suggestion carrying them.
+    project.save_document_prose(&dockside, "Changed.").unwrap();
     let outcome = project.agent_upsert_entity(&claude(), entity(Some("mara-voss"), None, json!({ "role": "protagonist" }))).unwrap();
     let WriteOutcome::Proposed { proposal, .. } = outcome else { panic!("{outcome:?}") };
-    assert!(project.proposal(&proposal).unwrap().proposed.contains(&project.scene_hash(&dockside).unwrap()));
+    assert!(project.open_record_suggestion(&proposal).unwrap().proposed.contains(&project.document_hash(&dockside).unwrap()));
     assert_eq!(project.entity(&mara).unwrap().meta().source_hashes[&dockside], hash, "not yet");
-    project.accept_proposal(&proposal).unwrap();
+    project.accept_record_suggestion(&proposal).unwrap();
     assert!(project.stale_records().iter().all(|s| s.record != RecordRef::Entity(mara.clone())));
 }

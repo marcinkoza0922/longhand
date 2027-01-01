@@ -4,14 +4,14 @@ use super::super::*;
 const PROSE: &str = "Mara Voss came in on the evening tide. Nobody was waiting. The captain watched from the Gull.";
 
 /// A comment by `author` with `body` at `range` of [`PROSE`], with a fixed id.
-fn comment(set: &mut SceneAnnotations, id: &str, range: Option<Range<usize>>, body: &str) {
+fn comment(set: &mut DocumentAnnotations, id: &str, range: Option<Range<usize>>, body: &str) {
     let mut a = Annotation::new(Kind::Comment, AUTHOR_HUMAN);
     a.body = body.into();
     let new = set.add(a, range, PROSE);
     set.update(&new, |a| a.id = id.into());
 }
 
-fn reply(set: &mut SceneAnnotations, id: &str, to: &str, body: &str) {
+fn reply(set: &mut DocumentAnnotations, id: &str, to: &str, body: &str) {
     let mut a = Annotation::new(Kind::Comment, "agent:claude");
     a.reply_to = Some(to.into());
     a.body = body.into();
@@ -21,27 +21,27 @@ fn reply(set: &mut SceneAnnotations, id: &str, to: &str, body: &str) {
 
 /// What a file holding `set` reads back as, attached to the prose: what
 /// Longhand last read, or what the other process wrote.
-fn on_disk(set: &SceneAnnotations) -> SceneAnnotations {
-    let (mut read, bad) = SceneAnnotations::parse(&set.to_jsonl(PROSE));
+fn on_disk(set: &DocumentAnnotations) -> DocumentAnnotations {
+    let (mut read, bad) = DocumentAnnotations::parse(&set.to_jsonl(PROSE));
     assert!(bad.is_empty());
     read.attach(PROSE);
     read
 }
 
 /// `(id, body, status, quote)` of every annotation, in order.
-fn summary(set: &SceneAnnotations) -> Vec<(String, String, Status, Option<String>)> {
+fn summary(set: &DocumentAnnotations) -> Vec<(String, String, Status, Option<String>)> {
     set.iter()
         .map(|(a, r)| (a.id.clone(), a.body.clone(), a.status, r.map(|r| PROSE[r.clone()].to_owned())))
         .collect()
 }
 
-fn ids(set: &SceneAnnotations) -> Vec<&str> {
+fn ids(set: &DocumentAnnotations) -> Vec<&str> {
     set.iter().map(|(a, _)| a.id.as_str()).collect()
 }
 
 /// Two comments, `a` on "evening tide" and `b` on "Nobody".
-fn base() -> SceneAnnotations {
-    let mut set = SceneAnnotations::default();
+fn base() -> DocumentAnnotations {
+    let mut set = DocumentAnnotations::default();
     comment(&mut set, "a", Some(25..37), "Which tide?");
     comment(&mut set, "b", Some(39..45), "Really nobody?");
     on_disk(&set)
@@ -192,7 +192,7 @@ fn unparsed_lines_of_theirs_are_kept_in_place() {
     let text = base.to_jsonl(PROSE);
     let (first, rest) = text.split_once('\n').unwrap();
     let theirs_text = format!("{first}\n{{not json\n{rest}");
-    let (mut theirs, bad) = SceneAnnotations::parse(&theirs_text);
+    let (mut theirs, bad) = DocumentAnnotations::parse(&theirs_text);
     assert_eq!(bad.len(), 1);
     theirs.attach(PROSE);
 

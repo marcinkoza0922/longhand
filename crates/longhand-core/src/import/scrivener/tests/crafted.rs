@@ -97,8 +97,8 @@ fn statuses_match_ours_by_name_case_insensitively() {
     ];
     let (_tmp, scriv) = project(&draft(&items), &[]);
     let plan = plan(&scriv).unwrap();
-    assert_eq!(scene(&plan, "A").status, Some(SceneStatus::Revised));
-    assert_eq!(scene(&plan, "B").status, Some(SceneStatus::Outline));
+    assert_eq!(scene(&plan, "A").status, Some(DocumentStatus::Revised));
+    assert_eq!(scene(&plan, "B").status, Some(DocumentStatus::Outline));
 }
 
 #[test]

@@ -6,7 +6,7 @@ use std::io::{Cursor, Read as _};
 
 use longhand_core::export::{self, Contact, EpubOptions, ManuscriptOptions};
 use longhand_core::manuscript::{self, Block, Book, Chapter, Division, Inline, Note, Scene};
-use longhand_core::scene::SceneStatus;
+use longhand_core::scene::DocumentStatus;
 use longhand_core::{Slug, import};
 use uuid::Uuid;
 
@@ -96,7 +96,7 @@ fn book(prose: &str, title: &str) -> Book {
         marker: None,
         id: id.clone(),
         title: title.to_owned(),
-        status: SceneStatus::default(),
+        status: DocumentStatus::default(),
         blocks,
         words: longhand_core::text::word_count(prose),
     };

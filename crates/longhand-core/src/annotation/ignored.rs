@@ -1,6 +1,6 @@
 //! Explicit proofreading decisions, independent of feedback threads.
 
-use super::{Anchor, SceneAnnotations, edited};
+use super::{Anchor, DocumentAnnotations, edited};
 use crate::language::{Diagnostic, DiagnosticKind};
 use crate::review::TextSlot;
 use serde::{Deserialize, Serialize};
@@ -72,7 +72,7 @@ impl Ignored {
     }
 }
 
-impl SceneAnnotations {
+impl DocumentAnnotations {
     pub fn replace_ignored(&mut self, decisions: Vec<Ignored>) {
         self.ignored = decisions;
     }

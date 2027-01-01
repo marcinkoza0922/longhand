@@ -19,14 +19,14 @@ impl Workspace {
     pub(super) fn start(&mut self, start: Start, restored: &UiState, window: &mut Window, cx: &mut Context<Self>) {
         match start {
             Start::Writing => {
-                let first = self.project.structure.scenes().next().cloned();
+                let first = self.project.structure.documents().next().cloned();
                 if let Some(id) = first {
-                    self.open_scene(id, true, window, cx);
+                    self.open_document(id, true, window, cx);
                 }
             }
             Start::Open => {
                 if let Some(active) = self.active_reminder(cx) {
-                    self.open_scene(active.scene_id.clone(), true, window, cx);
+                    self.open_document(active.scene_id.clone(), true, window, cx);
                     if let Some(place) = &active.place
                         && let Some(editor) = self.annotated_editor(cx)
                     {
@@ -56,15 +56,15 @@ impl Workspace {
     }
 
     fn restore_documents(&mut self, restored: &UiState, window: &mut Window, cx: &mut Context<Self>) {
-        // The last item open, or the last scene (as UI state from before
-        // milestone 3 recorded it), or the first scene.
+        // The last item open, or the last document (as UI state from before
+        // milestone 3 recorded it), or the first document.
         let last = restored
             .item
             .as_deref()
             .and_then(BinderRef::parse)
-            .or_else(|| restored.scene.as_deref().and_then(|s| Slug::new(s).ok()).map(BinderRef::Scene))
+            .or_else(|| restored.scene.as_deref().and_then(|s| Slug::new(s).ok()).map(BinderRef::Document))
             .filter(|item| self.exists(item));
-        let first = self.project.structure.scenes().next().cloned().map(BinderRef::Scene);
+        let first = self.project.structure.documents().next().cloned().map(BinderRef::Document);
         match self.startup(cx) {
             StartupOpen::LastPosition => match (last, first) {
                 (Some(BinderRef::EntityType(id)), first) => {

@@ -12,11 +12,11 @@ use longhand_core::entity::humanize;
 use longhand_core::format::Edit;
 use longhand_core::mentions::Mention;
 
-use super::super::SceneEditor;
+use super::super::ProseEditor;
 use super::Target;
 use crate::codex::EntityCard;
 
-impl SceneEditor {
+impl ProseEditor {
     /// The card for a linked (possibly consolidated) or ambiguous name.
     pub(super) fn render_link_card(&self, target: &Target, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let links = self.links.as_ref()?;

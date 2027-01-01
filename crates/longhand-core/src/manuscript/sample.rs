@@ -1,6 +1,6 @@
 //! One reader copy, its word budget and the correspondence between its
 //! rendered paragraphs and the source revision. Offsets are UTF-8 bytes
-//! in SceneFile::prose(), including any original formatting.
+//! in `DocumentFile::prose()`, including any original formatting.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -8,8 +8,9 @@ use std::ops::Range;
 use serde::{Deserialize, Serialize};
 
 use super::{Block, Book, BookOptions, Inline, SceneContent, parse};
-use crate::collation::{DraftMarkCounts, scene_draft_marks_in};
-use crate::scene::SceneStatus;
+use crate::collation::{DraftMarkCounts, document_draft_marks_in};
+use crate::draft::output::{RemovedBytes, mapped_text};
+use crate::scene::DocumentStatus;
 use crate::{Error, Project, Result, Slug};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -17,7 +18,7 @@ pub struct Selection {
     /// One-based chapter numbers and ranges, e.g. "1-3, 5". Blank means all.
     pub chapters: String,
     pub limit: Option<usize>,
-    pub min_status: Option<SceneStatus>,
+    pub min_status: Option<DocumentStatus>,
     pub highlights: bool,
     pub standard: bool,
 }
@@ -148,7 +149,7 @@ impl Sample {
                 }
                 // Count a mark once even when it crosses a paragraph or the
                 // word limit (docs/spec/interchange.md#io-017).
-                draft_marks.add(scene_draft_marks_in(project, &scene.id, |range| {
+                draft_marks.add(document_draft_marks_in(project, &scene.id, |range| {
                     scene.paragraphs.iter().chain(scene.notes.iter().flat_map(|n| &n.paragraphs))
                         .any(|p| !p.text.is_empty() && p.source.start < range.end && range.start < p.source.end)
                 }));
@@ -233,8 +234,8 @@ impl Builder {
         if self.stopped.is_some() {
             return None;
         }
-        let mut cut = Cut { remaining: self.remaining, ..Cut::default() };
-        let prose = crate::draft::output::mapped_text(source, highlights, Some(&mut cut.offsets));
+        let (prose, offsets) = mapped_text(source, highlights);
+        let mut cut = Cut { remaining: self.remaining, offsets, ..Cut::default() };
         let content = parse::mapped(&prose, Some(&mut cut));
         if cut.stopped {
             self.stopped = Some(chapter.clone());
@@ -257,7 +258,7 @@ pub(super) struct Cut {
     pub(super) stopped: bool,
     pub(super) body: Vec<Range<usize>>,
     pub(super) notes: Vec<Vec<Range<usize>>>,
-    pub(super) offsets: Vec<(usize, usize)>,
+    pub(super) offsets: RemovedBytes,
     pub(super) visible: Option<Vec<super::visible::Fragment>>,
 }
 
@@ -311,10 +312,10 @@ impl Cut {
 pub(crate) fn body_paragraphs(prose: &str) -> Vec<Paragraph> {
     let mut cut = Cut { remaining: usize::MAX, ..Cut::default() };
     let body = parse::mapped(prose, Some(&mut cut));
-    paragraphs(&body.blocks, &cut.body, &[])
+    paragraphs(&body.blocks, &cut.body, &RemovedBytes::EMPTY)
 }
 
-pub(super) fn paragraphs(blocks: &[Block], ranges: &[Range<usize>], offsets: &[(usize, usize)]) -> Vec<Paragraph> {
+pub(super) fn paragraphs(blocks: &[Block], ranges: &[Range<usize>], offsets: &RemovedBytes) -> Vec<Paragraph> {
     fn visit(blocks: &[Block], emit: &mut impl FnMut(&Block)) {
         for block in blocks {
             match block {
@@ -327,15 +328,13 @@ pub(super) fn paragraphs(blocks: &[Block], ranges: &[Range<usize>], offsets: &[(
             }
         }
     }
-    let original = |pos: usize, end: bool| {
-        let index = offsets.partition_point(|&(at, _)| at < pos || (end && at == pos));
-        pos + index.checked_sub(1).and_then(|i| offsets.get(i)).map_or(0, |&(_, removed)| removed)
-    };
-    let mut out = Vec::new();
+    // Ranges can include the rest of a scene beyond the sample's word cap.
+    // Reserve for the retained blocks and grow for nested paragraphs.
+    let mut out = Vec::with_capacity(blocks.len());
     let mut ranges = ranges.iter();
     visit(blocks, &mut |block| {
         let r = ranges.next().expect("the parser collected a range per leaf");
-        out.push(paragraph(block, original(r.start, false)..original(r.end, true)));
+        out.push(paragraph(block, offsets.paragraph_range(r)));
     });
     out
 }

@@ -6,9 +6,9 @@ use gpui_kit::*;
 use longhand_core::Slug;
 
 use super::Target;
-use super::super::{GoToEntity, GoToEntityToSide, SceneEditor, SceneEditorEvent};
+use super::super::{GoToEntity, GoToEntityToSide, ProseEditor, ProseEditorEvent};
 
-impl SceneEditor {
+impl ProseEditor {
     /// `GoToEntity`: open the entity named at the cursor (the start of the
     /// selection). On an ambiguous name, show its candidates instead.
     pub(in crate::editor) fn on_go_to_entity(&mut self, _: &GoToEntity, _: &mut Window, cx: &mut Context<Self>) {
@@ -75,6 +75,6 @@ impl SceneEditor {
 
     fn open_linked(&mut self, id: Slug, to_side: bool, cx: &mut Context<Self>) {
         self.hide_card(cx);
-        cx.emit(SceneEditorEvent::OpenEntity { id, to_side });
+        cx.emit(ProseEditorEvent::OpenEntity { id, to_side });
     }
 }

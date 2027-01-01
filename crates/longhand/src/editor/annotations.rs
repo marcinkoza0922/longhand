@@ -1,7 +1,7 @@
 //! Annotations in the prose editor (`docs/design/file-formats/annotations.md`,
-//! "In the app"): comments, suggestions and link overrides on the open scene.
+//! "In the app"): comments, suggestions and link overrides on the open document.
 //!
-//! The editor owns the scene's live [`SceneAnnotations`]: their ranges
+//! The editor owns the document's live [`DocumentAnnotations`]: their ranges
 //! follow every edit exactly ([`AnnotationLayer::edited`]), and the
 //! workspace saves them with the prose.
 //!
@@ -10,23 +10,23 @@
 //! - Hovering one shows its card: a comment thread with Reply, Resolve and
 //!   Delete; a suggestion, its quote struck through beside the replacement,
 //!   with Apply and Reject; a `no-link` override with Remove. A name linked
-//!   by a `link` override shows the entity's card with "Remove link".
+//!   by a `link` override shows the entry's card with "Remove link".
 //! - The commands act on the annotation whose card is shown, else the one
 //!   under the cursor. Those that need text (a comment, a reply, a
 //!   replacement) are asked for by the workspace (`workspace/annotations.rs`).
-//! - `link` and `no-link` overrides feed the editor's entity links
+//! - `link` and `no-link` overrides feed the editor's entry links
 //!   (`LinkState::refresh`).
 //! - Applying, rejecting and resolving, and adding, removing, switching or
 //!   placing TODO/provisional draft marks, are steps of the editor's undo
 //!   history: an apply or marked insertion goes with its text edit, and the
 //!   other changes are marker steps without text (`EditorState::push_undo_marker`,
 //!   a vendored change). Undo puts the annotation's status and place back; redo
-//!   makes the change again ([`SceneEditor::history_replayed`]).
+//!   makes the change again ([`ProseEditor::history_replayed`]).
 //! - Deleting a comment with replies, or someone else's note, asks first
-//!   ([`SceneEditor::delete_annotation`]); non-draft deletes aren't undo steps.
+//!   ([`ProseEditor::delete_annotation`]); non-draft deletes aren't undo steps.
 //!
-//! Annotations are for scenes: an editor takes them once
-//! [`SceneEditor::set_annotations`] is called (an entity sheet's never is).
+//! [`ProseEditor::set_annotations`] enables this layer for manuscript
+//! documents. Codex entries keep their own feedback (docs/spec/review.md#review-002).
 
 use std::ops::Range;
 
@@ -34,12 +34,12 @@ use gpui_base::input::InputHistoryEvent;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::component::button::ButtonVariant;
 use gpui_kit::*;
-use longhand_core::annotation::{Annotation, Kind, SceneAnnotations, Status};
+use longhand_core::annotation::{Annotation, Kind, DocumentAnnotations, Status};
 use longhand_core::mentions::LinkOverride;
 use longhand_core::motion::{self, Object};
 
-use super::SceneEditor;
-use super::SceneEditorEvent;
+use super::ProseEditor;
+use super::ProseEditorEvent;
 use super::links::Target;
 use super::marks::MarkLayer;
 
@@ -93,12 +93,12 @@ actions!(
     ]
 );
 
-impl SceneEditor {
+impl ProseEditor {
     // ---- State -------------------------------------------------------------
 
     /// Show these annotations; their ranges must refer to the current text.
     /// From now on the editor takes new annotations.
-    pub fn set_annotations(&mut self, annotations: SceneAnnotations, cx: &mut Context<Self>) {
+    pub fn set_annotations(&mut self, annotations: DocumentAnnotations, cx: &mut Context<Self>) {
         self.annotations.annotations = annotations;
         self.annotations.enabled = true;
         if self.defer_sync {
@@ -107,22 +107,22 @@ impl SceneEditor {
         self.refresh_annotations(cx);
     }
 
-    /// The scene's annotations, with ranges into the current text.
-    pub fn annotations(&self) -> &SceneAnnotations {
+    /// The document's annotations, with ranges into the current text.
+    pub fn annotations(&self) -> &DocumentAnnotations {
         &self.annotations.annotations
     }
 
-    /// Take in a change to the scene's annotations made elsewhere (an
+    /// Take in a change to the document's annotations made elsewhere (an
     /// agent's comment, merged into the file on save), keeping the ones
     /// here, unsaved changes included, with their exact ranges: a
-    /// three-way merge ([`SceneAnnotations::merge`]) with `base` the
+    /// three-way merge ([`DocumentAnnotations::merge`]) with `base` the
     /// annotations as the project held them before and `theirs` after,
-    /// both attached to `saved`, the scene's prose as last saved. No prompt,
+    /// both attached to `saved`, the document's prose as last saved. No prompt,
     /// and nothing to save: the workspace saves if there were changes here.
     pub fn merge_annotations(
         &mut self,
-        base: &SceneAnnotations,
-        theirs: &SceneAnnotations,
+        base: &DocumentAnnotations,
+        theirs: &DocumentAnnotations,
         saved: &str,
         cx: &mut Context<Self>,
     ) {
@@ -166,7 +166,7 @@ impl SceneEditor {
     pub(super) fn annotations_changed(&mut self, cx: &mut Context<Self>) {
         self.hide_card(cx);
         self.refresh_annotations(cx);
-        cx.emit(SceneEditorEvent::AnnotationsChanged);
+        cx.emit(ProseEditorEvent::AnnotationsChanged);
     }
 
     /// The selection, as a byte range into the Markdown source.
@@ -174,7 +174,7 @@ impl SceneEditor {
         self.state.read(cx).selected_range()
     }
 
-    /// For links, findings and reattaching orphans: selection or word at
+    /// For links, issues and reattaching orphans: selection or word at
     /// the cursor. New comments and suggestions require a selection.
     pub fn annotation_range(&self, cx: &App) -> Option<Range<usize>> {
         let selection = self.selection(cx);

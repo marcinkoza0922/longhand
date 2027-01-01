@@ -71,7 +71,7 @@ impl Setup<'_> {
 }
 
 fn scene_ref(id: &str) -> Option<BinderRef> {
-    Some(BinderRef::Scene(slug(id)))
+    Some(BinderRef::Document(slug(id)))
 }
 
 fn event_ref(id: &str) -> Option<BinderRef> {
@@ -278,7 +278,7 @@ fn a_click_selects_and_a_double_click_opens(cx: &mut TestAppContext) {
     s.cx.run_until_parked();
     assert_eq!(s.selected(), scene_ref("opening"));
     assert!(
-        s.take_events().iter().any(|e| matches!(e, StoryEvent::Open(BinderRef::Scene(id)) if id.as_str() == "opening"))
+        s.take_events().iter().any(|e| matches!(e, StoryEvent::Open(BinderRef::Document(id)) if id.as_str() == "opening"))
     );
 }
 

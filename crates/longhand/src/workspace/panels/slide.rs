@@ -43,7 +43,7 @@ pub(super) struct Slide {
     inspector: Drawing,
     bottom: Drawing,
     active: Option<Active>,
-    moving: Option<WeakEntity<crate::editor::SceneEditor>>,
+    moving: Option<WeakEntity<crate::editor::ProseEditor>>,
 }
 
 struct Active {
@@ -72,7 +72,7 @@ impl Workspace {
     pub(super) fn prepare_sidebar_reflow(&self, window: &Window, cx: &mut Context<Self>) {
         // docs/spec/workspace.md#ui-018. Keep the reading position even
         // when the writer has requested reduced motion.
-        if self.beside.is_none() && let Some(editor) = self.scene_editor() {
+        if self.beside.is_none() && let Some(editor) = self.document_editor() {
             let (_, width) = self.editor_geometry(window, self.column_widths(window).0);
             editor.update(cx, |editor, cx| editor.prepare_panel_reflow(width, cx));
         } else {
@@ -93,7 +93,7 @@ impl Workspace {
     ) {
         let moving = displacement
             .filter(|_| !self.shows_both())
-            .zip(self.scene_editor().cloned());
+            .zip(self.document_editor().cloned());
         let previous = self.panels.slide.moving.take();
         if let Some(previous) = previous.and_then(|editor| editor.upgrade())
             && moving
@@ -170,7 +170,7 @@ impl Workspace {
                 self.bottom_panel.read(cx).focus_handle(cx).contains_focused(window, cx)),
         };
         let focus_mode = self.in_focus_mode();
-        let single_scene = self.beside.is_none() && self.scene_editor().is_some();
+        let single_scene = self.beside.is_none() && self.document_editor().is_some();
         let slide = &mut self.panels.slide;
         let active = slide.active.as_mut()?;
         if cx.reduce_motion()

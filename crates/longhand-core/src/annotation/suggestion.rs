@@ -1,6 +1,6 @@
-//! Preserve the original target independently of the moving scene anchor.
+//! Preserve the original target independently of the moving document anchor.
 
-use super::{Anchor, Annotation, ApplyError, Kind, SceneAnnotations};
+use super::{Anchor, Annotation, ApplyError, Kind, DocumentAnnotations};
 use std::ops::Range;
 
 impl Annotation {
@@ -30,7 +30,7 @@ impl Anchor {
     }
 }
 
-impl SceneAnnotations {
+impl DocumentAnnotations {
     /// Check the original target against the current selection before applying.
     /// Successful reattachment alone cannot authorize a replacement
     /// (`docs/spec/review.md#review-017`).
@@ -72,11 +72,11 @@ mod tests {
     #[test]
     fn saved_anchor_moves_but_the_expected_text_survives() {
         let raw = r#"{"id":"a","kind":"suggestion","anchor":{"quote":"blue","hint":0},"replacement":"grey"}"#;
-        let mut notes = SceneAnnotations::parse(raw).0;
+        let mut notes = DocumentAnnotations::parse(raw).0;
         notes.attach("blue eyes");
         notes.apply_edit(0..4, 5);
         let saved = notes.to_jsonl("green eyes");
-        let mut reopened = SceneAnnotations::parse(&saved).0;
+        let mut reopened = DocumentAnnotations::parse(&saved).0;
         reopened.attach("green eyes");
         assert_eq!(reopened.get("a").unwrap().expected.as_ref().unwrap().quote, "blue");
         assert!(matches!(reopened.suggestion_edit("a", "green eyes"), Err(ApplyError::Changed { .. })));

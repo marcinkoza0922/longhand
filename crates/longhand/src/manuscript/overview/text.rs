@@ -1,5 +1,5 @@
 //! The text below a title. Reference fields keep the synopsis in sight
-//! and offer a round trip to the other scene.
+//! and offer a round trip to the other document.
 
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -9,11 +9,11 @@ use longhand_core::Slug;
 use super::{Overview, PlanningView};
 #[cfg(test)]
 use crate::manuscript::cards::words;
-use crate::manuscript::model::{Manuscript, SceneRow, SectionRow, ThreadMark};
+use crate::manuscript::model::{Manuscript, DocumentRow, SectionRow, ThreadMark};
 
 impl Overview {
     pub fn visit(&mut self, book: &Manuscript, from: Slug, to: &Slug) -> bool {
-        if book.scene(to).is_none_or(|s| !book.visible(s, None)) {
+        if book.document(to).is_none_or(|s| !book.visible(s, None)) {
             return false;
         }
         if self.returning.as_ref().is_some_and(|(a, b)| a == to && b == &from) {
@@ -33,10 +33,10 @@ impl Overview {
         }
     }
 
-    pub fn scene(&self, book: &Manuscript, scene: &SceneRow) -> Body {
+    pub fn document(&self, book: &Manuscript, scene: &DocumentRow) -> Body {
         if let Some((from, to)) = &self.returning
             && to == scene.id()
-            && let Some(origin) = book.scene(from)
+            && let Some(origin) = book.document(from)
         {
             return Body::Link(from.clone(), format!("Back to {}", origin.label), scene.meta.synopsis.clone());
         }
@@ -119,16 +119,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let mut project = Project::create(dir.path().join("book"), "Novel").unwrap();
         let chapter = project.structure.sections[0].id.clone();
-        let setup = project.create_scene(&chapter, "Setup").unwrap();
-        let gap = project.create_scene(&chapter, "Gap").unwrap();
+        let setup = project.append_document(&chapter, "Setup").unwrap();
+        let gap = project.append_document(&chapter, "Gap").unwrap();
         let next = project.create_section(&Slug::new("chapter").unwrap(), "Two", None).unwrap();
-        let payoff = project.create_scene(&next, "Payoff").unwrap();
-        project.save_scene_prose(&setup, "A secret.").unwrap();
-        project.save_scene_prose(&gap, "Three words here.").unwrap();
-        project.save_scene_prose(&payoff, "The answer.").unwrap();
+        let payoff = project.append_document(&next, "Payoff").unwrap();
+        project.save_document_prose(&setup, "A secret.").unwrap();
+        project.save_document_prose(&gap, "Three words here.").unwrap();
+        project.save_document_prose(&payoff, "The answer.").unwrap();
         project.set_section_synopsis(&chapter, "A question.").unwrap();
         let book = Manuscript::in_section(&project, &Default::default(), Some(&chapter));
-        assert!(book.scene(&payoff).is_none());
+        assert!(book.document(&payoff).is_none());
         assert_eq!(book.distance(&setup, &payoff).as_deref(), Some("3 words and 1 scene between"));
         assert_eq!(book.distance(&setup, &payoff), book.distance(&payoff, &setup));
         assert_eq!(book.distance(&setup, &gap).as_deref(), Some("0 words and 0 scenes between"));

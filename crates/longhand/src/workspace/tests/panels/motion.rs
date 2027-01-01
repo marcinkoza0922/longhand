@@ -105,7 +105,7 @@ fn binder_toggle_keeps_the_passage_in_view_when_the_caret_is_offscreen(cx: &mut 
     let cx = novel.cx;
     cx.simulate_resize(gpui::size(px(800.), px(680.)));
     keys(cx, "ctrl-alt-i");
-    let editor = novel.workspace.read_with(cx, |ws, _| ws.scene_editor().unwrap().clone());
+    let editor = novel.workspace.read_with(cx, |ws, _| ws.document_editor().unwrap().clone());
     editor.update(cx, |editor, cx| editor.set_scroll_y(-1900., cx));
     draw(cx);
     let passage = editor.read_with(cx, |editor, cx| {

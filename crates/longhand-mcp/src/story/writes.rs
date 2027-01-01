@@ -13,10 +13,10 @@ use longhand_core::{Project, Slug};
 use serde_json::{Map, Value};
 
 use super::{Story, stale_text, where_listed};
-use crate::read::{did_you_mean, find_scene};
+use crate::read::{did_you_mean, find_document};
 use crate::server::Server;
 use crate::tools::{Args, ToolResult};
-use crate::write::{outcome_id, own_proposals, refused, report};
+use crate::write::{outcome_id, own_record_suggestions, refused, report};
 
 pub fn upsert_event(server: &mut Server, args: &Args) -> ToolResult {
     upsert::<Event>(server, args)
@@ -61,7 +61,7 @@ fn upsert<R: Stored>(server: &mut Server, args: &Args) -> ToolResult {
         _ => {}
     }
 
-    let before = own_proposals(server);
+    let before = own_record_suggestions(server);
     let input = RecordInput { kind: R::KIND, id, fields, sources: sources.clone(), note };
     let outcome = server.project.agent_upsert_record(&server.agent, input).map_err(refused)?;
     let sources_only = match (&outcome, &current) {
@@ -89,8 +89,8 @@ fn upsert<R: Stored>(server: &mut Server, args: &Args) -> ToolResult {
     Ok(text)
 }
 
-/// The `sources` argument: scene ids that exist, or that are among the
-/// record's current sources (a deleted scene, to drop).
+/// Accept existing document IDs in `sources` and IDs of deleted documents
+/// that the record still lists, so the agent can drop them.
 pub fn sources_arg(project: &Project, args: &Args, existing: Option<&SourceHashes>) -> Result<Vec<Slug>, String> {
     let Some(items) = args.array("sources")? else { return Ok(Vec::new()) };
     let mut out: Vec<Slug> = Vec::new();
@@ -99,9 +99,9 @@ pub fn sources_arg(project: &Project, args: &Args, existing: Option<&SourceHashe
             return Err(format!("`sources` takes scene ids (strings), not {item}"));
         };
         let id = Slug::new(text.trim()).map_err(|e| format!("`sources`: {e}"))?;
-        let known = project.scene(&id).is_some() || existing.is_some_and(|hashes| hashes.contains_key(&id));
+        let known = project.document(&id).is_some() || existing.is_some_and(|hashes| hashes.contains_key(&id));
         if !known {
-            find_scene(project, &id).map_err(|e| format!("`sources`: {e} Nothing was written."))?;
+            find_document(project, &id).map_err(|e| format!("`sources`: {e} Nothing was written."))?;
         }
         if !out.contains(&id) {
             out.push(id);
@@ -114,7 +114,7 @@ pub fn sources_arg(project: &Project, args: &Args, existing: Option<&SourceHashe
 /// still stale.
 pub fn sources_note(project: &Project, record: &RecordRef, sources: &[Slug], proposed: bool) -> String {
     let mut out = String::new();
-    let (stamped, dropped): (Vec<&Slug>, Vec<&Slug>) = sources.iter().partition(|s| project.scene(s).is_some());
+    let (stamped, dropped): (Vec<&Slug>, Vec<&Slug>) = sources.iter().partition(|s| project.document(s).is_some());
     let list = |ids: &[&Slug]| ids.iter().map(|id| format!("`{id}`")).collect::<Vec<_>>().join(", ");
     let whose = if proposed { "the suggestion's" } else { "its" };
     if !stamped.is_empty() {

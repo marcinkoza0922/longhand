@@ -1,10 +1,10 @@
 //! Replacing text in a document that isn't open in the app
-//! (`docs/design/editor/find-replace.md#replace`): a scene's prose, with
-//! its annotations and findings' passages moved exactly as the edits move
+//! (`docs/design/editor/find-replace.md#replace`): a document's prose, with
+//! its annotations and issues' passages moved exactly as the edits move
 //! them; an entity sheet's fields and prose;
 //! a story record's text; a note.
 
-use super::{no_entity, no_scene};
+use super::{no_entity, no_document};
 use crate::entity::EntityMeta;
 use crate::note::NotePath;
 use crate::search::{self, DocRef, Field, Replacement};
@@ -17,15 +17,15 @@ impl Project {
     /// `found` must still be where it was, or nothing is changed. Returns
     /// how many were made.
     ///
-    /// A scene's annotations move with each edit (as
-    /// [`crate::annotation::SceneAnnotations::apply_edit`] moves them for an
+    /// A document's annotations move with each edit (as
+    /// [`crate::annotation::DocumentAnnotations::apply_edit`] moves them for an
     /// edit in the app), not by re-attaching them to the new prose.
     pub fn replace_text(&mut self, doc: &DocRef, edits: &[Replacement]) -> Result<usize> {
         if edits.is_empty() {
             return Ok(0);
         }
         match doc {
-            DocRef::Scene(id) => self.replace_in_scene(id, edits)?,
+            DocRef::Scene(id) => self.replace_in_document(id, edits)?,
             DocRef::Section(id) => self.replace_in_section(id, edits)?,
             DocRef::Entity(id) => self.replace_in_entity(id, edits)?,
             DocRef::Event(id) => {
@@ -82,35 +82,35 @@ impl Project {
         Ok(edits.len())
     }
 
-    fn replace_in_scene(&mut self, id: &Slug, edits: &[Replacement]) -> Result<()> {
+    fn replace_in_document(&mut self, id: &Slug, edits: &[Replacement]) -> Result<()> {
         let (title_edits, prose_edits): (Vec<&Replacement>, Vec<&Replacement>) =
             edits.iter().partition(|e| e.field == Field::Title);
         if let Some(other) = prose_edits.iter().find(|e| e.field != Field::Prose) {
             return Err(Error::Invalid(format!("a scene has no field {:?}", other.field)));
         }
         if !prose_edits.is_empty() {
-            let mut text = self.scene(id).ok_or_else(|| no_scene(id))?.prose().to_owned();
+            let mut text = self.document(id).ok_or_else(|| no_document(id))?.prose().to_owned();
             let done = search::apply(&mut text, &prose_edits).map_err(Error::Invalid)?;
             // Replay the edits (last first) on the annotations, as the editor
             // follows edits.
             let mut annotations = self.annotations(id);
-            let mut passages = self.scene_passages(id);
+            let mut passages = self.document_passages(id);
             for (range, with) in done {
                 for passage in &mut passages {
                     passage.apply_edit(&range, with.len());
                 }
                 annotations.apply_edit(range, with.len());
             }
-            self.save_scene_prose(id, &text)?;
+            self.save_document_prose(id, &text)?;
             if !annotations.is_empty() || !self.annotations(id).is_empty() {
                 self.set_annotations(id, annotations)?;
             }
             self.save_passages(id, &passages)?;
         }
         if !title_edits.is_empty() {
-            let mut title = self.scene(id).ok_or_else(|| no_scene(id))?.meta().title.clone();
+            let mut title = self.document(id).ok_or_else(|| no_document(id))?.meta().title.clone();
             search::apply(&mut title, &title_edits).map_err(Error::Invalid)?;
-            self.rename_scene(id, &title)?;
+            self.rename_document(id, &title)?;
         }
         Ok(())
     }

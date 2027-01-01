@@ -9,7 +9,7 @@ use longhand_core::num::LossyFrom as _;
 use super::layout::{Edge, EdgeKind, Graph, Inputs, Lane, Node, Rect, pt};
 use super::preferences::{Detail, Preferences};
 use crate::manuscript::cards::words;
-use crate::manuscript::model::{Gap, Manuscript, SceneRow};
+use crate::manuscript::model::{Gap, Manuscript, DocumentRow};
 
 pub(super) fn distance(gap: Gap) -> String {
     let n = gap.scenes;
@@ -29,7 +29,7 @@ impl Pacing {
     pub fn of(book: &Manuscript, placed: usize, id: &Slug) -> Self {
         let mut report = Self::default();
         let mut chapters = book.scenes.chunk_by(|a, b| a.section == b.section);
-        let member = |row: &SceneRow| row.threads.iter().any(|mark| &mark.id == id);
+        let member = |row: &DocumentRow| row.threads.iter().any(|mark| &mark.id == id);
         for chapter in chapters.by_ref() {
             if let Some(row) = chapter.first()
                 && row.section.is_some()

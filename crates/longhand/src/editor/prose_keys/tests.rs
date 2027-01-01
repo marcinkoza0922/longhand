@@ -4,7 +4,7 @@
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 
-use super::super::{SceneEditor, ProseKind};
+use super::super::{ProseEditor, ProseKind};
 use crate::config::{Config, KeymapConfig, Preset};
 
 /// A paragraph long enough to wrap onto several rows, then another.
@@ -14,7 +14,7 @@ pub(crate) fn long_paragraph() -> String {
 }
 
 /// An editor in the Standard keymap with the cursor at the `|` in `marked`.
-fn editor<'a>(cx: &'a mut TestAppContext, marked: &str) -> (Entity<SceneEditor>, &'a mut VisualTestContext) {
+fn editor<'a>(cx: &'a mut TestAppContext, marked: &str) -> (Entity<ProseEditor>, &'a mut VisualTestContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let config = Config { keymap: KeymapConfig { preset: Preset::Standard, ..Default::default() }, ..Default::default() };
@@ -22,7 +22,7 @@ fn editor<'a>(cx: &'a mut TestAppContext, marked: &str) -> (Entity<SceneEditor>,
     });
     let at = marked.find('|').expect("a | marks the cursor");
     let text = marked.replacen('|', "", 1);
-    let (editor, cx) = cx.add_window_view(|window, cx| SceneEditor::new(&text, ProseKind::PlainText, window, cx));
+    let (editor, cx) = cx.add_window_view(|window, cx| ProseEditor::new(&text, ProseKind::PlainText, window, cx));
     editor.update_in(cx, |editor, window, cx| {
         editor.focus(window, cx);
         editor.state.update(cx, |s, cx| s.set_selected_range(at..at, cx));
@@ -39,7 +39,7 @@ fn keys(cx: &mut VisualTestContext, keys: &str) {
 
 /// The text with the cursor marked `|`, or the selection `[...]`, its head
 /// marked `|` inside or beside the brackets.
-fn show(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> String {
+fn show(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> String {
     editor.read_with(cx, |editor, cx| {
         let text = editor.text(cx);
         let state = editor.state.read(cx);
@@ -54,11 +54,11 @@ fn show(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> String {
 }
 
 /// The top of the visual row the offset is drawn on.
-fn row_top(editor: &Entity<SceneEditor>, at: usize, cx: &mut VisualTestContext) -> gpui::Pixels {
+fn row_top(editor: &Entity<ProseEditor>, at: usize, cx: &mut VisualTestContext) -> gpui::Pixels {
     editor.read_with(cx, |e, cx| e.state.read(cx).range_to_bounds(&(at..at)).expect("laid out").top())
 }
 
-fn cursor(editor: &Entity<SceneEditor>, cx: &mut VisualTestContext) -> usize {
+fn cursor(editor: &Entity<ProseEditor>, cx: &mut VisualTestContext) -> usize {
     editor.read_with(cx, |e, cx| e.cursor(cx))
 }
 
@@ -166,7 +166,7 @@ fn prose_keys_act_at_every_cursor(cx: &mut TestAppContext) {
     let (editor, cx) = editor(cx, "  One |line.\n  Two line.\n");
     editor.update(cx, |e, cx| e.state.update(cx, |s, cx| s.set_selections(vec![(6..6, false), (18..18, false)], cx)));
     keys(cx, "end");
-    let cursors = |editor: &Entity<SceneEditor>, cx: &mut VisualTestContext| {
+    let cursors = |editor: &Entity<ProseEditor>, cx: &mut VisualTestContext| {
         editor.read_with(cx, |e, cx| e.state.read(cx).selections().into_iter().map(|(r, _)| r).collect::<Vec<_>>())
     };
     assert_eq!(cursors(&editor, cx), [11..11, 23..23]);

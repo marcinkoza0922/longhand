@@ -1,6 +1,6 @@
 //! One projection of saved roots for a document or the whole project.
 
-use crate::annotation::{Annotation, Kind as NoteKind, SceneAnnotations, Status};
+use crate::annotation::{Annotation, Kind as NoteKind, DocumentAnnotations, Status};
 use crate::issue::IssueStatus;
 use crate::record_suggestion::{Decision, RecordSuggestionState, Target};
 use crate::review::{Availability, Document, EntryEvidence, Kind, Location, Outcome, ReviewKey, Summary};
@@ -22,8 +22,8 @@ impl Project {
         for (id, file) in &self.entry_feedback {
             self.review_notes(&mut rows, &Document::Entry(id.clone()), &file.notes, None);
         }
-        for placed in self.findings_by_id() {
-            let issue = placed.finding();
+        for placed in self.issues_by_id() {
+            let issue = placed.issue();
             let mut locations: Vec<_> = placed
                 .passages()
                 .map(|(p, range)| Location {
@@ -32,7 +32,7 @@ impl Project {
                     field: None,
                     range: range.cloned(),
                     excerpt: p.found.clone(),
-                    availability: if self.scene(&p.scene).is_none() {
+                    availability: if self.document(&p.scene).is_none() {
                         Availability::Missing
                     } else if range.is_none() {
                         Availability::Unplaced
@@ -52,7 +52,7 @@ impl Project {
                 location.id = Some(loc.id.clone());
                 locations.push(location);
             }
-            let availability = if self.problem_at(&self.finding_path(&issue.id)) {
+            let availability = if self.problem_at(&self.issue_path(&issue.id)) {
                 Availability::Unreadable
             } else {
                 locations
@@ -94,7 +94,7 @@ impl Project {
                 .cloned(),
         );
         for record in records.iter().cloned() {
-            let availability = match self.proposal_state(&record) {
+            let availability = match self.record_suggestion_state(&record) {
                 RecordSuggestionState::Current => Availability::Current,
                 RecordSuggestionState::TargetChanged => Availability::Changed,
                 RecordSuggestionState::TargetMissing => Availability::Missing,
@@ -163,13 +163,13 @@ impl Project {
         self.problems.iter().any(|p| p.path == path)
     }
 
-    pub fn live_review(&self, scene: &Slug, notes: &SceneAnnotations, text: &str) -> Vec<Summary> {
+    pub fn live_review(&self, document_id: &Slug, notes: &DocumentAnnotations, text: &str) -> Vec<Summary> {
         let mut rows = Vec::new();
-        self.review_notes(&mut rows, &Document::Scene(scene.clone()), notes, Some(text));
+        self.review_notes(&mut rows, &Document::Scene(document_id.clone()), notes, Some(text));
         rows
     }
 
-    fn review_notes(&self, rows: &mut Vec<Summary>, doc: &Document, notes: &SceneAnnotations, live: Option<&str>) {
+    fn review_notes(&self, rows: &mut Vec<Summary>, doc: &Document, notes: &DocumentAnnotations, live: Option<&str>) {
         for (a, range) in notes.iter().filter(|(a, _)| !a.is_reply()) {
             let kind = match a.kind {
                 NoteKind::Comment => Kind::Comment,
@@ -186,7 +186,7 @@ impl Project {
             };
             let (key, mut location, path) = match doc {
                 Document::Scene(id) => {
-                    let source = live.or_else(|| self.scene(id).map(|s| s.prose()));
+                    let source = live.or_else(|| self.document(id).map(|s| s.prose()));
                     let availability = self.text_state(notes, a, source, range);
                     (
                         ReviewKey::Scene(id.clone(), a.id.clone()),
@@ -240,7 +240,7 @@ impl Project {
 
     fn text_state(
         &self,
-        notes: &SceneAnnotations,
+        notes: &DocumentAnnotations,
         a: &Annotation,
         source: Option<&str>,
         range: Option<&Range<usize>>,

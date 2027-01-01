@@ -1,28 +1,28 @@
 //! What the records add up to: the timeline, knowledge, and story times
 //! resolved against them.
 
-use crate::scene::SceneMeta;
+use crate::scene::DocumentMeta;
 use crate::story::knowledge::{Knowledge, Order};
 use crate::story::time::{Span, TimeRef, TimeSpec};
-use crate::story::timeline::{SceneTime, Timeline};
+use crate::story::timeline::{DocumentTime, Timeline};
 use crate::{Project, Slug};
 
 impl Project {
-    /// Every event's and scene's story time, in story order.
+    /// Every event's and document's story time, in story order.
     pub fn timeline(&self) -> Timeline {
         self.timeline_in(&self.reading_order(), None)
     }
 
-    /// Include a scene's pending details while editing its date.
-    pub fn timeline_with_scene(&self, meta: &SceneMeta) -> Timeline {
+    /// Include a document's pending details while editing its date.
+    pub fn timeline_with_document(&self, meta: &DocumentMeta) -> Timeline {
         self.timeline_in(&self.reading_order(), Some(meta))
     }
 
-    pub(crate) fn timeline_in(&self, reading: &[Slug], pending: Option<&SceneMeta>) -> Timeline {
-        let scenes: Vec<SceneTime<'_>> = (self.scenes.iter())
+    pub(crate) fn timeline_in(&self, reading: &[Slug], pending: Option<&DocumentMeta>) -> Timeline {
+        let scenes: Vec<DocumentTime<'_>> = (self.documents.iter())
             .map(|(id, scene)| {
                 let meta = pending.filter(|m| &m.id == id).unwrap_or_else(|| scene.meta());
-                SceneTime {
+                DocumentTime {
                     id,
                     title: &meta.title,
                     time: meta.time.as_ref(),
@@ -51,11 +51,11 @@ impl Project {
         event.threads.iter().filter(|id| self.story.threads.get(*id).is_some_and(|t| t.events.contains(&event.id)))
     }
 
-    /// Direct, inherited (from enclosing sections), and event-derived threads for `scene_id`.
-    pub fn scene_effective_threads(&self, scene_id: &Slug) -> (Vec<Slug>, Vec<Slug>, Vec<Slug>) {
-        let direct = self.scene(scene_id).map(|s| s.meta().threads.clone()).unwrap_or_default();
+    /// Direct, inherited (from enclosing sections), and event-derived threads for `document_id`.
+    pub fn document_effective_threads(&self, document_id: &Slug) -> (Vec<Slug>, Vec<Slug>, Vec<Slug>) {
+        let direct = self.document(document_id).map(|s| s.meta().threads.clone()).unwrap_or_default();
         let mut inherited = Vec::new();
-        if let Some(sec) = self.structure.section_of(scene_id) {
+        if let Some(sec) = self.structure.section_of(document_id) {
             let parents = self.structure.parents();
             let mut cur = self.structure.section_index(&sec.id);
             while let Some(ix) = cur {
@@ -71,7 +71,7 @@ impl Project {
         }
         let mut from_events = Vec::new();
         for event in self.story.events.values() {
-            if event.depicted_in.contains(scene_id) {
+            if event.depicted_in.contains(document_id) {
                 for t in self.event_threads(event) {
                     if !from_events.contains(t) && !direct.contains(t) && !inherited.contains(t) {
                         from_events.push(t.clone());
@@ -98,7 +98,7 @@ impl Project {
             Some(reference) => {
                 let (what, id, exists) = match &reference {
                     TimeRef::Event(id) => ("event", id, self.story.events.contains_key(id)),
-                    TimeRef::Scene(id) => ("scene", id, self.scenes.contains_key(id)),
+                    TimeRef::Scene(id) => ("scene", id, self.documents.contains_key(id)),
                 };
                 if !exists {
                     return Err(format!("the time is relative to the {what} {id}, which doesn't exist"));
@@ -121,9 +121,9 @@ impl Project {
     /// The non-excluded placed documents that exist, in reading order.
     pub fn reading_order(&self) -> Vec<Slug> {
         self.structure
-            .included_scenes()
+            .included_documents()
             .into_iter()
-            .filter(|s| self.scenes.contains_key(*s))
+            .filter(|s| self.documents.contains_key(*s))
             .cloned()
             .collect()
     }

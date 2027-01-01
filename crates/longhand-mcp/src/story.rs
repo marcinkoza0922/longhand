@@ -1,6 +1,6 @@
 //! The story tools (`docs/design/agents/milestone-6.md`): the
 //! timeline, knowledge and threads, their upserts, and staleness. The rules
-//! (references, times, provenance, proposals, source hashes) are enforced
+//! (references, times, provenance, suggestions, source hashes) are enforced
 //! by `longhand_core::agent`; this layer reads, explains and records.
 //!
 //! Each tool has a submodule, the schemas and upserts one each; this file
@@ -67,21 +67,21 @@ impl<'a> Story<'a> {
         self.members.iter().filter(|(_, members)| members.contains(event)).map(|(id, _)| id.clone()).collect()
     }
 
-    fn threads_of_scene(&self, scene: &Slug) -> Vec<Slug> {
-        let (direct, inherited, derived) = self.project.scene_effective_threads(scene);
+    fn threads_of_scene(&self, document: &Slug) -> Vec<Slug> {
+        let (direct, inherited, derived) = self.project.document_effective_threads(document);
         direct.into_iter().chain(inherited).chain(derived).collect()
     }
 
-    /// The events that list a scene in `depicted_in`.
-    fn depicting(&self, scene: &Slug) -> Vec<Slug> {
+    /// The events that list a document in `depicted_in`.
+    fn depicting(&self, document: &Slug) -> Vec<Slug> {
         let events = self.project.records::<Event>();
-        events.iter().filter(|(_, e)| e.depicted_in.contains(scene)).map(|(id, _)| id.clone()).collect()
+        events.iter().filter(|(_, e)| e.depicted_in.contains(document)).map(|(id, _)| id.clone()).collect()
     }
 
     fn spec(&self, item: &TimeRef) -> Option<&TimeSpec> {
         match item {
             TimeRef::Event(id) => self.project.record::<Event>(id)?.time.as_ref(),
-            TimeRef::Scene(id) => self.project.scene(id)?.meta().time.as_ref(),
+            TimeRef::Scene(id) => self.project.document(id)?.meta().time.as_ref(),
         }
     }
 
@@ -114,11 +114,11 @@ impl<'a> Story<'a> {
     }
 
     fn stale_of(&self, record: &RecordRef) -> Option<String> {
-        let scenes = self.stale.get(record).or_else(|| match record {
+        let sources = self.stale.get(record).or_else(|| match record {
             RecordRef::Event(id) => self.stale.get(&RecordRef::Entity(id.clone())),
             RecordRef::Entity(_) | RecordRef::Fact(_) | RecordRef::Thread(_) => None,
         })?;
-        Some(stale_text(scenes))
+        Some(stale_text(sources))
     }
 
     /// An item of the timeline, on two lines: what and when, then details.
@@ -149,8 +149,8 @@ impl<'a> Story<'a> {
                 writeln!(out, "  {}", details.join("; ")).ok();
             }
             TimeRef::Scene(id) => {
-                let Some(scene) = self.project.scene(id) else { return };
-                let meta = scene.meta();
+                let Some(document) = self.project.document(id) else { return };
+                let meta = document.meta();
                 write!(out, "- **{date}**{gap}: scene `{id}`, \"{}\" ({})", meta.title, self.place(id)).ok();
                 out.push('\n');
                 let depicting = self.depicting(id);
@@ -170,8 +170,8 @@ impl<'a> Story<'a> {
     }
 
     /// "chapter 2, scene 1", or "not placed in any chapter".
-    fn place(&self, scene: &Slug) -> String {
-        match self.project.chapter_place(scene) {
+    fn place(&self, document: &Slug) -> String {
+        match self.project.chapter_place(document) {
             Some(place) => {
                 let level = self.project.level_name(place.section).to_lowercase();
                 format!("{level} {}, scene {}", place.number, place.scene)
@@ -230,8 +230,8 @@ fn ids(details: &mut Vec<String>, label: &str, ids: &[Slug]) {
 }
 
 /// "scene `a` changed, scene `b` was deleted".
-pub fn stale_text(scenes: &[(Slug, StaleReason)]) -> String {
-    let parts: Vec<String> = scenes
+pub fn stale_text(sources: &[(Slug, StaleReason)]) -> String {
+    let parts: Vec<String> = sources
         .iter()
         .map(|(scene, reason)| match reason {
             StaleReason::Changed => format!("scene `{scene}` changed"),
@@ -256,7 +256,7 @@ fn find_record<'a, R: Stored>(project: &'a Project, id: &Slug) -> Result<&'a R, 
     })
 }
 
-/// "File: …", provenance, staleness and open proposals of a record.
+/// The record's file, provenance, staleness and open suggestions.
 fn record_header<R: Stored>(out: &mut String, story: &Story, record: &R) {
     let project = story.project;
     let id = record.id();
@@ -272,8 +272,8 @@ fn record_header<R: Stored>(out: &mut String, story: &Story, record: &R) {
             ).ok();
         }
         None if !record.source_hashes().is_empty() => {
-            let scenes: Vec<String> = record.source_hashes().keys().map(|s| format!("`{s}`")).collect();
-            writeln!(out, "Up to date with its sources: {}.", scenes.join(", ")).ok();
+            let sources: Vec<String> = record.source_hashes().keys().map(|s| format!("`{s}`")).collect();
+            writeln!(out, "Up to date with its sources: {}.", sources.join(", ")).ok();
         }
         None => {}
     }
@@ -282,8 +282,8 @@ fn record_header<R: Stored>(out: &mut String, story: &Story, record: &R) {
         RecordKind::Fact => Target::Fact(id.clone()),
         RecordKind::Thread => Target::Thread(id.clone()),
     };
-    let proposals: Vec<RecordSuggestion> = project.proposals().0.into_iter().filter(|p| p.target == target).collect();
-    for p in &proposals {
+    let suggestions: Vec<RecordSuggestion> = project.open_record_suggestions().0.into_iter().filter(|p| p.target == target).collect();
+    for p in &suggestions {
         writeln!(out, "Open suggestion `record:{}` by {}: {}", p.id, p.author, one_line(&p.note)).ok();
     }
 }

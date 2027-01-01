@@ -1,9 +1,8 @@
 //! Where a row dragged in the binder would land, and putting it there.
 //!
-//! Scenes and sections have an order, so they land between rows or in a
-//! section; entries and notes are sorted by name, so they land only *in* a
-//! group or a folder. Where nothing would change, or the novel's levels don't
-//! allow it, there is no landing, and so no mark.
+//! Manuscript documents and folders can move between rows or into folders.
+//! Codex entries and notes sort by name, so a move chooses their container.
+//! Dropping onto another document or note can also offer to combine them.
 
 use gpui_kit::*;
 use longhand_core::Slug;
@@ -24,7 +23,7 @@ pub(super) struct Over {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(in crate::workspace) enum Landing {
     Combine(BinderRef),
-    /// A scene, at this place in a section once it is out of where it was.
+    /// A document at this index after removing it from its old position.
     Scene { section: Slug, at: usize },
     /// A section, before or after another and what is in it.
     Beside { section: Slug, after: bool },
@@ -44,7 +43,7 @@ impl Workspace {
     pub(super) fn can_drag(item: &BinderRef) -> bool {
         matches!(
             item,
-            BinderRef::Scene(_)
+            BinderRef::Document(_)
                 | BinderRef::Section(_)
                 | BinderRef::Entity(_)
                 | BinderRef::Note(_)
@@ -55,17 +54,18 @@ impl Workspace {
 
     /// Where `item` would land if it were dropped at `over`.
     pub(super) fn landing(&self, item: &BinderRef, over: &Over, cx: &App) -> Option<Marked> {
-        // The order isn't all in view, so nothing lands between rows.
+        // Filtered rows can hide siblings, so a visible gap cannot determine
+        // an insertion point (docs/spec/workspace.md#ui-007).
         let filtered = !self.binder_filter.read(cx).value().trim().is_empty();
         let at = BinderRef::parse(&over.row);
         if let Some(target) = &at && target != item && (0.25..0.75).contains(&over.down)
-            && (matches!((item, target), (BinderRef::Scene(_), BinderRef::Scene(_)))
+            && (matches!((item, target), (BinderRef::Document(_), BinderRef::Document(_)))
                 || matches!((item, target), (BinderRef::Note(a), BinderRef::Note(b)) if a.section() == b.section()))
         {
             return Some((Landing::Combine(target.clone()), over.row.clone(), Mark::Combine));
         }
-        let landing = if let BinderRef::Scene(scene) = item {
-            self.scene_landing(scene, at?, over, cx)
+        let landing = if let BinderRef::Document(document_id) = item {
+            self.document_landing(document_id, at?, over, cx)
         } else if let BinderRef::Section(section) = item {
             self.section_landing(section, &at?, over, cx)
         } else if let BinderRef::Entity(entity) = item {
@@ -80,9 +80,9 @@ impl Workspace {
         landing.filter(|(_, _, mark)| !filtered || *mark == Mark::Into)
     }
 
-    fn scene_landing(&self, scene: &Slug, at: BinderRef, over: &Over, cx: &App) -> Option<Marked> {
+    fn document_landing(&self, document_id: &Slug, at: BinderRef, over: &Over, cx: &App) -> Option<Marked> {
         let (structure, levels) = (&self.project.structure, self.project.levels());
-        let moving_leaf = structure.section_of(scene).filter(|s| s.is_file(levels));
+        let moving_leaf = structure.section_of(document_id).filter(|s| s.is_file(levels));
         if let Some(item) = moving_leaf
             && matches!(at, BinderRef::Section(_))
         {
@@ -106,8 +106,8 @@ impl Workspace {
             });
             return (!already_last).then(|| (Landing::Scene { section: id, at: others }, over.row.clone(), Mark::Into));
         }
-        if let BinderRef::Scene(id) = at {
-            if &id == scene {
+        if let BinderRef::Document(id) = at {
+            if &id == document_id {
                 return None;
             }
             let target_sec = structure.section_of(&id)?;
@@ -135,7 +135,8 @@ impl Workspace {
                     });
                     return (!stays).then(|| (Landing::Scene { section: parent_id.clone(), at: pos }, over.row.clone(), mark));
                 }
-                // Top-level leaf item (e.g. single-level Chapter schema).
+                // A top-level document has no parent to supply a child index.
+                // Move its section beside the target section instead.
                 let moving_id = moving_leaf.map(|m| m.id.clone())?;
                 if !structure.can_be_beside(&moving_id, &target_sec.id, levels) {
                     return None;
@@ -145,23 +146,22 @@ impl Workspace {
                     && moved != *structure;
                 return ok.then(|| (Landing::Beside { section: target_sec.id.clone(), after: !before }, over.row.clone(), mark));
             }
-            let ix = target_sec.scenes.iter().filter(|other| *other != scene).position(|other| *other == id)?;
+            let ix = target_sec.scenes.iter().filter(|other| *other != document_id).position(|other| *other == id)?;
             let pos = if before { ix } else { ix + 1 };
-            let from = structure.section_of(scene).map(|s| (s.id.clone(), s.scenes.iter().position(|x| x == scene)));
+            let from = structure.section_of(document_id).map(|s| (s.id.clone(), s.scenes.iter().position(|x| x == document_id)));
             let stays = from == Some((target_sec.id.clone(), Some(pos)));
             return (!stays).then(|| (Landing::Scene { section: target_sec.id.clone(), at: pos }, over.row.clone(), mark));
         }
         None
     }
 
-    /// On a section's own row, its upper half is before it and its lower half
-    /// after it, or in it if it can be. Anywhere in what it holds is after it:
-    /// a chapter is mostly its scenes, so that is where the pointer is.
+    /// The center of a folder row targets its contents when allowed.
+    /// The edges place the item before or after the folder's whole subtree.
     fn section_landing(&self, moving: &Slug, at: &BinderRef, over: &Over, cx: &App) -> Option<Marked> {
         let (structure, levels) = (&self.project.structure, self.project.levels());
         let own = if let BinderRef::Section(id) = at { Some(id.clone()) } else { None };
-        let row = if let BinderRef::Scene(scene) = at {
-            structure.section_of(scene)?
+        let row = if let BinderRef::Document(document_id) = at {
+            structure.section_of(document_id)?
         } else {
             structure.section(own.as_ref()?)?
         };
@@ -217,14 +217,14 @@ impl Workspace {
             BinderRef::Entity(other) => self.project.entity(&other)?.meta().kind.clone(),
             BinderRef::Group(_)
             | BinderRef::Section(_)
-            | BinderRef::Scene(_)
+            | BinderRef::Document(_)
             | BinderRef::View(_)
             | BinderRef::Manuscript(_)
             | BinderRef::Calendar(_)
             | BinderRef::Event(_)
             | BinderRef::Fact(_)
             | BinderRef::Thread(_)
-            | BinderRef::Finding(_)
+            | BinderRef::Issue(_)
             | BinderRef::Manual
             | BinderRef::Settings
             | BinderRef::History
@@ -302,11 +302,11 @@ impl Workspace {
             _ => {}
         }
         let proposed = match (item, landing) {
-            (BinderRef::Scene(scene), Landing::Scene { section, at }) => {
-                self.project.plan_scene_placement(scene, Some((&section, at)))
+            (BinderRef::Document(document_id), Landing::Scene { section, at }) => {
+                self.project.plan_document_placement(document_id, Some((&section, at)))
             }
-            (BinderRef::Scene(scene), Landing::Beside { section, after }) => {
-                let Some(moving) = self.project.structure.section_of(scene).map(|s| s.id.clone()) else { return };
+            (BinderRef::Document(document_id), Landing::Beside { section, after }) => {
+                let Some(moving) = self.project.structure.section_of(document_id).map(|s| s.id.clone()) else { return };
                 let mut order = self.project.structure.clone();
                 order.move_section_beside(&moving, &section, after, self.project.levels()).map(|()| order)
             }
@@ -314,7 +314,7 @@ impl Workspace {
                 let mut order = self.project.structure.clone();
                 order.move_section_beside(moving, &section, after, self.project.levels()).map(|()| order)
             }
-            (BinderRef::Section(_) | BinderRef::Scene(_), Landing::Into(section)) => {
+            (BinderRef::Section(_) | BinderRef::Document(_), Landing::Into(section)) => {
                 return self.move_into(item, Some(&section), window, cx);
             }
             _ => return,

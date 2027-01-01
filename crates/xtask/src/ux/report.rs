@@ -107,13 +107,13 @@ const OPENING: &str = "book/manuscript/scenes/untitled-scene.html";
 
 /// Read the actual HTML without opening a writable project during reporting.
 fn saved_edit(dir: &Path, edit: Edit) -> Result<bool> {
-    use longhand_core::scene::{SceneFile, SceneMeta, UNTITLED};
+    use longhand_core::scene::{DocumentFile, DocumentMeta, UNTITLED};
     let path = dir.join(OPENING);
     if !path.try_exists()? {
         return Ok(false);
     }
-    let original = SceneMeta::new(longhand_core::Slug::new("untitled-scene")?, UNTITLED);
-    let scene = SceneFile::parse(&path, &fs::read_to_string(&path)?, || original.clone())?;
+    let original = DocumentMeta::new(longhand_core::Slug::new("untitled-scene")?, UNTITLED);
+    let document = DocumentFile::parse(&path, &fs::read_to_string(&path)?, || original.clone())?;
     let mut expected = original;
     let prose = match edit {
         Edit::FirstLine => "It was raining.",
@@ -122,14 +122,14 @@ fn saved_edit(dir: &Path, edit: Edit) -> Result<bool> {
             ""
         }
         Edit::Synopsis => {
-            if scene.meta().synopsis.trim().is_empty() {
+            if document.meta().synopsis.trim().is_empty() {
                 return Ok(false);
             }
-            expected.synopsis.clone_from(&scene.meta().synopsis);
+            expected.synopsis.clone_from(&document.meta().synopsis);
             ""
         }
     };
-    Ok(scene.meta() == &expected && scene.prose().trim_end_matches('\n') == prose)
+    Ok(document.meta() == &expected && document.prose().trim_end_matches('\n') == prose)
 }
 
 pub(super) fn evaluate(

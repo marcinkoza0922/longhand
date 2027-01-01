@@ -337,7 +337,7 @@ fn codex_fields_and_notes_keep_typed_manuscript_links_across_id_changes() {
     rank.min = Some(0.);
     rank.max = Some(5.);
     let old = slug("chapter-1");
-    p.change_scene_id(&first_scene(&p), &old).unwrap();
+    p.change_document_id(&first_scene(&p), &old).unwrap();
     assert!(seen.field("").validate(&p, &json!([old])).is_ok());
     assert!(introduction.field("").validate(&p, &json!(old)).is_ok());
     assert!(rank.field("").validate(&p, &json!(6)).is_err());
@@ -355,7 +355,7 @@ fn codex_fields_and_notes_keep_typed_manuscript_links_across_id_changes() {
     let mut draft = p.note(&note).unwrap().meta().unwrap().clone();
     draft.extra = meta.extra;
     p.save_note(&note, Some(&draft), "Text").unwrap();
-    p.change_scene_id(&old, &slug("harbour")).unwrap();
+    p.change_document_id(&old, &slug("harbour")).unwrap();
     p.change_section_id(&old, &slug("opening")).unwrap();
     let p = Project::open(p.root()).unwrap();
     assert_eq!(p.entity_type(&kind), Some(&ty));

@@ -1,4 +1,4 @@
-//! The story upserts: events, facts and threads, with their proposals for
+//! The story upserts: events, facts and threads, with their suggestions for
 //! the writer's records.
 
 use serde_json::json;
@@ -51,7 +51,7 @@ fn upserts_events() {
     );
     assert!(gregorian.contains("[in `gregorian`: 1 January 1985]"), "{gregorian}");
 
-    // The writer's event gets a proposal; the file is untouched.
+    // The writer's event gets a suggestion and the file stays untouched.
     let before = file(&h, "codex/events/mara-is-born.md");
     let proposed =
         h.ok("upsert_event", json!({ "id": "mara-is-born", "location": "dockside", "note": "Scene 3 says so." }));

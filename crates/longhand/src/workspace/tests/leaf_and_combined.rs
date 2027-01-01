@@ -34,15 +34,15 @@ fn combined_parent_view_edits_multiple_children_and_saves_each_file(cx: &mut Tes
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let ch1 = project.chapters().next().unwrap().id.clone();
-    let first = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&first, "First draft.").unwrap();
-    let second = project.create_scene_with(&ch1, 1, "Second", "Second draft.", |_| {}).unwrap();
+    let first = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&first, "First draft.").unwrap();
+    let second = project.insert_document_with(&ch1, 1, "Second", "Second draft.", |_| {}).unwrap();
     let outside = project.create_section(&slug("chapter"), "Outside", None).unwrap();
-    project.create_scene_with(&outside, 0, "Elsewhere", "Outside.", |_| {}).unwrap();
+    project.insert_document_with(&outside, 0, "Elsewhere", "Outside.", |_| {}).unwrap();
     let ch2 = project.create_section(&slug("chapter"), "Empty Chapter", None).unwrap();
     // Make ch2 genuinely empty so we also exercise the empty-parent CTA.
-    for id in project.structure.scenes_in(&ch2).cloned().collect::<Vec<_>>() {
-        project.delete_scene(&id).unwrap();
+    for id in project.structure.documents_in(&ch2).cloned().collect::<Vec<_>>() {
+        project.delete_document(&id).unwrap();
     }
     let root = project.root().to_path_buf();
 
@@ -84,8 +84,8 @@ fn combined_parent_view_edits_multiple_children_and_saves_each_file(cx: &mut Tes
     cx.executor().advance_clock(AUTOSAVE_DELAY * 2);
     cx.run_until_parked();
     let reopened = Project::open(&root).unwrap();
-    assert_eq!(reopened.scene(&first).unwrap().prose(), "First draft. One.");
-    assert_eq!(reopened.scene(&second).unwrap().prose(), "Second draft. Two.");
+    assert_eq!(reopened.document(&first).unwrap().prose(), "First draft. One.");
+    assert_eq!(reopened.document(&second).unwrap().prose(), "Second draft. Two.");
 
     // Opening an empty parent shows the "New <child>" button and creates a child inside it.
     let ch2_row: &'static str = Box::leak(format!("binder-row-section:{ch2}").into_boxed_str());
@@ -114,7 +114,7 @@ fn combined_parent_view_edits_multiple_children_and_saves_each_file(cx: &mut Tes
     click(cx, ch2_row);
     click(cx, "reading-empty-new");
     let reopened = Project::open(&root).unwrap();
-    assert_eq!(reopened.structure.scenes_in(&ch2).count(), 1, "created a child text file inside the empty parent");
+    assert_eq!(reopened.structure.documents_in(&ch2).count(), 1, "created a child text file inside the empty parent");
 }
 
 #[gpui::test]
@@ -123,9 +123,9 @@ fn convert_one_document_to_a_folder_preserving_its_prose(cx: &mut TestAppContext
     let dir = tempfile::tempdir().unwrap();
     let levels = Levels::from_chain(&["Anthology", "Story"], None);
     let mut project = Project::create_with_levels(dir.path().join("anthology"), "Anthology", levels).unwrap();
-    let first = project.structure.scenes().next().unwrap().clone();
-    project.rename_scene(&first, "The Lantern").unwrap();
-    project.save_scene_prose(&first, "A light on the cliff.").unwrap();
+    let first = project.structure.documents().next().unwrap().clone();
+    project.rename_document(&first, "The Lantern").unwrap();
+    project.save_document_prose(&first, "A light on the cliff.").unwrap();
     let root = project.root().to_path_buf();
 
     let (ws, cx) = open_with_root(cx, &root, UiStateStore::none());
@@ -133,7 +133,7 @@ fn convert_one_document_to_a_folder_preserving_its_prose(cx: &mut TestAppContext
     cx.simulate_resize(size(px(1400.), px(960.)));
     let id = project.structure.section_of(&first).unwrap().id.clone();
     cx.simulate_keystrokes("ctrl-1");
-    ws.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Scene(first.clone()), cx));
+    ws.update(cx, |ws, cx| ws.select_in_binder(&BinderRef::Document(first.clone()), cx));
     cx.dispatch_action(crate::workspace::MakeFolder);
     cx.run_until_parked();
     let reopened = Project::open(&root).unwrap();
@@ -141,9 +141,9 @@ fn convert_one_document_to_a_folder_preserving_its_prose(cx: &mut TestAppContext
     assert!(!story.is_file(reopened.levels()));
     assert_eq!(story.title, "The Lantern");
     assert!(story.scenes.is_empty(), "parent Story holds child Section text files, not direct scenes");
-    let child_scenes: Vec<_> = reopened.structure.scenes_in(&story.id).cloned().collect();
+    let child_scenes: Vec<_> = reopened.structure.documents_in(&story.id).cloned().collect();
     assert_eq!(child_scenes, [first]);
-    assert_eq!(reopened.scene(&child_scenes[0]).unwrap().prose(), "A light on the cliff.");
+    assert_eq!(reopened.document(&child_scenes[0]).unwrap().prose(), "A light on the cliff.");
 }
 
 #[gpui::test]
@@ -224,9 +224,9 @@ fn combined_draft_recovers_all_edited_children_together(cx: &mut TestAppContext)
     let dir = tempfile::tempdir().unwrap();
     let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
     let chapter = project.chapters().next().unwrap().id.clone();
-    let first = project.structure.scenes().next().unwrap().clone();
-    project.save_scene_prose(&first, "First draft.").unwrap();
-    let second = project.create_scene_with(&chapter, 1, "Second", "Second draft.", |_| {}).unwrap();
+    let first = project.structure.documents().next().unwrap().clone();
+    project.save_document_prose(&first, "First draft.").unwrap();
+    let second = project.insert_document_with(&chapter, 1, "Second", "Second draft.", |_| {}).unwrap();
     let root = project.root();
     let (ws, cx) = open_with_root(cx, root, UiStateStore::none());
     cx.update(|window, _| window.activate_window());
@@ -239,7 +239,7 @@ fn combined_draft_recovers_all_edited_children_together(cx: &mut TestAppContext)
     cx.run_until_parked();
     // Switching children normally saves the first one. Remove it before
     // switching so both children really do have unsaved edits at recovery.
-    std::fs::remove_file(project.scene_path(&first)).unwrap();
+    std::fs::remove_file(project.document_path(&first)).unwrap();
     ws.update_in(cx, |ws, window, cx| ws.refresh_from_disk(window, cx));
     cx.run_until_parked();
     ws.read_with(cx, |ws, _| assert!(ws.pane.missing.is_some()));
@@ -255,6 +255,6 @@ fn combined_draft_recovers_all_edited_children_together(cx: &mut TestAppContext)
         let file = std::fs::read_to_string(copy.join(format!("{id}.html"))).unwrap();
         assert!(file.contains(text), "{file}");
     }
-    assert!(!project.scene_path(&first).exists());
-    assert_eq!(Project::open(root).unwrap().scene(&second).unwrap().prose(), "Second draft.");
+    assert!(!project.document_path(&first).exists());
+    assert_eq!(Project::open(root).unwrap().document(&second).unwrap().prose(), "Second draft.");
 }

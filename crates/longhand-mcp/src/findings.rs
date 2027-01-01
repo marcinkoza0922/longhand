@@ -28,15 +28,15 @@ pub fn list_issues(server: &mut Server, args: &Args) -> ToolResult {
     let kind = args.str("kind")?.map(kind_arg).transpose()?;
     let scope = crate::locations::document(args)?;
     let rows = server.project.review(None).0;
-    let all = server.project.findings();
+    let all = server.project.issues();
     let total = all.len();
     let shown: Vec<&PlacedIssue> = all
         .into_iter()
-        .filter(|f| status.is_none_or(|s| f.finding().status == s))
-        .filter(|f| kind.is_none_or(|k| f.finding().kind == k))
+        .filter(|f| status.is_none_or(|s| f.issue().status == s))
+        .filter(|f| kind.is_none_or(|k| f.issue().kind == k))
         .filter(|f| {
             rows.iter().any(|r| {
-                r.key == ReviewKey::Issue(f.finding().id.clone())
+                r.key == ReviewKey::Issue(f.issue().id.clone())
                     && scope
                         .as_ref()
                         .is_none_or(|doc| r.locations.iter().any(|loc| &loc.document == doc))
@@ -50,44 +50,44 @@ pub fn list_issues(server: &mut Server, args: &Args) -> ToolResult {
         });
     }
     let mut out = format!("{} issue{}:\n", shown.len(), plural(shown.len()));
-    for finding in shown {
+    for issue in shown {
         out.push('\n');
-        describe(server, &rows, finding, &mut out);
+        describe(server, &rows, issue, &mut out);
     }
     Ok(out)
 }
 
-/// One finding, with everything an agent needs to judge or change it.
+/// One issue, with everything an agent needs to judge or change it.
 fn describe(server: &Server, rows: &[longhand_core::review::Summary], placed: &PlacedIssue, out: &mut String) {
-    let finding = placed.finding();
-    let row = rows.iter().find(|r| r.key == ReviewKey::Issue(finding.id.clone()));
+    let issue = placed.issue();
+    let row = rows.iter().find(|r| r.key == ReviewKey::Issue(issue.id.clone()));
     // Writing to a `String` can't fail, here and below.
     write!(
         out,
         "- `{}` {}, {}, by {}",
-        finding.id,
-        finding.kind,
-        finding.status.key(),
-        { who_is(&finding.author, &server.agent.author()) }
+        issue.id,
+        issue.kind,
+        issue.status.key(),
+        { who_is(&issue.author, &server.agent.author()) }
     )
     .ok();
-    if let Some(reason) = &finding.reason {
+    if let Some(reason) = &issue.reason {
         write!(out, " (reason: \"{}\")", one_line(reason)).ok();
     }
-    writeln!(out, ": {}", indent(finding.summary.trim(), "  ")).ok();
-    if finding.uncertain {
+    writeln!(out, ": {}", indent(issue.summary.trim(), "  ")).ok();
+    if issue.uncertain {
         out.push_str("  Uncertain. Verification needed.\n");
     }
-    for source in &finding.evidence {
+    for source in &issue.evidence {
         writeln!(out, "  Evidence: {}", one_line(source)).ok();
     }
     for (ix, (passage, range)) in placed.passages().enumerate() {
-        let place = match (server.project.scene(&passage.scene), range) {
-            (Some(scene), Some(range)) => {
+        let place = match (server.project.document(&passage.scene), range) {
+            (Some(document), Some(range)) => {
                 format!(
                     "`{}`, paragraph {}",
                     passage.scene,
-                    paragraph_of(&paragraphs(scene.prose()), range)
+                    paragraph_of(&paragraphs(document.prose()), range)
                 )
             }
             (Some(_), None) => format!("`{}`, unplaced, no longer found in its prose", passage.scene),
@@ -108,7 +108,7 @@ fn describe(server: &Server, rows: &[longhand_core::review::Summary], placed: &P
         }
         writeln!(out, " [id: {}]", passage.id).ok();
     }
-    for entry in &finding.entries {
+    for entry in &issue.entries {
         let slot = match &entry.evidence {
             EntryEvidence::Entry { .. } => "entry".to_owned(),
             EntryEvidence::Notes => "notes".to_owned(),
@@ -124,14 +124,14 @@ fn describe(server: &Server, rows: &[longhand_core::review::Summary], placed: &P
         )
         .ok();
     }
-    for reply in &finding.replies {
+    for reply in &issue.replies {
         writeln!(out, "  Reply `{}` by {}: {}", reply.id, reply.author, reply.body).ok();
     }
-    for linked in rows.iter().filter(|r| r.issue.as_ref() == Some(&finding.id)) {
+    for linked in rows.iter().filter(|r| r.issue.as_ref() == Some(&issue.id)) {
         writeln!(out, "  Linked suggestion `{}`", crate::locations::key(&linked.key)).ok();
     }
-    if !finding.records.is_empty() {
-        writeln!(out, "  Records: {}", finding.records.join(", ")).ok();
+    if !issue.records.is_empty() {
+        writeln!(out, "  Records: {}", issue.records.join(", ")).ok();
     }
 }
 
@@ -183,8 +183,8 @@ pub fn update_issue(server: &mut Server, args: &Args) -> ToolResult {
         .map_err(refused)?;
     server.record_write([path], format!("Updated issue {id}"));
     let mut out = "Updated:\n".to_owned();
-    if let Some(finding) = server.project.finding(&id) {
-        describe(server, &server.project.review(None).0, finding, &mut out);
+    if let Some(issue) = server.project.issue(&id) {
+        describe(server, &server.project.review(None).0, issue, &mut out);
     }
     Ok(out)
 }
@@ -206,7 +206,7 @@ pub fn reply_to_issue(server: &mut Server, args: &Args) -> ToolResult {
             args.required_str("body")?,
         )
         .map_err(refused)?;
-    let path = server.project.finding_path(&id);
+    let path = server.project.issue_path(&id);
     server.record_write(
         [path
             .strip_prefix(server.project.root())

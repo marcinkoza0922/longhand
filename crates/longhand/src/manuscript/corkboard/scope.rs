@@ -22,13 +22,13 @@ impl Corkboard {
     }
 
     pub fn reset_selection(&mut self) {
-        self.selected_scenes.clear();
+        self.selected_documents.clear();
         self.returning = None;
     }
 
 
     pub fn reveal(&mut self, scene: &Slug, cx: &mut Context<Self>) {
-        self.reveal_item(ItemRef::Scene(scene.clone()), cx);
+        self.reveal_item(ItemRef::Document(scene.clone()), cx);
     }
 
     pub fn reveal_section(&mut self, section: &Slug, cx: &mut Context<Self>) {
@@ -48,7 +48,7 @@ impl Corkboard {
 
     pub(super) fn can_show_in_folder(&self, item: &ItemRef) -> bool {
         let parent = match item {
-            ItemRef::Scene(id) => self.manuscript.scene(id).filter(|row| row.document.is_some()).map(|row| &row.parent),
+            ItemRef::Document(id) => self.manuscript.document(id).filter(|row| row.document.is_some()).map(|row| &row.parent),
             ItemRef::Section(id) => self.manuscript.section(id).map(|row| &row.parent),
         };
         parent.is_some_and(|parent| self.manuscript.planning.filters.active() || self.group_by != GroupBy::Structure || self.layout != LayoutMode::Grid || parent != &self.manuscript.scope_id)

@@ -58,7 +58,7 @@ impl Edit {
     }
 
     /// Capture all files touched by one combination, including indirect
-    /// changes to story records, annotations and findings.
+    /// changes to story records, annotations and issues.
     pub fn combination(root: &Path, before: &str, removed: Option<String>, created_folder: Option<String>) -> Result<Self> {
         let repo = gix::open(root).map_err(vcs)?;
         let id = super::history::resolve(&repo, before)?;

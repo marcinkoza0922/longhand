@@ -1,12 +1,12 @@
 //! Story records in the inspector: an event's time field, threads, a
-//! record's details and staleness, marking an entity up to date, and the
-//! records a scene lists.
+//! record's details and staleness, marking an entry up to date, and the
+//! records a document lists.
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use longhand_core::Slug;
 use longhand_core::entity::Provenance;
 
-use super::super::{EntityInfo, Inspector, InspectorEvent, Link, RecordInfo, StaleScene, Subject, TimeShown};
+use super::super::{EntityInfo, Inspector, InspectorEvent, Link, RecordInfo, StaleDocument, Subject, TimeShown};
 use super::{click, last_event, last_meta, redraw, scene, setup, show, slug};
 use crate::binder::BinderRef;
 
@@ -25,8 +25,8 @@ fn record() -> RecordInfo {
         ],
         summary: "The Kestrel comes in.".into(),
         stale: vec![
-            StaleScene { id: slug("dockside"), title: "Dockside".into(), missing: false },
-            StaleScene { id: slug("gone"), title: "gone".into(), missing: true },
+            StaleDocument { id: slug("dockside"), title: "Dockside".into(), missing: false },
+            StaleDocument { id: slug("gone"), title: "gone".into(), missing: true },
         ],
         referenced_by: vec![(
             BinderRef::Thread(slug("the-inheritance")),
@@ -51,7 +51,7 @@ fn type_time(inspector: &Entity<Inspector>, text: &str, cx: &mut VisualTestConte
 
 #[gpui::test]
 fn the_time_field_reads_text_and_says_whats_wrong(cx: &mut TestAppContext) {
-    let (inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    let (inspector, cx, events) = setup(cx, Subject::Document(scene("dockside", "Dockside")));
     type_time(&inspector, "1182-01-14T18:00", cx);
     let time = last_meta(&events).time.unwrap();
     assert_eq!(time.at.unwrap().as_str(), "1182-01-14T18:00");
@@ -72,7 +72,7 @@ fn the_time_field_reads_text_and_says_whats_wrong(cx: &mut TestAppContext) {
     assert_eq!(events.borrow().len(), count, "clearing and replacing a time is a single edit");
     inspector.read_with(cx, |i, _| {
         assert!(i.time_error.as_ref().is_some_and(|e| e.contains("isn't a time")), "{:?}", i.time_error);
-        assert_eq!(i.scene_meta().unwrap().time, last_meta(&events).time, "the previous time is intact");
+        assert_eq!(i.document_meta().unwrap().time, last_meta(&events).time, "the previous time is intact");
     });
 
     // Empty: undated, no error.
@@ -80,25 +80,25 @@ fn the_time_field_reads_text_and_says_whats_wrong(cx: &mut TestAppContext) {
     assert_eq!(last_meta(&events).time, None);
     inspector.read_with(cx, |i, _| assert!(i.time_error.is_none()));
 
-    // The same scene again from the project: the field keeps what's typed
-    // while it means the same; another scene replaces it.
+    // The same document again from the project: the field keeps what's typed
+    // while it means the same; another document replaces it.
     type_time(&inspector, "1182", cx);
     let mut saved = scene("dockside", "Dockside");
     saved.meta.time = Some(longhand_core::story::TimeSpec::at("1182"));
     saved.time = TimeShown::Own("1182 AC".into());
-    show(&inspector, Subject::Scene(saved), cx);
+    show(&inspector, Subject::Document(saved), cx);
     inspector.read_with(cx, |i, cx| assert_eq!(i.time.read(cx).value().as_ref(), "1182"));
     redraw(cx);
     assert!(cx.debug_bounds("scene-time-shown").is_some(), "the resolved date is shown");
     let mut other = scene("night-market", "Night market");
     other.meta.time = Some(crate::story::time_text::parse("1157-05 to 1157-07 \"the summer\"", &Default::default(), |_| false).unwrap());
-    show(&inspector, Subject::Scene(other), cx);
+    show(&inspector, Subject::Document(other), cx);
     inspector.read_with(cx, |i, cx| assert_eq!(i.time.read(cx).value().as_ref(), "1157-05 to 1157-07 \"the summer\""));
 }
 
 #[gpui::test]
 fn threads_are_added_and_removed(cx: &mut TestAppContext) {
-    let (_inspector, cx, events) = setup(cx, Subject::Scene(scene("dockside", "Dockside")));
+    let (_inspector, cx, events) = setup(cx, Subject::Document(scene("dockside", "Dockside")));
     click(cx, "scene-thread-remove-0");
     assert_eq!(last_meta(&events).threads, Vec::<Slug>::new());
 
@@ -124,7 +124,7 @@ fn a_record_shows_its_details_staleness_and_references(cx: &mut TestAppContext) 
     click(cx, "detail-1-0");
     assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Entity(slug("mara-voss"))));
     click(cx, "stale-dockside");
-    assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Scene(slug("dockside"))));
+    assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Document(slug("dockside"))));
     click(cx, "reference-0");
     assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Thread(slug("the-inheritance"))));
     click(cx, "inspector-mark-up-to-date");
@@ -144,7 +144,7 @@ fn a_stale_entity_can_be_marked_up_to_date(cx: &mut TestAppContext) {
         provenance: Provenance::Human,
         mentioned_in: Vec::new(),
         referenced_by: vec![(BinderRef::Event(slug("arrives")), "Mara arrives".into(), "event · participants".into())],
-        stale: vec![StaleScene { id: slug("dockside"), title: "Dockside".into(), missing: false }],
+        stale: vec![StaleDocument { id: slug("dockside"), title: "Dockside".into(), missing: false }],
     };
     let (_inspector, cx, events) = setup(cx, Subject::Entity(info));
     click(cx, "inspector-mark-up-to-date");
@@ -161,7 +161,7 @@ fn a_scene_lists_its_events_and_the_records_based_on_it(cx: &mut TestAppContext)
         (BinderRef::Fact(slug("owes")), "Tobin owes".into(), "Fact".into(), true),
         (BinderRef::Entity(slug("mara-voss")), "Mara Voss".into(), "Character".into(), false),
     ];
-    let (_inspector, cx, events) = setup(cx, Subject::Scene(info));
+    let (_inspector, cx, events) = setup(cx, Subject::Document(info));
     click(cx, "inspector-tab-story");
     click(cx, "depicts-arrives");
     assert_eq!(last_event(&events), InspectorEvent::Open(BinderRef::Event(slug("arrives"))));

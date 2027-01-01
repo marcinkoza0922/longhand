@@ -2,7 +2,7 @@
 use super::*;
 use crate::Slug;
 use crate::manuscript::{Chapter, Note, Scene, SceneContent, parse};
-use crate::scene::SceneStatus;
+use crate::scene::DocumentStatus;
 
 fn t(text: &str) -> Inline {
     Inline::Text(text.into())
@@ -13,7 +13,7 @@ fn pt(text: &str) -> Block {
 }
 
 fn scene(id: &str, blocks: Vec<Block>) -> Scene {
-    Scene { marker: None, id: Slug::new(id).unwrap(), title: id.into(), status: SceneStatus::Draft, blocks, words: 0 }
+    Scene { marker: None, id: Slug::new(id).unwrap(), title: id.into(), status: DocumentStatus::Draft, blocks, words: 0 }
 }
 
 fn chapter(id: &str, title: &str, scenes: Vec<Scene>) -> Chapter {
@@ -355,8 +355,8 @@ fn the_sample_scenes_round_trip() {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         let text = std::fs::read_to_string(&path).unwrap();
-        let scene = crate::scene::SceneFile::parse(&path, &text, || unreachable!()).unwrap();
-        assert_round_trip(scene.prose());
+        let document = crate::scene::DocumentFile::parse(&path, &text, || unreachable!()).unwrap();
+        assert_round_trip(document.prose());
     }
 }
 

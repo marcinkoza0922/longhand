@@ -9,7 +9,7 @@ use gpui_kit::*;
 use longhand_core::annotation::{Annotation, Places};
 use longhand_core::format::Edit;
 
-use super::SceneEditor;
+use super::ProseEditor;
 
 struct CutStep {
     before: Places,
@@ -33,7 +33,7 @@ pub(crate) enum Operation {
     Version,
 }
 
-impl SceneEditor {
+impl ProseEditor {
     pub(crate) fn edit_cut(
         &mut self,
         edit: Edit,

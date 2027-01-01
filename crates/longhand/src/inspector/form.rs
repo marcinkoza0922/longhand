@@ -1,4 +1,4 @@
-//! Scene fields in the Details tab.
+//! Document fields in the Details tab.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, Textarea};
@@ -6,13 +6,13 @@ use gpui_kit::component::select::Select;
 use gpui_kit::component::{IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use longhand_core::scene::SceneMeta;
+use longhand_core::scene::DocumentMeta;
 
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, field};
+use super::{Colors, Inspector, InspectorEvent, DocumentInfo, field};
 use crate::binder::BinderRef;
 
 impl Inspector {
-    pub(super) fn render_form(&mut self, info: &SceneInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_form(&mut self, info: &DocumentInfo, c: Colors, cx: &mut Context<Self>) -> AnyElement {
         v_flex()
             .on_action(cx.listener(Self::cancel_field))
             .gap_2()
@@ -42,7 +42,7 @@ impl Inspector {
             .into_any_element()
     }
 
-    fn render_pov(&self, meta: &SceneMeta, cx: &mut Context<Self>) -> Div {
+    fn render_pov(&self, meta: &DocumentMeta, cx: &mut Context<Self>) -> Div {
         h_flex()
             .gap_1()
             .child(
@@ -68,7 +68,7 @@ impl Inspector {
             })
     }
 
-    fn render_location(&self, meta: &SceneMeta, cx: &mut Context<Self>) -> Div {
+    fn render_location(&self, meta: &DocumentMeta, cx: &mut Context<Self>) -> Div {
         h_flex()
             .gap_1()
             .child(

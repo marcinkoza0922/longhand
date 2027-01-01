@@ -10,7 +10,7 @@ use super::{LaneActions, MoveLaneDown, MoveLaneUp, OnlyThread, PinThread, Thread
 use crate::binder::BinderRef;
 use crate::manuscript::dropdown::{Host, Kind, Row};
 use crate::manuscript::{ClearFilters, FilterScenes};
-use crate::story::{ScenePicker, StoryEvent};
+use crate::story::{DocumentPicker, StoryEvent};
 
 #[derive(Clone)]
 pub(super) enum Command {
@@ -61,7 +61,7 @@ impl ThreadGraph {
             && let Some(item) = self.item(sel)
         {
             rows.push(Row::new("Open to the side", Command::Side(item.clone())));
-            if let BinderRef::Scene(id) = item {
+            if let BinderRef::Document(id) = item {
                 rows.push(Row::new("Change threads…", Command::Add(id.clone())));
                 if let Some(t) = &thread
                     && let Some(row) = self.model.book.scenes.iter().find(|r| r.id() == &id)
@@ -198,8 +198,8 @@ impl ThreadGraph {
             Command::Side(item) => return cx.emit(StoryEvent::OpenToSide(item)),
             Command::Remove(scene, id) => return self.membership(&scene, &id, false, cx),
             Command::Add(scene) => {
-                self.reveal_scene(&scene, cx);
-                return cx.emit(StoryEvent::PickForScene(ScenePicker::Threads));
+                self.reveal_document(&scene, cx);
+                return cx.emit(StoryEvent::PickForDocument(DocumentPicker::Threads));
             }
             Command::Width(delta) => self.prefs.gutter = (self.prefs.gutter + delta).clamp(136., 420.),
         }
@@ -220,7 +220,7 @@ impl ThreadGraph {
             }
             meta.threads.retain(|t| t != id);
         }
-        cx.emit(StoryEvent::SceneMeta(Box::new(meta)));
+        cx.emit(StoryEvent::DocumentMeta(Box::new(meta)));
     }
 
     pub(super) fn keys(&self, el: Stateful<Div>, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -246,7 +246,7 @@ impl ThreadGraph {
         }))
         .on_action(cx.listener(|this, _: &ClearFilters, _, cx| {
             if this.mode == ThreadMode::Manuscript {
-                cx.emit(StoryEvent::FilterScenes(Default::default()))
+                cx.emit(StoryEvent::FilterDocuments(Default::default()))
             }
         }))
         .on_action(cx.listener(|this, _: &LaneActions, w, cx| this.show(Kind::Lanes, w, cx)))

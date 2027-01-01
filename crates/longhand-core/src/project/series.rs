@@ -1,5 +1,5 @@
-//! Book boundaries come from item roles and section ancestry, never from
-//! names. The project and all story data remain shared.
+//! A manuscript role on an item or its legacy level establishes a book.
+//! Membership follows ancestry. The project and all story data remain shared.
 
 use uuid::Uuid;
 
@@ -41,11 +41,12 @@ impl Project {
         self.structure.manuscript_of(section, self.levels())
     }
 
-    pub fn scene_manuscript(&self, scene: &Slug) -> Option<&Section> {
+    pub fn document_manuscript(&self, scene: &Slug) -> Option<&Section> {
         self.manuscript_of(&self.structure.section_of(scene)?.id)
     }
 
-    /// Resolve an optional folder/book scope.
+    /// Resolve a section scope. Only a project with an implicit manuscript
+    /// can omit the section ID.
     pub fn book_section(&self, id: Option<&Slug>) -> Result<Option<&Section>> {
         match id {
             Some(id) => self
@@ -114,13 +115,13 @@ impl Project {
         }
     }
 
-    pub fn manuscript_style_for_scene(&self, scene: &Slug) -> crate::manifest::StyleSettings {
-        let book = self.scene_manuscript(scene).map(|s| &s.id);
+    pub fn manuscript_style_for_document(&self, scene: &Slug) -> crate::manifest::StyleSettings {
+        let book = self.document_manuscript(scene).map(|s| &s.id);
         self.effective_style(book)
     }
 
-    pub fn manuscript_agent_for_scene(&self, scene: &Slug) -> crate::manifest::AgentSettings {
-        let book = self.scene_manuscript(scene).map(|s| &s.id);
+    pub fn manuscript_agent_for_document(&self, scene: &Slug) -> crate::manifest::AgentSettings {
+        let book = self.document_manuscript(scene).map(|s| &s.id);
         self.effective_agent(book)
     }
 
@@ -141,9 +142,9 @@ impl Project {
         uuid
     }
 
-    /// Add a peer of the current novel. Until there's a second root the
-    /// binder's single manuscript is implicit. Give it a stable identity
-    /// and keep everything already in reading order together under it.
+    /// Add a manuscript or ordinary folder at the root. If the original
+    /// work is implicit, group its existing items under a manuscript
+    /// folder first, retaining its EPUB ID (docs/spec/project.md#project-017).
     pub fn add_top_level(&mut self, role: SectionRole, title: &str) -> Result<Slug> {
         if !matches!(role, SectionRole::Manuscript | SectionRole::Plain) {
             return Err(Error::Invalid("Choose a manuscript or folder.".into()));

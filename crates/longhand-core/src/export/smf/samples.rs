@@ -5,7 +5,7 @@ use crate::manuscript::{Block, Book, Inline};
 /// A book with every block and inline kind, for the writers' tests.
 pub(in crate::export) fn sample_book() -> Book {
     use crate::manuscript::{Chapter, Note, Scene};
-    use crate::scene::SceneStatus;
+    use crate::scene::DocumentStatus;
 
     fn text(s: &str) -> Inline {
         Inline::Text(s.into())
@@ -14,7 +14,7 @@ pub(in crate::export) fn sample_book() -> Book {
         Block::Paragraph(content)
     }
     fn scene(id: &str, blocks: Vec<Block>, words: usize) -> Scene {
-        Scene { marker: None, id: crate::Slug::new(id).unwrap(), title: id.into(), status: SceneStatus::Draft, blocks, words }
+        Scene { marker: None, id: crate::Slug::new(id).unwrap(), title: id.into(), status: DocumentStatus::Draft, blocks, words }
     }
 
     let one = vec![

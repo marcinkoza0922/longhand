@@ -11,7 +11,7 @@
 //! This module holds the view's state; [`model`] works out the matrix from
 //! the project, and the parts of the view are drawn by [`scrubber`],
 //! [`grid`], [`menu`] (which also sets states), [`history`] and [`render`]
-//! (the whole). [`actions`] handles the keys, [`view_state`] remembers the
+//! (the whole). [`mod@actions`] handles the keys, [`view_state`] remembers the
 //! view between sessions.
 
 mod actions;

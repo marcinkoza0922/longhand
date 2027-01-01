@@ -56,12 +56,12 @@ impl Workspace {
         (label, detail, settings.daily.is_some_and(|goal| n >= goal))
     }
 
-    pub(in crate::workspace) fn review_scene(&self, cx: &App) -> Option<longhand_core::Slug> {
-        self.annotated_scene(cx).map(|(id, _)| id)
+    pub(in crate::workspace) fn review_document(&self, cx: &App) -> Option<longhand_core::Slug> {
+        self.annotated_document(cx).map(|(id, _)| id)
     }
 
     pub(in crate::workspace) fn decide_review(&mut self, finish: bool, cx: &mut Context<Self>) {
-        let Some(scene) = self.review_scene(cx) else {
+        let Some(scene) = self.review_document(cx) else {
             return self.report("Open the scene you want to review.".into(), cx);
         };
         self.save_now(cx);
@@ -69,7 +69,7 @@ impl Workspace {
             return self.report("Save this scene before recording its review.".into(), cx);
         }
         let now = self.writing.clock.now(cx);
-        match self.project.set_scene_review(&scene, finish, now) {
+        match self.project.set_document_review(&scene, finish, now) {
             Ok(changed) => {
                 if changed {
                     self.schedule_commit(cx);
@@ -81,7 +81,7 @@ impl Workspace {
                     (false, true) => "Scene review reopened",
                     (false, false) => "Scene review already open",
                 };
-                let name = self.project.scene(&scene).map(crate::scene_title::label).unwrap_or_default();
+                let name = self.project.document(&scene).map(crate::scene_title::label).unwrap_or_default();
                 self.inspector_dirty = true;
                 self.report_info(format!("{message} · {name}").into(), None, cx);
             }
@@ -90,23 +90,23 @@ impl Workspace {
     }
 
     pub(in crate::workspace) fn on_next_review(&mut self, _: &NextSceneReview, window: &mut Window, cx: &mut Context<Self>) {
-        if self.review_scene(cx).is_some() && matches!(self.pane.save_state, SaveState::Pending) {
+        if self.review_document(cx).is_some() && matches!(self.pane.save_state, SaveState::Pending) {
             self.save_now(cx);
         }
         let scope = self.writing.progress.scope(&self.project);
-        let mut scenes = scope.scenes(&self.writing.tz);
-        if let Some((id, editor)) = self.annotated_scene(cx)
+        let mut scenes = scope.documents(&self.writing.tz);
+        if let Some((id, editor)) = self.annotated_document(cx)
             && let Some(row) = scenes.iter_mut().find(|row| row.scene == id)
         {
             row.state = self.project.review_state(&id, editor.read(cx).text_str());
         }
-        let current = self.review_scene(cx);
+        let current = self.review_document(cx);
         let current = current.as_ref();
         let start = scenes.iter().position(|s| Some(&s.scene) == current).map_or(0, |i| i + 1);
         let next = scenes.iter().cycle().skip(start).take(scenes.len()).find(|s| s.state != ReviewState::Reviewed);
         match next {
             Some(row) if Some(&row.scene) == current => self.report("Only this scene remains to review.".into(), cx),
-            Some(row) => self.open_scene(row.scene.clone(), true, window, cx),
+            Some(row) => self.open_document(row.scene.clone(), true, window, cx),
             None => self.report("No scenes left to review in this scope.".into(), cx),
         }
     }

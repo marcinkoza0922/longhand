@@ -23,18 +23,18 @@ fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
 }
 
-/// A project with a chapter of two scenes, a few entities (one `agent`),
-/// annotations by the writer and by the test client, and one proposal,
+/// A project with a chapter of two documents, a few entities (one `agent`),
+/// annotations by the writer and by the test client, and one record suggestion,
 /// all committed.
 fn sample_project(root: &Path) -> Project {
     let mut project = Project::create(root, "The Tide").unwrap();
     let chapter = project.structure.sections[0].id.clone();
-    let dockside = project.create_scene(&chapter, "Dockside").unwrap();
-    project.save_scene_prose(&dockside, PROSE).unwrap();
-    let mut meta = project.scene(&dockside).unwrap().meta().clone();
+    let dockside = project.append_document(&chapter, "Dockside").unwrap();
+    project.save_document_prose(&dockside, PROSE).unwrap();
+    let mut meta = project.document(&dockside).unwrap().meta().clone();
     meta.synopsis = "Mara arrives in Port Calder and is met by no one.".into();
     meta.pov = Some(slug("mara-voss"));
-    project.set_scene_meta(meta).unwrap();
+    project.set_document_meta(meta).unwrap();
 
     let character = slug("character");
     let mara = project.create_entity(&character, "Mara Voss").unwrap();
@@ -60,7 +60,7 @@ fn sample_project(root: &Path) -> Project {
 
     let path = project.entity_path(&mara).unwrap();
     let base = fs::read_to_string(&path).unwrap();
-    let proposal = RecordSuggestion {
+    let record_suggestion = RecordSuggestion {
             status: Default::default(),
             decided_at: None,
             issue: None,
@@ -75,7 +75,7 @@ fn sample_project(root: &Path) -> Project {
         proposed: base.replace("Grey eyes", "Green eyes"),
         extra: toml::Table::new(),
     };
-    fs::write(root.join(RecordSuggestion::file_path(&proposal.id)), proposal.to_toml().unwrap()).unwrap();
+    fs::write(root.join(RecordSuggestion::file_path(&record_suggestion.id)), record_suggestion.to_toml().unwrap()).unwrap();
 
     let mut vcs = Vcs::open_or_init(root).unwrap();
     let author = vcs.author(&project.manifest.author);

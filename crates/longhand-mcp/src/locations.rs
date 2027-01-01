@@ -28,7 +28,7 @@ pub fn location(project: &Project, args: &Args) -> Result<Target, String> {
     let occurrence = args.positive("occurrence")?;
     let text = match (&doc, slot, key) {
         (Document::Scene(id), None, None) => {
-            crate::read::find_scene(project, id)?;
+            crate::read::find_document(project, id)?;
             None
         }
         (Document::Entry(id), Some("entry"), None) if quote.is_none() => {

@@ -1,4 +1,4 @@
-//! `prose`: everything that reads a scene's Markdown. Nothing may panic, and
+//! `prose`: everything that reads a document's Markdown. Nothing may panic, and
 //! every range handed to the editor must be one it can slice.
 
 use longhand_core::{manuscript, markdown, text};

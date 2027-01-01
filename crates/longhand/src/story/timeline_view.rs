@@ -282,7 +282,7 @@ impl TimelineView {
             let entry = self.selected.as_ref().and_then(|item| self.data.find(item));
             let reading = entry.and_then(|e| self.data.entries.get(e)?.reading);
             let scene = (self.data.entries.iter())
-                .find(|e| e.is_scene() && e.reading.is_some() && e.reading == reading)
+                .find(|e| e.is_document() && e.reading.is_some() && e.reading == reading)
                 .map(|e| e.item.clone())
                 .filter(|item| self.data.find(item).is_some_and(|e| self.layout().row_of(e, self.side).is_some()));
             let item = scene.or_else(|| self.first_selectable().and_then(|row| self.item_at(row)));

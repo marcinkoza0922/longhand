@@ -1,4 +1,4 @@
-//! Choose related proposals without making a field, its answers and the view inseparable.
+//! Review related suggestions together while deciding separately on fields, answers and views.
 
 use super::Workspace;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
@@ -44,11 +44,11 @@ fn matches_plan(p: &RecordSuggestion, other: &RecordSuggestion, by: Related) -> 
 
 impl Workspace {
     pub(super) fn plan_selection(&mut self, id: &str, w: &mut Window, cx: &mut Context<Self>) {
-        let Ok(initial) = self.project.proposal(id) else { return self.review_changed(cx) };
+        let Ok(initial) = self.project.open_record_suggestion(id) else { return self.review_changed(cx) };
         let workspace = cx.entity().downgrade();
         let rows = self
             .project
-            .proposals()
+            .open_record_suggestions()
             .0
             .into_iter()
             .filter(RecordSuggestion::planning)
@@ -82,10 +82,10 @@ impl Workspace {
             self.project.accept_planning(plans)
         } else {
             plans.iter().try_for_each(|p| {
-                if self.project.proposal(&p.id)? != *p {
+                if self.project.open_record_suggestion(&p.id)? != *p {
                     return Err(longhand_core::Error::Invalid("Suggestion changed. Refresh Issues.".into()));
                 }
-                self.project.reject_proposal(&p.id)
+                self.project.reject_record_suggestion(&p.id)
             })
         };
         self.inspector_dirty = true;

@@ -46,7 +46,7 @@ fn manuscript_picker_opens_folders_and_documents_without_hints(cx: &mut TestAppC
     });
     for (query, target) in [
         ("Fragments", crate::binder::BinderRef::Section(folder)),
-        ("Postcard", crate::binder::BinderRef::Scene(document)),
+        ("Postcard", crate::binder::BinderRef::Document(document)),
     ] {
         cx.simulate_keystrokes("ctrl-p");
         cx.run_until_parked();
@@ -64,28 +64,28 @@ fn manuscript_picker_opens_the_document(cx: &mut TestAppContext) {
     let (_dir, _root, workspace, cx) = setup_with_root(cx);
     workspace.update(cx, |ws, cx| {
         let id = Slug::new("untitled-scene").unwrap();
-        ws.project.rename_scene(&id, "Dockside").unwrap();
+        ws.project.rename_document(&id, "Dockside").unwrap();
         ws.refresh_binder(cx);
     });
     cx.simulate_keystrokes("ctrl-n");
     cx.run_until_parked();
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id().unwrap().as_str(), "untitled-scene-2"));
 
     cx.simulate_keystrokes("ctrl-p");
     cx.run_until_parked();
     cx.simulate_input("dock");
     cx.simulate_keystrokes("enter");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id().unwrap().as_str(), "untitled-scene"));
     cx.simulate_input("Typed.");
     assert_eq!(editor_text(&workspace, cx), "Typed.", "the picked scene has focus");
 
     // Recent toggles back to the previous scene.
     cx.simulate_keystrokes("ctrl-r enter");
     cx.run_until_parked();
-    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_scene_id().unwrap().as_str(), "untitled-scene-2"));
+    workspace.read_with(cx, |ws, _| assert_eq!(ws.open_document_id().unwrap().as_str(), "untitled-scene-2"));
 }
 
 #[gpui::test]

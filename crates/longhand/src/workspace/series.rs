@@ -78,8 +78,8 @@ impl Workspace {
 
     pub(super) fn open_book(&self) -> Option<&Slug> {
         let target = self.pane.target()?;
-        if let BinderRef::Scene(id) = target {
-            return self.project.scene_manuscript(id).map(|s| &s.id);
+        if let BinderRef::Document(id) = target {
+            return self.project.document_manuscript(id).map(|s| &s.id);
         }
         let BinderRef::Section(id) = target else { return None };
         self.project.manuscript_of(id).map(|s| &s.id)
@@ -91,7 +91,7 @@ impl Workspace {
 
     pub(super) fn active_book(&self, cx: &App) -> Option<Slug> {
         // The all-works view may have a remembered card, but no manuscript
-        // was chosen for the next import or new scene.
+        // was chosen for the next import or new document.
         if self.command_row(cx).is_none() && matches!(self.pane.target(), Some(BinderRef::Manuscript(_))) {
             return None;
         }
