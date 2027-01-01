@@ -268,7 +268,9 @@ and [section motion tests](../../crates/longhand/src/workspace/tests/panes/relat
 ### UI-021
 
 Pane headers SHOULD follow the sliding sidebar edges, including the divider
-position calculated from the current split and minimum pane widths. Switching
+position calculated from the current split and minimum pane widths. When
+switching documents, formatting and editorial controls MUST use the pane's
+width from the first frame. Switching
 between Editing and Suggesting SHOULD reveal or cover formatting tools over
 100 ms. The toolbar stack SHOULD move directly between its measured heights
 even when the editorial controls wrap. The compact Notes controls SHOULD
@@ -276,7 +278,8 @@ fade in both directions.
 The new mode and its commands MUST take effect immediately. Reduced motion
 MUST settle both changes immediately.
 
-See the [pane tests](../../crates/longhand/src/workspace/tests/panes/motion.rs)
+See the [document switching tests](../../crates/longhand/src/workspace/tests/kept.rs),
+[pane tests](../../crates/longhand/src/workspace/tests/panes/motion.rs)
 and [Suggesting tests](../../crates/longhand/src/workspace/tests/annotations/suggesting.rs).
 
 ## Design history

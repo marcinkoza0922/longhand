@@ -158,8 +158,10 @@ impl SceneEditor {
         if settings.hide_formatting && settings.hide_editorial {
             return bars;
         }
-        // Each pane owns its measured width, including the shared header in Draft.
-        let width = window.use_keyed_state("draft-toolbar-width", cx, |_, _| Pixels::ZERO);
+        // The measurement belongs to the mounted view. Start at the pane width
+        // so switching files never paints the compact layout on a wide pane.
+        // docs/spec/workspace.md#ui-021
+        let width = window.use_keyed_state("draft-toolbar-width", cx, |_, _| self.initial_toolbar_width);
         // A panel toggle already knows the width. Waiting for the measurement
         // would move the text down a row after the reflow anchor was consumed.
         let hint = self.toolbar_width_hint.take();

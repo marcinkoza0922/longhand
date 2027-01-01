@@ -95,6 +95,17 @@ impl Workspace {
     ) -> AnyElement {
         let leads = std::ptr::eq(pane, &self.pane);
         let handle = pane.focus.clone();
+        let doc = pane.open.as_ref().map(|open| &open.doc);
+        let toolbar = if let Some(Doc::Scene(editor)) = doc {
+            Some(editor.clone())
+        } else if let Some(Doc::Manuscript(crate::manuscript::ManuscriptDoc::Reading(view))) = doc {
+            view.read(cx).toolbar_editor()
+        } else {
+            None
+        };
+        if let Some(editor) = toolbar {
+            editor.update(cx, |editor, _| editor.initial_toolbar_width = width);
+        }
         let content = self.render_doc(pane.open.as_ref(), cx);
         let content = self.reading_context(pane, content, window, cx);
         let controls = self.controls(pane, width, window, cx);
