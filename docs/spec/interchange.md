@@ -59,6 +59,13 @@ Auto MUST resolve structure using the following rules. A document scoped as the 
 | Other unhinted document or innermost folder | Chapter |
 | Higher unhinted folder | Part above chapter folders, Book at greater heights |
 
+A Scene folder MUST start a new scene at its first surviving prose even
+when its first document is a Section. This boundary MUST survive empty
+files, exclusions and export filters. Subsequent Sections MUST continue
+without an ornament in Draft and assembled output unless an explicit
+visible break intervenes. A temporary designation MAY change the folder's
+role for the current collation.
+
 ### IO-011
 
 Collate MUST also offer chapters and scenes, a division above chapters, one chapter per document and a single run. Reset MUST clear overrides and restore Auto. **Export collated draft** MUST pass choices to Export without changing the binder or ordinary Reading mode.

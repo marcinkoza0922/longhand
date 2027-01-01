@@ -265,6 +265,9 @@ pub struct CollatedItem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CollatedScene {
     pub id: Slug,
+    /// The scene boundary still applies if a later export filter removes
+    /// the first section in this folder.
+    pub(crate) scene_folder: Option<Slug>,
     /// When `true`, join blocks directly onto the preceding scene with no break.
     pub continue_prev: bool,
 }

@@ -15,7 +15,7 @@ use gpui_kit::component::native_menu::NativeMenu;
 use gpui_kit::*;
 use longhand_core::annotation::Kind;
 use longhand_core::language::{DiagnosticKind, Fix};
-use longhand_core::scene::can_split;
+use crate::workspace::drafting::DraftPosition;
 
 use super::annotations::{
     AddComment, AddProvisionalText, AddTodoText, ClearDraftMark, DontLinkHere, LinkSelectionToEntity,
@@ -24,7 +24,7 @@ use super::annotations::{
 use super::diagnostics::{AddWordToDictionary, AddWordToLanguageLexicon, IgnoreDiagnostic};
 use super::{GoToEntity, GoToEntityToSide, ProseEditor};
 use super::to_codex::{AddAlias, AddToCodex};
-use crate::workspace::{NewEntity, SplitScene};
+use crate::workspace::NewEntity;
 
 actions!(
     scene_editor,
@@ -47,6 +47,26 @@ pub struct ApplyFix {
 type Group = Vec<(SharedString, Box<dyn Action>)>;
 
 impl ProseEditor {
+    pub(crate) fn can_draft(&self) -> bool {
+        self.drafting.is_some() && !self.read_only && !self.suggesting()
+    }
+
+    pub(crate) fn draft_position(&self, selection: &std::ops::Range<usize>) -> DraftPosition {
+        if !self.can_draft() {
+            return DraftPosition::Unavailable;
+        }
+        if !selection.is_empty() || selection.start == 0 && !self.text.is_empty() {
+            return DraftPosition::New;
+        }
+        if selection.start == self.text.len() {
+            return DraftPosition::End;
+        }
+        if longhand_core::scene::can_split_with_spans(&self.text, selection.start, &self.spans) {
+            return DraftPosition::Cut;
+        }
+        DraftPosition::New
+    }
+
     /// The menu's groups, in order; separators go between the ones that
     /// aren't empty.
     pub(super) fn context_menu_groups(&self, cx: &App) -> Vec<Group> {
@@ -154,10 +174,6 @@ impl ProseEditor {
         if annotations {
             document.push(("Reminder…".into(), Box::new(crate::workspace::NextTime)));
         }
-        // Only manuscript documents use this editor’s annotation layer.
-        if annotations && !prose.scene && can_split(&self.text, at) {
-            document.push(("Split file at cursor".into(), Box::new(SplitScene)));
-        }
         let mut groups = vec![fixes];
         if self.focus_mode() {
             groups.insert(0, vec![("Leave focus mode".into(), Box::new(crate::workspace::ToggleFocusMode))]);
@@ -173,17 +189,30 @@ impl ProseEditor {
     }
 
     /// The menu for where the cursor is.
-    pub(super) fn context_menu(&self, cx: &App) -> NativeMenu {
-        let mut menu = NativeMenu::new();
+    pub(crate) fn context_items(&self, cx: &App) -> Menu {
+        let mut items = Vec::new();
         for (ix, group) in self.context_menu_groups(cx).into_iter().filter(|g| !g.is_empty()).enumerate() {
             if ix > 0 {
-                menu = menu.separator();
+                items.push(MenuItem::Separator);
             }
-            for (label, action) in group {
-                menu = menu.menu(label, action);
+            for (name, action) in group {
+                items.push(MenuItem::Action { name, action, os_action: None, checked: false, disabled: false });
             }
         }
-        menu
+        if self.can_draft()
+            && let Some((workspace, editor)) = &self.drafting
+            && let Some(workspace) = workspace.upgrade()
+            && let Some(choices) = workspace.read(cx).context_draft_choices(
+                *editor, self.draft_position(&self.selection(cx)), cx,
+            )
+        {
+            items.extend(choices.context_menu().items);
+        }
+        Menu::new("").items(items)
+    }
+
+    pub(super) fn context_menu(&self, cx: &App) -> NativeMenu {
+        self.context_items(cx).into()
     }
 
     /// The Menu key: the context menu just below the cursor (at the pointer

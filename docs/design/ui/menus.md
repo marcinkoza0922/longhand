@@ -68,7 +68,7 @@ Settings… (`Ctrl+K ,`), Quit (`Ctrl+Q`).
 Plain Text (`Ctrl+Shift+V`), Select All · Find (`Ctrl+F`), Find in Project
 (`Ctrl+Shift+F`), Replace in Project · Quick Note… (`Ctrl+Shift+J`), Next Time ▸
 Leave a Reminder… (`Ctrl+K J`), Jump to Reminder, Dismiss Reminder · Send
-Selection to Notes · Split File at Cursor, Merge with Previous File…, Merge with Next File…, Move Selection
+Selection to Notes · Split (contextual choices), Merge with Previous File…, Merge with Next File…, Move Selection
 to Cuts, Scene Cuts… (`Ctrl+K C`, enabled when the scene has cuts) · Rename
 (`F2`), Move to… (`Ctrl+Shift+M`), Delete….
 
@@ -209,7 +209,7 @@ Settled while building it:
   the fixes for the diagnostic under the cursor, then annotations, followed by a separate Codex group with
   [Add to Codex and Another name for](../editor/entity-links.md#from-the-prose-to-the-codex)
   (milestone 20), Link to Entry, Don't Link Here, Go to Entry, then Cut, Copy,
-  Paste, and [Split File at Cursor](../editor/split-and-merge.md) (milestone 21).
+  Paste, and the [New and Split submenus](../improvements/drafting-actions.md).
   Items that don't apply where the cursor is are left out.
   Built: `scene_editor::ShowContextMenu` (Menu and Shift+F10 in Standard)
   opens it below the cursor; a right-click goes through the text box's

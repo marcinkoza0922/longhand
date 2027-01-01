@@ -396,13 +396,7 @@ impl Project {
         if !item.is_file(levels) || item.scenes.len() != 1 {
             return Err(Error::Invalid("Choose a single document.".into()));
         }
-        let hint = item.hint.or_else(|| item.role.and_then(CollationHint::from_legacy_role));
-        let folder = next.section_mut(&item.id).expect("existing section");
-        folder.scenes.clear();
-        folder.role = None;
-        folder.hint = hint;
-        folder.level = Slug::new("folder").expect("valid slug");
-        next.insert_plain_document(&item.title, Some(&item.id), None, None, document.clone());
+        next.subdivide(item, document, item.effective_hint(levels), None, item.is_manuscript(levels));
         let id = item.id.clone();
         if let Some(other) = other {
             self.place_one_document(&mut next, other, &id, 1, Some(&Slug::new("document").expect("valid slug")))?;
@@ -413,6 +407,24 @@ impl Project {
 }
 
 impl Structure {
+    /// Preserve the binder item and its navigation settings. The prose file
+    /// becomes the first child, with its own original identity.
+    pub(super) fn subdivide(
+        &mut self,
+        item: &crate::structure::Section,
+        document: &Slug,
+        parent_hint: Option<CollationHint>,
+        child_hint: Option<CollationHint>,
+        manuscript: bool,
+    ) {
+        let folder = self.section_mut(&item.id).expect("existing section");
+        folder.scenes.clear();
+        folder.role = manuscript.then_some(SectionRole::Manuscript);
+        folder.hint = parent_hint;
+        folder.level = Slug::new("folder").expect("valid slug");
+        self.insert_plain_document(&item.title, Some(&item.id), None, child_hint, document.clone());
+    }
+
     pub(super) fn insert_document(
         &mut self,
         role: SectionRole,

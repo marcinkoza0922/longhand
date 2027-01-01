@@ -157,6 +157,13 @@ context = "Picker > Input"
 "ctrl-n" = "picker::PromptCreate"
 
 [[section]]
+context = "SceneEditor && ManuscriptProse"
+
+[section.bindings]
+"ctrl-enter" = "workspace::NewDraftPeer"
+"ctrl-k n" = "workspace::DraftChoices"
+
+[[section]]
 context = "SceneEditor"
 
 [section.bindings]

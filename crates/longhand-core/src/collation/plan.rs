@@ -4,11 +4,13 @@
 
 use std::collections::HashMap;
 
+mod assembly;
+use assembly::assemble_chapters;
 mod navigation;
 pub use navigation::Navigation;
 
 use super::{
-    CollatedChapter, CollatedItem, CollatedScene, CollationOverrides, CollationPlan, CollationRole, CollationRule,
+    CollatedItem, CollationOverrides, CollationPlan, CollationRole, CollationRule,
     DesignationSource, compute_draft_marks,
 };
 use crate::structure::{CollationHint, Section, SectionRole};
@@ -123,7 +125,7 @@ impl CollationPlan {
         }
 
         let (mut chapters, chapter_numbers, included_documents) =
-            assemble_chapters(scoped, &parents, &excluded, &roles, levels);
+            assemble_chapters(project, scoped, &parents, &excluded, &roles);
         navigation::resolve_breaks(project, &mut chapters);
 
         let mut item_words = vec![0usize; scoped.len()];
@@ -185,199 +187,6 @@ impl CollationPlan {
             draft_marks,
         }
     }
-}
-
-fn divisions_snapshot(active: &[(usize, Slug, String)]) -> Vec<(Slug, String, u8)> {
-    active
-        .iter()
-        .enumerate()
-        .map(|(d, (_, id, title))| {
-            let lvl = u8::try_from((d + 1).min(4)).unwrap_or(4);
-            (id.clone(), title.clone(), lvl)
-        })
-        .collect()
-}
-
-fn assemble_chapters(
-    scoped: &[Section],
-    parents: &[Option<usize>],
-    excluded: &[bool],
-    roles: &[CollationRole],
-    levels: &crate::levels::Levels,
-) -> (Vec<CollatedChapter>, Vec<Option<usize>>, usize) {
-    let mut chapters: Vec<CollatedChapter> = Vec::new();
-    let mut chapter_numbers: Vec<Option<usize>> = vec![None; scoped.len()];
-    let mut next_chapter_num = 1usize;
-    let mut open_chapter_ix: Option<usize> = None;
-    let mut open_chapter_section: Option<usize> = None;
-    let mut active_divisions: Vec<(usize, Slug, String)> = Vec::new();
-    let mut unnumbered_run = false;
-    let mut path: Vec<usize> = Vec::new();
-    let mut included_documents = 0usize;
-
-    for (ix, section) in scoped.iter().enumerate() {
-        let target_parent = parents.get(ix).copied().flatten();
-        while path.last().copied() != target_parent {
-            let Some(closed) = path.pop() else { break };
-            if open_chapter_section == Some(closed) {
-                open_chapter_section = None;
-                open_chapter_ix = None;
-            }
-            if active_divisions.last().is_some_and(|(div_ix, _, _)| *div_ix == closed) {
-                active_divisions.pop();
-                unnumbered_run = false;
-            }
-        }
-        path.push(ix);
-
-        if excluded.get(ix).copied().unwrap_or(false) {
-            continue;
-        }
-
-        let role = roles.get(ix).copied().unwrap_or(CollationRole::Group);
-        if section.is_file(levels) {
-            included_documents += 1;
-        }
-
-        match role {
-            CollationRole::Division(_) => {
-                open_chapter_section = None;
-                open_chapter_ix = None;
-                unnumbered_run = false;
-                active_divisions.push((ix, section.id.clone(), section.title.clone()));
-                if !section.scenes.is_empty() {
-                    let scenes = section
-                        .scenes
-                        .iter()
-                        .cloned()
-                        .map(|id| CollatedScene { id, continue_prev: false })
-                        .collect();
-                    chapters.push(CollatedChapter {
-                        id: section.id.clone(),
-                        title: section.title.clone(),
-                        numbered: None,
-                        print_title: false,
-                        divisions: divisions_snapshot(&active_divisions),
-                        scenes,
-                    });
-                }
-            }
-            CollationRole::Chapter => {
-                let num = next_chapter_num;
-                next_chapter_num += 1;
-                if let Some(slot) = chapter_numbers.get_mut(ix) {
-                    *slot = Some(num);
-                }
-                let scenes = section
-                    .scenes
-                    .iter()
-                    .cloned()
-                    .map(|id| CollatedScene { id, continue_prev: false })
-                    .collect();
-                chapters.push(CollatedChapter {
-                    id: section.id.clone(),
-                    title: section.title.clone(),
-                    numbered: Some(num),
-                    print_title: true,
-                    divisions: divisions_snapshot(&active_divisions),
-                    scenes,
-                });
-                open_chapter_ix = Some(chapters.len() - 1);
-                open_chapter_section = Some(ix);
-                unnumbered_run = false;
-            }
-            CollationRole::Special(hint) => {
-                let scenes = section
-                    .scenes
-                    .iter()
-                    .cloned()
-                    .map(|id| CollatedScene { id, continue_prev: false })
-                    .collect();
-                chapters.push(CollatedChapter {
-                    id: section.id.clone(),
-                    title: section.title.clone(),
-                    numbered: None,
-                    print_title: hint != CollationHint::Plate,
-                    divisions: divisions_snapshot(&active_divisions),
-                    scenes,
-                });
-                open_chapter_ix = Some(chapters.len() - 1);
-                open_chapter_section = Some(ix);
-                unnumbered_run = false;
-            }
-            CollationRole::Scene | CollationRole::Continue => {
-                let cont = role == CollationRole::Continue;
-                if !section.scenes.is_empty() {
-                    if let Some(chap_ix) = open_chapter_ix
-                        && let Some(chap) = chapters.get_mut(chap_ix)
-                    {
-                        for (i, id) in section.scenes.iter().enumerate() {
-                            chap.scenes.push(CollatedScene {
-                                id: id.clone(),
-                                continue_prev: cont && i == 0 && !chap.scenes.is_empty(),
-                            });
-                        }
-                    } else if unnumbered_run && let Some(chap) = chapters.last_mut() {
-                        for (i, id) in section.scenes.iter().enumerate() {
-                            chap.scenes.push(CollatedScene {
-                                id: id.clone(),
-                                continue_prev: cont && i == 0 && !chap.scenes.is_empty(),
-                            });
-                        }
-                    } else {
-                        let scenes = section
-                            .scenes
-                            .iter()
-                            .cloned()
-                            .map(|id| CollatedScene { id, continue_prev: false })
-                            .collect();
-                        chapters.push(CollatedChapter {
-                            id: section.id.clone(),
-                            title: section.title.clone(),
-                            numbered: None,
-                            print_title: false,
-                            divisions: divisions_snapshot(&active_divisions),
-                            scenes,
-                        });
-                        unnumbered_run = true;
-                    }
-                }
-            }
-            CollationRole::Group => {
-                if !section.scenes.is_empty() {
-                    if let Some(chap_ix) = open_chapter_ix
-                        && let Some(chap) = chapters.get_mut(chap_ix)
-                    {
-                        for id in &section.scenes {
-                            chap.scenes.push(CollatedScene { id: id.clone(), continue_prev: false });
-                        }
-                    } else if unnumbered_run && let Some(chap) = chapters.last_mut() {
-                        for id in &section.scenes {
-                            chap.scenes.push(CollatedScene { id: id.clone(), continue_prev: false });
-                        }
-                    } else {
-                        let scenes = section
-                            .scenes
-                            .iter()
-                            .cloned()
-                            .map(|id| CollatedScene { id, continue_prev: false })
-                            .collect();
-                        chapters.push(CollatedChapter {
-                            id: section.id.clone(),
-                            title: section.title.clone(),
-                            numbered: None,
-                            print_title: false,
-                            divisions: divisions_snapshot(&active_divisions),
-                            scenes,
-                        });
-                        unnumbered_run = true;
-                    }
-                }
-            }
-        }
-    }
-
-    (chapters, chapter_numbers, included_documents)
 }
 
 fn compute_depths(parents: &[Option<usize>]) -> Vec<usize> {

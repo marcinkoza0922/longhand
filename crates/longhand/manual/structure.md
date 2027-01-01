@@ -10,12 +10,12 @@ Organize your manuscript in the binder on the left. A **document** is a file you
 | Add a document or folder | Click **+** on a folder or on **Manuscript** and choose **New document…** or **New folder…** |
 | Add a scene | {workspace::NewScene} adds one after the selected document or inside the selected folder |
 | Add a chapter | {workspace::NewSection}: after the selected chapter (or the selected scene's), with a first scene in it |
-| Add a part | **New section…** ({workspace::NewSectionOfLevel}) and choose **Part**, or use **New part…** in the binder's right-click menu. It starts empty |
+| Add a part | **New division…** ({workspace::NewSectionOfLevel}) and choose **Part**, or use **New part…** in the binder's right-click menu. It starts empty |
 | Rename a folder or document | **Rename…** ({workspace::RenameItem}) |
 | Change its ID | **Change ID…** ({workspace::ChangeItemId}) |
 | Move it earlier or later | **Move item up** ({workspace::MoveItemUp}) and **Move item down** ({workspace::MoveItemDown}) |
 | Move a document or folder | Choose **Move to…** ({workspace::MoveTo}) and select a destination. The item goes at the end. |
-| Split or merge documents | **Split file at cursor** ({workspace::SplitScene}) and **Merge with previous file…** or **Merge with next file…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
+| Split or merge documents | **Split** ({workspace::SplitScene}) and **Merge with previous file…** or **Merge with next file…** ({workspace::MergeWithNextScene}); see [Splitting and merging scenes](planning.md#splitting-and-merging-scenes) |
 | Delete a folder or document | **Delete…** ({workspace::DeleteItem}) |
 
 Or use the pointer: the [**+** on a row](#adding-from-the-binder) adds to it, and documents and folders can be [dragged](#dragging).
@@ -24,7 +24,7 @@ If a move would change what a POV character or the reader knows, [check the prev
 
 In the tree these commands act on the highlighted row. A group such as **Manuscript** or **Codex** and an empty result list have no scene to move, rename or delete. Right-click commands apply to the row you clicked. In the corkboard and outline, commands follow the selected card or row.
 
-In the binder, use **+** or right-click and choose **New document…** or **New folder…**. In the planning toolbar, choose **New scene…** to add a scene. The title prompt follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). In a chapter’s **Draft**, **New scene** uses the chapter’s title. If you have several scene templates to choose from, **New scene…** asks which one to use. You can leave a document’s title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to manuscript item…**. Giving the document a title replaces that label. Clear the title to show the opening words again.
+In the binder, use **+** or right-click and choose **New document…** or **New folder…**. In the planning toolbar, choose **New scene…** to add a scene. The title prompt follows any detected numbering pattern in existing titles (such as *Act 1*, *Act 2* → *Act 3* or *Act I*, *Act II* → *Act III*). In **Draft**, the **+** action starts the next document with template defaults. Use **New scene…** to choose a template. You can leave a document’s title blank: after a save, the binder shows the opening words in place of “Untitled scene”. You can [filter](#filtering) by those words or use them in **Go to manuscript item…**. Giving the document a title replaces that label. Clear the title to show the opening words again.
 
 **Moving.** In Corkboard and Outline, the move keys stop at the first and last sibling. In the binder, a scene moved up from the top of its chapter goes to the end of the previous chapter, and moved down from the bottom, to the start of the next. A chapter moves the same way among parts, stopping between two parts on its way if chapters may stand on their own. A part takes everything in it along. Moving and deleting only work from the binder's tree (with the keyboard in it) or from the [corkboard and the outline](planning.md), so they can't happen by accident while you write.
 
@@ -137,6 +137,11 @@ chapter into an excluded `Set Aside` folder preserves its hint.
 inspector to give the collator a hint
 (or clear it back to **Auto**). Hints never block binder edits.
 
+Choose **Story › Manuscript › Assign Collation Hints…** to review suggestions
+for the current manuscript. Change individual hints or choose **Auto** to leave an item
+unlabelled. **Apply** fills in missing hints in one binder change. **Cancel**
+leaves every item as it was.
+
 The binder numbers repeated hints in order, including empty and excluded
 items. A lone prologue reads **Prologue**. Add another and you’ll see
 **Prologue 1** and **Prologue 2**. Moving items updates the numbers.
@@ -228,7 +233,7 @@ Clicking any item in the binder — a scene, Codex entry, event, fact, calendar,
 ### Adding from the binder
 <!-- keywords: plus button, new, create, insert -->
 
-On the **Manuscript** tab, click **+** beside **Filter** and choose **New document…** or **New folder…**. Check **Folder** before you choose **Create**. It starts at the selected folder or the folder containing the selected document. Open the list to search the folder tree or choose **Top level** to put the new item outside all folders. The suggested collation hint follows the destination until you pick a hint yourself.
+On the **Manuscript** tab, click **+** beside **Filter** and choose **New document…** or **New folder…**. Check **Folder** before you choose **Create**. It starts at the selected folder or the folder containing the selected document. Open the list to search the folder tree or choose **Top level** to put the new item outside all folders. The suggested collation hint follows the destination until you pick a hint yourself. Files and folders count together. For example, your first document beside Chapter folders defaults to Chapter. Group, special sections and items with no hint leave the choice to the other siblings.
 
 Point at a row that can hold something to see its **+**. A selected row that can hold something always shows it. Click **+** to add to that row, even if a different one is selected. In a manuscript folder, choose a document, a folder or one of the roles that fits there. A character group gets a character and **Events** gets a new event.
 

@@ -183,6 +183,9 @@ impl ProseEditor {
     pub(crate) fn key_context(&self, cx: &App) -> KeyContext {
         let mut context = KeyContext::default();
         context.add(CONTEXT);
+        if self.can_draft() {
+            context.add("ManuscriptProse");
+        }
         if flavor(cx).is_some() {
             let mode = if self.modal.pending.is_some() {
                 "pending"

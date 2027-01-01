@@ -83,6 +83,23 @@ Placed scenes MUST offer **Make break visible** or **Use edition break**
 with binder undo.
 See the [binder tests](../../crates/longhand/src/workspace/tests/collate.rs).
 
+### UI-022
+
+New document and folder prompts MUST suggest a strict majority among
+the direct siblings' effective Volume, Book, Part, Act, Chapter, Scene
+and Section hints. Files and folders count equally. Specials, Group, unset
+hints and independent manuscripts abstain. A manual choice MUST survive
+destination changes.
+
+**Assign collation hints…** MUST preview missing hints for the active
+manuscript using special titles, the local majority and Auto. The writer
+MAY adjust individual suggestions or keep Auto. Cancel MUST leave the
+binder unchanged. Apply MUST preserve effective existing hints, check the
+reviewed structure and create one binder undo step.
+
+See [drafting rules](../../crates/longhand-core/src/project/drafting.rs)
+and [hint review](../../crates/longhand/src/workspace/drafting/review.rs).
+
 ### UI-014
 
 An explicit folder toggle SHOULD turn the chevron and reveal or cover the

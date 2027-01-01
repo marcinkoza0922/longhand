@@ -8,6 +8,8 @@
 use std::ops::Range;
 
 use super::{StoryTarget, no_document};
+use super::drafting::Split;
+use crate::structure::{CollationHint as Hint, Opening};
 use crate::issue::PlacedIssue;
 use crate::scene::DocumentMeta;
 use crate::scene::compose;
@@ -27,6 +29,86 @@ impl Project {
     /// Fails if there would be no text in one of them, or if a file it
     /// changes was changed by someone else.
     pub fn split_document(&mut self, id: &Slug, at: usize, title: &str) -> Result<Slug> {
+        self.split_with(id, at, title, None)
+    }
+
+    /// An explicit drafting action can split beside a file or inside it.
+    /// At the end, create the second child without rewriting the original.
+    pub fn split_draft(&mut self, id: &Slug, at: Option<usize>, title: &str, mode: Split) -> Result<Slug> {
+        if let Some(at) = at {
+            if matches!(mode, Split::Peer)
+                && !self.structure.section_of(id).is_some_and(|s| s.is_file(self.levels()) && s.scenes.len() == 1)
+            {
+                return self.split_document(id, at, title);
+            }
+            return self.split_with(id, at, title, Some(mode));
+        }
+        self.check_document_files(id)?;
+        let old = self.document(id).ok_or_else(|| no_document(id))?.meta().clone();
+        self.place_split(id, title, "", mode, |meta| {
+            meta.status = old.status;
+            meta.pov = old.pov;
+            meta.location = old.location;
+            meta.author = old.author;
+            meta.template = old.template;
+        })
+    }
+
+    /// A peer keeps the document's own hint, including special sections.
+    pub fn split_hint(&self, id: &Slug) -> Option<Hint> {
+        self.structure.section_of(id)?.effective_hint(self.levels()).or_else(|| self.drafting_hint(id))
+    }
+
+    fn place_split(
+        &mut self,
+        id: &Slug,
+        title: &str,
+        prose: &str,
+        mode: Split,
+        fill: impl FnOnce(&mut DocumentMeta),
+    ) -> Result<Slug> {
+        let item = self.structure.section_of(id).filter(|s| s.is_file(self.levels()) && s.scenes.len() == 1)
+            .ok_or_else(|| Error::Invalid("Choose a single binder document.".into()))?;
+        if item.is_manuscript(self.levels()) && matches!(mode, Split::Peer) {
+            return Err(Error::Invalid("Split this manuscript into documents first.".into()));
+        }
+        if self.read_structure_on_disk()? != self.structure {
+            return Err(Error::ChangedOnDisk(self.root().join(crate::structure::STRUCTURE_FILE)));
+        }
+        let hint = self.split_hint(id);
+        let child = match mode {
+            Split::Peer => None,
+            Split::Children(hint) => Some(hint),
+            Split::Reveal => Some(Some(Hint::Section)),
+        };
+        let mut next = self.structure.clone();
+        let (parent, index, next_hint) = if let Some(child) = child
+            && !(child == Some(Hint::Section) && hint == child)
+        {
+            next.subdivide(item, id, hint, child, item.is_manuscript(self.levels()));
+            (Some(&item.id), 1, child)
+        } else {
+            let parent = item.parent.as_ref();
+            let index = next.direct_children(parent).iter()
+                .position(|ix| next.sections.get(*ix).is_some_and(|s| s.id == item.id))
+                .ok_or_else(|| no_document(id))?;
+            (parent, index + 1, hint)
+        };
+        let parent = parent.cloned();
+        let excluded = item.excluded && parent.as_ref() != Some(&item.id);
+        let new = self.create_unplaced_document(title, prose, fill)?;
+        next.insert_plain_document(title, parent.as_ref(), Some(index), next_hint, new.clone());
+        let section = next.section_of(&new).expect("just inserted").id.clone();
+        let inserted = next.section_mut(&section).expect("just inserted");
+        inserted.excluded = excluded;
+        if matches!(mode, Split::Reveal) {
+            inserted.opening = Opening::RevealAfterPageTurn;
+        }
+        self.apply_move(&self.structure.clone(), next)?;
+        Ok(new)
+    }
+
+    fn split_with(&mut self, id: &Slug, at: usize, title: &str, mode: Option<Split>) -> Result<Slug> {
         let scene = self.document(id).ok_or_else(|| no_document(id))?;
         let (first, second) = compose::split(scene.prose(), at)
             .ok_or_else(|| Error::Invalid("a scene is split between two pieces of text".into()))?;
@@ -56,6 +138,30 @@ impl Project {
             meta.author = author;
             meta.template = template;
         };
+        let new = if let Some(mode) = mode {
+            self.place_split(id, title, second.text(), mode, fill)?
+        } else {
+            self.legacy_split(id, title, second.text(), fill)?
+        };
+        self.set_annotations(&new, second_notes)?;
+        self.overwrite_document_prose(id, first.text())?;
+        self.set_annotations(id, first_notes)?;
+
+        for mut finding in findings {
+            for (ix, range) in passages_in(&finding, id) {
+                let here = range.as_ref().and_then(|range| first.place(0, range));
+                match (here, range.and_then(|range| second.place(0, &range))) {
+                    (None, Some(range)) => finding.move_to_document(ix, &new, second.text(), Some(range)),
+                    (here, _) => finding.move_to_document(ix, id, first.text(), here),
+                }
+            }
+            self.write_issue(finding)?;
+        }
+        self.stamp(based, &[id, &new])?;
+        Ok(new)
+    }
+
+    fn legacy_split(&mut self, id: &Slug, title: &str, prose: &str, fill: impl FnOnce(&mut DocumentMeta)) -> Result<Slug> {
         if let Some(item) = self.structure.section_of(id)
             && item.is_file(self.levels())
             && (item.is_manuscript(self.levels()) || item.is_chapter(self.levels())
@@ -77,37 +183,21 @@ impl Project {
                     .map_or(children.len(), |p| p + 1);
                 (s.level.clone(), s.role, parent, pos)
             });
-        let new = if let Some((_, Some(role), parent, pos)) = leaf_place {
-            self.create_document(role, title, parent.as_ref(), Some(pos), second.text(), fill)?
+        if let Some((_, Some(role), parent, pos)) = leaf_place {
+            self.create_document(role, title, parent.as_ref(), Some(pos), prose, fill)
         } else if let Some((level, None, parent, pos)) = leaf_place {
             if level.as_str() == "document" || self.levels().get(&level).is_none() {
-                self.new_document(title, parent.as_ref(), Some(pos), None, second.text(), fill)?
+                self.new_document(title, parent.as_ref(), Some(pos), None, prose, fill)
             } else {
-                self.create_leaf_item(&level, title, parent.as_ref(), Some(pos), second.text(), fill)?
+                self.create_leaf_item(&level, title, parent.as_ref(), Some(pos), prose, fill)
             }
         } else {
             let place = self.structure.section_of(id).map(|s| s.id.clone()).zip(self.structure.position(id));
             match place {
-                Some((section, (_, ix))) => self.insert_document_with(&section, ix + 1, title, second.text(), fill)?,
-                None => self.create_unplaced_document(title, second.text(), fill)?,
+                Some((section, (_, ix))) => self.insert_document_with(&section, ix + 1, title, prose, fill),
+                None => self.create_unplaced_document(title, prose, fill),
             }
-        };
-        self.set_annotations(&new, second_notes)?;
-        self.overwrite_document_prose(id, first.text())?;
-        self.set_annotations(id, first_notes)?;
-
-        for mut finding in findings {
-            for (ix, range) in passages_in(&finding, id) {
-                let here = range.as_ref().and_then(|range| first.place(0, range));
-                match (here, range.and_then(|range| second.place(0, &range))) {
-                    (None, Some(range)) => finding.move_to_document(ix, &new, second.text(), Some(range)),
-                    (here, _) => finding.move_to_document(ix, id, first.text(), here),
-                }
-            }
-            self.write_issue(finding)?;
         }
-        self.stamp(based, &[id, &new])?;
-        Ok(new)
     }
 
     /// Append the second document to the first with an optional scene

@@ -130,7 +130,7 @@ impl Workspace {
             .collect();
         let this = cx.entity().downgrade();
         Picker::open(
-            "New section…",
+            "New division…",
             items,
             move |ix, window, cx| {
                 let Some(role) = roles.get(ix).copied() else { return };

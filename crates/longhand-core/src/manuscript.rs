@@ -16,6 +16,8 @@ use crate::scene::DocumentStatus;
 use crate::{Project, Slug};
 
 mod image;
+mod notes;
+pub(crate) use notes::renumber_notes;
 pub(crate) mod parse;
 mod opening;
 pub use opening::visible_separator;
@@ -282,6 +284,7 @@ impl Book {
             );
             let mut scenes: Vec<Scene> = Vec::new();
             let mut sources = Vec::new();
+            let mut started = std::collections::HashSet::new();
             for item in &collated.scenes {
                 let id = &item.id;
                 let Some(file) = project.document(id) else {
@@ -324,19 +327,21 @@ impl Book {
                     blocks,
                     words,
                 };
+                let first = !scene.blocks.is_empty() && item.scene_folder.as_ref().is_some_and(|folder| started.insert(folder));
+                let continued = item.continue_prev && !first;
                 if let Some(cut) = cut {
                     // Continue joins the printed blocks, but annotations and
                     // recorded passages still belong to distinct source documents.
-                    let separator = (scenes.iter().any(|s| !s.blocks.is_empty()) && !item.continue_prev)
+                    let separator = (scenes.iter().any(|s| !s.blocks.is_empty()) && !continued)
                         .then(|| scene.marker.as_ref().unwrap_or(&book.scene_break).clone());
                     sources.push(cut.included(&scene, separator, &book.notes, offset));
                 }
                 if !scene.blocks.is_empty() {
-                    let joined = scenes.last().filter(|_| item.continue_prev);
+                    let joined = scenes.last().filter(|_| continued);
                     let (host, offset) = joined.map_or((id, 0), |prev| (&prev.id, prev.blocks.len()));
                     boundaries.push((book.chapters.len(), id.clone(), host.clone(), offset));
                 }
-                if item.continue_prev && let Some(prev) = scenes.last_mut() {
+                if continued && let Some(prev) = scenes.last_mut() {
                     prev.blocks.extend(scene.blocks);
                     prev.words += words;
                 } else {
@@ -462,36 +467,6 @@ fn language_tag(dialect: Option<&str>) -> String {
         _ => "en-US",
     };
     tag.to_owned()
-}
-
-/// Turn a scene's note indices (from 0) into book numbers (from `offset + 1`).
-pub(crate) fn renumber_notes(blocks: &mut [Block], offset: usize) {
-    fn inlines(content: &mut [Inline], offset: usize) {
-        for inline in content {
-            match inline {
-                Inline::Note(n) => *n += offset + 1,
-                Inline::Emphasis(c) | Inline::Strong(c) | Inline::Styled(_, _, c) | Inline::SmallCaps(c) => inlines(c, offset),
-                Inline::Text(_) | Inline::Image(_) | Inline::LineBreak | Inline::Raw(_) => {}
-            }
-        }
-    }
-    for block in blocks {
-        match block {
-            Block::Paragraph(c) | Block::Heading { content: c, .. } => inlines(c, offset),
-            Block::Quote(b) | Block::Centered(b) => renumber_notes(b, offset),
-            Block::Image(Figure::PairedSpread { verso, recto, .. }) => {
-                for side in [verso, recto] {
-                    match side {
-                        SpreadSide::Text(b) => renumber_notes(b, offset),
-                        SpreadSide::Image(_) => {}
-                    }
-                }
-            }
-            Block::Image(Figure::Block { .. } | Figure::Plate { .. } | Figure::PanoramicSpread { .. })
-            | Block::VisibleBreak | Block::SceneBreak
-            | Block::Raw(_) => {}
-        }
-    }
 }
 
 #[cfg(test)]

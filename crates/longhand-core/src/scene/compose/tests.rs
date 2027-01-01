@@ -9,6 +9,24 @@ fn cut(marked: &str) -> Option<(String, String)> {
     split(&prose, at).map(|(a, b)| (a.text, b.text))
 }
 
+#[test]
+fn the_live_cut_excludes_blank_sides_rules_and_footnote_definitions() {
+    for (marked, valid) in [
+        ("  |First", false),
+        ("First|  ", false),
+        ("First\n\n*|**", false),
+        ("First\n\n*|**\n\nSecond", true),
+        ("First[^a]\n\n[^a]: Long |note", false),
+        ("First[^a]\n\nSecond|\n\n[^a]: Note", false),
+        ("First[^a]\n\n|Second\n\n[^a]: Note", true),
+    ] {
+        let at = marked.find('|').unwrap();
+        let prose = marked.replacen('|', "", 1);
+        assert_eq!(crate::scene::can_split_with_spans(&prose, at, &markdown::spans(&prose)), valid, "{marked}");
+        assert_eq!(cut(marked).is_some(), valid, "{marked}");
+    }
+}
+
 fn parts(a: &str, b: &str) -> Option<(String, String)> {
     Some((a.to_owned(), b.to_owned()))
 }

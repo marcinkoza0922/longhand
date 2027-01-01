@@ -64,9 +64,11 @@ impl Workspace {
         let passages = self.project.document_passages(document_id);
         let issue_cards = Rc::new(self.issue_cards(&passages));
         let styles = longhand_core::draft::effective_styles(&self.project.manifest.styles);
+        let workspace = cx.weak_entity();
         let editor = cx.new(|cx| {
             ProseEditor::new_with(document.prose(), ProseKind::Formatted, window, cx, |editor, window, cx| {
                 editor.set_inline(true);
+                editor.drafting = Some((workspace, cx.entity_id()));
                 editor.set_placeholder("Write…", window, cx);
                 editor.share_palette(self.palette.clone(), cx);
                 editor.set_styles(&styles, cx);
@@ -98,8 +100,8 @@ impl Workspace {
                 ProseEditorEvent::DiagnosticsChanged => {this.review_dirty=true;cx.notify();}
                 ProseEditorEvent::AnnotationsChanged => this.editor_annotations_changed(window, cx),
                 ProseEditorEvent::Changed => this.invalidate_checks(&doc,cx),
+                ProseEditorEvent::SelectionChanged => cx.notify(),
                 ProseEditorEvent::TitleChanged(_)
-                | ProseEditorEvent::SelectionChanged
                 | ProseEditorEvent::Focused
                 | ProseEditorEvent::HeightChanged
                 | ProseEditorEvent::BoundaryUp
