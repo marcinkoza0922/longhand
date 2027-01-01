@@ -400,18 +400,7 @@ pub(super) fn field_with_tooltip(
         .text_xs()
         .text_color(c.muted)
         .child(label)
-        .children(tooltip.map(|tip| {
-            div()
-                .id(SharedString::from(format!("field-tip-{label}")))
-                .debug_selector(move || format!("field-tip-{label}"))
-                .flex_none()
-                .flex()
-                .items_center()
-                .text_color(c.muted)
-                .hover(|s| s.text_color(c.fg))
-                .tooltip(crate::keys::tip(tip))
-                .child(Icon::new(IconName::Info).xsmall())
-        }));
+        .children(tooltip.map(|tip| field_tip(label, tip, c)));
     v_flex()
         .gap_0p5()
         .child(label_row)
@@ -424,6 +413,19 @@ pub(super) fn field_with_tooltip(
                 .child(Icon::new(IconName::CircleAlert).xsmall())
                 .child(div().flex_1().min_w_0().child(text))
         }))
+}
+
+pub(super) fn field_tip(label: &'static str, tip: &'static str, c: Colors) -> impl IntoElement {
+    div()
+        .id(SharedString::from(format!("field-tip-{label}")))
+        .debug_selector(move || format!("field-tip-{label}"))
+        .flex_none()
+        .flex()
+        .items_center()
+        .text_color(c.muted)
+        .hover(|s| s.text_color(c.fg))
+        .tooltip(crate::keys::tip(tip))
+        .child(Icon::new(IconName::Info).xsmall())
 }
 
 pub(super) fn empty_note(text: &'static str, c: Colors) -> AnyElement {

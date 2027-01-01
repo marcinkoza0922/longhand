@@ -172,6 +172,15 @@ fn inspector_item_fields_edit_the_open_document(cx: &mut TestAppContext) {
     let controls = ["inspector-title", "inspector-hint", "inspector-synopsis", "inspector-opening"];
     let positions = controls.map(|key| cx.debug_bounds(key).unwrap().origin.y);
     assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
+    for tip in [
+        "field-tip-Collation hint",
+        "field-tip-Threads",
+        "field-tip-Opening",
+        "field-tip-Show in contents",
+        "field-tip-Include in draft",
+    ] {
+        assert!(cx.debug_bounds(tip).is_some(), "{tip}");
+    }
     click(cx, "inspector-title");
     cx.simulate_input("Harbour");
     cx.simulate_keystrokes("enter");

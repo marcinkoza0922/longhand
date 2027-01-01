@@ -8,7 +8,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::{Colors, Inspector, InspectorEvent, SceneInfo, Subject, field};
+use super::{Colors, Inspector, InspectorEvent, SceneInfo, Subject, field_with_tooltip};
 use crate::binder::BinderRef;
 use crate::create::What;
 use crate::picker::{Picked, Picker, PickerItem};
@@ -149,6 +149,12 @@ impl Inspector {
                         .child(format!("From events · {}", through_events.join(", "))),
                 )
             });
-        field("Threads", control, None, c)
+        field_with_tooltip(
+            "Threads",
+            Some("Track a plotline across scenes. This scene also inherits threads from its folders."),
+            control,
+            None,
+            c,
+        )
     }
 }

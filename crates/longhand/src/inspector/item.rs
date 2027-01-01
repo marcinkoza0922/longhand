@@ -5,12 +5,12 @@ use std::cell::Cell;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::select::{SearchableVec, Select, SelectEvent, SelectItem, SelectState};
-use gpui_kit::component::{IndexPath, Sizable as _, v_flex};
+use gpui_kit::component::{IndexPath, Sizable as _, h_flex, v_flex};
 use gpui_kit::*;
 use longhand_core::project::ItemSettings;
 use longhand_core::structure::{CollationHint, Opening};
 
-use super::{Colors, Inspector, InspectorEvent, Subject, field};
+use super::{Colors, Inspector, InspectorEvent, Subject, field, field_with_tooltip, render::field_tip};
 
 #[derive(Clone)]
 pub(crate) struct Hint(Option<CollationHint>, SharedString);
@@ -182,7 +182,10 @@ impl Inspector {
     pub(super) fn item_header(&self, c: Colors) -> Div {
         let folder = matches!(self.subject, Subject::Section(_));
         let label = if folder { "Title *" } else { "Title" };
-        let note = self.item.missing_title.then(|| ("Give the folder a title.".into(), c.danger));
+        let note = self
+            .item
+            .missing_title
+            .then(|| ("Give the folder a title.".into(), c.danger));
         v_flex()
             .gap_2()
             .child(
@@ -190,7 +193,14 @@ impl Inspector {
                     .debug_selector(|| "inspector-title".into()),
             )
             .children(self.subject.item().map(|_| {
-                field("Collation hint", self.item.hint().small(), None, c).debug_selector(|| "inspector-hint".into())
+                field_with_tooltip(
+                    "Collation hint",
+                    Some("Tell Longhand how to assemble this item in the book. Auto lets Longhand decide."),
+                    self.item.hint().small(),
+                    None,
+                    c,
+                )
+                .debug_selector(|| "inspector-hint".into())
             }))
     }
 
@@ -200,26 +210,44 @@ impl Inspector {
             v_flex()
                 .gap_2()
                 .child(
-                    field("Opening", self.item.opening().small(), None, c)
-                        .debug_selector(|| "inspector-opening".into()),
+                    field_with_tooltip(
+                        "Opening",
+                        Some("Choose where this item starts on the page, or use the edition’s default."),
+                        self.item.opening().small(),
+                        None,
+                        c,
+                    )
+                    .debug_selector(|| "inspector-opening".into()),
                 )
                 .child(
-                    Checkbox::new("inspector-contents")
-                        .small()
-                        .checked(item.show_in_contents)
-                        .label("Show in contents")
-                        .on_click(cx.listener(|this, value: &bool, _, cx| {
-                            this.edit_item(|item| item.show_in_contents = *value, cx);
-                        })),
+                    h_flex().items_center().gap_1().child(
+                        Checkbox::new("inspector-contents")
+                            .small()
+                            .checked(item.show_in_contents)
+                            .label("Show in contents")
+                            .on_click(cx.listener(|this, value: &bool, _, cx| {
+                                this.edit_item(|item| item.show_in_contents = *value, cx);
+                            })),
+                    ).child(field_tip(
+                        "Show in contents",
+                        "Clear to hide this entry from the table of contents, bookmarks and EPUB navigation. The text stays in the book.",
+                        c,
+                    )),
                 )
                 .child(
-                    Checkbox::new("inspector-include")
-                        .small()
-                        .checked(!item.excluded)
-                        .label("Include in draft")
-                        .on_click(cx.listener(|this, value: &bool, _, cx| {
-                            this.edit_item(|item| item.excluded = !value, cx);
-                        })),
+                    h_flex().items_center().gap_1().child(
+                        Checkbox::new("inspector-include")
+                            .small()
+                            .checked(!item.excluded)
+                            .label("Include in draft")
+                            .on_click(cx.listener(|this, value: &bool, _, cx| {
+                                this.edit_item(|item| item.excluded = !value, cx);
+                            })),
+                    ).child(field_tip(
+                        "Include in draft",
+                        "Clear to set this item aside without deleting it. Excluding a folder also excludes everything inside it.",
+                        c,
+                    )),
                 ),
         )
     }

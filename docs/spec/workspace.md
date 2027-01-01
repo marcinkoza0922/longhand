@@ -71,7 +71,9 @@ a title. A blank document title restores the unnamed scene.
 
 The inspector MUST offer the same settings for the inspected folder or
 document. **Title** and **Collation hint** MUST come first, followed by the
-existing metadata, then **Opening** and the two toggles. Inspector changes
+existing metadata, then **Opening** and the two toggles. The inspector MUST
+show an info icon with a tooltip beside **Collation hint**, **Threads**,
+**Opening**, **Show in contents** and **Include in draft**. Inspector changes
 MUST refresh the binder and open views and support binder undo. **Opening**
 MUST offer **Use edition default**, **Continue**, **New page**, **Recto**
 and **Reveal after page turn**. Unrelated changes MUST preserve legacy roles.
