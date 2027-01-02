@@ -138,6 +138,8 @@ showing, or else the one under the cursor:
 Open a suggestion in **Review** or **Issues** to compare the original
 wording under **Before** with the proposed wording under **After**.
 Choose **Accept** to apply the change or **Reject** to keep your draft.
+The suggestion underline briefly fades on the replacement or the wording
+you kept. With reduced motion it clears immediately.
 
 Applying a suggestion replaces the text. If the passage changed, Longhand
 shows the original, current and suggested wording. The suggestion stays

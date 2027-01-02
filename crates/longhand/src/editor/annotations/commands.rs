@@ -23,8 +23,15 @@ impl ProseEditor {
     /// Apply a suggestion as one undo step, which undo reverses for the
     /// suggestion too. A changed passage requires a fresh suggestion.
     pub fn apply_suggestion(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let underline = self.suggestion_underline(id, true, cx);
+        self.apply_suggestion_with_dissolve(id, underline, window, cx);
+    }
+
+    pub(crate) fn apply_suggestion_with_dissolve(
+        &mut self, id: &str, underline: Option<super::SuggestionUnderline>, window: &mut Window, cx: &mut Context<Self>,
+    ) {
         match self.annotations.annotations.suggestion_edit(id, &self.text) {
-            Ok((range, replacement)) => self.apply_suggestion_edit(id, range, replacement, window, cx),
+            Ok((range, replacement)) => self.apply_suggestion_edit(id, range, replacement, underline, window, cx),
             Err(ApplyError::Changed { now }) => {
                 let Some(a) = self.annotations.annotations.get(id) else { return };
                 let quote = a.expected.as_ref().map(|q| q.quote.clone()).unwrap_or_default();
@@ -49,6 +56,7 @@ impl ProseEditor {
         id: &str,
         range: Range<usize>,
         replacement: String,
+        underline: Option<super::SuggestionUnderline>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -72,6 +80,9 @@ impl ProseEditor {
                 this.annotations.annotations.place(&id, new, &this.text);
             }
             this.annotations_changed(cx);
+            if this.state.read(cx).last_undo_step() == step {
+                this.dissolve_suggestion(underline, cx);
+            }
         });
     }
 

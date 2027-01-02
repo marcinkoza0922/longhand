@@ -240,6 +240,18 @@ survive. Rejection MUST leave the travel data untouched.
 In the scene editor, accepting or rejecting a suggestion
 and resolving a comment MUST support undo.
 
+### REVIEW-032
+
+After a successful text suggestion decision, a visible suggestion underline
+SHOULD fade out over 180 ms on the replacement for acceptance or the original
+wording for rejection. The text, decision and commands MUST update immediately.
+Hidden, stale or conflicting marks, empty ranges and reduced motion MUST leave
+no lingering underline. Edits, undo and a later decision MUST clear the fade.
+
+[Editor tests](../../crates/longhand/src/editor/annotations/tests/dissolve.rs)
+inspect the animated underline. [Review inspector tests](../../crates/longhand/src/workspace/tests/review/inspector.rs)
+exercise a rejection saved from the inspector.
+
 ## Checks
 
 ### REVIEW-023

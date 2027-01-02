@@ -15,15 +15,23 @@ pub(crate) fn fade<T: 'static>(
     cx: &mut Context<T>,
     mut sample: impl FnMut(&mut T, f32, &mut Context<T>) + 'static,
 ) -> Task<()> {
+    fade_for(DURATION, cx, move |owner, factor, cx| sample(owner, OPACITY * factor, cx))
+}
+
+pub(crate) fn fade_for<T: 'static>(
+    duration: Duration,
+    cx: &mut Context<T>,
+    mut sample: impl FnMut(&mut T, f32, &mut Context<T>) + 'static,
+) -> Task<()> {
     let reduce_motion = cx.reduce_motion();
     let start = cx.background_executor().now();
     cx.spawn(async move |this, cx| {
         loop {
-            let delay = if reduce_motion { DURATION } else { FRAME };
+            let delay = if reduce_motion { duration } else { FRAME };
             cx.background_executor().timer(delay).await;
             let elapsed = cx.background_executor().now().saturating_duration_since(start);
-            let remaining = 1. - (elapsed.as_secs_f32() / DURATION.as_secs_f32()).min(1.);
-            if this.update(cx, |this, cx| sample(this, OPACITY * remaining * remaining, cx)).is_err()
+            let remaining = 1. - (elapsed.as_secs_f32() / duration.as_secs_f32()).min(1.);
+            if this.update(cx, |this, cx| sample(this, remaining * remaining, cx)).is_err()
                 || remaining == 0.
             {
                 break;
@@ -51,13 +59,23 @@ impl<K: PartialEq + 'static> Arrival<K> {
         field: fn(&mut T) -> &mut Self,
         cx: &mut Context<T>,
     ) {
+        self.flash_for(DURATION, target, field, cx);
+    }
+
+    pub(crate) fn flash_for<T: 'static>(
+        &mut self,
+        duration: Duration,
+        target: K,
+        field: fn(&mut T) -> &mut Self,
+        cx: &mut Context<T>,
+    ) {
         self.target = Some(target);
         self.opacity = OPACITY;
-        self.task = Some(fade(cx, move |owner, opacity, cx| {
-            if opacity == 0. {
+        self.task = Some(fade_for(duration, cx, move |owner, factor, cx| {
+            if factor == 0. {
                 field(owner).clear();
             } else {
-                field(owner).opacity = opacity;
+                field(owner).opacity = OPACITY * factor;
             }
             cx.notify();
         }));

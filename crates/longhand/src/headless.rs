@@ -30,6 +30,8 @@ const PNG: &str = "LONGHAND_SHOT";
 const PROJECT: &str = "LONGHAND_SHOT_PROJECT";
 /// Seconds the app gets before the shot, on its own clock.
 const WAIT: &str = "LONGHAND_SHOT_WAIT";
+/// Allow motion for manually timed `--keys` captures.
+const MOTION: &str = "LONGHAND_SHOT_MOTION";
 /// Set: files are watched, and the app's clock is the real one.
 const WATCH: &str = "LONGHAND_SHOT_WATCH";
 /// Device pixels per pixel.
@@ -197,7 +199,7 @@ fn launch() -> (HeadlessAppContext, AnyWindowHandle) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         crate::app::init(cx);
-        cx.set_reduce_motion(true);
+        cx.set_reduce_motion(env::var_os(MOTION).is_none());
         if !watch {
             cx.remove_global::<WatchFiles>();
         }
