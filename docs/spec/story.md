@@ -72,7 +72,8 @@ absent from reading order. Sort by start, end, reading position (missing
 last), document before event, title, then identity. The desktop Story
 view MUST separate undated and unresolved items after the dated items.
 **Both** MUST compare the same eligible documents across the two orders.
-Changing lanes or order MUST retain selection where available.
+Changing lanes or order MUST retain selection where available. A moved item
+retained across an order change gets an [arrival cue](arrival.md#ui-023).
 
 ### STORY-007
 
@@ -174,7 +175,7 @@ override generated wording. Structured facts MUST distinguish subject,
 predicate, object and optional validity span from who knows the fact.
 Changing the viewpoint MUST preserve the underlying relationship.
 
-Selecting an existing fact in the Knowledge Matrix MUST only reveal it.
+Selecting an existing fact in the Knowledge Matrix MUST only [reveal it](arrival.md#ui-023).
 The picker MUST distinguish entries that would create a linked fact,
 show the proposed statement and require confirmation before writing.
 Cancel MUST leave saved facts unchanged. Confirmation MUST reuse a fact

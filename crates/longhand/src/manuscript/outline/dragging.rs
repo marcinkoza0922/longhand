@@ -22,6 +22,12 @@ struct DragPreview {
     _escape: Subscription,
 }
 
+pub(super) struct Insertion {
+    target: ItemRef,
+    boundary: usize,
+    after: bool,
+}
+
 impl Render for DragPreview {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let preview = div().max_w(px(240.)).truncate().px_2().py_1().rounded_sm().bg(cx.theme().popover)
@@ -58,18 +64,32 @@ impl OutlineView {
         }
     }
 
-    fn mark(&self, ix: usize, after: bool) -> Option<(ItemRef, bool)> {
+    fn boundary(&self, ix: usize, after: bool) -> Option<usize> {
         let row = self.rows.get(ix)?;
         let depth = self.depth(row)?;
-        let mut last = row;
+        let mut last = ix;
         if after {
-            for child in self.rows.iter().skip(ix + 1) {
+            for (index, child) in self.rows.iter().enumerate().skip(ix + 1) {
                 let Some(next) = self.depth(child) else { continue };
                 if next <= depth { break }
-                last = child;
+                last = index;
             }
         }
-        Some((self.item_on(last)?, after))
+        Some(last)
+    }
+
+    pub(super) fn sample_insertion(&mut self, window: &mut Window, cx: &mut App) {
+        if !cx.has_active_drag() {
+            self.insertion = None;
+        }
+        let neighbors = self.insertion.as_ref().map(|insertion| {
+            // Outline paints the line after the last visible descendant of an
+            // expanded folder, beside the actual slot (docs/spec/planning.md#plan-014).
+            let split = insertion.boundary + usize::from(insertion.after);
+            let item_at = |ix| self.rows.get(ix).and_then(|line| self.item_on(line));
+            [split.checked_sub(1).and_then(item_at), item_at(split)]
+        });
+        self.insertion_motion.sample(neighbors.as_ref(), px(3.), window, cx);
     }
 
     fn drag_parent(&self, target: &ItemRef) -> Option<Option<&Slug>> {
@@ -97,16 +117,18 @@ impl OutlineView {
             title: title.unwrap_or_default(),
         };
         let view = cx.entity().downgrade();
-        let mark = self.insertion.as_ref().filter(|(item, _)| *item == target && cx.has_active_drag());
+        let mark = self.insertion.as_ref().filter(|insertion| insertion.boundary == ix && cx.has_active_drag());
+        let offset = self.insertion_motion.offset(&target);
         let over = target.clone();
-        div().id(("outline-drag", ix)).relative().w_full().child(row)
-            .when_some(mark, |row, (_, after)| {
+        div().id(("outline-drag", ix)).relative().w_full().child(div().relative().w_full().top(offset).child(row))
+            .when_some(mark, |row, insertion| {
                 row.child(div().absolute().left_0().right_0().h(px(2.)).bg(cx.theme().primary)
                     .debug_selector(|| "outline-drop-line".into())
-                    .when(*after, |line| line.bottom_0()).when(!*after, |line| line.top_0()))
+                    .when(insertion.after, |line| line.bottom_0()).when(!insertion.after, |line| line.top_0()))
             })
             .on_drag(payload, move |drag, _, window, cx| {
                 view.update(cx, |this, cx| {
+                    this.arrival.clear();
                     this.focus.focus(window, cx);
                     this.select(Some(drag.source.clone()), cx);
                 }).ok();
@@ -121,18 +143,21 @@ impl OutlineView {
                 cx.new(|_| DragPreview { title: drag.title.clone(), _escape: escape })
             })
             .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<RowDrag>, _, cx| {
-                if !event.bounds.contains(&event.event.position) { return }
+                if !event.bounds.contains(&event.event.position)
+                    || !this.list.viewport_bounds().contains(&event.event.position) { return }
                 let drag = event.drag(cx);
                 let after = event.event.position.y >= event.bounds.center().y;
-                if this.can_reorder(&drag.movement(over.clone(), after)) {
-                    this.insertion = this.mark(ix, after);
+                if this.can_reorder(&drag.movement(over.clone(), after))
+                    && let Some(boundary) = this.boundary(ix, after) {
+                    this.insertion = Some(Insertion { target: over.clone(), boundary, after });
                     cx.notify();
                 }
             }))
             .on_drop(cx.listener(move |this, drag: &RowDrag, window, cx| {
-                let Some((_, after)) = this.insertion.take() else { return };
+                let Some(insertion) = this.insertion.take() else { return };
                 cx.notify();
-                let movement = drag.movement(target.clone(), after);
+                if insertion.target != target { return }
+                let movement = drag.movement(target.clone(), insertion.after);
                 if this.can_reorder(&movement) {
                     this.focus.focus(window, cx);
                     cx.emit(StoryEvent::ReorderCards(movement));

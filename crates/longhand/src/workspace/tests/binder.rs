@@ -45,7 +45,8 @@ fn a_filtered_undo_offers_to_reveal_the_restored_scene(cx: &mut TestAppContext) 
     workspace.update_in(cx, |ws, window, cx| ws.on_undo_binder(&UndoBinder, window, cx));
     cx.run_until_parked();
     assert!(root.join(super::SCENE).exists());
-    workspace.read_with(cx, |ws, _| assert!(ws.binder_reveal.is_some()));
+    workspace.read_with(cx, |ws, _| assert!(ws.binder_reveal.hidden.is_some()));
+    assert!(cx.debug_bounds("arrival-highlight").is_none());
     let button = cx.debug_bounds("clear-binder-filter").unwrap();
     cx.simulate_click(button.center(), gpui::Modifiers::none());
     cx.run_until_parked();
@@ -53,6 +54,8 @@ fn a_filtered_undo_offers_to_reveal_the_restored_scene(cx: &mut TestAppContext) 
         assert!(ws.binder_filter.read(cx).value().is_empty());
         assert_eq!(ws.binder.read(cx).selected_item().unwrap().id.as_ref(), "scene:untitled-scene");
     });
+    let cue = cx.debug_bounds("arrival-highlight").unwrap();
+    assert_eq!(cx.debug_bounds("binder-row-scene:untitled-scene"), Some(cue));
 }
 
 #[gpui::test]

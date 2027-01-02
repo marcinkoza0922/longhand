@@ -9,10 +9,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::card_parts::render_signals;
-use super::dragging::{DragKind, DraggedCard, Mark};
+use super::dragging::{DragKind, DraggedCard};
 use super::editing::{SynopsisBox, render_synopsis_box};
 use super::options::card_stripe;
-use super::{Corkboard, GAP};
+use super::Corkboard;
 use crate::binder::BinderRef;
 use crate::manuscript::ItemRef;
 use crate::manuscript::cards::words;
@@ -21,14 +21,13 @@ use crate::manuscript::model::DocumentRow;
 
 impl Corkboard {
     pub(super) fn render_card(&self, scene: &DocumentRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
-        let (muted, radius, primary, border_col, drag_border, bg, list_active) = {
+        let (muted, radius, primary, border_col, bg, list_active) = {
             let theme = cx.theme();
             (
                 theme.muted_foreground,
                 theme.radius,
                 theme.primary,
                 theme.border,
-                theme.drag_border,
                 theme.background,
                 theme.list_active,
             )
@@ -45,19 +44,6 @@ impl Corkboard {
         let dragged_self = self.is_dragged_document(&id);
         let unwritten = scene.words == 0;
         let stripe = card_stripe(scene, self.color_by, cx);
-        let mark = self.dragging.drop.as_ref().map(|drop| &drop.mark);
-        // Standalone columns clip at the card edge.
-        let inset = if self.layout == super::LayoutMode::Columns { px(0.) } else { px(-GAP / 2. - 1.5) };
-        let drop_bar = || {
-            div()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .w(px(3.))
-                .rounded_full()
-                .bg(drag_border)
-                .debug_selector(|| "board-drop-line".into())
-        };
         let border = match (selected, focused || is_editing) {
             (true, true) => primary,
             (true, false) => muted,
@@ -77,7 +63,7 @@ impl Corkboard {
         };
         let (this_drag, board_menu) = (cx.entity().downgrade(), cx.entity().downgrade());
         let document_for_menu = scene.clone();
-        let (clicked_id, over, title_id) = (id.clone(), target.clone(), id.clone());
+        let (clicked_id, title_id) = (id.clone(), id.clone());
         let group_name = SharedString::from(format!("scene-card-grp-{id}"));
         let progress = scene.progress().filter(|_| self.show_metadata);
         let over_goal = scene.meta.goal_words.is_some_and(|g| usize::try_from(g).is_ok_and(|g| g > 0 && scene.words >= g));
@@ -159,7 +145,7 @@ impl Corkboard {
             .child(div().flex_grow(1.))
             .child(foot_el);
 
-        v_flex()
+        let card = v_flex()
             .relative()
             .map(|d| if self.layout == super::options::LayoutMode::Grid { d.flex_1() } else { d.flex_none().w_full() })
             .min_w_0()
@@ -169,6 +155,7 @@ impl Corkboard {
                     .debug_selector(|| format!("card-{id}"))
                     .group(group_name)
                     .relative()
+                    .left(self.dragging.motion.offset(&target))
                     .w_full()
                     .flex_grow(1.)
                     .overflow_hidden()
@@ -185,6 +172,7 @@ impl Corkboard {
                     })
                     .cursor_pointer()
                     .when(dragged_self, |c| c.opacity(0.4).border_dashed())
+                    .children(self.arrival.overlay(&target, cx).map(|tint| tint.rounded(radius)))
             .when(!cx.has_active_drag(), |card| crate::manuscript::feedback::card(card, primary))
                     .child(
                         h_flex()
@@ -225,17 +213,8 @@ impl Corkboard {
                             menu
                         }
                     }),
-            )
-            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(inset)))
-            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(inset)))
-            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                let pointer = event.event.position;
-                if event.bounds.contains(&pointer) {
-                    let drag = event.drag(cx).kind.clone();
-                    this.drag_over_card(&drag, over.clone(), pointer.x < event.bounds.center().x, cx);
-                }
-            }))
-            .into_any_element()
+            );
+        self.card_drop_target(card, target, cx)
     }
 
     /// The synopsis (or opening prose excerpt when blank and enabled), edited in place on click.

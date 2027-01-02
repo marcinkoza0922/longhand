@@ -18,10 +18,8 @@ impl Inspector {
         self.apply(|meta| meta.threads = threads, cx);
     }
 
-    fn add_thread(&mut self, id: Slug, cx: &mut Context<Self>) {
-        let Some(mut threads) = self.document_meta().map(|m| m.threads.clone()) else { return };
-        threads.push(id);
-        self.set_threads(threads, cx);
+    fn add_thread(&mut self, id: Slug, origin: Option<EntityId>, cx: &mut Context<Self>) {
+        self.apply_from(origin, |meta| meta.threads.push(id), cx);
     }
 
     /// Ask for a thread to add to the document: the threads it isn't in yet.
@@ -30,16 +28,16 @@ impl Inspector {
         let available: Vec<(Slug, String)> =
             info.threads.iter().filter(|(id, _)| !info.meta.threads.contains(id)).cloned().collect();
         let items = available.iter().map(|(id, title)| PickerItem::new(title.clone()).detail(id.to_string())).collect();
-        self.ask_for_thread("Add the scene to a thread…", available, items, window, cx);
+        self.ask_for_thread("Add the scene to a thread…", available, items, None, window, cx);
     }
 
     /// Ask for a thread to add the document to or take it out of, for the
     /// outline, which has no list to take one off.
-    pub(crate) fn pick_threads(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn pick_threads(&mut self, origin: EntityId, window: &mut Window, cx: &mut Context<Self>) {
         let Subject::Document(info) = &self.subject else { return };
         let detail = |id: &Slug| if info.meta.threads.contains(id) { "in it: take it out" } else { "add it" };
         let items = info.threads.iter().map(|(id, title)| PickerItem::new(title.clone()).detail(detail(id))).collect();
-        self.ask_for_thread("The scene's threads…", info.threads.clone(), items, window, cx);
+        self.ask_for_thread("The scene's threads…", info.threads.clone(), items, Some(origin), window, cx);
     }
 
     fn ask_for_thread(
@@ -47,27 +45,32 @@ impl Inspector {
         ask: &'static str,
         available: Vec<(Slug, String)>,
         items: Vec<PickerItem>,
+        origin: Option<EntityId>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let this = cx.entity().downgrade();
+        let Some(scene) = self.document_meta().map(|meta| meta.id.clone()) else { return };
         Picker::open_or_create(
             ask,
             items,
             "New thread",
             move |picked, _, cx| {
-                let asked = this.update(cx, |this, cx| match picked {
-                    Picked::Item(ix) => {
-                        let Some((id, _)) = available.get(ix).cloned() else { return };
-                        match this.document_meta().map(|meta| meta.threads.clone()) {
-                            Some(mut threads) if threads.contains(&id) => {
-                                threads.retain(|thread| *thread != id);
-                                this.set_threads(threads, cx);
-                            }
-                            Some(_) | None => this.add_thread(id, cx),
+                let asked = this.update(cx, |this, cx| {
+                    if this.document_meta().map(|meta| &meta.id) != Some(&scene) { return }
+                    match picked {
+                        Picked::Item(ix) => {
+                            let Some((id, _)) = available.get(ix).cloned() else { return };
+                            this.apply_from(origin, |meta| {
+                                if meta.threads.contains(&id) {
+                                    meta.threads.retain(|t| t != &id);
+                                } else {
+                                    meta.threads.push(id);
+                                }
+                            }, cx);
                         }
+                        Picked::New(title) => this.create(What::Thread, title, move |form, id, cx| form.add_thread(id, origin, cx), cx),
                     }
-                    Picked::New(title) => this.create(What::Thread, title, Self::add_thread, cx),
                 });
                 asked.ok(); // gone with its window
             },

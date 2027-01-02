@@ -184,6 +184,7 @@ impl ResearchView {
                 self.start = None;
                 self.hidden = false;
                 self.selected = None;
+                self.arrival.clear();
             }
             "enter" if self.tool.is_some() => self.place(self.camera.center, window, cx),
             "v" => self.add(
@@ -212,6 +213,7 @@ impl ResearchView {
                 self.tool = None;
                 self.start = None;
                 self.selected = None;
+                self.arrival.clear();
             }
             "escape" if self.fullscreen => self.toggle_fullscreen(window, cx),
             _ => return false,
@@ -269,6 +271,7 @@ impl ResearchView {
                 .map(|d| d.id)
                 .last();
             self.selected = hit;
+            self.arrival.clear();
             self.drag = Some(e.position);
         }
         cx.notify();

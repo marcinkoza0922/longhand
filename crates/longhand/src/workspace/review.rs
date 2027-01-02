@@ -3,6 +3,7 @@ mod feedback;
 mod checks;
 pub(super) use checks::Checks;
 mod decisions;
+mod dissolve;
 mod source;
 mod locations;
 mod preview;

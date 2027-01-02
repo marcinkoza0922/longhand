@@ -19,6 +19,7 @@ use longhand_core::num::LossyFrom;
 use super::super::Workspace;
 use super::landing::{Landing, Over};
 use crate::binder::BinderRef;
+use crate::reorder_motion::InsertionMotion;
 use crate::workspace::import::{Destination, folder_label};
 
 /// How long the pointer rests on a folded row before it opens.
@@ -79,6 +80,7 @@ pub(in crate::workspace) struct Dragging {
     pointer: Point<Pixels>,
     /// Where the row would land, and the row with the mark.
     landing: Option<(Landing, SharedString, Mark)>,
+    motion: InsertionMotion<SharedString>,
     /// The folded row under the pointer, about to open.
     opening: Option<(SharedString, Task<()>)>,
     scrolling: Option<Task<()>>,
@@ -92,6 +94,7 @@ pub(super) struct DragMarks {
     dragged: Option<SharedString>,
     mark: Option<(SharedString, Mark)>,
     action: Option<String>,
+    offsets: Vec<(SharedString, Pixels)>,
 }
 
 impl DragMarks {
@@ -100,12 +103,17 @@ impl DragMarks {
         self.action.clone().map(Into::into)
     }
 
+    pub(super) fn offset(&self, id: &SharedString) -> Pixels {
+        self.offsets.iter().find(|(item, _)| item == id).map_or(Pixels::ZERO, |(_, offset)| *offset)
+    }
+
     /// Let `row` be dragged, if it can be, and draw the mark on it.
     pub(super) fn row(&self, row: Stateful<Div>, id: &SharedString, title: &SharedString, cx: &App) -> Stateful<Div> {
         let mark = self.mark.as_ref().filter(|(marked, _)| marked == id).map(|(_, mark)| *mark);
         let name = id.clone();
         let item = BinderRef::parse(id).filter(Workspace::can_drag);
         let line = cx.theme().drag_border;
+        let offset = self.offset(id);
         row.relative()
             .debug_selector(move || format!("binder-row-{name}"))
             .when(self.dragged.as_ref() == Some(id), |this| this.opacity(0.5))
@@ -131,8 +139,8 @@ impl DragMarks {
                     line.left(super::indent(depth))
                 };
                 match mark {
-                    Some(Mark::Above { depth }) => this.child(at(depth).top(px(-3.))),
-                    Some(Mark::Below { depth }) => this.child(at(depth).bottom(px(-3.))),
+                    Some(Mark::Above { depth }) => this.child(at(depth).top(px(-3.) - offset)),
+                    Some(Mark::Below { depth }) => this.child(at(depth).bottom(px(-3.) + offset)),
                     Some(Mark::Into | Mark::Combine) | None => this,
                 }
             })
@@ -149,6 +157,25 @@ impl DragMarks {
 }
 
 impl Workspace {
+    pub(super) fn sample_drag_motion(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let tree = self.binder.read(cx);
+        let neighbors = self.dragging.landing.as_ref().and_then(|(_, id, mark)| {
+            let index = tree.index_of(id)?;
+            let split = match mark {
+                Mark::Above { .. } => index,
+                Mark::Below { .. } => index + 1,
+                Mark::Into | Mark::Combine => return None,
+            };
+            let item_at = |ix| {
+                let id = &tree.entry(ix)?.item().id;
+                matches!(BinderRef::parse(id), Some(BinderRef::Section(_) | BinderRef::Document(_)))
+                    .then(|| id.clone())
+            };
+            Some([split.checked_sub(1).and_then(item_at), item_at(split)])
+        });
+        self.dragging.motion.sample(neighbors.as_ref(), px(3.), window, cx);
+    }
+
     pub(super) fn drag_marks(&self, cx: &mut Context<Self>) -> DragMarks {
         let dragging = cx.has_active_drag();
         let mark = self.dragging.landing.as_ref().map(|(_, row, mark)| (row.clone(), *mark));
@@ -158,10 +185,12 @@ impl Workspace {
             this: cx.entity().downgrade(),
             dragged: self.dragging.item.as_ref().filter(|_| dragging).map(BinderRef::id),
             mark: external.map(|(row, mark, _)| (row.clone(), *mark)).or(mark.filter(|_| dragging)),
+            offsets: self.dragging.motion.offsets().map(|(item, offset)| (item.clone(), offset)).collect(),
         }
     }
 
     fn start_drag(&mut self, item: BinderRef, cx: &mut Context<Self>) {
+        self.binder_reveal.arrival.clear();
         let this = cx.entity().downgrade();
         let escape = cx.intercept_keystrokes(move |event, window, cx| {
             let plain = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();

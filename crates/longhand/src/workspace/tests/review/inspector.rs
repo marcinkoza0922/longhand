@@ -210,11 +210,19 @@ fn clicking_a_mark_reveals_the_fold_and_preserves_the_selection(cx: &mut TestApp
     );
     redraw(cx);
     assert!(cx.debug_bounds("proposal-reject").is_some());
+    cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
     click(cx, "proposal-reject");
+    let editor = workspace.read_with(cx, |ws, cx| ws.prose_editor(cx).unwrap());
+    let range = editor.read_with(cx, |editor, _| editor.dissolved_suggestion_range().cloned());
+    assert_eq!(range, Some(5..11));
     assert!(cx.debug_bounds("review-Suggestions").is_none());
     assert!(cx.debug_bounds("proposal-reject").is_none());
     assert!(cx.debug_bounds("review-Resolved").is_some());
     assert!(cursor(&workspace, cx).1);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
     click(cx, "review-Resolved");
     assert!(cx.debug_bounds("annotation-h1").is_some());
 }

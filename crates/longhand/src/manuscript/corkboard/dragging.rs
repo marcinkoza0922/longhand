@@ -12,7 +12,8 @@ use longhand_core::scene::DocumentStatus;
 
 use super::options::GroupBy;
 use super::reorder::CardMove;
-use super::{Corkboard, ItemRef};
+use super::{CardItem, Corkboard, ItemRef, LayoutMode, Row};
+use crate::reorder_motion::InsertionMotion;
 use crate::story::StoryEvent;
 
 /// The board scrolls with the pointer this near its top or bottom…
@@ -147,6 +148,8 @@ pub(super) struct Drop {
 pub(super) struct Dragging {
     pub(super) active: Option<DragKind>,
     pub(super) drop: Option<Drop>,
+    pub(super) motion: InsertionMotion<ItemRef>,
+    pub(super) neighbors: Option<(Mark, [Option<ItemRef>; 2])>,
     scope: Option<Slug>,
     parent: Option<Slug>,
     pub(super) pointer: Point<Pixels>,
@@ -158,6 +161,82 @@ pub(super) struct Dragging {
 }
 
 impl Corkboard {
+    pub(super) fn sample_insertion(&mut self, window: &mut Window, cx: &mut App) {
+        if !cx.has_active_drag() && (self.dragging.active.is_some() || self.dragging.drop.is_some()) {
+            self.dragging = Dragging::default();
+        }
+        let mark = self.dragging.drop.as_ref().map(|drop| &drop.mark);
+        if mark != self.dragging.neighbors.as_ref().map(|(mark, _)| mark) {
+            self.dragging.neighbors = mark.and_then(|mark| {
+                self.insertion_neighbors(mark).map(|neighbors| (mark.clone(), neighbors))
+            });
+        }
+        self.dragging.motion.sample(self.dragging.neighbors.as_ref().map(|(_, neighbors)| neighbors), px(4.), window, cx);
+    }
+
+    fn insertion_neighbors(&self, mark: &Mark) -> Option<[Option<ItemRef>; 2]> {
+        let (item, after) = match mark {
+            Mark::Before(item) => (item, false),
+            Mark::After(item) => (item, true),
+            Mark::Lane(_) => return None,
+        };
+        let target = match item {
+            ItemRef::Document(id) => CardItem::Document(self.manuscript.position(id)?),
+            ItemRef::Section(id) => CardItem::Section(self.manuscript.section_position(id)?),
+        };
+        if self.layout == LayoutMode::Grid {
+            for row in &self.rows {
+                let Row::Cards(cards) = row else { continue };
+                if let Some(index) = cards.iter().position(|card| *card == target) {
+                    let split = index + usize::from(after);
+                    let item_at = |ix| cards.get(ix).and_then(|card| self.card_ref(card));
+                    return Some([split.checked_sub(1).and_then(item_at), item_at(split)]);
+                }
+            }
+        } else {
+            let heads: Vec<_> = self.rows.iter().filter_map(|row| match row {
+                Row::Cards(cards) => cards.first(),
+                Row::LaneHeading { .. } | Row::Gap(_) => None,
+            }).collect();
+            if let Some(index) = heads.iter().position(|card| **card == target) {
+                let split = index + usize::from(after);
+                let item_at = |ix: usize| heads.get(ix).and_then(|card| self.card_ref(card));
+                return Some([split.checked_sub(1).and_then(item_at), item_at(split)]);
+            }
+        }
+        // Stacked cards have no horizontal neighbor beside their marked edge.
+        Some(if after { [Some(item.clone()), None] } else { [None, Some(item.clone())] })
+    }
+
+    pub(super) fn card_drop_target(&self, card: Div, target: ItemRef, cx: &mut Context<Self>) -> AnyElement {
+        let mark = self.dragging.drop.as_ref().map(|drop| &drop.mark);
+        // Standalone columns clip at the card edge.
+        let inset = if self.layout == LayoutMode::Columns { px(0.) } else { px(-super::GAP / 2. - 1.5) };
+        let drop_bar = || {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .w(px(3.))
+                .rounded_full()
+                .bg(cx.theme().drag_border)
+                .debug_selector(|| "board-drop-line".into())
+        };
+        let clip = Rc::new(Cell::new(Bounds::<Pixels>::default()));
+        let capture = clip.clone();
+        card.when(mark == Some(&Mark::Before(target.clone())), |card| card.child(drop_bar().left(inset)))
+            .when(mark == Some(&Mark::After(target.clone())), |card| card.child(drop_bar().right(inset)))
+            .on_children_prepainted(move |_, window, _| capture.set(window.content_mask().bounds))
+            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
+                let pointer = event.event.position;
+                if event.bounds.contains(&pointer) && clip.get().contains(&pointer) {
+                    let drag = event.drag(cx).kind.clone();
+                    this.drag_over_card(&drag, target.clone(), pointer.x < event.bounds.center().x, cx);
+                }
+            }))
+            .into_any_element()
+    }
+
     pub(super) fn is_dragged_document(&self, id: &Slug) -> bool {
         matches!(&self.dragging.active, Some(DragKind::Scenes(ids)) if ids.contains(id))
     }
@@ -167,6 +246,7 @@ impl Corkboard {
     }
 
     pub(super) fn start_drag_kind(&mut self, kind: DragKind, cx: &mut Context<Self>) {
+        self.arrival.clear();
         let this = cx.entity().downgrade();
         let escape = cx.intercept_keystrokes(move |event, window, cx| {
             let plain = event.keystroke.key == "escape" && !event.keystroke.modifiers.modified();
@@ -298,7 +378,7 @@ impl Corkboard {
             self.dragging.scrolling = None;
             return;
         }
-        if self.layout != super::LayoutMode::Grid || self.scroll_by().is_none() {
+        if self.layout != LayoutMode::Grid || self.scroll_by().is_none() {
             self.dragging.scrolling = None;
             return;
         }
@@ -326,7 +406,7 @@ impl Corkboard {
     }
 
     fn update_scrolled_target(&mut self, cx: &mut Context<Self>) {
-        if self.group_by != GroupBy::Structure || self.layout != super::LayoutMode::Grid {
+        if self.group_by != GroupBy::Structure || self.layout != LayoutMode::Grid {
             return;
         }
         self.dragging.drop = None;

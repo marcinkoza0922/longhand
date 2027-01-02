@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use gpui_kit::component::input::{RangeDecoration, RangeDecorationStyle, TextDecoration};
+use gpui_kit::component::input::{RangeDecoration, RangeDecorationStyle, TextDecoration, TextDecorationCollection};
 use gpui_kit::component::theme::Theme;
 use gpui_kit::*;
 use longhand_core::annotation::{AUTHOR_HUMAN, Annotation, DraftSnapshot, Kind, DocumentAnnotations, Status};
@@ -17,6 +17,8 @@ use super::super::MarkSettings;
 
 #[derive(Default)]
 pub(in crate::editor) struct AnnotationLayer {
+    pub(in crate::editor) dissolve: Option<super::dissolve::Dissolve>,
+    pub(super) dissolve_layer: Option<TextDecorationCollection>,
     pub(in crate::editor) annotations: DocumentAnnotations,
     /// Whether this editor takes annotations (a document's does).
     pub(super) enabled: bool,
@@ -93,7 +95,7 @@ impl AnnotationLayer {
     /// show normally inside them.
     pub(in crate::editor) fn decorations(&self, theme: &Theme, visible: MarkSettings) -> Vec<TextDecoration> {
         let comment = comment_style(theme);
-        let suggestion = suggestion_style(theme);
+        let suggestion = suggestion_style(theme, 1.);
         let todo = todo_style(theme);
         let provisional = provisional_style(theme);
         self.annotations
@@ -239,9 +241,9 @@ fn comment_style(theme: &Theme) -> HighlightStyle {
     HighlightStyle { background_color: Some(theme.yellow.opacity(0.18)), ..Default::default() }
 }
 
-fn suggestion_style(theme: &Theme) -> HighlightStyle {
+pub(super) fn suggestion_style(theme: &Theme, opacity: f32) -> HighlightStyle {
     HighlightStyle {
-        underline: Some(UnderlineStyle { thickness: px(2.), color: Some(theme.green.opacity(0.8)), wavy: false }),
+        underline: Some(UnderlineStyle { thickness: px(2.), color: Some(theme.green.opacity(0.8 * opacity)), wavy: false }),
         ..Default::default()
     }
 }

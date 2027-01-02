@@ -89,10 +89,9 @@ toggles synopsis text on folder and document cards.
 
 ## The corkboard
 
-Cards and Outline rows glow in
-place on hover. In both views, the preview shrinks slightly under the pointer as
-you drag. With reduced motion, the glow still shows and the preview
-changes size immediately.
+Cards and Outline rows glow on hover. The preview shrinks under the
+pointer, immediately with reduced motion. Rows and cards ease apart at
+the [insertion line](../../../spec/planning.md#plan-014) over 120 ms.
 
 Folders show their own synopsis, child count and draft words. Documents
 can show opening prose. Both show their kind and exclusion status.
@@ -187,6 +186,10 @@ control headings and scene breaks. Empty files stay editable.
 - Click **Manuscript** to clear scene selection and focus the whole draft.
 - From planning views, Draft selects the chosen scene or the top scene
   for the inspector and keeps scrolling focus.
+- In a combined Draft, a small dot at the right of the binder row follows
+  the document about a third of the way down the active pane's page. Dots
+  crossfade between rows and change immediately with reduced motion. The
+  marks use reserved end space and leave collapsed branches closed.
 - Views of up to 20 children mount all editors on open.
   Larger views mount them on click. Each child keeps its own file, undo
   history, annotations and inspector details. `Up` on the first line or

@@ -123,10 +123,9 @@ where it began when selection changes.
 
 ### UI-007
 
-A drop MUST show its intended destination before release. Escape
-MUST cancel. When the binder is filtered, a drop MUST target a valid
-container, never an inferred position between visible rows. See
-[planning](planning.md) for the different rules on cards and outline rows.
+A drop MUST show its destination before release. Escape MUST cancel.
+Filtered binder drops MUST target a valid container. Between-row drops
+use the [insertion feedback rules](planning.md#plan-014).
 
 ### UI-008
 
@@ -134,11 +133,12 @@ Binder undo MUST operate on the latest recorded binder change,
 independently of prose undo except for the [cursor split](editor.md#edit-021). It MUST stop on an unsaved conflict, failed
 preparation of history or a reused path that would overwrite new data. A
 failed restore MUST leave the change available to retry. A restored scene
-hidden by a binder filter MUST be revealable.
+hidden by a binder filter MUST be [revealable](arrival.md#ui-023).
 
 Evidence for UI-005 through UI-008 includes [target selection](../../crates/longhand/src/workspace/binder_panel.rs),
 [a_group_or_empty_filter_cannot_delete_the_open_scene](../../crates/longhand/src/workspace/tests/binder.rs),
 [drag and context menu tests](../../crates/longhand/src/workspace/tests/binder_mouse.rs),
+[insertion motion test](../../crates/longhand/src/workspace/tests/binder_mouse/motion.rs),
 [binder undo](../../crates/longhand/src/workspace/binder_undo.rs) and
 [a_reused_path_blocks_the_whole_restore](../../crates/longhand/src/workspace/tests/quality.rs).
 

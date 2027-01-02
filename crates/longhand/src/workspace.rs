@@ -55,13 +55,14 @@ pub struct Workspace {
     palette: Entity<crate::color_picker::Palette>,
     binder: Entity<TreeState>,
     binder_rows: std::cell::OnceCell<Rc<binder_panel::RowData>>,
+    draft_marks: binder_panel::DraftMarks,
     binder_filter: Entity<InputState>,
     /// Retain the command source when a menu temporarily takes focus.
     binder_active: bool,
     /// Set only during synchronous dispatch of a row menu action.
     context_row: Option<SharedString>,
     /// A binder undo restored a row outside the filtered results.
-    binder_reveal: Option<binder::BinderRef>,
+    binder_reveal: binder_panel::Reveal,
     /// Which rows of Notes are expanded, to stay so (`notes`).
     expanded_notes: notes::ExpandedNotes,
     quick_draft: Option<notes::Draft>,
@@ -257,10 +258,11 @@ impl Workspace {
             project,
             binder,
             binder_rows: Default::default(),
+            draft_marks: Default::default(),
             binder_filter,
             binder_active: false,
             context_row: None,
-            binder_reveal: None,
+            binder_reveal: Default::default(),
             expanded_notes: Default::default(),
             quick_draft: None,
             binder_undo: Vec::new(),
@@ -432,6 +434,7 @@ mod lexicon;
 mod manual;
 mod marks;
 mod manuscript_doc;
+mod metadata_feedback;
 mod move_preview;
 mod notes;
 mod novel_settings;

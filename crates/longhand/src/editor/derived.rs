@@ -55,6 +55,7 @@ impl ProseEditor {
 
     pub(super) fn text_changed_inner(&mut self, read_state: bool, cx: &mut Context<Self>) {
         self.clear_arrival(cx);
+        self.clear_suggestion_dissolve(cx);
         self.review_hover.clear(cx);
         self.review_selection.clear(cx);
         if read_state {
@@ -145,7 +146,9 @@ impl ProseEditor {
     /// The text decorations of every layer, as `restyle` applies them.
     #[cfg(test)]
     pub(crate) fn decorations(&self, cx: &App) -> Vec<TextDecoration> {
-        self.composed_decorations(cx)
+        let mut styles = self.composed_decorations(cx);
+        styles.extend(self.suggestion_dissolve_decoration(cx));
+        styles
     }
 
     fn composed_decorations(&self, cx: &App) -> Vec<TextDecoration> {

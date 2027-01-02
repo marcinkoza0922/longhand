@@ -60,6 +60,7 @@ impl OutlineView {
             .text_sm()
             .bg(if selected { active } else { tint })
             .when(!cx.has_active_drag(), |row| crate::manuscript::feedback::row(row, ring, (!selected).then_some(hover)))
+            .children(self.arrival.overlay(&target, cx))
             .child(self.cells(divider, |column| {
                 let id = section.id.clone();
                 let target = ItemRef::Section(id.clone());

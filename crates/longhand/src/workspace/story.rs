@@ -161,7 +161,12 @@ impl Workspace {
             StoryEvent::ScopeSection(section) => {
                 self.scope_manuscript(section.clone(), window, cx);
             }
-            StoryEvent::ShowInFolder(item) => self.show_in_folder(item, window, cx),
+            StoryEvent::ShowInFolder(item) => {
+                self.show_in_folder(item, window, cx);
+                if let Some(doc) = self.manuscript() {
+                    doc.flash_item(item, cx);
+                }
+            }
             StoryEvent::SectionSynopsis { section, synopsis } => {
                 self.section_synopsis_edited(section, synopsis, cx);
             }
@@ -233,14 +238,10 @@ impl Workspace {
             StoryEvent::ReviewFact(id) => self.review_fact(id, window, cx),
             StoryEvent::Create(create) => self.create_for(create, window, cx),
             StoryEvent::DocumentMeta(meta) => {
-                self.inspector_dirty = true;
-                self.document_meta_edited(meta, window, cx);
+                self.edit_document_metadata(std::iter::once(meta.as_ref()), Some(from), window, cx);
             }
             StoryEvent::BatchDocumentMeta(metas) => {
-                self.inspector_dirty = true;
-                for meta in metas {
-                    self.document_meta_edited(meta, window, cx);
-                }
+                self.edit_document_metadata(metas, Some(from), window, cx);
             }
             StoryEvent::PlaceDocument { scene, section, at } => {
                 let landing = Landing::Scene { section: section.clone(), at: *at };
@@ -257,7 +258,7 @@ impl Workspace {
                 self.duplicate_document(scene, cx);
             }
             StoryEvent::ChooseTime => self.choose_event_time(window, cx),
-            StoryEvent::PickForDocument(what) => self.pick_for_document(*what, window, cx),
+            StoryEvent::PickForDocument(what) => self.pick_for_document(*what, from, window, cx),
             StoryEvent::OutlineThread(id) => {
                 let mut filters = self.planning.filters.clone();
                 filters.thread = Some(id.clone());

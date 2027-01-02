@@ -151,6 +151,7 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         // Cancel any previous inline rename cleanly without committing it.
+        self.binder_reveal.arrival.clear();
         self.renaming = None;
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder).default_value(current));
         let subscription = cx.subscribe_in(&input, window, |this, _, event: &InputEvent, window, cx| match event {

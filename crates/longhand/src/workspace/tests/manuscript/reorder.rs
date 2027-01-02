@@ -1,4 +1,6 @@
 //! Corkboard sibling moves on the mixed manuscript tree.
+mod motion;
+
 use super::*;
 use crate::manuscript::model::tests::mixed_tree;
 

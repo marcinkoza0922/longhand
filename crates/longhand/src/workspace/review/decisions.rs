@@ -326,11 +326,12 @@ impl Workspace {
                     self.review_changed(cx);
                     return self.report("The passage changed. Review it again.".into(),cx);
                 }
+                let underline = self.scene_underlines(document_id, id, true, cx).into_iter().find_map(|(_, mark)| mark);
                 self.open_document(document_id.clone(), true, window, cx);
                 if self.is_open(&BinderRef::Document(document_id.clone()))
                     && let Some(editor) = self.annotated_editor(cx)
                 {
-                    editor.update(cx, |e, cx| e.apply_suggestion(id, window, cx));
+                    editor.update(cx, |e, cx| e.apply_suggestion_with_dissolve(id, underline, window, cx));
                 }
                 return;
             }
@@ -345,6 +346,8 @@ impl Workspace {
             self.review_changed(cx);
             return self.report("The feedback changed. Review it again.".into(), cx);
         }
+        let rejected = (!accept && row.summary.kind == Kind::Suggestion)
+            .then(|| self.prepare_scene_rejection(key, cx)).flatten();
         let result = if row.summary.kind == Kind::Comment {
             self.project.resolve_thread(key, accept)
         } else {
@@ -360,6 +363,9 @@ impl Workspace {
                     && self.is_open(&BinderRef::Entity(id.clone()))
                 {
                     self.reopen(false, window, cx);
+                }
+                if let Some(rejected) = rejected {
+                    self.show_scene_rejection(rejected, cx);
                 }
                 self.feedback_saved(cx);
             }

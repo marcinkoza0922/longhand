@@ -127,6 +127,7 @@ impl ResearchView {
                     }
                     p.line = Some(i);
                     p.selected = None;
+                    v.arrival.clear();
                     if let Some(mut s) = p.state() {
                         if let Some(cue) = t.transcript.cues.get(i)
                             && s.digest.as_ref() == Some(&t.transcript.digest)

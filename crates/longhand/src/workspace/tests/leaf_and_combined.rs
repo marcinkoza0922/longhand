@@ -1,7 +1,7 @@
 //! Leaf schema levels as text files, automatic leaf-to-parent conversion,
 //! combined editable parent views, and scoped binder context menus.
 
-use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size};
+use gpui::{Modifiers, MouseButton, MouseMoveEvent, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size};
 use longhand_core::levels::Levels;
 use longhand_core::{Project, Slug};
 
@@ -26,6 +26,72 @@ fn right_click_row(cx: &mut VisualTestContext, row: &'static str) {
     cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::none());
     cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::none());
     cx.run_until_parked();
+}
+
+#[gpui::test]
+fn draft_marks_the_document_at_the_reading_position(cx: &mut TestAppContext) {
+    init(cx);
+    let dir = tempfile::tempdir().unwrap();
+    let mut project = Project::create(dir.path().join("novel"), "Novel").unwrap();
+    let folder = project.chapters().next().unwrap().id.clone();
+    let first = project.structure.documents().next().unwrap().clone();
+    let prose = "A line of prose.\n\n".repeat(60);
+    project.save_document_prose(&first, &prose).unwrap();
+    project.insert_document_with(&folder, 1, "Second", &prose, |_| {}).unwrap();
+    let (ws, cx) = open_with_root(cx, project.root(), UiStateStore::none());
+    cx.update(|window, cx| {
+        window.activate_window();
+        cx.set_reduce_motion(true);
+    });
+    cx.simulate_resize(size(px(1400.), px(960.)));
+    cx.run_until_parked();
+
+    click(cx, "binder-row-section:chapter-1");
+    cx.simulate_keystrokes("ctrl-2");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("binder-draft-scene:untitled-scene").is_some());
+    assert!(cx.debug_bounds("binder-row-scene:second").is_some());
+    let page = cx.debug_bounds("reading").unwrap();
+    let position = point(page.left() + px(12.), page.center().y);
+    cx.simulate_event(MouseMoveEvent { position, ..Default::default() });
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    // First scroll within the long document to bring the next one into the list's
+    // measurement range. Then leave a quarter of the viewport above its start.
+    for remaining in [0.9, 0.25] {
+        let first_bounds = cx.debug_bounds("reading-editor-untitled-scene").unwrap();
+        cx.simulate_event(ScrollEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(0.), page.top() + page.size.height * remaining - first_bounds.bottom())),
+            ..Default::default()
+        });
+    }
+    assert!(cx.debug_bounds("binder-draft-scene:second").is_some());
+    assert!(cx.debug_bounds("binder-draft-scene:untitled-scene").is_some(), "the old dot fades out as the new one appears");
+    cx.executor().advance_clock(std::time::Duration::from_millis(150));
+    cx.update(|window, cx| {
+        window.simulate_next_frame(cx);
+        window.draw(cx).clear(cx);
+    });
+    assert!(cx.debug_bounds("binder-draft-scene:untitled-scene").is_none());
+    ws.read_with(cx, |ws, cx| {
+        assert_eq!(ws.pane.target(), Some(&BinderRef::Section(folder)));
+        assert_eq!(ws.binder.read(cx).selected_item().map(|item| item.id.as_ref()), Some("section:chapter-1"));
+    });
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    cx.simulate_resize(size(px(1400.), px(600.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("binder-draft-scene:untitled-scene").is_some(), "a shorter viewport moves the reading position back into the first document");
+    assert!(cx.debug_bounds("binder-draft-scene:second").is_none());
+    cx.simulate_resize(size(px(1400.), px(960.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("binder-draft-scene:second").is_some());
+    cx.simulate_keystrokes("home");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("binder-draft-scene:untitled-scene").is_some());
+    assert!(cx.debug_bounds("binder-draft-scene:second").is_none());
+    click(cx, "pane-view-outline");
+    assert!(cx.debug_bounds("binder-draft-scene:untitled-scene").is_none());
 }
 
 #[gpui::test]

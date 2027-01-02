@@ -15,6 +15,7 @@ use super::menus::{build_pov_menu, build_status_menu, build_threads_menu};
 use super::options::status_color;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
 use crate::manuscript::model::{DocumentRow, DocumentSignals};
+use crate::metadata_feedback::Field;
 use crate::story::StoryEvent;
 use crate::story::colors::issue_color;
 
@@ -96,11 +97,13 @@ impl Corkboard {
                     .h(px(18.))
                     .px_1p5()
                     .rounded_full()
+                    .relative()
                     .bg(s_color.opacity(0.16))
                     .text_xs()
                     .font_medium()
                     .text_color(theme.foreground)
                     .tooltip("Change status")
+                    .children(self.metadata_cue.field("card", &id, Field::Status, cx).map(|tint| tint.rounded_full()))
                     .child(
                         h_flex()
                             .items_center()
@@ -130,12 +133,14 @@ impl Corkboard {
                         .ghost()
                         .xsmall()
                         .compact()
+                        .relative()
                         .h(px(18.))
                         .px_0p5()
                         .max_w_full()
                         .text_xs()
                         .text_color(muted)
                         .tooltip(tip)
+                        .children(self.metadata_cue.field("card", &id, Field::Pov, cx))
                         .child(div().max_w_full().truncate().child(pov))
                         .dropdown_menu(move |menu, _, _| {
                             build_pov_menu(menu, &pov_targets, &pov_choices, cur_pov.as_ref(), b_pov.clone())
@@ -163,8 +168,10 @@ impl Corkboard {
                         .ghost()
                         .xsmall()
                         .compact()
+                        .relative()
                         .h(px(18.))
                         .px_1()
+                        .children(self.metadata_cue.field("card", &id, Field::Threads, cx))
                         .child(thread_dots(&id, &scene.threads, cx))
                         .dropdown_menu(move |menu, _, _| {
                             build_threads_menu(menu, &th_targets, &all_th, &own_th, b_th.clone())
@@ -189,7 +196,7 @@ impl Corkboard {
                     .text_color(muted)
                     .child(status_pill)
                     .child(threads_el)
-                    .child(div().flex_none().child(count)),
+                    .child(div().relative().flex_none().children(self.metadata_cue.field("card", &id, Field::Goal, cx)).child(count)),
             )
             .into_any_element()
     }

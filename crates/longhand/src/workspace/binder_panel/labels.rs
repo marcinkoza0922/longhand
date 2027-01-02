@@ -21,6 +21,19 @@ pub(super) fn indent(depth: usize) -> Pixels {
     px(f32::lossy_from(depth) * 14.)
 }
 
+pub(super) fn beside_mark(ix: usize, id: &SharedString, color: Hsla) -> impl IntoElement {
+    let name = format!("binder-beside-{id}");
+    div()
+        .id(("binder-beside", ix))
+        .debug_selector(move || name)
+        .flex_none()
+        .pr_1()
+        .text_xs()
+        .text_color(color)
+        .tooltip(crate::keys::tip("Open in other pane"))
+        .child("●")
+}
+
 /// Shared across draws and tabs until `refresh_binder` replaces the tree.
 /// Selection, drag state, theme colors and cover settings remain live.
 pub(in crate::workspace) struct RowData {

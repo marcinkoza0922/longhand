@@ -44,7 +44,8 @@ impl TimelineView {
                         } else {
                             gap_label(gap.as_deref(), c)
                         };
-                        item_row(ix, strip, content, selected, focused, c)
+                        let arrival = self.arrival.overlay(&entry.item, cx);
+                        item_row(ix, strip, content, selected, focused, c, arrival)
                             .on_click(cx.listener(move |this, event, window, cx| {
                                 this.on_row_click(ix, this.side, event, window, cx)
                             }))
@@ -66,6 +67,7 @@ impl TimelineView {
                             };
                             let cell = cell_box(("timeline-cell", ix * 2 + side.index()), state, focused, c)
                                 .debug_selector(move || format!("timeline-cell-{ix}-{}", side.index()))
+                                .children(self.arrival.overlay(&item.item, cx).filter(|_| side == self.side))
                                 .child(content)
                                 .on_click(cx.listener(move |this, event, window, cx| {
                                     this.on_row_click(ix, side, event, window, cx)
@@ -163,6 +165,7 @@ fn item_row(
     selected: bool,
     focused: bool,
     c: Colors,
+    arrival: Option<Div>,
 ) -> Stateful<Div> {
     v_flex()
         .id(("timeline-row", ix))
@@ -172,6 +175,7 @@ fn item_row(
         .child(strip)
         .child(
             div()
+                .relative()
                 .h(px(CONTENT))
                 .mx(px(MARGIN))
                 .px(px(PAD_X - MARGIN - 1.))
@@ -181,6 +185,7 @@ fn item_row(
                 .cursor_pointer()
                 .when(!selected, |this| this.hover(|s| s.bg(c.hover)))
                 .when(selected, |this| this.bg(c.selected).when(focused, |this| this.border_color(c.selected_border)))
+                .children(arrival)
                 .child(content),
         )
 }
@@ -196,6 +201,7 @@ enum CellState {
 fn cell_box(id: impl Into<ElementId>, state: CellState, focused: bool, c: Colors) -> Stateful<Div> {
     div()
         .id(id)
+        .relative()
         .size_full()
         .px(px(PAD_X - MARGIN - 1.))
         .rounded_sm()

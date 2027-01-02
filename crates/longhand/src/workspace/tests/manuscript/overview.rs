@@ -129,12 +129,44 @@ fn show_in_folder_clears_the_filter_and_selects_the_actual_document(cx: &mut Tes
     book.click("filter-missing");
     book.keys("end");
     assert_eq!(book.selected(), Some(scene("storm")));
+    assert!(!book.drawn("arrival-highlight"));
     book.cx.dispatch_action(crate::manuscript::ShowInFolder);
     book.cx.run_until_parked();
     assert_eq!(book.at().0, Some(BinderRef::Section(slug("chapter-2"))));
     assert!(!book.drawn("planning-matches-1"));
     assert_eq!(book.selected(), Some(scene("storm")));
     assert!(!book.drawn("board-heading-Chapter 2"));
+    let cue = book.cx.debug_bounds("arrival-highlight").unwrap();
+    assert!(book.cx.debug_bounds("card-storm").unwrap().contains(&cue.center()));
+    book.cx.simulate_click(
+        cue.center(),
+        gpui::Modifiers { control: true, ..Default::default() },
+    );
+    book.cx.run_until_parked();
+    assert!(!book.drawn("arrival-highlight"));
+    book.click("filter-missing");
+    book.keys("end");
+    book.cx.dispatch_action(crate::manuscript::ShowInFolder);
+    book.cx.run_until_parked();
+    assert!(book.drawn("arrival-highlight"));
+    book.keys("ctrl-a");
+    assert!(!book.drawn("arrival-highlight"));
+}
+
+#[gpui::test]
+fn outline_marks_the_revealed_row_and_clears_the_cue_when_editing(cx: &mut TestAppContext) {
+    let mut book = planned(cx);
+    book.keys("ctrl-alt-v o backspace backspace");
+    book.click("filter-missing");
+    book.keys("end");
+    assert_eq!(book.selected(), Some(scene("storm")));
+    assert!(!book.drawn("arrival-highlight"));
+    book.cx.dispatch_action(crate::manuscript::ShowInFolder);
+    book.cx.run_until_parked();
+    let cue = book.cx.debug_bounds("arrival-highlight").unwrap();
+    assert!(book.cx.debug_bounds("outline-storm").unwrap().contains(&cue.center()));
+    book.keys("space");
+    assert!(!book.drawn("arrival-highlight"));
 }
 
 #[gpui::test]

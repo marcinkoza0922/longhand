@@ -54,6 +54,7 @@ impl Corkboard {
 
     pub(super) fn set_selected(&mut self, item: Option<ItemRef>, cx: &mut Context<Self>) {
         if self.selected != item {
+            self.arrival.clear();
             self.finish(cx);
         }
         self.selected_documents.clear();
@@ -72,6 +73,16 @@ impl Corkboard {
         self.set_selected(item, cx);
         self.scroll_to_selection();
         cx.notify();
+    }
+
+    pub(in crate::manuscript) fn flash_selected(&mut self, item: &ItemRef, cx: &mut Context<Self>) {
+        // A document can have a card in several thread groups. There is no
+        // single destination to tint in that layout (docs/spec/arrival.md#ui-023).
+        if self.selected.as_ref() == Some(item)
+            && self.selected_card().is_some_and(|card| self.visible.iter().filter(|visible| **visible == card).take(2).count() == 1)
+        {
+            self.arrival.flash(item.clone(), |view| &mut view.arrival, cx);
+        }
     }
 
     pub(super) fn visible_ancestor_of(&self, item: &ItemRef) -> Option<ItemRef> {
@@ -102,6 +113,9 @@ impl Corkboard {
     pub(super) fn click_scene_card(&mut self, id: &Slug, modifiers: Modifiers, cx: &mut Context<Self>) {
         self.finish(cx);
         let toggle = modifiers.control || modifiers.platform;
+        if modifiers.shift || toggle {
+            self.arrival.clear();
+        }
         if modifiers.shift {
             let anchor = self.selected_visible_index();
             let dest = self
@@ -145,6 +159,7 @@ impl Corkboard {
     }
 
     pub(super) fn select_all_visible(&mut self, cx: &mut Context<Self>) {
+        self.arrival.clear();
         self.selected_documents.clear();
         for card in &self.visible {
             if let CardItem::Document(ix) = card

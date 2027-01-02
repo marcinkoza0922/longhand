@@ -42,12 +42,21 @@ impl Inspector {
 
     /// Change the document's metadata and report it, if it changed.
     pub(super) fn apply(&mut self, edit: impl FnOnce(&mut DocumentMeta), cx: &mut Context<Self>) {
+        self.apply_from(None, edit, cx);
+    }
+
+    pub(super) fn apply_from(
+        &mut self, origin: Option<EntityId>, edit: impl FnOnce(&mut DocumentMeta), cx: &mut Context<Self>,
+    ) {
         let Subject::Document(info) = &mut self.subject else { return };
         let mut meta = info.meta.clone();
         edit(&mut meta);
         if meta != info.meta {
             info.meta = meta.clone();
-            cx.emit(InspectorEvent::DocumentMetaChanged(meta));
+            cx.emit(match origin {
+                Some(view) => InspectorEvent::PlanningDocumentMetaChanged(view, Box::new(meta)),
+                None => InspectorEvent::DocumentMetaChanged(meta),
+            });
         }
         cx.notify();
     }
@@ -254,8 +263,9 @@ impl Inspector {
 
     /// Ask for the point-of-view character: characters (including subtypes),
     /// the built-in narrator (unless a character fills that role), and "None".
-    pub(crate) fn pick_pov(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn pick_pov(&mut self, origin: EntityId, window: &mut Window, cx: &mut Context<Self>) {
         let Subject::Document(info) = &self.subject else { return };
+        let scene = info.meta.id.clone();
         let current = info.meta.pov.clone();
         let character = Slug::new("character").ok();
         let mut choices: Vec<(Slug, String, String)> = self
@@ -296,12 +306,17 @@ impl Inspector {
             create,
             move |picked, _, cx| {
                 let this = &this;
-                let asked = this.update(cx, |form, cx| match picked {
-                    Picked::Item(ix) => {
-                        let Some(pov) = targets.get(ix).cloned() else { return };
-                        form.apply(|meta| meta.pov = pov, cx);
+                let asked = this.update(cx, |form, cx| {
+                    if form.document_meta().map(|meta| &meta.id) != Some(&scene) { return }
+                    match picked {
+                        Picked::Item(ix) => {
+                            let Some(pov) = targets.get(ix).cloned() else { return };
+                            form.apply_from(Some(origin), |meta| meta.pov = pov, cx);
+                        }
+                        Picked::New(name) => form.create(what, name, move |form, id, cx| {
+                            form.apply_from(Some(origin), |meta| meta.pov = Some(id), cx);
+                        }, cx),
                     }
-                    Picked::New(name) => form.create(what, name, |form, id, cx| form.apply(|meta| meta.pov = Some(id), cx), cx),
                 });
                 asked.ok(); // gone with its window
             },

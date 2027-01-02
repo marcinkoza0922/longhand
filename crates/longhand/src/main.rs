@@ -15,6 +15,7 @@
 
 mod about;
 mod app;
+mod arrival;
 mod assets;
 mod choice_button;
 mod choice_select;
@@ -50,6 +51,7 @@ mod manual;
 mod manuscript;
 mod navigation;
 mod menus;
+mod metadata_feedback;
 mod page;
 mod picker;
 mod playback;
@@ -57,6 +59,7 @@ mod pdf_worker;
 mod progress;
 mod recent_projects;
 mod research_dialog;
+mod reorder_motion;
 mod scene_title;
 mod search_panel;
 mod settings;

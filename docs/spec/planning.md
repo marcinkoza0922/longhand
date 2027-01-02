@@ -17,7 +17,13 @@ root for a top-level document.
 ### PLAN-002
 
 A folder's Draft MUST allow editing consecutive documents in
-place. Changing views within a folder MUST preserve scope. The explicit
+place. In the active pane's combined Draft, including at the root, the
+binder MUST mark the visible row for the document one third of the way down
+the viewport. A heading introduces the next document. Scrolling and
+resizing MUST update the mark without changing binder selection, expansion
+or focus. The mark MUST crossfade between documents in the same Draft
+and update immediately with reduced motion. Changing views within a folder
+MUST preserve scope. The explicit
 **Manuscript Corkboard** and **Manuscript Outline** commands MUST go to
 the root and clear shared filters. They MUST expose the whole plan as
 structural columns or an expanded table, respectively.
@@ -37,7 +43,7 @@ branch that contains the selected row MUST select the folded ancestor.
 When a nested Outline row has only its ancestor visible on
 Corkboard, switching MUST select that ancestor. Returning MUST recover the
 nested selection unless the writer chose a different card. **Show in folder**
-MUST clear filters and reveal the actual item in its parent.
+MUST clear filters and [reveal](arrival.md#ui-023) the actual item in its parent.
 
 ### PLAN-005
 
@@ -54,6 +60,7 @@ scrolling.
 
 Evidence for PLAN-001 through PLAN-005 includes [view switching](../../crates/longhand/src/workspace/manuscript_doc.rs),
 [draft_keeps_the_current_document](../../crates/longhand/src/workspace/tests/panes/navigation_tests.rs),
+[draft_marks_the_document_at_the_reading_position](../../crates/longhand/src/workspace/tests/leaf_and_combined.rs),
 [whole-manuscript tests](../../crates/longhand/src/workspace/tests/manuscript/outlining.rs),
 [outline_expansion_and_nested_selection_follow_the_writer](../../crates/longhand/src/workspace/tests/manuscript/hierarchy.rs),
 [manuscript_views_keep_the_writers_inspector_choice](../../crates/longhand/src/workspace/tests/manuscript/overview.rs),
@@ -158,6 +165,12 @@ outline MUST NOT allow a sibling reorder. A metadata lane drop instead
 changes the corresponding assignment. Moving several selected documents
 MUST preserve their relative binder order.
 
+During a valid drag insertion, nearby rows or cards SHOULD ease apart at
+the insertion line, with the drop target and line at their original
+positions. The line MUST remain visible without displacement when reduced
+motion is on. Leaving the insertion target, cancelling or releasing MUST
+clear the preview.
+
 ### PLAN-015
 
 A proposed move that changes tracked continuity answers MUST
@@ -165,11 +178,24 @@ show the affected answers before modifying the tree. Cancel MUST leave
 order and the undo stack unchanged. Confirmation MUST revalidate the
 preview. One successful move MUST be undoable as one binder action.
 
+### PLAN-016
+
+A committed change to Status, POV, Threads, Location, Time or Goal SHOULD
+briefly tint the corresponding visible field in a connected view. The cue
+MUST identify the document and field. It MUST preserve active editors,
+selection and scroll position. Draft keystrokes, unchanged values and
+automatic refresh MUST NOT start a cue. Reduced motion holds the tint
+still until it clears.
+
+[Metadata tests](../../crates/longhand/src/workspace/tests/manuscript/metadata.rs)
+exercise the Outline, Corkboard and inspector connections.
+
 Evidence for PLAN-011 through PLAN-015 includes [hover_keeps_card_paint_at_native_size](../../crates/longhand/src/workspace/tests/manuscript/corkboard.rs),
 [table_actions_share_the_selected_and_hovered_row_backgrounds](../../crates/longhand/src/workspace/tests/manuscript/outlining.rs),
 [sorting and columns](../../crates/longhand/src/manuscript/outline/columns.rs),
 [edits_the_outlines_cells](../../crates/longhand/src/workspace/tests/manuscript.rs),
-[reorder tests](../../crates/longhand/src/workspace/tests/manuscript/reorder.rs)
+[reorder tests](../../crates/longhand/src/workspace/tests/manuscript/reorder.rs),
+[insertion motion tests](../../crates/longhand/src/workspace/tests/manuscript/reorder/motion.rs)
 and [preview_cancels_then_confirms_one_undoable_move](../../crates/longhand/src/workspace/tests/manuscript/continuity.rs).
 
 ## Design history

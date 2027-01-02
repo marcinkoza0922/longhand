@@ -14,6 +14,7 @@ use crate::binder::BinderRef;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
 use crate::manuscript::controls;
 use crate::manuscript::dropdown::{Host, Kind};
+use crate::metadata_feedback::Field;
 use crate::story::StoryEvent;
 
 const ROW_H: f32 = 30.;
@@ -30,6 +31,7 @@ impl OutlineView {
         let row = h_flex()
             .id(SharedString::from(key.clone()))
             .debug_selector(|| key)
+            .relative()
             .w_full()
             .on_hover(move |over, _, cx| hovered.write(cx, *over));
         (row, show_actions)
@@ -177,6 +179,7 @@ impl OutlineView {
             .when(self.manuscript.planning.highlighted.contains(scene.id()), |row| row.bg(ring.opacity(0.14)))
             .when(selected, |this| this.bg(active))
             .when(!cx.has_active_drag(), |row| crate::manuscript::feedback::row(row, ring, (!selected).then_some(hover)))
+            .children(self.arrival.overlay(&target, cx))
             .child(self.cells(divider, |column| {
                 let id = scene.id().clone();
                 let target = ItemRef::Document(id.clone());
@@ -185,6 +188,7 @@ impl OutlineView {
                 let key = column.key(&self.manuscript);
                 self.cell(column)
                     .id(SharedString::from(format!("{id}-{key}")))
+                    .relative()
                     .debug_selector({
                         let id = id.clone();
                         move || format!("outline-{id}-{key}")
@@ -193,6 +197,8 @@ impl OutlineView {
                     .border_color(if here && focused { ring } else { transparent_black() })
                     .rounded_sm()
                     .cursor_pointer()
+                    .children(metadata_field(column).filter(|_| editing.is_none())
+                        .and_then(|field| self.metadata_cue.field("outline", &id, field, cx)))
                     .child(match editing {
                         Some(editing) => editing.render(column.label(&self.manuscript), cx),
                         None => self.render_cell(scene, column, show_actions, cx),
@@ -301,6 +307,18 @@ impl OutlineView {
     }
 }
 
+fn metadata_field(column: Column) -> Option<Field> {
+    match column {
+        Column::Status => Some(Field::Status),
+        Column::Pov => Some(Field::Pov),
+        Column::Threads => Some(Field::Threads),
+        Column::Location => Some(Field::Location),
+        Column::Time => Some(Field::Time),
+        Column::Goal => Some(Field::Goal),
+        Column::Title | Column::Synopsis | Column::Words | Column::Author => None,
+    }
+}
+
 fn render_unplaced(heading: &Heading, cx: &mut Context<OutlineView>) -> AnyElement {
     let theme = cx.theme();
     h_flex()
@@ -318,12 +336,13 @@ fn render_unplaced(heading: &Heading, cx: &mut Context<OutlineView>) -> AnyEleme
 }
 
 impl Render for OutlineView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.reflow.managed() && self.viewport != self.reflow.width {
             self.viewport = self.reflow.width;
             self.reveal_column();
             self.list.remeasure();
         }
+        self.sample_insertion(window, cx);
         let error = self.edit_error.clone();
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),

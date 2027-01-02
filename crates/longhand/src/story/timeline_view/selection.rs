@@ -41,6 +41,7 @@ impl TimelineView {
 
     pub(super) fn set_selected(&mut self, item: Option<TimeRef>, cx: &mut Context<Self>) {
         if self.selected != item {
+            self.arrival.clear();
             self.selected = item;
             cx.emit(StoryEvent::Selected(self.selected()));
         }
@@ -48,6 +49,9 @@ impl TimelineView {
 
     /// Select what a row shows (on `side`, in Both) and keep it in sight.
     fn select_row(&mut self, row: usize, side: Side, cx: &mut Context<Self>) {
+        if self.side != side {
+            self.arrival.clear();
+        }
         self.side = side;
         if let Some(item) = self.item_at(row) {
             self.set_selected(Some(item), cx);
@@ -121,7 +125,7 @@ impl TimelineView {
     }
 
     pub(super) fn on_cycle_order(&mut self, _: &CycleOrder, _: &mut Window, cx: &mut Context<Self>) {
-        self.set_order(self.order.next(), cx);
+        self.choose_order(self.order.next(), cx);
     }
 
     pub(super) fn on_cycle_lanes(&mut self, _: &CycleLanes, _: &mut Window, cx: &mut Context<Self>) {
@@ -139,6 +143,7 @@ impl TimelineView {
     /// In Both, move in the other column, keeping the same scene selected.
     fn switch_side(&mut self, side: Side, cx: &mut Context<Self>) {
         if self.order == Order::Both && self.side != side {
+            self.arrival.clear();
             self.side = side;
             self.scroll_to_selection();
             cx.notify();

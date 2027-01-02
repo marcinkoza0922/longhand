@@ -45,6 +45,7 @@ use super::marks::MarkLayer;
 
 mod cards;
 mod commands;
+mod dissolve;
 mod layer;
 #[cfg(test)]
 mod tests;
@@ -56,6 +57,7 @@ pub use cards::{author_label, excerpt, time_label};
 pub(super) use cards::glow_card;
 pub(super) use layer::{AnnotationLayer, is_comment_thread, is_deletable, is_link_override};
 use layer::{Placed, StatusChange, is_open_note, is_open_suggestion, is_writers};
+pub(crate) use dissolve::SuggestionUnderline;
 
 actions!(
     scene_editor,
@@ -99,6 +101,7 @@ impl ProseEditor {
     /// Show these annotations; their ranges must refer to the current text.
     /// From now on the editor takes new annotations.
     pub fn set_annotations(&mut self, annotations: DocumentAnnotations, cx: &mut Context<Self>) {
+        self.clear_suggestion_dissolve(cx);
         self.annotations.annotations = annotations;
         self.annotations.enabled = true;
         if self.defer_sync {
@@ -134,6 +137,9 @@ impl ProseEditor {
             theirs.attach(&text);
         }
         self.annotations.annotations.merge(base, &theirs, &text);
+        if self.annotations.dissolve.as_ref().is_some_and(|d| !d.still_decided(&self.annotations.annotations)) {
+            self.clear_suggestion_dissolve(cx);
+        }
         self.hide_card(cx);
         self.refresh_annotations(cx);
     }
@@ -351,17 +357,25 @@ impl ProseEditor {
     /// Resolve or reject, as a step of the undo history.
     fn set_annotation_status(&mut self, id: &str, status: Status, cx: &mut Context<Self>) {
         let Some(before) = self.placed(id) else { return };
+        let underline = if status == Status::Rejected {
+            self.suggestion_underline(id, false, cx)
+        } else {
+            None
+        };
+        self.clear_suggestion_dissolve(cx);
         let after = Placed { status, range: before.range.clone() };
         self.annotations.annotations.set_status(id, status);
         let step = self.state.update(cx, |state, _| state.push_undo_marker());
         self.annotations.history.insert(step, StatusChange { id: id.to_owned(), before, after });
         self.annotations_changed(cx);
+        self.dissolve_suggestion(underline, cx);
     }
 
     /// The editor's history undid or redid a step: put back, or make again,
     /// the status or draft-mark change that went with it. The text is already
     /// as it was.
     pub(super) fn history_replayed(&mut self, event: &InputHistoryEvent, cx: &mut Context<Self>) {
+        self.clear_suggestion_dissolve(cx);
         let mut changed = self.annotations.highlights.get(&event.step)
             .is_some_and(|change| change.replay(&mut self.annotations.annotations, event.undo));
         if let Some(change) = self.annotations.history.get(&event.step).cloned() {

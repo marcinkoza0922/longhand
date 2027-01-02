@@ -67,7 +67,7 @@ impl Workspace {
     }
 
     pub(super) fn reveal_new_root(&mut self, id: Slug, window: &mut Window, cx: &mut Context<Self>) {
-        self.binder_reveal = None;
+        self.binder_reveal = Default::default();
         if !self.binder_filter.read(cx).value().is_empty() {
             self.binder_filter.update(cx, |input, cx| input.set_value("", window, cx));
         }

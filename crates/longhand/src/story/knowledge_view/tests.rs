@@ -171,6 +171,22 @@ fn keys(cx: &mut VisualTestContext, keys: &str) {
     cx.run_until_parked();
 }
 
+#[gpui::test]
+fn revealing_an_existing_fact_marks_its_header_without_editing_the_fact(cx: &mut TestAppContext) {
+    let (setup, cx) = setup(cx);
+    let fact = slug(CURSE);
+    let row = setup.view.read_with(cx, |view, _| view.matrix.fact_index(&fact).unwrap());
+    let header = if row == 0 { "knowledge-fact-0" } else { "knowledge-fact-1" };
+    assert!(cx.debug_bounds("arrival-highlight").is_none());
+    setup.view.update(cx, |view, cx| view.reveal(&fact, true, cx));
+    cx.run_until_parked();
+    let cue = cx.debug_bounds("arrival-highlight").unwrap();
+    assert!(cx.debug_bounds(header).unwrap().contains(&cue.center()));
+    assert!(!setup.events.borrow().iter().any(|event| matches!(event, StoryEvent::SaveFact(_))));
+    keys(cx, if row == 0 { "down" } else { "up" });
+    assert!(cx.debug_bounds("arrival-highlight").is_none());
+}
+
 /// The state of `who` regarding `fact` at the view's step.
 fn state(view: &Entity<KnowledgeView>, fact: &str, who: &str, cx: &mut VisualTestContext) -> KnowledgeState {
     view.read_with(cx, |v, _| {

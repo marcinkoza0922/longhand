@@ -21,6 +21,7 @@ use super::{
 };
 use crate::codex::EntityCard;
 use crate::config::{Config, KeymapConfig, Preset};
+mod dissolve;
 
 fn slug(s: &str) -> Slug {
     Slug::new(s).unwrap()
@@ -240,7 +241,7 @@ fn applying_a_suggestion_is_one_undo_step(cx: &mut TestAppContext) {
     assert_eq!(status_of(&editor, cx, &ids[0]), Status::Applied);
     assert_eq!(range_of(&editor, cx, &ids[0]), Some(14..18), "on its replacement");
     assert_eq!(range_of(&editor, cx, &ids[1]), Some(24..28), "the comment after it moved");
-    assert!(styles_on(&editor, cx, 14..18).is_empty(), "no longer underlined");
+    assert_eq!(quote_of(&editor, cx, &ids[0]), "quay");
 
     let changed = changes(&editor, cx);
     undo(cx);

@@ -249,7 +249,7 @@ impl Workspace {
         window.viewport_size().width >= (MIN_EDITOR_WIDTH + RAIL) * 2.
     }
 
-    fn sidebars(&self, window: &Window) -> [bool; 2] {
+    pub(super) fn sidebars(&self, window: &Window) -> [bool; 2] {
         let normal = [self.show_binder, self.inspector_shown()];
         if !self.panels.prefer_panes || self.beside.is_none() || self.in_focus_mode() || !self.can_fit_panes(window) {
             return normal;
@@ -344,12 +344,13 @@ impl Workspace {
         self.panels.pane_edges = self.header_offsets(editor_width, start, end);
         let displacement = (start != Pixels::ZERO || end != Pixels::ZERO).then_some(start + end);
         self.position_sheet(displacement, editor_width, window, cx);
-        let mut binder = panel(&BINDER, show_binder, binder_width);
-        if collapsing == Some(BINDER_IX) {
-            binder = binder.when(has_rails, |this| this.child(self.render_rail(Side::Left, cx)));
-        } else if show_binder {
-            let content = self.render_binder(cx).into_any_element();
+        let mut binder = panel(&BINDER, show_binder, binder_width)
+            .when(collapsing == Some(BINDER_IX) && has_rails, |this| this.child(self.render_rail(Side::Left, cx)));
+        if show_binder && collapsing != Some(BINDER_IX) {
+            let content = self.render_binder(window, cx).into_any_element();
             binder = binder.child(self.panels.slide.sidebar(Panel::Binder, content, start, binder_width, cx));
+        } else {
+            self.draft_marks = Default::default();
         }
         let mut inspector = panel(&INSPECTOR, show_inspector, inspector_width);
         if collapsing == Some(INSPECTOR_IX) {

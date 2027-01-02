@@ -142,6 +142,7 @@ pub enum InspectorEvent {
     ShowInIssues(longhand_core::review::ReviewKey),
     /// The writer edited the document's metadata in the inspector.
     DocumentMetaChanged(DocumentMeta),
+    PlanningDocumentMetaChanged(EntityId, Box<DocumentMeta>),
     ItemChanged { before: Box<longhand_core::project::ItemSettings>, after: Box<longhand_core::project::ItemSettings> },
     /// The writer edited a folder's synopsis in the inspector.
     SectionSynopsisChanged { section: Slug, synopsis: String },
@@ -221,6 +222,7 @@ impl Colors {
 }
 
 pub struct Inspector {
+    metadata_cue: crate::metadata_feedback::Cue,
     all_facts: bool,
     /// Continuity facts whose extra sources/tracking details are expanded.
     expanded_facts: HashSet<Slug>,
@@ -327,6 +329,7 @@ impl Inspector {
             status,
             pov,
             pov_delegate,
+            metadata_cue: Default::default(),
             location,
             location_delegate,
             author,
@@ -362,6 +365,7 @@ impl Inspector {
             self.sync_author(info.author.as_deref(), &info.inherited_author, !same, window, cx);
         }
         if !same {
+            self.metadata_cue.clear();
             self.disclosure = Default::default();
             self.review_field=None;
             self.end_preview(cx);

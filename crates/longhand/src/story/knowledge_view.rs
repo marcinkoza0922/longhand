@@ -89,6 +89,7 @@ struct Selection {
 }
 
 pub struct KnowledgeView {
+    arrival: crate::arrival::Arrival<Slug>,
     pub(crate) reflow: crate::page::reflow::Reflow,
     width: Pixels,
     height: Pixels,
@@ -120,6 +121,7 @@ impl KnowledgeView {
         let step = matrix.order(order).steps.len().saturating_sub(1);
         let selection = Selection { row: 0, col: (!matrix.characters.is_empty()).then_some(0) };
         Self {
+            arrival: Default::default(),
             reflow: Default::default(),
             width: px(0.),
             height: px(0.),
@@ -140,6 +142,7 @@ impl KnowledgeView {
     /// change): show it as it is now, keeping the selection if it still
     /// exists.
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
+        self.arrival.clear();
         let step = self.current_step().cloned();
         let fact = self.selected_fact().map(|f| f.id.clone());
         let who = self.selected_character().map(|c| c.who.clone());
@@ -184,9 +187,12 @@ impl KnowledgeView {
     }
 
     /// Select a fact's row.
-    pub fn reveal(&mut self, fact: &Slug, cx: &mut Context<Self>) {
+    pub fn reveal(&mut self, fact: &Slug, explicit: bool, cx: &mut Context<Self>) {
         if let Some(row) = self.matrix.fact_index(fact) {
             self.select(Selection { row, col: self.selection.col }, cx);
+            if explicit {
+                self.arrival.flash(fact.clone(), |view| &mut view.arrival, cx);
+            }
         }
     }
 
@@ -224,6 +230,7 @@ impl KnowledgeView {
         let selection = self.clamped(selection);
         let fact_changed = selection.row != self.selection.row;
         if selection != self.selection {
+            self.arrival.clear();
             self.menu = None;
         }
         self.selection = selection;

@@ -369,6 +369,9 @@ or click one in the header:
   order, joined by lines, so you can see the shape of a non-linear book.
   Left and Right choose the column that Up and Down move in.
 
+When changing orders moves the selected item, it briefly highlights in
+its new position.
+
 **Lanes** ({timeline_view::CycleLanes}) add columns: none, one per POV
 character (a filled marker for the scene's POV, a ring for an event the
 character takes part in), or one per thread, in its color.
@@ -425,7 +428,7 @@ right. In a narrow pane, the fact label shrinks to keep a character in
 view. In the smallest panes the reader scrolls with the other characters.
 Use the arrow keys to move between cells and read the selected fact below.
 
-Click **Select fact…** to find a saved fact. To track a Codex field
+Click **Select fact…** to find a saved fact and briefly highlight its row. To track a Codex field
 (such as a character's alias) or an event, choose a row marked **Create
 fact…**. Review the statement and click **Create fact** to save it.
 In an empty matrix, start with **Create fact…**.
@@ -617,7 +620,8 @@ one](keyboard.md#changing-keys).
 For one scene or entry, open **Review** in the inspector. Select an item
 under **Issues** to see its passages, evidence and replies. The editor jumps
 to the first placed passage in the current document. Choose
-**Show in Issues** to continue on the project page.
+**Show in Issues** to open the item on the project page and briefly
+highlight its heading.
 
 
 Open **Issues** ({workspace::OpenIssues}) from **Story** or the fixed

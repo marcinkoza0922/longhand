@@ -1,6 +1,40 @@
-//! Binder disclosure motion on the GPUI test clock.
+//! Binder disclosure and insertion motion on the GPUI test clock.
 
 use super::*;
+
+#[gpui::test]
+fn binder_insertion_moves_rows_beside_a_fixed_line(cx: &mut TestAppContext) {
+    let (_dir, _root, ws, cx) = setup(cx);
+    let frame = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window.draw(cx).clear(cx);
+        });
+        cx.run_until_parked();
+    };
+    cx.update(|window, cx| {
+        cx.set_reduce_motion(false);
+        window.refresh();
+    });
+    frame(cx);
+    let preceding = in_row("scene:a1", 0., cx);
+    let following = in_row("scene:a2", 0., cx);
+    let to = drag("scene:b1", "scene:a2", 0.1, cx);
+    let line = cx.debug_bounds("binder-drop-line").unwrap();
+    assert_eq!(in_row("scene:a2", 0., cx), following);
+    cx.executor().advance_clock(std::time::Duration::from_millis(30));
+    frame(cx);
+    assert!(in_row("scene:a1", 0., cx).y < preceding.y);
+    assert!(in_row("scene:a2", 0., cx).y > following.y);
+    assert_eq!(cx.debug_bounds("binder-drop-line"), Some(line));
+    cx.simulate_keystrokes("escape");
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    frame(cx);
+    assert_eq!(marks(cx), (false, false));
+    assert_eq!(in_row("scene:a1", 0., cx), preceding);
+    assert_eq!(in_row("scene:a2", 0., cx), following);
+    assert_eq!(manuscript(&ws, cx), AS_MADE);
+}
 
 #[gpui::test]
 fn binder_branch_reverses_and_keyboard_navigation_finishes_it(cx: &mut TestAppContext) {

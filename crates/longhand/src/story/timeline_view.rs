@@ -180,6 +180,7 @@ impl Colors {
 // ---- The view ---------------------------------------------------------------
 
 pub struct TimelineView {
+    arrival: crate::arrival::Arrival<TimeRef>,
     pub(crate) reflow: crate::page::reflow::Reflow,
     width: Pixels,
     focus: FocusHandle,
@@ -199,6 +200,7 @@ impl TimelineView {
     pub fn new(project: &Project, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let _ = window;
         let mut view = Self {
+            arrival: Default::default(),
             reflow: Default::default(),
             width: px(0.),
             focus: cx.focus_handle(),
@@ -217,6 +219,7 @@ impl TimelineView {
     /// change): show it as it is now, keeping the selection if it still
     /// exists.
     pub fn project_changed(&mut self, project: &Project, cx: &mut Context<Self>) {
+        self.arrival.clear();
         let row = self.selected_row();
         self.data = Rc::new(Data::build(project));
         if self.selected_row().is_none() {
@@ -278,6 +281,7 @@ impl TimelineView {
         if self.order == order {
             return;
         }
+        self.arrival.clear();
         self.order = order;
         if self.selected_row().is_none() {
             // An event isn't in Both: select the scene that first depicts it.
@@ -293,6 +297,20 @@ impl TimelineView {
         self.scroll_to_selection();
         cx.emit(StoryEvent::StateChanged);
         cx.notify();
+    }
+
+    pub(super) fn choose_order(&mut self, order: Order, cx: &mut Context<Self>) {
+        let old = self.order;
+        let row = self.selected_row();
+        let item = self.selected.clone();
+        self.set_order(order, cx);
+        if old != order
+            && (row != self.selected_row() || (old == Order::Both) != (order == Order::Both))
+            && item == self.selected
+            && let Some(item) = item
+        {
+            self.arrival.flash(item, |view| &mut view.arrival, cx);
+        }
     }
 
     /// Select an event, in story order if the order shown doesn't have it.

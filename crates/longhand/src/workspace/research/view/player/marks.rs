@@ -43,6 +43,9 @@ impl ResearchView {
                             s.stop_range();
                         }
                     }
+                    if let Some(id) = p.selected.as_deref().and_then(|id| Uuid::parse_str(id).ok()) {
+                        v.flash_detail(id, cx);
+                    }
                     cx.notify()
                 })
                 .ok();
@@ -313,6 +316,7 @@ fn save(
     next.save(ws.root(), id, before)
         .map_err(|e| e.to_string())?;
     view.update(cx, |v, cx| {
+        v.arrival.clear();
         if let Some(p) = &mut v.player {
             if let Some(mut s) = p.state() {
                 s.stop_range();

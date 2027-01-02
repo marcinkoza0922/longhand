@@ -8,9 +8,9 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use longhand_core::Slug;
 
-use super::dragging::{DragKind, DraggedCard, Mark};
+use super::dragging::{DragKind, DraggedCard};
 use super::editing::{SynopsisBox, render_synopsis_box};
-use super::{Corkboard, GAP};
+use super::Corkboard;
 use crate::binder::BinderRef;
 use crate::manuscript::ItemRef;
 use crate::manuscript::cards::words;
@@ -34,14 +34,13 @@ impl Corkboard {
 
     /// A folder with the same reading width and text treatment as a document.
     pub(super) fn render_section_card(&self, section: &SectionRow, focused: bool, cx: &mut Context<Self>) -> AnyElement {
-        let (muted, radius, primary, border_col, drag_border, bg, list_active) = {
+        let (muted, radius, primary, border_col, bg, list_active) = {
             let theme = cx.theme();
             (
                 theme.muted_foreground,
                 theme.radius,
                 theme.primary,
                 theme.border,
-                theme.drag_border,
                 theme.background,
                 theme.list_active,
             )
@@ -51,15 +50,13 @@ impl Corkboard {
         let selected = self.selected.as_ref() == Some(&target);
         let editing = self.editing.as_ref().filter(|e| e.target == target);
         let dragged_self = self.is_dragged_section(&id);
-        let mark = self.dragging.drop.as_ref().map(|d| &d.mark);
         let border = match (selected, focused || editing.is_some()) {
             (true, true) => primary,
             (true, false) => muted,
             _ => border_col,
         };
         let group_name = SharedString::from(format!("sec-card-grp-{id}"));
-        let (clicked_target, drill_id, syn_target, over_id) =
-            (target.clone(), id.clone(), target.clone(), target.clone());
+        let (clicked_target, drill_id, syn_target) = (target.clone(), id.clone(), target.clone());
         let title_target = target.clone();
         let empty = section.synopsis.is_empty();
         let syn_text = if empty { "Add a synopsis…".to_owned() } else { section.synopsis.clone() };
@@ -73,19 +70,6 @@ impl Corkboard {
             stripe: None,
         };
         let this_drag = cx.entity().downgrade();
-
-        // Standalone columns clip at the card edge.
-        let inset = if self.layout == super::LayoutMode::Columns { px(0.) } else { px(-GAP / 2. - 1.5) };
-        let drop_bar = || {
-            div()
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .w(px(3.))
-                .rounded_full()
-                .bg(drag_border)
-                .debug_selector(|| "board-drop-line".into())
-        };
 
         let title_el = match editing.and_then(|e| e.render_title(cx)) {
             Some(input) => input,
@@ -148,6 +132,7 @@ impl Corkboard {
             .cursor_pointer()
             .when(dragged_self, |c| c.opacity(0.4).border_dashed())
             .when(!cx.has_active_drag(), |card| crate::manuscript::feedback::card(card, primary))
+            .children(self.arrival.overlay(&target, cx).map(|tint| tint.rounded(radius)))
             .child(
                 h_flex()
                     .flex_none()
@@ -228,20 +213,12 @@ impl Corkboard {
                 }
             });
 
-        v_flex()
+        let offset = self.dragging.motion.offset(&target);
+        let wrapper = v_flex()
             .relative()
             .flex_1()
             .min_w_0()
-            .child(card)
-            .when(mark == Some(&Mark::Before(target.clone())), |d| d.child(drop_bar().left(inset)))
-            .when(mark == Some(&Mark::After(target.clone())), |d| d.child(drop_bar().right(inset)))
-            .on_drag_move(cx.listener(move |this, event: &DragMoveEvent<DraggedCard>, _, cx| {
-                let pointer = event.event.position;
-                if event.bounds.contains(&pointer) {
-                    let drag = event.drag(cx).kind.clone();
-                    this.drag_over_card(&drag, over_id.clone(), pointer.x < event.bounds.center().x, cx);
-                }
-            }))
-            .into_any_element()
+            .child(card.left(offset));
+        self.card_drop_target(wrapper, target, cx)
     }
 }

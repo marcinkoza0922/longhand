@@ -59,10 +59,16 @@ place when you point to them. In both views, the preview shrinks slightly under 
 you drag. With reduced motion, the glow still shows and the preview
 changes size immediately.
 
+An insertion line shows where a reordered card or Outline row will land.
+The items beside the line ease apart during the drag. With reduced motion,
+the items stay in place and the line still shows.
+
 Folder cards show their own synopsis, the number of items inside and the
 draft word count. Click **Add a synopsis…** to write one. Turn off **Synopses** to hide them on both folders and documents. Cards in the same row grow to fit the longest text. Changing the size changes how many cards fit across the page. A scene with a blank synopsis can show its opening words in italics. Unwritten scenes have a dashed border.
 
 Choose **Display › Show scene metadata** for clickable POV, status, [thread](story.md#events-facts-and-threads) dots, [goals](goals.md#scene-goals) and indicators for issues, notes and stale details.
+Changing a scene detail briefly tints the matching field in another open
+planning view or the inspector.
 
 With **Display › Group by Structure** and **Use columns**, each folder heads a column with its documents underneath. Drag the folder card to reorder it among siblings, or double-click it or press `Enter` to open it. Documents directly in the current folder appear side by side. Only folders with children get an outer frame.
 
@@ -84,7 +90,7 @@ you drop it beside. Keyboard moves step through all siblings, including hidden o
 - **Right-click** any card or section for a menu to open, open to the side, edit, set status, POV or threads, insert a scene before or after, move to another chapter, duplicate or delete.
 - **Open** a document or folder with a double-click or `Enter`. Press {manuscript_view::GoToParent} to return to the folder card and select it. Use {workspace::OpenToSide} to open beside the corkboard.
 - **Reorder cards** by dragging a folder or document to the left half of a sibling’s card to insert it before that card, or the right half to insert it after. Use {workspace::MoveItemUp} and {workspace::MoveItemDown} to move the selection one place among siblings. Filtered moves use the full sibling list, including hidden items. To change folders, use the binder or **Move to…**. In Status, POV or Thread groups and columns, dragging across lanes updates that field. Folders have their own group in these views. Choose **Structure** and turn off **Use columns** to return to the binder order or your filtered results.
-- **Find a card’s parent** by right-clicking it and choosing **Show in folder**. Longhand selects the card inside its folder and clears the shared filters.
+- **Find a card’s parent** by right-clicking it and choosing **Show in folder**. Longhand clears the shared filters, selects the card in its folder and briefly highlights it. The same command works on Outline rows.
 - **Add items** with **+** at the top or on a folder card. Choose **New document…** or **New folder…**. Adding inside a card opens that folder and selects the new item.
 - **Delete items** from the card's hover or right-click menu, or with {workspace::DeleteItem}. Completely blank entries delete straight away (with **Undo** in the status bar); anything with content or children asks first.
 
@@ -143,6 +149,8 @@ Sort by **Status** to see what is still an idea, by **Words** for the longest sc
 <!-- keywords: read the manuscript, reading a chapter or the whole novel, continue reading, read through, continuous, full manuscript, combined view -->
 
 Open a document to edit it on its own in **Draft**. Open a folder to edit its documents together on one page. From a document, choose **Outline** or **Corkboard** to open its parent folder, then choose **Draft**. Choose **View › Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
+
+As you scroll a folder or the whole novel in **Draft**, a dot in the binder marks the document you're passing through. The dot appears when that document's row is visible in the binder, and your selection stays where you left it.
 
 When you switch to Draft from Corkboard, Outline or Threads, the inspector
 shows the selected scene. If you haven’t selected a scene, it shows the

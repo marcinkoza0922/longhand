@@ -78,6 +78,9 @@ impl ProseEditor {
             return;
         }
         self.visibility = marks;
+        if !marks.annotation(&Kind::Suggestion) {
+            self.clear_suggestion_dissolve(cx);
+        }
         self.hide_card(cx);
         self.sync_issue_marks(cx);
         self.sync_annotation_marks(cx);

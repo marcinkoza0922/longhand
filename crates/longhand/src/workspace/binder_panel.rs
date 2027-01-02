@@ -11,7 +11,7 @@ use self::labels::indent;
 
 use super::notes::divider;
 use super::{
-    BINDER_CONTEXT, ClearBinderFilter, FilterBinder, FocusEditor, OpenItem,
+    BINDER_CONTEXT, FilterBinder, FocusEditor, OpenItem,
     ToggleEmptyTypes, Workspace,
 };
 use crate::binder::{self, BinderRef, Section};
@@ -19,25 +19,33 @@ use crate::ui_state::BinderTab;
 
 mod adding;
 mod combine;
+mod draft_mark;
 mod dragging;
 mod labels;
 mod landing;
 mod menu;
 mod renaming;
+mod reveal;
 mod results;
 
 pub(super) use self::{dragging::Dragging, labels::RowData, landing::Landing, renaming::Renaming};
+pub(super) use reveal::Reveal;
+pub(super) use draft_mark::DraftMarks;
 use renaming::{attach_row_clicks, opens_on_click};
 use menu::RowMenu;
 
 impl Workspace {
     pub(super) fn on_binder_changed(&mut self, tree: Entity<TreeState>, window: &mut Window, cx: &mut Context<Self>) {
+        let selected = tree.read(cx).selected_item();
+        if self.binder_reveal.arrival.target().is_some_and(|target| selected.is_none_or(|item| &item.id != target)) {
+            self.binder_reveal.arrival.clear();
+        }
         // Filtering highlights a possible destination. Opening intermediate
         // matches would displace the page that Ctrl+Enter should keep.
         if self.binder_filter.focus_handle(cx).is_focused(window) {
             return;
         }
-        let selected = tree.read(cx).selected_item().and_then(|item| BinderRef::parse(&item.id));
+        let selected = selected.and_then(|item| BinderRef::parse(&item.id));
         // In sight already: in the other pane, on the corkboard, or selected in the open timeline.
         let is_timeline_selection = |item: &BinderRef| {
             matches!((&self.pane.story_selection, item), (Some(BinderRef::Event(a)), BinderRef::Entity(b)) if a == b)
@@ -69,6 +77,7 @@ impl Workspace {
     }
 
     pub(super) fn refresh_binder(&mut self, cx: &mut Context<Self>) {
+        self.binder_reveal.arrival.clear();
         self.reload_related(cx);
         for pane in self.panes() {
             pane.navigation.invalidate();
@@ -108,7 +117,8 @@ impl Workspace {
     ) {
         match event {
             InputEvent::Change => {
-                self.binder_reveal = None;
+                self.binder_reveal.hidden = None;
+                self.binder_reveal.arrival.clear();
                 self.refresh_binder(cx);
                 self.select_first_binder_match(cx);
             }
@@ -144,19 +154,6 @@ impl Workspace {
             input.focus(window, cx);
         });
         cx.notify();
-    }
-
-    pub(super) fn on_clear_binder_filter(&mut self, _: &ClearBinderFilter, window: &mut Window, cx: &mut Context<Self>) {
-        let reveal = self.binder_reveal.take();
-        let typing = self.binder_filter.focus_handle(cx).is_focused(window);
-        self.binder_filter.update(cx, |input, cx| input.set_value("", window, cx));
-        self.refresh_binder(cx);
-        if let Some(item) = reveal {
-            self.select_in_binder(&item, cx);
-        } else if typing || self.binder.read(cx).selected_item().is_none() {
-            self.select_open_in_binder(cx);
-        }
-        self.binder.update(cx, |tree, cx| tree.focus(window, cx));
     }
 
     pub(super) fn on_toggle_empty_types(&mut self, _: &ToggleEmptyTypes, _: &mut Window, cx: &mut Context<Self>) {
@@ -292,8 +289,12 @@ impl Workspace {
         self.pane.target().cloned()
     }
 
-    pub(super) fn render_binder(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn render_binder(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        self.sample_drag_motion(window, cx);
         let drag = self.drag_marks(cx);
+        let arrival = self.binder_tint(cx);
+        let draft = self.draft_binder_row(cx);
+        let draft_marks = self.draft_marks.sample(draft.as_ref(), window, cx);
         let theme = cx.theme();
         let rows = self.binder_rows.get_or_init(|| RowData::new(self)).clone();
         let beside_id = self.beside.as_ref().and_then(|pane| pane.target()).map(BinderRef::id);
@@ -444,7 +445,11 @@ impl Workspace {
                             .unwrap_or_else(|| name.into_any_element()),
                         None => name.into_any_element(),
                     };
-                    let add = h_flex().flex_none().w_5().justify_end().children(add_button);
+                    let end_slot = h_flex().flex_none().w_5().justify_end().children(add_button)
+                        .when_some(draft_marks.get(&item.id), |slot, &opacity| {
+                            let current = draft.as_ref().is_some_and(|(_, id)| *id == item.id);
+                            slot.justify_center().child(draft_mark::dot(ix, &item.id, primary, opacity, current))
+                        });
                     let is_beside = beside_id.as_ref() == Some(&item.id);
                     let row = h_flex()
                         .id(("binder-row", ix))
@@ -454,19 +459,11 @@ impl Workspace {
                         .when_some(opens.filter(|_| click_whole_row), |row, target| {
                             attach_row_clicks(row, &this, &target)
                         });
-                    let beside_mark = is_beside.then(|| {
-                        div()
-                            .id(("binder-beside", ix))
-                            .debug_selector(|| format!("binder-beside-{}", item.id))
-                            .flex_none()
-                            .pr_1()
-                            .text_xs()
-                            .text_color(primary)
-                            .tooltip(crate::keys::tip("Open in other pane"))
-                            .child("●")
-                    });
-                    ListItem::new(ix).selected(selected).py_0p5().child(
+                    let beside_mark = is_beside.then(|| labels::beside_mark(ix, &item.id, primary));
+                    ListItem::new(ix).selected(selected).py_0p5().top(drag.offset(&item.id)).child(
                         drag.row(row, &item.id, &item.label, cx)
+                            .children(arrival.as_ref().filter(|(id, _)| *id == item.id)
+                                .map(|(_, tint)| crate::arrival::paint(*tint)))
                             .group(adding::ROW)
                             .w_full()
                             .gap_1()
@@ -484,7 +481,7 @@ impl Workspace {
                             .children(misplaced)
                             .children(rows.numbers.get(&item.id).map(|label| div().flex_none().pr_2().text_xs().text_color(muted).child(label.clone())))
                             .children(note.map(|note| div().flex_none().pr_2().text_xs().text_color(muted).child(note)))
-                            .child(add),
+                            .child(end_slot),
                     )
                 })
                 .context_menu(move |_, entry, menu, _, cx| {

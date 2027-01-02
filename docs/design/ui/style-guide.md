@@ -142,6 +142,14 @@ Preserve the editor's selection across temporary tools.
 - During a wait, keep context visible and prevent duplicate submissions.
   Show the outcome near the action. Reserve dialogs for decisions.
   Use motion only to clarify a change and respect reduced motion.
+- After a [jump](../../spec/arrival.md#ui-023), tint the destination beneath its
+  text and controls. Use the same primary-color cue over selected surfaces
+  and neutral ones.
+- Fade a decided [suggestion's underline](../../spec/review.md#review-032)
+  on the resulting text. Keep the decision immediate and leave no fade with
+  reduced motion.
+- When a [committed field edit](../../spec/planning.md#plan-016) reaches a
+  connected view, tint that field for 300 ms.
 
 ## Review a change
 
