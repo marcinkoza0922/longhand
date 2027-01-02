@@ -144,6 +144,8 @@ Sort by **Status** to see what is still an idea, by **Words** for the longest sc
 
 Open a document to edit it on its own in **Draft**. Open a folder to edit its documents together on one page. From a document, choose **Outline** or **Corkboard** to open its parent folder, then choose **Draft**. Choose **View › Draft** ({workspace::OpenReading}) for the whole novel. To read the compiled book, choose [Reading mode](#reading-mode).
 
+As you scroll a folder or the whole novel in **Draft**, a dot in the binder marks the document you're passing through. The dot appears when that document's row is visible in the binder, and your selection stays where you left it.
+
 When you switch to Draft from Corkboard, Outline or Threads, the inspector
 shows the selected scene. If you haven’t selected a scene, it shows the
 one at the top of the page. Click another scene to see its details.

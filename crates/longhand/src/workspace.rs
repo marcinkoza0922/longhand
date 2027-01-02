@@ -55,6 +55,7 @@ pub struct Workspace {
     palette: Entity<crate::color_picker::Palette>,
     binder: Entity<TreeState>,
     binder_rows: std::cell::OnceCell<Rc<binder_panel::RowData>>,
+    draft_marks: binder_panel::DraftMarks,
     binder_filter: Entity<InputState>,
     /// Retain the command source when a menu temporarily takes focus.
     binder_active: bool,
@@ -257,6 +258,7 @@ impl Workspace {
             project,
             binder,
             binder_rows: Default::default(),
+            draft_marks: Default::default(),
             binder_filter,
             binder_active: false,
             context_row: None,

@@ -17,7 +17,13 @@ root for a top-level document.
 ### PLAN-002
 
 A folder's Draft MUST allow editing consecutive documents in
-place. Changing views within a folder MUST preserve scope. The explicit
+place. In the active pane's combined Draft, including at the root, the
+binder MUST mark the visible row for the document one third of the way down
+the viewport. A heading introduces the next document. Scrolling and
+resizing MUST update the mark without changing binder selection, expansion
+or focus. The mark MUST crossfade between documents in the same Draft
+and update immediately with reduced motion. Changing views within a folder
+MUST preserve scope. The explicit
 **Manuscript Corkboard** and **Manuscript Outline** commands MUST go to
 the root and clear shared filters. They MUST expose the whole plan as
 structural columns or an expanded table, respectively.
@@ -54,6 +60,7 @@ scrolling.
 
 Evidence for PLAN-001 through PLAN-005 includes [view switching](../../crates/longhand/src/workspace/manuscript_doc.rs),
 [draft_keeps_the_current_document](../../crates/longhand/src/workspace/tests/panes/navigation_tests.rs),
+[draft_marks_the_document_at_the_reading_position](../../crates/longhand/src/workspace/tests/leaf_and_combined.rs),
 [whole-manuscript tests](../../crates/longhand/src/workspace/tests/manuscript/outlining.rs),
 [outline_expansion_and_nested_selection_follow_the_writer](../../crates/longhand/src/workspace/tests/manuscript/hierarchy.rs),
 [manuscript_views_keep_the_writers_inspector_choice](../../crates/longhand/src/workspace/tests/manuscript/overview.rs),

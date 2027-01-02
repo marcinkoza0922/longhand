@@ -291,6 +291,12 @@ impl Workspace {
         Some(doc)
     }
 
+    pub(super) fn draft_binder_row(&self, cx: &App) -> Option<(EntityId, SharedString)> {
+        let ManuscriptDoc::Reading(view) = self.manuscript()? else { return None };
+        let id = view.read(cx).current_document()?;
+        Some((view.entity_id(), BinderRef::Document(id.clone()).id()))
+    }
+
     /// A kept view picks this up on opening. Both visible views follow now.
     pub(super) fn filter_documents(&mut self, filters: Filters, cx: &mut Context<Self>) {
         self.planning.filters = filters;

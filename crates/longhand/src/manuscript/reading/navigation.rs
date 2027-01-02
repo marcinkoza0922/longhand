@@ -48,6 +48,45 @@ impl TextRows {
 }
 
 impl ReadingView {
+    pub(crate) fn current_document(&self) -> Option<&Slug> {
+        self.current_document.as_ref()
+    }
+
+    pub(super) fn track_current_document(view: &WeakEntity<Self>, cx: &mut App) {
+        let Some(view) = view.upgrade() else { return };
+        let draft = view.read(cx);
+        let next = draft.document_at_reading_position();
+        if next != draft.current_document() {
+            let next = next.cloned();
+            cx.defer(move |cx| view.update(cx, |draft, cx| {
+                draft.current_document = next;
+                cx.notify();
+            }));
+        }
+    }
+
+    /// A point a little below the top leads the binder past scene breaks while
+    /// the previous document still has a few lines on screen (docs/spec/planning.md#plan-002).
+    fn document_at_reading_position(&self) -> Option<&Slug> {
+        let viewport = self.list.viewport_bounds();
+        let anchor = viewport.top() + viewport.size.height / 3.;
+        let mut document = None;
+        for (ix, row) in self.rows.iter().enumerate().skip(self.list.logical_scroll_top().item_ix) {
+            let Some(bounds) = self.list.bounds_for_item(ix) else { break };
+            if bounds.top() >= viewport.bottom() {
+                break;
+            }
+            // A heading introduces the next document. Trailing headings can
+            // follow the last visible document without taking its place.
+            let upcoming = || self.starts.get(self.starts.partition_point(|(start, _)| *start <= ix)).map(|(_, ix)| *ix);
+            document = row.document().or_else(upcoming).or(document);
+            if bounds.bottom() > anchor && document.is_some() {
+                break;
+            }
+        }
+        self.documents.get(document?).map(|document| &document.id)
+    }
+
     pub(crate) fn screen(&self, cx: &App) -> Screen {
         let height = self.list.viewport_bounds().size.height;
         let max = self.list.max_offset_for_scrollbar().y;

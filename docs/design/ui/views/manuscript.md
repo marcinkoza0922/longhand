@@ -187,6 +187,10 @@ control headings and scene breaks. Empty files stay editable.
 - Click **Manuscript** to clear scene selection and focus the whole draft.
 - From planning views, Draft selects the chosen scene or the top scene
   for the inspector and keeps scrolling focus.
+- In a combined Draft, a small dot at the right of the binder row follows
+  the document about a third of the way down the active pane's page. Dots
+  crossfade between rows and change immediately with reduced motion. The
+  marks use reserved end space and leave collapsed branches closed.
 - Views of up to 20 children mount all editors on open.
   Larger views mount them on click. Each child keeps its own file, undo
   history, annotations and inspector details. `Up` on the first line or

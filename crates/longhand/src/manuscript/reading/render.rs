@@ -207,7 +207,9 @@ impl Render for ReadingView {
             self.list.remeasure();
         }
         let (empty, muted) = (self.documents.is_empty(), crate::theme::document::theme(cx).muted_foreground);
+        let view = cx.weak_entity();
         let page = div()
+            .on_children_prepainted(move |_, _, cx| Self::track_current_document(&view, cx))
             .id("reading")
             .debug_selector(|| "reading".into())
             .key_context(CONTEXT)

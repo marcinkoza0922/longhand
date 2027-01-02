@@ -81,6 +81,7 @@ pub struct ReadingView {
     text_rows: navigation::TextRows,
     scroll_visit: u64,
     list: ListState,
+    current_document: Option<Slug>,
     focus_mode: bool,
     /// A focus or config change can rewrap paragraphs without resizing the pane.
     column: Pixels,
@@ -106,6 +107,7 @@ impl ReadingView {
             text_rows: Default::default(),
             scroll_visit: 0,
             list: ListState::new(0, ListAlignment::Top, px(800.)),
+            current_document: None,
             focus_mode: false,
             column: px(0.),
             prose_metrics: (0., 0.),
