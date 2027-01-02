@@ -47,6 +47,7 @@ struct Sort {
 
 pub struct OutlineView {
     arrival: crate::arrival::Arrival<ItemRef>,
+    metadata_cue: crate::metadata_feedback::Cue,
     pub(super) overview: Overview,
     table: bool,
     longest: usize,
@@ -91,6 +92,7 @@ impl OutlineView {
         let manuscript = Manuscript::in_section(project, pending, scope);
         let mut this = Self {
             arrival: Default::default(),
+            metadata_cue: Default::default(),
             overview: Overview::default(),
             table: false,
             longest: 0,
@@ -161,6 +163,7 @@ impl OutlineView {
 
     pub(super) fn rebuild(&mut self, place: Option<usize>, reset: bool, cx: &mut Context<Self>) {
         self.arrival.clear();
+        self.metadata_cue.clear();
         self.insertion = None;
         self.insertion_motion.clear();
         self.relist();
@@ -188,6 +191,17 @@ impl OutlineView {
             self.scroll_to_selection();
         }
         cx.notify();
+    }
+
+    pub(super) fn can_reflect_peer_metadata(&self) -> bool {
+        self.editing.is_none() && self.sort.is_none() && !self.manuscript.planning.filters.active()
+    }
+
+    pub(super) fn cue_metadata(&mut self, mut changes: crate::metadata_feedback::Changes, cx: &mut Context<Self>) {
+        if self.table {
+            changes.restrict(|id, _| self.shows(id));
+            self.metadata_cue.reflect(changes, |view| &mut view.metadata_cue, cx);
+        }
     }
 
     pub fn shows(&self, scene: &Slug) -> bool {

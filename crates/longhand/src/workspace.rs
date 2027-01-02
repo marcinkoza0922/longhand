@@ -434,6 +434,7 @@ mod lexicon;
 mod manual;
 mod marks;
 mod manuscript_doc;
+mod metadata_feedback;
 mod move_preview;
 mod notes;
 mod novel_settings;

@@ -67,6 +67,8 @@ Folder cards show their own synopsis, the number of items inside and the
 draft word count. Click **Add a synopsis…** to write one. Turn off **Synopses** to hide them on both folders and documents. Cards in the same row grow to fit the longest text. Changing the size changes how many cards fit across the page. A scene with a blank synopsis can show its opening words in italics. Unwritten scenes have a dashed border.
 
 Choose **Display › Show scene metadata** for clickable POV, status, [thread](story.md#events-facts-and-threads) dots, [goals](goals.md#scene-goals) and indicators for issues, notes and stale details.
+Changing a scene detail briefly tints the matching field in another open
+planning view or the inspector.
 
 With **Display › Group by Structure** and **Use columns**, each folder heads a column with its documents underneath. Drag the folder card to reorder it among siblings, or double-click it or press `Enter` to open it. Documents directly in the current folder appear side by side. Only folders with children get an outer frame.
 

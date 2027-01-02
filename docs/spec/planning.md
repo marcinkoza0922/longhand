@@ -178,6 +178,18 @@ show the affected answers before modifying the tree. Cancel MUST leave
 order and the undo stack unchanged. Confirmation MUST revalidate the
 preview. One successful move MUST be undoable as one binder action.
 
+### PLAN-016
+
+A committed change to Status, POV, Threads, Location, Time or Goal SHOULD
+briefly tint the corresponding visible field in a connected view. The cue
+MUST identify the document and field. It MUST preserve active editors,
+selection and scroll position. Draft keystrokes, unchanged values and
+automatic refresh MUST NOT start a cue. Reduced motion holds the tint
+still until it clears.
+
+[Metadata tests](../../crates/longhand/src/workspace/tests/manuscript/metadata.rs)
+exercise the Outline, Corkboard and inspector connections.
+
 Evidence for PLAN-011 through PLAN-015 includes [hover_keeps_card_paint_at_native_size](../../crates/longhand/src/workspace/tests/manuscript/corkboard.rs),
 [table_actions_share_the_selected_and_hovered_row_backgrounds](../../crates/longhand/src/workspace/tests/manuscript/outlining.rs),
 [sorting and columns](../../crates/longhand/src/manuscript/outline/columns.rs),

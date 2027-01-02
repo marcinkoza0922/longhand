@@ -331,6 +331,11 @@ impl Workspace {
                     self.document_meta_edited(meta, window, cx);
                 }
             }
+            InspectorEvent::PlanningDocumentMetaChanged(view, meta) => {
+                if self.inspected_document().as_ref() == Some(&meta.id) {
+                    self.edit_document_metadata(std::iter::once(meta.as_ref()), Some(*view), window, cx);
+                }
+            }
             InspectorEvent::SectionSynopsisChanged { section, synopsis } => {
                 if self.planning.filters.missing_synopsis && self.inspector.read(cx).editing_synopsis(window, cx) {
                     self.planning.editing_synopsis = Some(crate::manuscript::ItemRef::Section(section.clone()));

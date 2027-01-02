@@ -51,6 +51,7 @@ mod manual;
 mod manuscript;
 mod navigation;
 mod menus;
+mod metadata_feedback;
 mod page;
 mod picker;
 mod playback;

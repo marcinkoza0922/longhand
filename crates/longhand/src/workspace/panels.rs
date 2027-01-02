@@ -249,7 +249,7 @@ impl Workspace {
         window.viewport_size().width >= (MIN_EDITOR_WIDTH + RAIL) * 2.
     }
 
-    fn sidebars(&self, window: &Window) -> [bool; 2] {
+    pub(super) fn sidebars(&self, window: &Window) -> [bool; 2] {
         let normal = [self.show_binder, self.inspector_shown()];
         if !self.panels.prefer_panes || self.beside.is_none() || self.in_focus_mode() || !self.can_fit_panes(window) {
             return normal;

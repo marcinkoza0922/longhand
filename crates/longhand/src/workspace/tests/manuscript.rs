@@ -4,6 +4,7 @@
 mod continuity;
 mod corkboard;
 mod hierarchy;
+mod metadata;
 mod outlining;
 mod overview;
 mod planning;

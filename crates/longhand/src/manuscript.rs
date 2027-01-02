@@ -263,6 +263,22 @@ impl ManuscriptDoc {
         }
     }
 
+    pub(crate) fn can_reflect_peer_metadata(&self, cx: &App) -> bool {
+        match self {
+            Self::Corkboard(v) => v.read(cx).can_reflect_peer_metadata(),
+            Self::Outline(v) => v.read(cx).can_reflect_peer_metadata(),
+            Self::Threads(_) | Self::Reading(_) => false,
+        }
+    }
+
+    pub(crate) fn cue_metadata(&self, changes: crate::metadata_feedback::Changes, cx: &mut App) {
+        match self {
+            Self::Corkboard(v) => v.update(cx, |v, cx| v.cue_metadata(changes, cx)),
+            Self::Outline(v) => v.update(cx, |v, cx| v.cue_metadata(changes, cx)),
+            Self::Threads(_) | Self::Reading(_) => {}
+        }
+    }
+
     pub fn shows(&self, document: &Slug, cx: &App) -> bool {
         match self {
             Self::Corkboard(v) => v.read(cx).shows(document),

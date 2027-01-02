@@ -14,6 +14,7 @@ use crate::binder::BinderRef;
 use crate::manuscript::cards::{thousands_of, thread_dots, words};
 use crate::manuscript::controls;
 use crate::manuscript::dropdown::{Host, Kind};
+use crate::metadata_feedback::Field;
 use crate::story::StoryEvent;
 
 const ROW_H: f32 = 30.;
@@ -187,6 +188,7 @@ impl OutlineView {
                 let key = column.key(&self.manuscript);
                 self.cell(column)
                     .id(SharedString::from(format!("{id}-{key}")))
+                    .relative()
                     .debug_selector({
                         let id = id.clone();
                         move || format!("outline-{id}-{key}")
@@ -195,6 +197,8 @@ impl OutlineView {
                     .border_color(if here && focused { ring } else { transparent_black() })
                     .rounded_sm()
                     .cursor_pointer()
+                    .children(metadata_field(column).filter(|_| editing.is_none())
+                        .and_then(|field| self.metadata_cue.field("outline", &id, field, cx)))
                     .child(match editing {
                         Some(editing) => editing.render(column.label(&self.manuscript), cx),
                         None => self.render_cell(scene, column, show_actions, cx),
@@ -300,6 +304,18 @@ impl OutlineView {
                 .when(scene.meta.author.is_none(), |d| d.text_color(muted))
                 .into_any_element(),
         }
+    }
+}
+
+fn metadata_field(column: Column) -> Option<Field> {
+    match column {
+        Column::Status => Some(Field::Status),
+        Column::Pov => Some(Field::Pov),
+        Column::Threads => Some(Field::Threads),
+        Column::Location => Some(Field::Location),
+        Column::Time => Some(Field::Time),
+        Column::Goal => Some(Field::Goal),
+        Column::Title | Column::Synopsis | Column::Words | Column::Author => None,
     }
 }
 

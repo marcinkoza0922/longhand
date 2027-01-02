@@ -63,6 +63,7 @@ enum Row {
 
 pub struct Corkboard {
     arrival: crate::arrival::Arrival<ItemRef>,
+    metadata_cue: crate::metadata_feedback::Cue,
     focus: FocusHandle,
     first_filter: FocusHandle,
     dropdown: Option<Dropdown>,
@@ -112,6 +113,7 @@ impl Corkboard {
         let manuscript = Manuscript::in_section(project, pending, scope);
         let mut this = Self {
             arrival: Default::default(),
+            metadata_cue: Default::default(),
             focus: cx.focus_handle(),
             first_filter: cx.focus_handle(),
             dropdown: None,
@@ -205,6 +207,7 @@ impl Corkboard {
 
     pub(super) fn rebuild(&mut self, place: Option<usize>, reset: bool, cx: &mut Context<Self>) {
         self.arrival.clear();
+        self.metadata_cue.clear();
         self.dragging.drop = None;
         self.dragging.motion.clear();
         self.lay_out(cx);
@@ -223,6 +226,19 @@ impl Corkboard {
             self.scroll_to_selection();
         }
         cx.notify();
+    }
+
+    pub(super) fn can_reflect_peer_metadata(&self) -> bool {
+        self.editing.is_none() && self.group_by == GroupBy::Structure && !self.manuscript.planning.filters.active()
+    }
+
+    pub(super) fn cue_metadata(&mut self, mut changes: crate::metadata_feedback::Changes, cx: &mut Context<Self>) {
+        if self.show_metadata {
+            changes.restrict(|id, _| self.manuscript.position(id).is_some_and(|index| {
+                self.visible.iter().filter(|item| **item == CardItem::Document(index)).take(2).count() == 1
+            }));
+            self.metadata_cue.reflect(changes, |view| &mut view.metadata_cue, cx);
+        }
     }
 
     pub fn shows(&self, scene: &Slug) -> bool {

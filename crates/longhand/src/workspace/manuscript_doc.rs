@@ -4,7 +4,6 @@
 
 use gpui_kit::*;
 use longhand_core::Slug;
-use longhand_core::scene::DocumentMeta;
 
 use super::{Doc, OpenDoc, Workspace};
 use crate::binder::{BinderRef, ManuscriptView};
@@ -345,22 +344,6 @@ impl Workspace {
         true
     }
 
-    /// Show document metadata edits immediately and save them after a pause.
-    pub(super) fn document_meta_edited(&mut self, meta: &DocumentMeta, window: &mut Window, cx: &mut Context<Self>) {
-        let before = self.pane.pending_meta.get(&meta.id).or_else(|| self.project.document(&meta.id).map(|s| s.meta()));
-        let Some(before) = before else { return };
-        // A new time is resolved at once, beside the field.
-        let continuity_changed = before.time != meta.time || before.pov != meta.pov;
-        self.pane.pending_meta.insert(meta.id.clone(), meta.clone());
-        if continuity_changed {
-            self.inspector_dirty = true;
-        }
-        if self.manuscript().is_some() {
-            self.refresh_open_view(cx);
-        }
-        self.schedule_save(window, cx);
-    }
-
     pub(super) fn section_synopsis_edited(&mut self, id: &Slug, synopsis: &str, cx: &mut Context<Self>) {
         if let Err(e) = self.project.set_section_synopsis(id, synopsis) {
             return self.report_error(e, cx);
@@ -411,11 +394,11 @@ impl Workspace {
 
     /// Choose the POV or the threads of the document selected in the outline,
     /// with the inspector's pickers.
-    pub(super) fn pick_for_document(&mut self, what: DocumentPicker, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn pick_for_document(&mut self, what: DocumentPicker, from: EntityId, window: &mut Window, cx: &mut Context<Self>) {
         self.refresh_inspector(window, cx);
         self.inspector.update(cx, |inspector, cx| match what {
-            DocumentPicker::Pov => inspector.pick_pov(window, cx),
-            DocumentPicker::Threads => inspector.pick_threads(window, cx),
+            DocumentPicker::Pov => inspector.pick_pov(from, window, cx),
+            DocumentPicker::Threads => inspector.pick_threads(from, window, cx),
         });
     }
 
