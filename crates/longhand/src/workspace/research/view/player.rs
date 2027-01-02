@@ -352,6 +352,7 @@ impl ResearchView {
             return self.find_mark(window, cx);
         }
         if matches!(k, "a" | "o" | "edit" | "remove") {
+            self.arrival.clear();
             return self.mark_form(k, captured, window, cx);
         }
         if k == "g" || k == "volume" {
@@ -386,6 +387,9 @@ impl ResearchView {
             return;
         }
         let (at, play, duration) = (s.position(), s.playing(), s.duration);
+        if matches!(k, "left" | "right" | "home" | "end" | "resume" | "loop" | "replay") {
+            self.arrival.clear();
+        }
         let volume = s.volume;
         match k {
             "quieter" => s.set_volume(volume.saturating_sub(5)),
@@ -484,6 +488,7 @@ impl ResearchView {
             self.pending_detail = self.image.is_none().then_some(id);
             self.reveal_detail(Some(id), cx);
         }
+        self.flash_detail(id, cx);
         true
     }
 }

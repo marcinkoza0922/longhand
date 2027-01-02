@@ -89,10 +89,9 @@ toggles synopsis text on folder and document cards.
 
 ## The corkboard
 
-Cards and Outline rows glow in
-place on hover. In both views, the preview shrinks slightly under the pointer as
-you drag. With reduced motion, the glow still shows and the preview
-changes size immediately.
+Cards and Outline rows glow on hover. The preview shrinks under the
+pointer, immediately with reduced motion. Rows and cards ease apart at
+the [insertion line](../../../spec/planning.md#plan-014) over 120 ms.
 
 Folders show their own synopsis, child count and draft words. Documents
 can show opening prose. Both show their kind and exclusion status.

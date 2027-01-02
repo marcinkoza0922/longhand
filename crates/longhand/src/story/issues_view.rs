@@ -68,6 +68,7 @@ pub struct IssuesView {
     collapsed: Vec<Group>,
     chosen: Vec<Group>,
     selected: Option<ReviewKey>,
+    arrival: crate::arrival::Arrival<ReviewKey>,
     comparison: Option<Rc<longhand_core::diff::Diff>>,
     focus: FocusHandle,
     detail_focus: FocusHandle,
@@ -113,6 +114,7 @@ impl IssuesView {
             collapsed: Vec::new(),
             chosen: Vec::new(),
             selected: None,
+            arrival: Default::default(),
             comparison: None,
             focus: cx.focus_handle().tab_stop(true),
             detail_focus: cx.focus_handle().tab_stop(true),
@@ -213,6 +215,7 @@ impl IssuesView {
     }
 
     fn relist(&mut self, cx: &mut Context<Self>) {
+        self.arrival.clear();
         let proof = self.model.stage(&self.filters.scope) == longhand_core::levels::Stage::Proofreading;
         for group in Group::ALL {
             if self.chosen.contains(&group) {
@@ -277,6 +280,7 @@ impl IssuesView {
 
     fn select(&mut self, key: Option<ReviewKey>, cx: &mut Context<Self>) {
         if self.selected != key {
+            self.arrival.clear();
             self.selected = key;
             self.comparison = None;
             self.preview.clear();
@@ -382,8 +386,14 @@ impl IssuesView {
     }
 
     pub fn reveal_key(&mut self, key: &ReviewKey, window: &mut Window, cx: &mut Context<Self>) {
+        if self.show_key(key, window, cx) {
+            self.arrival.flash(key.clone(), |view| &mut view.arrival, cx);
+        }
+    }
+
+    fn show_key(&mut self, key: &ReviewKey, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(row) = self.model.rows.iter().find(|r| &r.summary.key == key).cloned() else {
-            return;
+            return false;
         };
         if !self
             .visible
@@ -400,6 +410,7 @@ impl IssuesView {
         }
         self.select(Some(key.clone()), cx);
         self.show_detail(window, cx);
+        true
     }
 
     pub fn diagnostics(&mut self, doc: Document, window: &mut Window, cx: &mut Context<Self>) {
@@ -419,7 +430,7 @@ impl IssuesView {
         self.filters.import = Some(id);
         self.collapsed.retain(|g| *g != Group::Feedback);
         self.relist(cx);
-        self.reveal_key(key, window, cx);
+        self.show_key(key, window, cx);
     }
 
     pub(crate) fn show_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {

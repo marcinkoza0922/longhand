@@ -96,6 +96,7 @@ impl Editing {
 impl Corkboard {
     /// Edit the selected card or folder's title inline.
     pub fn edit_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.arrival.clear();
         self.finish(cx);
         let (target, current) = match &self.selected {
             Some(ItemRef::Document(id)) => {
@@ -131,6 +132,7 @@ impl Corkboard {
 
     /// Edit the selected card's (document or folder) synopsis in place.
     pub fn edit_synopsis(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.arrival.clear();
         self.finish(cx);
         let (target, synopsis) = match &self.selected {
             Some(ItemRef::Document(id)) => {

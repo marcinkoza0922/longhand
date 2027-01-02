@@ -14,7 +14,7 @@ use gpui::Focusable as _;
 use crate::binder::ManuscriptView;
 use crate::binder::BinderRef;
 use crate::config::{CaretBlink, Config, EditorConfig};
-use crate::editor::arrival::ARRIVAL_DURATION;
+use crate::arrival::DURATION as ARRIVAL_DURATION;
 use crate::ui_state::UiStateStore;
 use crate::workspace::status_bar::{INFO_CLEAR_DELAY, format_reading_time};
 use crate::workspace::{Doc, NextScene, PreviousScene};

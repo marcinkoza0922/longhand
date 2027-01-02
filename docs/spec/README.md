@@ -18,6 +18,7 @@ disk independently.
 | Create, open or upgrade a novel | [Project](project.md) defines file boundaries, IDs, structure, series and compatibility. |
 | Save, resolve a conflict or leave a project | [Persistence](persistence.md) describes save states, atomic writes, refresh and annotation merging. |
 | Launch, navigate or change preferences | [Workspace](workspace.md) covers startup, panels, focus, binder actions, keymaps and themes. |
+| Follow an explicit jump | [Arrival highlights](arrival.md) define the local cue for a navigation destination. |
 | Write or revise prose | [Editor](editor.md) specifies formatting, clipboard, undo, anchors, split and merge, search and language tools. |
 | Arrange the draft | [Planning](planning.md) defines scope, shared filters, cards, tables, moves and continuity previews. |
 | Maintain the story bible | [Codex](codex.md) defines types, entry editing, timed fields, mentions, renaming and languages. |

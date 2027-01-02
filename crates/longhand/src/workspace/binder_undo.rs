@@ -325,9 +325,9 @@ impl Workspace {
             }
         }
         self.select_in_binder(&selection, cx);
-        self.binder_reveal = (self.binder.read(cx).selected_item().is_none()
+        self.binder_reveal.hidden = (self.binder.read(cx).selected_item().is_none()
             && !self.binder_filter.read(cx).value().is_empty())
-            .then_some(selection);
+            .then(|| selection.clone());
         let message = format!("Undid: {}", change.message);
         let commit = match &change.undo {
             Undo::NoteMove { from, to, .. } => longhand_core::vcs::history::move_message(&message, &to.to_project(), &from.to_project()),
@@ -337,6 +337,10 @@ impl Workspace {
             self.report_info(message.into(), None, cx);
         } else {
             self.report("Undone, but the change couldn't be committed.".into(), cx);
+        }
+        // A blocking commit can take longer than the cue itself.
+        if matches!(change.undo, Undo::Files(_) | Undo::Split { .. } | Undo::NoteMove { .. }) {
+            self.flash_restored_item(&selection, cx);
         }
     }
 }

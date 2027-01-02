@@ -21,6 +21,7 @@ impl ResearchView {
     }
     pub(super) fn caption(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let mut messages = Vec::new();
+        let detail = self.current().filter(|_| self.tool.is_none());
         if self.preview.is_some() && research::is_image(std::path::Path::new(&self.path)) {
             messages.push("Loading image…".to_owned());
         }
@@ -41,27 +42,30 @@ impl ResearchView {
             messages.push(format!(
                 "Click to place {target} or pan and press Enter at the center. Esc cancels."
             ));
-        } else if let Some(d) = self.current() {
+        } else if let Some(d) = detail {
             if !self.matches(d) {
                 messages.push("This detail belongs to another version of the file.".into());
             }
-            messages.push(title(d));
         } else if let Ok(a) = &self.album
             && self.image.is_some()
             && a.details.iter().any(|d| !self.same_edition(d))
         {
             messages.push("Some details belong to another version of this file.".into());
         }
-        if messages.is_empty() {
+        if messages.is_empty() && detail.is_none() {
             return None;
         }
         Some(
             v_flex()
                 .max_h(px(112.))
                 .id("image-caption")
+                .debug_selector(|| "image-caption".into())
                 .overflow_y_scroll()
                 .text_sm()
-                .child(messages.join("\n"))
+                .children((!messages.is_empty()).then(|| messages.join("\n")))
+                .children(detail.map(|d| {
+                    div().relative().children(self.arrival.overlay(&d.id, cx)).child(title(d))
+                }))
                 .when(
                     self.image.is_none()
                         && self.pdf.is_none()
@@ -106,6 +110,9 @@ impl ResearchView {
             move |i, _, cx| {
                 view.update(cx, |v, cx| {
                     v.reveal_detail(ids.get(i).copied(), cx);
+                    if let Some(id) = v.current().map(|detail| detail.id) {
+                        v.flash_detail(id, cx);
+                    }
                 })
                 .ok();
             },
@@ -324,6 +331,7 @@ fn save(
     next.save(ws.root(), item, &album)
         .map_err(|e| e.to_string())?;
     view.update(cx, |v, cx| {
+        v.arrival.clear();
         v.identity = Some(item);
         v.album = Ok(next);
         v.selected = selected;
@@ -337,7 +345,14 @@ fn save(
 }
 
 impl ResearchView {
+    pub(super) fn flash_detail(&mut self, id: Uuid, cx: &mut Context<Self>) {
+        self.arrival.flash(id, |view| &mut view.arrival, cx);
+    }
+
     pub(super) fn reveal_detail(&mut self, id: Option<Uuid>, cx: &mut Context<Self>) {
+        if self.selected != id {
+            self.arrival.clear();
+        }
         self.selected = id;
         self.tool = None;
         self.start = None;

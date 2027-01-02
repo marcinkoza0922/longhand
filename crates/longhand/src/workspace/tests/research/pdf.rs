@@ -221,6 +221,7 @@ fn related_highlight_overrides_resume_on_cold_open(cx: &mut TestAppContext) {
     let data = Relations::read(&root).unwrap();
     let row = &data.rows()[0];
     assert!(row.detail.is_some());
+    assert!(cx.debug_bounds("arrival-highlight").is_none());
     cx.simulate_keystrokes("home");
     cx.run_until_parked();
     cx.simulate_keystrokes("ctrl-w");
@@ -236,4 +237,6 @@ fn related_highlight_overrides_resume_on_cold_open(cx: &mut TestAppContext) {
         assert_eq!(view.read(cx).related_selection(), row.detail);
         assert_eq!(view.read(cx).visible_marks(), 1);
     });
+    let caption = cx.debug_bounds("image-caption").unwrap();
+    assert!(caption.contains(&cx.debug_bounds("arrival-highlight").unwrap().center()));
 }

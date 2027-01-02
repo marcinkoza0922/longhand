@@ -199,7 +199,9 @@ fn accepting_and_rejecting_proposals(cx: &mut TestAppContext) {
     let file = root.join(RecordSuggestion::file_path("p-1a2b"));
     run(cx, "ctrl-shift-r");
     reveal(&workspace,cx,ReviewKey::Record("p-1a2b".into()));
+    assert!(cx.debug_bounds("arrival-highlight").is_some());
     run(cx, "ctrl-alt-a");
+    assert!(cx.debug_bounds("arrival-highlight").is_none());
     assert!(
         fs::read_to_string(file).unwrap().contains("accepted"),
         "accepting records the decision"

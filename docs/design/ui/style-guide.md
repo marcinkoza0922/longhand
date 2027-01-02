@@ -142,6 +142,9 @@ Preserve the editor's selection across temporary tools.
 - During a wait, keep context visible and prevent duplicate submissions.
   Show the outcome near the action. Reserve dialogs for decisions.
   Use motion only to clarify a change and respect reduced motion.
+- After a [jump](../../spec/arrival.md#ui-023), tint the destination beneath its
+  text and controls. Use the same primary-color cue over selected surfaces
+  and neutral ones.
 
 ## Review a change
 

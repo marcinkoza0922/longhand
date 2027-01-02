@@ -110,6 +110,10 @@ list, not by each row for itself, because the list also scrolls under a
 pointer that rests. In the core, `Structure::move_section_beside` puts a
 section before or after another; the rest was there.
 
+At a valid insertion line, the neighboring rows ease apart over 120 ms.
+The line follows the subtree boundary and the row positions used to
+resolve the drop stay fixed. With reduced motion, show just the line.
+
 ## Undo
 
 **Undo** in the status bar follows a move, a change of group or a deletion.

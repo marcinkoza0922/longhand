@@ -108,7 +108,7 @@ impl Workspace {
                 let Some(pick) = choices.into_iter().nth(ix) else { return };
                 this.update(cx, |ws, cx| {
                     match pick {
-                        MatrixFactPick::Existing(id) => ws.reveal_matrix_fact(&id, cx),
+                        MatrixFactPick::Existing(id) => ws.reveal_matrix_fact(&id, true, cx),
                         MatrixFactPick::Field(field) => Self::confirm_matrix_fact(*field, window, cx),
                     }
                 })
@@ -138,7 +138,7 @@ impl Workspace {
     fn create_matrix_fact(&mut self, field: &FieldFactCandidate, cx: &mut Context<Self>) {
         let from = field.change_from.as_ref();
         if let Some(existing) = self.project.field_fact_for(&field.entity, &field.key, from) {
-            return self.reveal_matrix_fact(&existing.id, cx);
+            return self.reveal_matrix_fact(&existing.id, true, cx);
         }
         if !self.project.canonical_field_facts(&field.entity).contains(field) {
             return self.report("This Codex entry changed. Select the field or event again.".into(), cx);
@@ -147,15 +147,15 @@ impl Workspace {
             Ok(id) => {
                 self.story_changed(cx);
                 self.schedule_commit(cx);
-                self.reveal_matrix_fact(&id, cx);
+                self.reveal_matrix_fact(&id, false, cx);
             }
             Err(e) => self.report_error(e, cx),
         }
     }
 
-    fn reveal_matrix_fact(&self, id: &Slug, cx: &mut Context<Self>) {
+    fn reveal_matrix_fact(&self, id: &Slug, explicit: bool, cx: &mut Context<Self>) {
         if let Some(Doc::Knowledge(view)) = self.pane.open.as_ref().map(|open| &open.doc) {
-            view.update(cx, |v, cx| v.reveal(id, cx));
+            view.update(cx, |v, cx| v.reveal(id, explicit, cx));
         }
     }
 

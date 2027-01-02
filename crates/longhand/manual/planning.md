@@ -59,6 +59,10 @@ place when you point to them. In both views, the preview shrinks slightly under 
 you drag. With reduced motion, the glow still shows and the preview
 changes size immediately.
 
+An insertion line shows where a reordered card or Outline row will land.
+The items beside the line ease apart during the drag. With reduced motion,
+the items stay in place and the line still shows.
+
 Folder cards show their own synopsis, the number of items inside and the
 draft word count. Click **Add a synopsis…** to write one. Turn off **Synopses** to hide them on both folders and documents. Cards in the same row grow to fit the longest text. Changing the size changes how many cards fit across the page. A scene with a blank synopsis can show its opening words in italics. Unwritten scenes have a dashed border.
 
@@ -84,7 +88,7 @@ you drop it beside. Keyboard moves step through all siblings, including hidden o
 - **Right-click** any card or section for a menu to open, open to the side, edit, set status, POV or threads, insert a scene before or after, move to another chapter, duplicate or delete.
 - **Open** a document or folder with a double-click or `Enter`. Press {manuscript_view::GoToParent} to return to the folder card and select it. Use {workspace::OpenToSide} to open beside the corkboard.
 - **Reorder cards** by dragging a folder or document to the left half of a sibling’s card to insert it before that card, or the right half to insert it after. Use {workspace::MoveItemUp} and {workspace::MoveItemDown} to move the selection one place among siblings. Filtered moves use the full sibling list, including hidden items. To change folders, use the binder or **Move to…**. In Status, POV or Thread groups and columns, dragging across lanes updates that field. Folders have their own group in these views. Choose **Structure** and turn off **Use columns** to return to the binder order or your filtered results.
-- **Find a card’s parent** by right-clicking it and choosing **Show in folder**. Longhand selects the card inside its folder and clears the shared filters.
+- **Find a card’s parent** by right-clicking it and choosing **Show in folder**. Longhand clears the shared filters, selects the card in its folder and briefly highlights it. The same command works on Outline rows.
 - **Add items** with **+** at the top or on a folder card. Choose **New document…** or **New folder…**. Adding inside a card opens that folder and selects the new item.
 - **Delete items** from the card's hover or right-click menu, or with {workspace::DeleteItem}. Completely blank entries delete straight away (with **Undo** in the status bar); anything with content or children asks first.
 

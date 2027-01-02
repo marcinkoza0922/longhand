@@ -62,7 +62,7 @@ pub struct Workspace {
     /// Set only during synchronous dispatch of a row menu action.
     context_row: Option<SharedString>,
     /// A binder undo restored a row outside the filtered results.
-    binder_reveal: Option<binder::BinderRef>,
+    binder_reveal: binder_panel::Reveal,
     /// Which rows of Notes are expanded, to stay so (`notes`).
     expanded_notes: notes::ExpandedNotes,
     quick_draft: Option<notes::Draft>,
@@ -262,7 +262,7 @@ impl Workspace {
             binder_filter,
             binder_active: false,
             context_row: None,
-            binder_reveal: None,
+            binder_reveal: Default::default(),
             expanded_notes: Default::default(),
             quick_draft: None,
             binder_undo: Vec::new(),

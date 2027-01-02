@@ -243,6 +243,8 @@ On **Codex**, **+** opens [New entry…](codex.md#entries) directly. Pick a type
 <!-- keywords: drag and drop, move, reorder, rearrange, mouse -->
 
 Drag a row to move it. A line shows where it will go, or the row it will go into lights up; where nothing shows, letting go does nothing.
+The rows beside an insertion line ease apart as you drag. With reduced
+motion, the rows stay in place and the line still shows.
 
 | Drag | To |
 |---|---|
@@ -297,7 +299,7 @@ In the Helix and Vim keymaps the leader keys for [pickers](keyboard.md#pickers),
 
 Type in the field at the top of the binder (or press {workspace::FilterBinder} in the tree) to find matching items without leaving the page. You can search for a scene, an entry or an alias, and for views such as **Corkboard** (also “cards”), **Outline** or **Draft** (also “read”). A few letters are enough. Matching rows appear under their expanded parents.
 
-Press `Enter` to reach the results and again to open one, or press `Ctrl+Enter` to open the highlighted result beside the page. With no matches, keep typing or choose **Clear filter**. `Escape` clears the filter. When a filter hides an item restored by Undo, **Reveal** clears the filter and selects that item.
+Press `Enter` to reach the results and again to open one, or press `Ctrl+Enter` to open the highlighted result beside the page. With no matches, keep typing or choose **Clear filter**. `Escape` clears the filter. Undo briefly highlights the restored item. If a filter hides it, choose **Reveal** to clear the filter and see the highlight on the restored item.
 
 ## The inspector
 <!-- keywords: properties, metadata, details panel, right panel, scene review, scene details, more fields, word goal, hidden inspector -->

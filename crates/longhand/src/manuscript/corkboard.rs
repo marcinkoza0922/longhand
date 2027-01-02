@@ -62,6 +62,7 @@ enum Row {
 }
 
 pub struct Corkboard {
+    arrival: crate::arrival::Arrival<ItemRef>,
     focus: FocusHandle,
     first_filter: FocusHandle,
     dropdown: Option<Dropdown>,
@@ -110,6 +111,7 @@ impl Corkboard {
     ) -> Self {
         let manuscript = Manuscript::in_section(project, pending, scope);
         let mut this = Self {
+            arrival: Default::default(),
             focus: cx.focus_handle(),
             first_filter: cx.focus_handle(),
             dropdown: None,
@@ -202,6 +204,9 @@ impl Corkboard {
     }
 
     pub(super) fn rebuild(&mut self, place: Option<usize>, reset: bool, cx: &mut Context<Self>) {
+        self.arrival.clear();
+        self.dragging.drop = None;
+        self.dragging.motion.clear();
         self.lay_out(cx);
         if self.selected_row().is_none() {
             let next = if reset {
@@ -227,6 +232,7 @@ impl Corkboard {
     // ---- Layout -----------------------------------------------------------------
 
     pub(super) fn lay_out(&mut self, cx: &App) {
+        self.dragging.neighbors = None;
         let mut rows: Vec<Row> = Vec::new();
         self.visible.clear();
         if self.group_by != GroupBy::Structure || self.layout == LayoutMode::Columns {

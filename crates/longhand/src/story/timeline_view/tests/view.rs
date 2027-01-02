@@ -169,6 +169,22 @@ fn in_both_left_and_right_choose_the_column_to_move_in(cx: &mut TestAppContext) 
 }
 
 #[gpui::test]
+fn an_order_change_marks_the_retained_scene_until_the_writer_changes_sides(cx: &mut TestAppContext) {
+    let mut s = setup(cx, Preset::Standard);
+    s.redraw();
+    assert!(s.cx.debug_bounds("arrival-highlight").is_none());
+    s.keys("o o");
+    s.redraw();
+    assert_eq!(s.selected(), scene_ref("childhood"));
+    let cue = s.cx.debug_bounds("arrival-highlight").unwrap();
+    assert!(s.cx.debug_bounds("timeline-cell-0-0").unwrap().contains(&cue.center()));
+    s.keys("right");
+    s.redraw();
+    assert_eq!(s.selected(), scene_ref("childhood"));
+    assert!(s.cx.debug_bounds("arrival-highlight").is_none());
+}
+
+#[gpui::test]
 fn both_keeps_the_previous_lanes_for_pointer_and_keyboard(cx: &mut TestAppContext) {
     let mut s = setup(cx, Preset::Standard);
     s.keys("l o o");

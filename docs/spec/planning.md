@@ -43,7 +43,7 @@ branch that contains the selected row MUST select the folded ancestor.
 When a nested Outline row has only its ancestor visible on
 Corkboard, switching MUST select that ancestor. Returning MUST recover the
 nested selection unless the writer chose a different card. **Show in folder**
-MUST clear filters and reveal the actual item in its parent.
+MUST clear filters and [reveal](arrival.md#ui-023) the actual item in its parent.
 
 ### PLAN-005
 
@@ -165,6 +165,12 @@ outline MUST NOT allow a sibling reorder. A metadata lane drop instead
 changes the corresponding assignment. Moving several selected documents
 MUST preserve their relative binder order.
 
+During a valid drag insertion, nearby rows or cards SHOULD ease apart at
+the insertion line, with the drop target and line at their original
+positions. The line MUST remain visible without displacement when reduced
+motion is on. Leaving the insertion target, cancelling or releasing MUST
+clear the preview.
+
 ### PLAN-015
 
 A proposed move that changes tracked continuity answers MUST
@@ -176,7 +182,8 @@ Evidence for PLAN-011 through PLAN-015 includes [hover_keeps_card_paint_at_nativ
 [table_actions_share_the_selected_and_hovered_row_backgrounds](../../crates/longhand/src/workspace/tests/manuscript/outlining.rs),
 [sorting and columns](../../crates/longhand/src/manuscript/outline/columns.rs),
 [edits_the_outlines_cells](../../crates/longhand/src/workspace/tests/manuscript.rs),
-[reorder tests](../../crates/longhand/src/workspace/tests/manuscript/reorder.rs)
+[reorder tests](../../crates/longhand/src/workspace/tests/manuscript/reorder.rs),
+[insertion motion tests](../../crates/longhand/src/workspace/tests/manuscript/reorder/motion.rs)
 and [preview_cancels_then_confirms_one_undoable_move](../../crates/longhand/src/workspace/tests/manuscript/continuity.rs).
 
 ## Design history

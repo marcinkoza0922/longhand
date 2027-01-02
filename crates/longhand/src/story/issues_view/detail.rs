@@ -109,9 +109,15 @@ impl IssuesView {
             .p_4()
             .gap_2()
             .text_sm()
-            .child(div().font_semibold().child(row.kind.clone()))
-            .when(suggestion.is_none(), |d| d.child(div().text_base().font_medium().child(row.title.clone())))
-            .child(div().text_xs().text_color(c.muted).child(byline))
+            .child(
+                v_flex()
+                    .relative()
+                    .gap_2()
+                    .children(self.arrival.overlay(&key, cx))
+                    .child(div().font_semibold().child(row.kind.clone()))
+                    .when(suggestion.is_none(), |d| d.child(div().text_base().font_medium().child(row.title.clone())))
+                    .child(div().text_xs().text_color(c.muted).child(byline)),
+            )
             .when(summary.uncertain, |body| body.child("Uncertain"))
             .when_some(summary.decided_at.as_ref(), |body, time| {
                 body.child(crate::editor::annotations::time_label(time))

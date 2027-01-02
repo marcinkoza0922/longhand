@@ -161,7 +161,12 @@ impl Workspace {
             StoryEvent::ScopeSection(section) => {
                 self.scope_manuscript(section.clone(), window, cx);
             }
-            StoryEvent::ShowInFolder(item) => self.show_in_folder(item, window, cx),
+            StoryEvent::ShowInFolder(item) => {
+                self.show_in_folder(item, window, cx);
+                if let Some(doc) = self.manuscript() {
+                    doc.flash_item(item, cx);
+                }
+            }
             StoryEvent::SectionSynopsis { section, synopsis } => {
                 self.section_synopsis_edited(section, synopsis, cx);
             }

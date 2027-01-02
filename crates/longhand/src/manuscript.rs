@@ -255,6 +255,14 @@ impl ManuscriptDoc {
         }
     }
 
+    pub(crate) fn flash_item(&self, item: &ItemRef, cx: &mut App) {
+        match self {
+            Self::Corkboard(v) => v.update(cx, |v, cx| v.flash_selected(item, cx)),
+            Self::Outline(v) => v.update(cx, |v, cx| v.flash_selected(item, cx)),
+            Self::Threads(_) | Self::Reading(_) => {}
+        }
+    }
+
     pub fn shows(&self, document: &Slug, cx: &App) -> bool {
         match self {
             Self::Corkboard(v) => v.read(cx).shows(document),

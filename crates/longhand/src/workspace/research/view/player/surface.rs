@@ -308,7 +308,10 @@ impl ResearchView {
             } else {
                 "Other versions · "
             };
-            content = content.child(format!("{version}{}  {}", mark.label(), mark.text));
+            let arrival = Uuid::parse_str(&mark.id).ok().and_then(|id| self.arrival.overlay(&id, cx));
+            content = content.child(
+                div().relative().children(arrival).child(format!("{version}{}  {}", mark.label(), mark.text)),
+            );
         }
         if let Some(c) = p.line.and_then(|i| p.text.as_ref()?.transcript.cues.get(i)) {
             content = content.child(format!("{}  {}", time(c.start_ms), c.text))
@@ -342,6 +345,7 @@ impl ResearchView {
             && let Some((_, _, was)) = p.drag.take()
             && let Some(session) = &p.session
         {
+            self.arrival.clear();
             let mut s = session.state();
             let at = destination(p, e.position.x, s.duration);
             s.seek(at, was);

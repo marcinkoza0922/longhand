@@ -30,6 +30,7 @@ impl OutlineView {
         let row = h_flex()
             .id(SharedString::from(key.clone()))
             .debug_selector(|| key)
+            .relative()
             .w_full()
             .on_hover(move |over, _, cx| hovered.write(cx, *over));
         (row, show_actions)
@@ -177,6 +178,7 @@ impl OutlineView {
             .when(self.manuscript.planning.highlighted.contains(scene.id()), |row| row.bg(ring.opacity(0.14)))
             .when(selected, |this| this.bg(active))
             .when(!cx.has_active_drag(), |row| crate::manuscript::feedback::row(row, ring, (!selected).then_some(hover)))
+            .children(self.arrival.overlay(&target, cx))
             .child(self.cells(divider, |column| {
                 let id = scene.id().clone();
                 let target = ItemRef::Document(id.clone());
@@ -318,12 +320,13 @@ fn render_unplaced(heading: &Heading, cx: &mut Context<OutlineView>) -> AnyEleme
 }
 
 impl Render for OutlineView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.reflow.managed() && self.viewport != self.reflow.width {
             self.viewport = self.reflow.width;
             self.reveal_column();
             self.list.remeasure();
         }
+        self.sample_insertion(window, cx);
         let error = self.edit_error.clone();
         let popup = self.dropdown.as_ref().and_then(|menu| match menu.kind {
             Kind::Content => Some((menu.kind, self.controls().menu(menu, cx))),

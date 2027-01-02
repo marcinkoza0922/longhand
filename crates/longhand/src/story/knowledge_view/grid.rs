@@ -429,6 +429,7 @@ impl KnowledgeView {
             })
             .when(!selected, |this| this.hover(|s| s.bg(c.hover)))
             .cursor_pointer()
+            .children(self.arrival.overlay(&fact.id, cx))
             .child(div().flex_1().min_w_0().truncate().text_sm().child(statement))
             .when(subject.is_none() && !self.compact(), |this| {
                 this.child(

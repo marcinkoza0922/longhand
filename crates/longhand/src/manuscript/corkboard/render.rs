@@ -37,7 +37,10 @@ impl Corkboard {
                         let hit = self.dragging.hit.clone();
                         let pointer = self.dragging.pointer;
                         let targets: Vec<_> = cards.iter().filter_map(|card| self.card_ref(card)).collect();
-                        row.on_children_prepainted(move |bounds, _, _| {
+                        row.on_children_prepainted(move |bounds, window, _| {
+                            if !window.content_mask().bounds.contains(&pointer) {
+                                return;
+                            }
                             for (card, bounds) in targets.iter().zip(bounds) {
                                 if bounds.contains(&pointer) {
                                     hit.set(Some((card.clone(), pointer.x < bounds.center().x)));
@@ -160,6 +163,7 @@ impl Render for Corkboard {
         if frame.managed() && self.width.replace(frame.width) != frame.width {
             self.set_width(frame.width, cx);
         }
+        self.sample_insertion(window, cx);
         let (this, drawn) = (cx.entity().downgrade(), self.width.clone());
         let measure = canvas(
             move |bounds, _, cx| {

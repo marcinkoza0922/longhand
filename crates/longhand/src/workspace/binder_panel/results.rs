@@ -4,12 +4,13 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme as _, Sizable as _, v_flex};
 use gpui_kit::*;
 
-use super::{ClearBinderFilter, Workspace};
+use super::Workspace;
+use crate::workspace::ClearBinderFilter;
 
 impl Workspace {
     pub(super) fn binder_results(&self, cx: &mut Context<Self>) -> Option<Div> {
         let empty = self.binder.read(cx).entry(0).is_none();
-        let name = self.binder_reveal.as_ref().and_then(|item| self.title_of(item));
+        let name = self.binder_reveal.hidden.as_ref().and_then(|item| self.title_of(item));
         if !empty && name.is_none() {
             return None;
         }

@@ -32,7 +32,7 @@ impl TimelineView {
                     .tooltip(crate::keys::tip(crate::keys::tooltip(o.tooltip(), &CycleOrder, cx)))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.focus.focus(window, cx);
-                        this.set_order(o, cx);
+                        this.choose_order(o, cx);
                     }))
                     .into_any_element()
             })

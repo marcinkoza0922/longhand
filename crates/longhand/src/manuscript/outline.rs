@@ -46,6 +46,7 @@ struct Sort {
 }
 
 pub struct OutlineView {
+    arrival: crate::arrival::Arrival<ItemRef>,
     pub(super) overview: Overview,
     table: bool,
     longest: usize,
@@ -73,7 +74,8 @@ pub struct OutlineView {
     list: ListState,
     editing: Option<Editing>,
     edit_error: Option<SharedString>,
-    insertion: Option<(ItemRef, bool)>,
+    insertion: Option<dragging::Insertion>,
+    insertion_motion: crate::reorder_motion::InsertionMotion<ItemRef>,
 }
 
 impl EventEmitter<StoryEvent> for OutlineView {}
@@ -88,6 +90,7 @@ impl OutlineView {
     pub(crate) fn new(project: &Project, pending: &Pending, scope: Option<&Slug>, expansion: Expansion, cx: &mut Context<Self>) -> Self {
         let manuscript = Manuscript::in_section(project, pending, scope);
         let mut this = Self {
+            arrival: Default::default(),
             overview: Overview::default(),
             table: false,
             longest: 0,
@@ -114,6 +117,7 @@ impl OutlineView {
             editing: None,
             edit_error: None,
             insertion: None,
+            insertion_motion: Default::default(),
         };
         this.relist();
         this.ensure_selection();
@@ -156,7 +160,9 @@ impl OutlineView {
     }
 
     pub(super) fn rebuild(&mut self, place: Option<usize>, reset: bool, cx: &mut Context<Self>) {
+        self.arrival.clear();
         self.insertion = None;
+        self.insertion_motion.clear();
         self.relist();
         if self.selected_row().is_none() {
             let row = if reset { 0 } else { place.unwrap_or(0).min(self.rows.len().saturating_sub(1)) };
@@ -274,12 +280,19 @@ impl OutlineView {
 
     fn select(&mut self, item: Option<ItemRef>, cx: &mut Context<Self>) {
         if self.selected != item {
+            self.arrival.clear();
             self.finish(cx);
             self.selected = item;
             cx.emit(StoryEvent::Selected(self.selected.as_ref().map(ItemRef::to_binder)));
         }
         self.scroll_to_selection();
         cx.notify();
+    }
+
+    pub(super) fn flash_selected(&mut self, item: &ItemRef, cx: &mut Context<Self>) {
+        if self.selected.as_ref() == Some(item) && self.selected_row().is_some() {
+            self.arrival.flash(item.clone(), |view| &mut view.arrival, cx);
+        }
     }
 
     fn scroll_to_selection(&self) {

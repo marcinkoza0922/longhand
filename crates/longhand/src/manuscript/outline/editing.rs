@@ -80,6 +80,7 @@ impl OutlineView {
 
     /// Edit the selected cell.
     pub(super) fn edit_cell(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.arrival.clear();
         self.finish(cx);
         self.edit_error = None;
         match self.selected.clone() {
